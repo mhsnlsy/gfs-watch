@@ -170,13 +170,6 @@ document.addEventListener("DOMContentLoaded", () => {
 .climate-anomaly-bar{height:8px;border-radius:999px;background:linear-gradient(90deg,#3780dc 0%,#52c5e0 48%,#e5d34d 52%,#f07942 100%);margin-top:16px;position:relative;overflow:hidden}
 .climate-anomaly-bar i{position:absolute;top:-3px;bottom:-3px;width:2px;left:50%;background:#edf5f8;box-shadow:0 0 0 3px rgba(237,245,248,.12)}
 .climate-anomaly-detail{font-size:10px;color:#8299a7;margin-top:9px;line-height:1.5}
-.climate-history-link{display:flex;align-items:center;justify-content:center;width:100%;margin-top:12px;padding:11px 14px;border:1px solid rgba(125,211,215,.28);border-radius:12px;background:rgba(125,211,215,.07);color:#c9edef;font:700 11px "DM Sans",sans-serif;cursor:pointer;transition:background .16s ease,border-color .16s ease,transform .16s ease}
-.climate-history-link:hover{background:rgba(125,211,215,.13);border-color:rgba(125,211,215,.48)}
-.climate-history-link:active{transform:translateY(1px)}
-.climate-history-link:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
-.history-panel-jump{animation:history-panel-jump 1.2s ease}
-@keyframes history-panel-jump{0%{box-shadow:0 0 0 0 rgba(125,211,215,0)}35%{box-shadow:0 0 0 5px rgba(125,211,215,.28)}100%{box-shadow:0 0 0 0 rgba(125,211,215,0)}}
-@media(max-width:560px){.climate-history-link{min-height:44px;font-size:11px;margin-top:10px}}
 @media(max-width:560px){
   .koy-climate-panel{padding:16px;border-radius:19px}
   .koy-climate-head{display:block}
@@ -445,7 +438,6 @@ document.addEventListener("DOMContentLoaded", () => {
       <div class="climate-anomaly-bar" id="climate-anomaly-bar"><i></i></div>
       <div class="climate-anomaly-detail" id="climate-anomaly-detail">Hesaplanıyor…</div>
     </div>
-    <button type="button" class="climate-history-link" id="climate-history-link" aria-label="Geçmiş istasyon grafiklerine git">Geçmiş · istasyon grafiklerini göster ↘</button>
   </div>
 </section>
     <section class="section enka-camera-section" id="enka-kamera" aria-label="ENKA Balmumcu canlı kamera">
@@ -475,19 +467,6 @@ document.addEventListener("DOMContentLoaded", () => {
     <script type="module" src="./istanbul-sky.js?v=20261111-station-weather-icons-1"></script>
     <script src="./home-app.js?v=20261116-stale-90" defer></script>
     <script src="./koy-climate.js?v=20261122-dual-location-1" defer></script>
-  <script>
-    document.addEventListener("DOMContentLoaded",()=>{
-      const button=document.getElementById("climate-history-link");
-      const panel=document.getElementById("station-history-panel");
-      if(!button||!panel)return;
-      button.addEventListener("click",()=>{
-        panel.scrollIntoView({behavior:"smooth",block:"start"});
-        panel.classList.add("history-panel-jump");
-        window.setTimeout(()=>panel.classList.remove("history-panel-jump"),1400);
-      });
-    });
-  </script>
-
   
   <div id="pull-refresh-indicator" role="status" aria-live="polite"><span class="pull-refresh-icon">↓</span><span class="pull-refresh-label">Yenilemek için aşağı çek</span></div>
   <script>
