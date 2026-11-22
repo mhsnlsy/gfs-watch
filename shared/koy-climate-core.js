@@ -1,9 +1,20 @@
 // Shared by the Cloudflare Worker (nightly cron) and the GitHub Actions
 // fallback script, so both produce byte-identical payloads.
 export const LOCATION = {
+  key: "koy",
   latitude: 40.9557,
   longitude: 39.0065,
   name: "Giresun / Çanakçı",
+};
+
+export const LOCATIONS = {
+  koy: LOCATION,
+  istanbul: {
+    key: "istanbul",
+    latitude: 41.090884,
+    longitude: 28.943407,
+    name: "İstanbul / Eyüpsultan",
+  },
 };
 export const MODELS = {
   cerra: {
@@ -114,11 +125,11 @@ function historicalEndYear(model, month, currentYear) {
   return Math.min(currentYear - 1, modelLastYear);
 }
 
-function archiveUrl(model, startDate, endDate) {
+function archiveUrl(model, startDate, endDate, location = LOCATION) {
   const config = MODELS[model];
   const params = new URLSearchParams({
-    latitude: String(LOCATION.latitude),
-    longitude: String(LOCATION.longitude),
+    latitude: String(location.latitude),
+    longitude: String(location.longitude),
     start_date: startDate,
     end_date: endDate,
     daily: config.daily.join(","),
@@ -200,7 +211,7 @@ function parseRows(document, model) {
   }));
 }
 
-export async function downloadHistoricalMonth(model, month, currentYear) {
+export async function downloadHistoricalMonth(model, month, currentYear, location = LOCATION) {
   const config = MODELS[model];
   const endYear = historicalEndYear(model, month, currentYear);
   if (endYear < config.startYear) {
@@ -220,7 +231,7 @@ export async function downloadHistoricalMonth(model, month, currentYear) {
     const end = String(chunkEndYear) + "-" + monthText + "-" + String(lastDay).padStart(2, "0");
     console.log("[" + model + "] downloading " + start + " -> " + end);
     const document = await fetchJson(
-      archiveUrl(model, start, end),
+      archiveUrl(model, start, end, location),
       model + " " + start + "…" + end
     );
     documents.push(...parseRows(document, model));
@@ -263,7 +274,7 @@ function precipitationNormalToDate(rows, dayOfMonth) {
   };
 }
 
-export function buildPayload(model, parts, downloaded, refreshedBy = "unknown") {
+export function buildPayload(model, parts, downloaded, refreshedBy = "unknown", location = LOCATION) {
   const config = MODELS[model];
   const currentDate = dateKey(parts);
   const currentDayRows = downloaded.rows.filter(row =>
@@ -298,7 +309,8 @@ export function buildPayload(model, parts, downloaded, refreshedBy = "unknown") 
 
   const payload = {
     schema: "koy-climate.v2",
-    location: LOCATION,
+    location: { ...location },
+    location_key: location.key || "koy",
     model,
     model_label: config.label,
     resolution: config.resolution,
