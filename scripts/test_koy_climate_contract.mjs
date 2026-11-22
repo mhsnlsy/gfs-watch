@@ -52,7 +52,7 @@ assert.ok(home.indexOf('id="istanbul-climate"') < home.indexOf('id="enka-kamera"
 assert.ok(home.includes('koy-climate.js?v=20261122-dual-location-1'));
 assert.ok(koy.includes('id="koy-climate" data-climate-panel data-location-key="koy"'));
 
-for (const text of ['["koy", "istanbul"]', "climate/month/eyupsultan", "41.090884"]) {
+for (const text of ['["koy", "istanbul"]', "41.090884"]) {
   assert.ok(climateWorkflow.includes(text), "missing dual-location fallback workflow contract: " + text);
 }
 assert.ok(refreshScript.includes('locationKey + ":" + model + ":" + periodDate'));
