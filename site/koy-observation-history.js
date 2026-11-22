@@ -124,7 +124,24 @@ function build(){
 bind();renderChips();renderCharts();
 }
 function bind(){
- $("oh-toggle").addEventListener("click",()=>{state.opened=!state.opened;$("oh-content").hidden=!state.opened;$("oh-toggle").setAttribute("aria-expanded",String(state.opened));if(state.opened){if(state.cache.has(state.hours))renderCharts();else load();}else if(state.openPicker)closePicker();});
+ $("oh-toggle").addEventListener("click",()=>{
+  // Accordion açılırken içeriğin eklenmesi sayfa yüksekliğini değiştirir.
+  // Mobil tarayıcılar bu durumda scroll anchoring/focus nedeniyle kullanıcıyı
+  // Geçmiş başlığına doğru zıplatabiliyor. Başlığın ekrandaki konumunu sabit tut.
+  const beforeTop=$("oh-toggle").getBoundingClientRect().top;
+  const beforeScroll=window.scrollY;
+  state.opened=!state.opened;
+  $("oh-content").hidden=!state.opened;
+  $("oh-toggle").setAttribute("aria-expanded",String(state.opened));
+  if(state.opened){
+    if(state.cache.has(state.hours))renderCharts();else load();
+  }else if(state.openPicker)closePicker();
+  requestAnimationFrame(()=>{
+    const afterTop=$("oh-toggle").getBoundingClientRect().top;
+    const delta=afterTop-beforeTop;
+    if(Math.abs(delta)>1) window.scrollTo({top:beforeScroll+delta,left:0,behavior:"instant"});
+  });
+});
  $("oh-window").addEventListener("click",e=>{const b=e.target.closest("button[data-hours]");if(!b)return;state.hours=Number(b.dataset.hours);saveHistoryPrefs();$("oh-window").querySelectorAll("button").forEach(x=>x.classList.toggle("active",x===b));load();});
  $("oh-zone").addEventListener("click",e=>{const b=e.target.closest("button[data-zone]");if(!b)return;state.zone=b.dataset.zone;$("oh-zone").querySelectorAll("button").forEach(x=>x.classList.toggle("active",x===b));renderCharts();});
  $("oh-add").addEventListener("click",openPicker);$("oh-backdrop").addEventListener("click",closePicker);
