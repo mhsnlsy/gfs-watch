@@ -1,4 +1,4 @@
-const SHELL_CACHE = "istanbul-hava-shell-v37-koy-parity";
+const SHELL_CACHE = "istanbul-hava-shell-v38-istanbul-climatology";
 const DATA_CACHE = "istanbul-hava-data-v4";
 const APP_SHELL = [
   "./",

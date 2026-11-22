@@ -2,9 +2,18 @@
   "use strict";
 
   const TZ = "Europe/Istanbul";
+  const root = document.querySelector("[data-climate-panel]");
+  if (!root) return;
   const API = "https://gfs-watch-koy-gfs.muhsin-ulusoy.workers.dev/api/climate";
-  const MONTH_API = "https://gfs-watch-stations.muhsin-ulusoy.workers.dev/api/climate/month/canakci";
-  const $ = id => document.getElementById(id);
+  const STATIONS_API = "https://gfs-watch-stations.muhsin-ulusoy.workers.dev/api/climate/month/";
+  const LOCATION_KEY = root.dataset.locationKey || "koy";
+  const STATION_KEY = root.dataset.stationKey || "canakci";
+  const STATION_ID = root.dataset.stationId || "";
+  const STATION_LABEL = root.dataset.stationLabel || "MGM Çanakçı";
+  const COORDINATES = root.dataset.coordinates || "40.956°N, 39.007°E";
+  const EXPECTED_LATITUDE = Number(root.dataset.latitude);
+  const EXPECTED_LONGITUDE = Number(root.dataset.longitude);
+  const $ = id => root.querySelector("#" + id);
   const MODEL_META = {
     cerra: { label: "CERRA", resolution: "5 km" },
     era5: { label: "ERA5", resolution: "~25 km" },
@@ -98,6 +107,13 @@
     if (!monthData || monthData.ok !== true || !monthData.month) {
       throw new Error("MGM aylık istasyon özeti eksik");
     }
+    if (monthData.station?.key !== STATION_KEY) {
+      throw new Error("Aylık istasyon verisi yanlış konumdan döndü: " + (monthData.station?.key || "bilinmiyor"));
+    }
+    if (STATION_ID && String(monthData.station?.station_id || "") !== STATION_ID) {
+      throw new Error("MGM istasyon kimliği uyuşmuyor: beklenen " + STATION_ID +
+        ", gelen " + (monthData.station?.station_id || "yok"));
+    }
     monthlyData = monthData;
     const month = monthData.month;
     const current = monthData.current || {};
@@ -106,7 +122,8 @@
 
     setText("climate-period",
       monthName(monthData) + " · 1–" + month.days_elapsed +
-      " · MGM ÇANAKÇI GERÇEK İSTASYON ÖLÇÜMLERİ\n40.956°N, 39.007°E");
+      " · " + STATION_LABEL.toLocaleUpperCase("tr-TR") +
+      " GERÇEK İSTASYON ÖLÇÜMLERİ\n" + COORDINATES);
 
     setText("climate-avg-temp", fmt(month.avg_temp_c) + "°C");
     setText("climate-month-high", fmt(month.high_c) + "°C");
@@ -123,7 +140,7 @@
         }).format(new Date(stamp)) + " TSİ"
       : "zaman bilgisi yok";
     setText("climate-status",
-      "MGM Çanakçı · " +
+      STATION_LABEL + " · " +
       "Sıcaklık " + (coverage.temperature_days ?? month.days_with_temperature ?? 0) + "/" +
       month.days_elapsed + " gün · yağış " +
       (coverage.precipitation_days ?? month.days_with_precipitation ?? 0) + "/" +
@@ -138,6 +155,15 @@
   function renderLongTerm(data, model) {
     if (!data || data.schema !== "koy-climate.v2" || data.model !== model) {
       throw new Error("Tarihsel model verisi eksik veya model kimliği uyuşmuyor");
+    }
+    const payloadLocationKey = data.location_key || data.location?.key || null;
+    if (payloadLocationKey && payloadLocationKey !== LOCATION_KEY) {
+      throw new Error("Tarihsel klimatoloji yanlış konuma ait: " + payloadLocationKey);
+    }
+    if (Number.isFinite(EXPECTED_LATITUDE) && Number.isFinite(EXPECTED_LONGITUDE) &&
+        (!data.location || Math.abs(Number(data.location.latitude) - EXPECTED_LATITUDE) > 0.000001 ||
+         Math.abs(Number(data.location.longitude) - EXPECTED_LONGITUDE) > 0.000001)) {
+      throw new Error("Tarihsel klimatoloji koordinatları panel konumuyla uyuşmuyor");
     }
 
     const meta = MODEL_META[model];
@@ -171,7 +197,7 @@
     if (dot) {
       dot.style.display = currentTemperature === null ? "none" : "block";
       dot.style.left = position + "%";
-      dot.title = "MGM Çanakçı anlık sıcaklığı";
+      dot.title = STATION_LABEL + " anlık sıcaklığı";
     }
     if (label) {
       label.style.display = currentTemperature === null ? "none" : "block";
@@ -259,7 +285,7 @@
 
   async function loadModel(model) {
     const requestId = ++activeRequest;
-    document.querySelectorAll(".climate-tab").forEach(tab => {
+    root.querySelectorAll(".climate-tab").forEach(tab => {
       const active = tab.dataset.model === model;
       tab.classList.toggle("active", active);
       tab.setAttribute("aria-selected", active ? "true" : "false");
@@ -269,8 +295,9 @@
     setText("climate-status", MODEL_META[model].label + " · Cloudflare verileri yükleniyor…");
 
     const results = await Promise.allSettled([
-      getJSON(API + "?model=" + encodeURIComponent(model) + "&v=2"),
-      getJSON(MONTH_API + "?v=1")
+      getJSON(API + "?location=" + encodeURIComponent(LOCATION_KEY) +
+        "&model=" + encodeURIComponent(model) + "&v=2"),
+      getJSON(STATIONS_API + encodeURIComponent(STATION_KEY) + "?v=1")
     ]);
     if (requestId !== activeRequest) return;
 
@@ -311,7 +338,7 @@
     }
   }
 
-  document.querySelectorAll(".climate-tab").forEach(tab => {
+  root.querySelectorAll(".climate-tab").forEach(tab => {
     tab.addEventListener("click", () => loadModel(tab.dataset.model));
   });
 
