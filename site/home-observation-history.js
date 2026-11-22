@@ -107,7 +107,7 @@ function injectStyle(){
 }
 function build(){
  if($("home-observation-history"))return;
- const panel=document.querySelector(".koy-climate-panel");if(!panel)return;
+ const panel=document.getElementById("home-observation-history-mount");if(!panel)return;
  const root=document.createElement("div");root.id="home-observation-history";
  root.innerHTML=
  '<button type="button" class="oh-toggle" id="oh-toggle" aria-expanded="false" aria-controls="oh-content"><span>Geçmiş</span><span class="oh-toggle-icon" aria-hidden="true">⌄</span></button>'+
