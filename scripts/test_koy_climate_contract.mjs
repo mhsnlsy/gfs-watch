@@ -7,6 +7,7 @@ const worker = read("koy-gfs-worker/src/index.js");
 const stationWorker = read("station-worker/src/index.js");
 const climateUi = read("site/koy-climate.js");
 const climateWorkflow = read(".github/workflows/koy-climate-refresh.yml");
+const refreshScript = read("scripts/refresh_koy_climate.mjs");
 const stationWorkflow = read(".github/workflows/deploy-stations-worker.yml");
 const home = read("site/index.html");
 const koy = read("site/koy.html");
@@ -51,10 +52,11 @@ assert.ok(home.indexOf('id="istanbul-climate"') < home.indexOf('id="enka-kamera"
 assert.ok(home.includes('koy-climate.js?v=20261122-dual-location-1'));
 assert.ok(koy.includes('id="koy-climate" data-climate-panel data-location-key="koy"'));
 
-for (const text of [
-  '["koy", "istanbul"]', 'location + ":" + model',
-  "climate/month/eyupsultan", "41.090884"
-]) assert.ok(climateWorkflow.includes(text), "missing dual-location fallback workflow contract: " + text);
+for (const text of ['["koy", "istanbul"]', "climate/month/eyupsultan", "41.090884"]) {
+  assert.ok(climateWorkflow.includes(text), "missing dual-location fallback workflow contract: " + text);
+}
+assert.ok(refreshScript.includes('locationKey + ":" + model + ":" + periodDate'));
+assert.ok(refreshScript.includes("Object.entries(LOCATIONS)"));
 assert.ok(stationWorkflow.includes("climate/month/eyupsultan"));
 assert.ok(stationWorkflow.includes("18101"));
 console.log("Multi-location climate contracts passed: shared core, six caches, MGM 18101 and homepage panel.");
