@@ -156,7 +156,8 @@ def main() -> None:
     assert 'INSERT OR IGNORE INTO gfs_runs' in gfs_worker
     assert "ECMWF_ARCHIVE" in gfs_worker
     assert "data/ecmwf/latest.json" in platform_workflow
-    assert "Verified live ECMWF payload served from R2" in platform_workflow
+    # The live ECMWF payload is Worker/D1 authoritative; R2 is an optional archive/fallback layer.
+    assert "Verified live ECMWF payload." in platform_workflow
     assert 'path.startsWith("/data/ecmwf/")' in web_worker
     assert "path.slice(1)" in web_worker
     assert '"public/ecmwf/**"' not in platform_workflow
