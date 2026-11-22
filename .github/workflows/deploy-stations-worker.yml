@@ -282,6 +282,34 @@ jobs:
           }));
           NODE
 
+      - name: Verify the live MGM Eyüpsultan 18101 monthly observation summary
+        env:
+          STATIONS_API: https://gfs-watch-stations.muhsin-ulusoy.workers.dev/api
+        run: |
+          set -euo pipefail
+          curl --silent --show-error --fail --retry 8 --retry-all-errors --retry-delay 3 --max-time 45 "$STATIONS_API/climate/month/eyupsultan?verify=$(date +%s)" -o "$RUNNER_TEMP/eyupsultan-month.json"
+          node - "$RUNNER_TEMP/eyupsultan-month.json" <<'NODE'
+          const fs = require("fs");
+          const doc = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+          const numeric = value => value !== null && value !== undefined && Number.isFinite(Number(value));
+          if (doc.ok !== true || doc.schema !== "koy-station-month.v1" ||
+              doc.station?.key !== "eyupsultan" || String(doc.station?.station_id || "") !== "18101") {
+            throw new Error("Monthly endpoint is not serving MGM Eyüpsultan 18101: " + JSON.stringify(doc).slice(0, 1200));
+          }
+          if (!numeric(doc.month?.avg_temp_c) || !numeric(doc.month?.high_c) || !numeric(doc.month?.low_c) ||
+              Number(doc.month.low_c) > Number(doc.month.avg_temp_c) ||
+              Number(doc.month.avg_temp_c) > Number(doc.month.high_c) ||
+              Number(doc.month.sample_count || 0) < 1 || !Array.isArray(doc.daily) || !doc.daily.length) {
+            throw new Error("Eyüpsultan monthly D1 history is empty or inconsistent: " + JSON.stringify(doc.month));
+          }
+          if (doc.month.precipitation_mm !== null && !numeric(doc.month.precipitation_mm)) {
+            throw new Error("Monthly precipitation must be numeric or null, never a fabricated zero");
+          }
+          console.log(JSON.stringify({ station: doc.station, period_date: doc.period_date,
+            month: doc.month, today: doc.today, coverage: doc.coverage,
+            current_status: doc.current?.status || "no-current-reading" }));
+          NODE
+
       - name: Retire the old GitHub Actions station collectors
         if: success()
         run: |
