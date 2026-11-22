@@ -281,11 +281,17 @@ def main() -> None:
     assert "/gfs/latest" in home_app
     assert "DATA_API_BASE=(window.ISTANBUL_GFS_API_BASE||window.location.origin)" in home_app
     assert '+"/api/"' in koy_page
-    # Köy report SVG is served at the existing URL from its D1 Service Binding,
-    # while the live site verifies the production notification path directly.
-    assert "Verify the production notification path is served Worker-first from D1" in platform_workflow
-    assert "/gfs/notification-latest?verify=" in platform_workflow
-    assert "/data/notifications/$LIVE_SVG_PATH" in platform_workflow
+    # Mutable notification manifests are served Worker-first from the Istanbul D1
+    # publication service; R2 and Static Assets are fallback-only.
+    notification_route_start = web_worker.index('if (path === "/gfs/notification-latest")')
+    notification_route_end = web_worker.index("// Immutable archives are served from R2 first.", notification_route_start)
+    notification_route = web_worker[notification_route_start:notification_route_end]
+    assert 'callService(' in notification_route
+    assert '"/gfs/notification-latest"' in notification_route
+    assert "if (nativeManifest.ok) return nativeManifest;" in notification_route
+    assert 'fetchD1PublicationAsset(request, env, "notifications/latest.json")' in notification_route
+    assert 'fetchArchiveObject(request, env, "/data/notifications/latest.json")' in notification_route
+    assert "Notification archive not published" in notification_route
     assert "Check out Köy GFS archive" not in platform_workflow
     assert "ref: koy-gfs-data" not in platform_workflow
     assert "GITHUB_WORKSPACE/koy-data" not in platform_workflow
