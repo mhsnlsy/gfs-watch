@@ -140,7 +140,7 @@
         }).format(new Date(stamp)) + " TSİ"
       : "zaman bilgisi yok";
     setText("climate-status",
-      STATION_LABEL + " · "
+      STATION_LABEL + " · " +
       "Sıcaklık " + (coverage.temperature_days ?? month.days_with_temperature ?? 0) + "/" +
       month.days_elapsed + " gün · yağış " +
       (coverage.precipitation_days ?? month.days_with_precipitation ?? 0) + "/" +
