@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
 import { refreshClimateAll, climateTick, refreshClimateModel } from "../koy-gfs-worker/src/climate-nightly.js";
 
-// Offline end-to-end test of the Cloudflare nightly path: fake Open-Meteo + fake D1.
-// The core waits between archive requests; make that instant for the test.
 const realSetTimeout = globalThis.setTimeout;
-globalThis.setTimeout = (fn, ms, ...a) => realSetTimeout(fn, 0, ...a);
+const realFetch = globalThis.fetch;
+globalThis.setTimeout = (fn, ms, ...args) => realSetTimeout(fn, 0, ...args);
 
 const calls = [];
 let failModel = null;
@@ -12,19 +11,25 @@ let limitOnce = null;
 globalThis.fetch = async url => {
   const u = new URL(url);
   const model = u.searchParams.get("models");
-  calls.push(model + " " + u.searchParams.get("start_date") + ".." + u.searchParams.get("end_date"));
+  const latitude = Number(u.searchParams.get("latitude"));
+  const longitude = Number(u.searchParams.get("longitude"));
+  calls.push({ model, latitude, longitude, start: u.searchParams.get("start_date") });
   if (model === failModel) return new Response("upstream down", { status: 503 });
-  if (model === limitOnce) { limitOnce = null; return new Response("slow down", { status: 429, headers: { "retry-after": "0" } }); }
+  if (model === limitOnce) {
+    limitOnce = null;
+    return new Response("slow down", { status: 429, headers: { "retry-after": "0" } });
+  }
   const vars = u.searchParams.get("daily").split(",");
   const time = [];
-  for (let t = Date.parse(u.searchParams.get("start_date") + "T00:00:00Z"); t <= Date.parse(u.searchParams.get("end_date") + "T00:00:00Z"); t += 86400000) {
+  for (let t = Date.parse(u.searchParams.get("start_date") + "T00:00:00Z");
+       t <= Date.parse(u.searchParams.get("end_date") + "T00:00:00Z"); t += 86400000) {
     time.push(new Date(t).toISOString().slice(0, 10));
   }
   const daily = { time };
   for (const v of vars) {
-    daily[v] = time.map((d, i) => {
+    daily[v] = time.map(d => {
       const y = Number(d.slice(0, 4)), day = Number(d.slice(8, 10));
-      if (v.startsWith("temperature_2m_mean")) return 8 + (y % 7) * 0.5 + (day % 5) * 0.2;
+      if (v === "temperature_2m_mean") return 8 + (y % 7) * 0.5 + (day % 5) * 0.2;
       if (v === "temperature_2m_max") return 12 + (y % 7) * 0.5;
       if (v === "temperature_2m_min") return 4 + (y % 7) * 0.5;
       if (v === "precipitation_sum") return (y + day) % 4 === 0 ? 3.5 : 0;
@@ -43,15 +48,22 @@ function fakeD1() {
         bind: (...args) => ({
           async run() {
             if (sql.startsWith("INSERT INTO climate_cache")) {
-              rows.set(args[0], { cache_key: args[0], model: args[1], period_date: args[2], payload_json: args[3], updated_at_utc: args[4] });
+              rows.set(args[0], {
+                cache_key: args[0], model: args[1], period_date: args[2],
+                payload_json: args[3], updated_at_utc: args[4]
+              });
             } else if (sql.startsWith("DELETE FROM climate_cache")) {
-              for (const [k, r] of rows) if (r.period_date < args[0]) rows.delete(k);
+              for (const [key, row] of rows) if (row.period_date < args[0]) rows.delete(key);
             } else throw new Error("unexpected run: " + sql);
             return {};
           },
           async all() {
-            assert.match(sql, /WHERE period_date = \?/);
-            return { results: [...rows.values()].filter(r => r.period_date === args[0]).map(r => ({ model: r.model })) };
+            assert.ok(sql.includes("SELECT cache_key, model FROM climate_cache WHERE period_date = ?"));
+            return {
+              results: [...rows.values()]
+                .filter(row => row.period_date === args[0])
+                .map(row => ({ cache_key: row.cache_key, model: row.model }))
+            };
           },
         }),
       }),
@@ -59,79 +71,105 @@ function fakeD1() {
   };
 }
 
-const NIGHT = new Date("2026-11-20T01:30:00Z");   // 04:30 Istanbul
-const EARLY = new Date("2026-11-20T01:40:00Z");   // 04:40 Istanbul, before the tick window
-const LATE = new Date("2026-11-20T01:50:00Z");    // 04:50 Istanbul
+const NIGHT = new Date("2026-11-20T01:30:00Z");
+const EARLY = new Date("2026-11-20T01:40:00Z");
+const LATE = new Date("2026-11-20T01:50:00Z");
+const date = "2026-11-20";
+const expectedKeys = [
+  "cerra:" + date, "era5:" + date, "era5_land:" + date,
+  "istanbul:cerra:" + date, "istanbul:era5:" + date, "istanbul:era5_land:" + date
+].sort();
 
-// --- nightly: all three models land, with the real long-term numbers
+// Both locations receive all three models and keep distinct cache keys.
 {
   const env = fakeD1();
-  const out = await refreshClimateAll(env, NIGHT);
-  assert.equal(out.ok, true, JSON.stringify(out));
-  assert.deepEqual([...env.rows.keys()].sort(), ["cerra:2026-11-20", "era5:2026-11-20", "era5_land:2026-11-20"]);
+  const result = await refreshClimateAll(env, NIGHT);
+  assert.equal(result.ok, true, JSON.stringify(result));
+  assert.equal(result.results.length, 6);
+  assert.deepEqual([...env.rows.keys()].sort(), expectedKeys);
   for (const row of env.rows.values()) {
-    const p = JSON.parse(row.payload_json);
-    assert.equal(p.schema, "koy-climate.v2");
-    assert.equal(p.refreshed_by, "cloudflare-worker");
-    assert.equal(p.period_date, "2026-11-20");
+    const payload = JSON.parse(row.payload_json);
+    assert.equal(payload.schema, "koy-climate.v2");
+    assert.equal(payload.refreshed_by, "cloudflare-worker");
+    assert.equal(payload.period_date, date);
+    assert.equal(payload.location_key, payload.location.key);
     assert.ok(row.payload_json.length < 90000);
-    assert.ok(p.long_term.min_c <= p.long_term.avg_c && p.long_term.avg_c <= p.long_term.max_c);
-    assert.ok(p.same_day_history.length >= 20);
+    assert.ok(payload.long_term.min_c <= payload.long_term.avg_c && payload.long_term.avg_c <= payload.long_term.max_c);
+    assert.ok(payload.same_day_history.length >= 20);
   }
-  const cerra = JSON.parse(env.rows.get("cerra:2026-11-20").payload_json);
-  assert.deepEqual([cerra.historical_end_year <= 2021, cerra.historical_start_year >= 1985], [true, true]);
-  const land = JSON.parse(env.rows.get("era5_land:2026-11-20").payload_json);
+  const expectedCoordinates = {
+    koy: [40.9557, 39.0065],
+    istanbul: [41.090884, 28.943407],
+  };
+  for (const [key, [latitude, longitude]] of Object.entries(expectedCoordinates)) {
+    const cacheKey = (key === "koy" ? "" : key + ":") + "cerra:" + date;
+    const payload = JSON.parse(env.rows.get(cacheKey).payload_json);
+    assert.equal(payload.location.key, key);
+    assert.equal(payload.location.latitude, latitude);
+    assert.equal(payload.location.longitude, longitude);
+    assert.ok(calls.some(call => call.latitude === latitude && call.longitude === longitude),
+      "archive requests must use " + key + " coordinates");
+  }
+  const cerra = JSON.parse(env.rows.get("cerra:" + date).payload_json);
+  assert.ok(cerra.historical_end_year <= 2021 && cerra.historical_start_year >= 1985);
+  const land = JSON.parse(env.rows.get("era5_land:" + date).payload_json);
   assert.deepEqual(land.supported, { temperature: true, precipitation: false, wind: false });
   assert.equal(land.long_term.record_daily_precipitation_mm, null);
-
-  // after a complete night the 10-minute tick has nothing to do and makes no calls
-  const before = calls.length;
+  const count = calls.length;
   assert.deepEqual(await climateTick(env, LATE), { idle: true, reason: "cache-current" });
-  assert.equal(calls.length, before);
+  assert.equal(calls.length, count);
 }
 
-// --- one failing model must not discard the others, and the tick repairs it
+// A failed model is isolated per location and the ten-minute tick repairs missing rows one by one.
 {
   const env = fakeD1();
   failModel = "era5";
-  const out = await refreshClimateAll(env, NIGHT);
-  assert.equal(out.ok, false);
-  assert.deepEqual(out.results.map(r => r.ok), [true, false, true]);
-  assert.match(out.results[1].error, /HTTP 503/);
-  assert.deepEqual([...env.rows.keys()].sort(), ["cerra:2026-11-20", "era5_land:2026-11-20"]);
-
+  const result = await refreshClimateAll(env, NIGHT);
+  assert.equal(result.ok, false);
+  assert.deepEqual(result.results.map(item => item.ok), [true, false, true, true, false, true]);
+  assert.deepEqual([...env.rows.keys()].sort(),
+    expectedKeys.filter(key => !key.startsWith("era5:") && !key.startsWith("istanbul:era5:")));
   assert.deepEqual(await climateTick(env, EARLY), { idle: true, reason: "before-nightly-window" });
-  failModel = "era5";
-  const stillFailing = await climateTick(env, LATE);
-  assert.equal(stillFailing.ok, false);
-  assert.equal(stillFailing.model, "era5");
-  assert.equal(env.rows.size, 2, "no partial row is written on failure");
-
+  const failed = await climateTick(env, LATE);
+  assert.equal(failed.ok, false);
+  assert.equal(failed.location_key, "koy");
+  assert.equal(failed.model, "era5");
+  assert.equal(env.rows.size, 4);
   failModel = null;
-  const repaired = await climateTick(env, LATE);
-  assert.equal(repaired.ok, true);
-  assert.equal(repaired.model, "era5");
-  assert.equal(env.rows.size, 3);
+  const repairedKoy = await climateTick(env, LATE);
+  assert.equal(repairedKoy.ok, true);
+  assert.equal(repairedKoy.location_key, "koy");
+  const repairedIstanbul = await climateTick(env, LATE);
+  assert.equal(repairedIstanbul.ok, true);
+  assert.equal(repairedIstanbul.location_key, "istanbul");
+  assert.equal(env.rows.size, 6);
   assert.deepEqual(await climateTick(env, LATE), { idle: true, reason: "cache-current" });
 }
 
-// --- a 429 is retried by the core, not surfaced as a failure
+// A 429 retry is successful and only writes the requested location namespace.
 {
   const env = fakeD1();
   limitOnce = "cerra";
-  const r = await refreshClimateModel(env, "cerra", NIGHT);
-  assert.equal(r.model, "cerra");
-  assert.ok(env.rows.has("cerra:2026-11-20"));
+  const result = await refreshClimateModel(env, "cerra", NIGHT, "istanbul");
+  assert.equal(result.model, "cerra");
+  assert.equal(result.location_key, "istanbul");
+  assert.ok(env.rows.has("istanbul:cerra:" + date));
 }
 
-// --- old rows are pruned, yesterday's row survives until replaced
+// Pruning keeps recent history for both cache namespaces.
 {
   const env = fakeD1();
   env.rows.set("era5:2026-10-01", { cache_key: "era5:2026-10-01", model: "era5", period_date: "2026-10-01", payload_json: "{}", updated_at_utc: "x" });
+  env.rows.set("istanbul:era5:2026-10-01", { cache_key: "istanbul:era5:2026-10-01", model: "era5", period_date: "2026-10-01", payload_json: "{}", updated_at_utc: "x" });
   env.rows.set("era5:2026-11-19", { cache_key: "era5:2026-11-19", model: "era5", period_date: "2026-11-19", payload_json: "{}", updated_at_utc: "x" });
+  env.rows.set("istanbul:era5:2026-11-19", { cache_key: "istanbul:era5:2026-11-19", model: "era5", period_date: "2026-11-19", payload_json: "{}", updated_at_utc: "x" });
   await refreshClimateAll(env, NIGHT);
   assert.ok(!env.rows.has("era5:2026-10-01"));
+  assert.ok(!env.rows.has("istanbul:era5:2026-10-01"));
   assert.ok(env.rows.has("era5:2026-11-19"));
+  assert.ok(env.rows.has("istanbul:era5:2026-11-19"));
 }
 
-console.log("Köy climate Cloudflare nightly tests passed");
+globalThis.setTimeout = realSetTimeout;
+globalThis.fetch = realFetch;
+console.log("Multi-location climate nightly tests passed: six caches, coordinates, retries and self-healing.");

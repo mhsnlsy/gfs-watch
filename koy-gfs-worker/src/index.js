@@ -1,13 +1,10 @@
 import { METEOPT_GFS_API, METEOPT_GFS_WEB, METEOPT_SOURCE_POLICY, meteoptSourceMetadata } from "../../shared/meteopt-source.js";
 import { buildPanelAxis, formatAxisTick, formatPeakValue, peakUnit, seriesCalloutPlacement } from "../../shared/gfs-chart-axis.js";
 import { NIGHTLY_CRON, climateTick, refreshClimateAll } from "./climate-nightly.js";
+import { LOCATIONS } from "../../shared/koy-climate-core.js";
 
 const API_BASE = METEOPT_GFS_API;
-const LOCATION = {
-  name: "Giresun / Çanakçı",
-  latitude: 40.9557,
-  longitude: 39.0065,
-};
+const LOCATION = LOCATIONS.koy;
 const CYCLES = [18, 12, 6, 0];
 
 const CLIMATE_MODELS = {
@@ -349,22 +346,35 @@ async function refreshClimateCache(env, forceDate = null) {
   return { ok: true, period_date: periodDate, models: results, errors };
 }
 
-async function getClimateCache(env, model = null) {
-  if (model) {
-    const row = await env.GFS_DB.prepare(
-      "SELECT payload_json, updated_at_utc FROM climate_cache WHERE model = ? ORDER BY period_date DESC LIMIT 1"
-    ).bind(model).first();
-    return row?.payload_json ? JSON.parse(row.payload_json) : null;
-  }
+function climateLocationMatches(candidate, expected) {
+  if (!candidate || !expected) return false;
+  const latitude = Number(candidate.latitude);
+  const longitude = Number(candidate.longitude);
+  return Number.isFinite(latitude) && Number.isFinite(longitude) &&
+    Math.abs(latitude - expected.latitude) < 0.000001 &&
+    Math.abs(longitude - expected.longitude) < 0.000001;
+}
 
-  const rows = await env.GFS_DB.prepare(
-    "SELECT model, payload_json FROM climate_cache ORDER BY model, period_date DESC"
-  ).all();
+async function getClimateCache(env, model = null, location = LOCATION) {
+  const result = model
+    ? await env.GFS_DB.prepare(
+        "SELECT model, payload_json FROM climate_cache WHERE model = ? ORDER BY period_date DESC"
+      ).bind(model).all()
+    : await env.GFS_DB.prepare(
+        "SELECT model, payload_json FROM climate_cache ORDER BY model, period_date DESC"
+      ).all();
+
   const out = {};
-  for (const row of rows.results || []) {
-    if (!out[row.model] && row.payload_json) out[row.model] = JSON.parse(row.payload_json);
+  for (const row of result.results || []) {
+    if (!row.payload_json || out[row.model]) continue;
+    const payload = JSON.parse(row.payload_json);
+    const declaredKey = payload.location_key || payload.location?.key || null;
+    if (declaredKey && declaredKey !== location.key) continue;
+    if (!climateLocationMatches(payload.location, location)) continue;
+    if (model) return payload;
+    out[row.model] = payload;
   }
-  return out;
+  return model ? null : out;
 }
 
 
@@ -1658,29 +1668,33 @@ async function api(request, env) {
 
   if (path === "/api/climate") {
     try {
-      const model = new URL(request.url).searchParams.get("model") || null;
+      const params = new URL(request.url).searchParams;
+      const locationKey = params.get("location") || "koy";
+      const location = LOCATIONS[locationKey];
+      if (!location) {
+        return json({ ok: false, error: "Unknown climate location: " + locationKey }, 400);
+      }
+      const model = params.get("model") || null;
       if (model && !CLIMATE_MODELS[model]) {
         return json({ ok: false, error: "Unknown climate model" }, 400);
       }
 
-      // Climate data is populated exclusively by the isolated
-      // GitHub Actions workflow. The public Worker never calls the
-      // multi-decade Open-Meteo archive API on a visitor request.
-      const data = await getClimateCache(env, model);
-
-      if (!data) {
+      // Public requests only read precomputed D1 rows; they do not fetch reanalysis.
+      const data = await getClimateCache(env, model, location);
+      if (!data || (!model && !Object.keys(data).length)) {
         return json({
           ok: false,
-          error: "Climate cache unavailable for model " + (model || "all"),
+          error: "Climate cache unavailable for " + locationKey + " / " + (model || "all models"),
         }, 503);
       }
 
       return json({
         ok: true,
         schema: "koy-climate.v1",
-        location: LOCATION,
+        location_key: locationKey,
+        location,
         data,
-        source: "Open-Meteo historical baseline + current-month observations · cached in Cloudflare D1",
+        source: "Open-Meteo historical baseline + station observations · location-scoped Cloudflare D1 cache",
       });
     } catch (error) {
       return json({ ok: false, error: String(error?.message || error) }, 503);

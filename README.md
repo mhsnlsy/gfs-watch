@@ -196,3 +196,39 @@ node scripts/test_koy_worker_publication.mjs
 **Grafik ekseni:** `shared/gfs-chart-axis.js`, İstanbul ve Köy için tek kural.
 
 Canlı GFS ve istasyon verisi bir GitHub Pages build'i beklemez.
+
+
+## Köy + İstanbul klimatoloji
+
+Köy ve ana sayfa aynı klimatoloji arayüzünü ve aynı hesaplama motorunu kullanır. Ortak çekirdek `shared/koy-climate-core.js`, koordinatları `LOCATIONS` üzerinden alır:
+
+| Anahtar | Konum | Koordinat | Gerçekleşen istasyon |
+|---|---|---|---|
+| `koy` | Giresun / Çanakçı | 40.955700, 39.006500 | Mevcut MGM Çanakçı akışı |
+| `istanbul` | İstanbul / Eyüpsultan | 41.090884, 28.943407 | MGM Eyüpsultan 18101 |
+
+Her iki konum için CERRA, ERA5 ve ERA5-Land aynı tarih/gün/model kurallarıyla hesaplanır. MGM ay içi ölçümleri yeniden analizden ayrı tutulur. ERA5-Land için desteklenmeyen yağış ve rüzgâr değerleri üretilmez.
+
+### Cache ve API
+
+İki konum aynı D1 tablosunu kullanır; cache anahtarları ayrıdır. Eski Köy anahtarları (`model:YYYY-MM-DD`) korunur. İstanbul anahtarları `istanbul:model:YYYY-MM-DD` biçimindedir.
+
+- Köy: `GET /api/climate?location=koy&model=cerra`
+- İstanbul: `GET /api/climate?location=istanbul&model=cerra`
+- İstanbul tüm modeller: `GET /api/climate?location=istanbul`
+- MGM Çanakçı ay özeti: `GET /api/climate/month/canakci`
+- MGM Eyüpsultan 18101 ay özeti: `GET /api/climate/month/eyupsultan`
+
+İklim API'si ziyaretçi isteğinde çok yıllı arşiv indirmez; yalnızca istenen koordinatla eşleşen hazır D1 satırını döndürür. Yanlış konuma ait cache doğruymuş gibi sunulmaz.
+
+### Yenileme ve doğrulama
+
+Cloudflare Worker her gün 04:30 TSİ'de iki konumun altı model kaydını üretir. 04:50 TSİ'den itibaren on dakikalık Cron eksik olan tek bir konum/model kaydını sırayla tamamlar. GitHub Actions iş akışı da altı satırlı atomik D1 upsert üreten yedek yoldur. İstasyon Worker'ı iki dakikada bir ölçüm toplar; iki aylık MGM ucu da arşivlenmiş istasyon geçmişini kullanır.
+
+Yerel sözleşme testleri:
+
+```bash
+node scripts/test_koy_climate_nightly.mjs
+node scripts/test_koy_climate_contract.mjs
+node scripts/test_istanbul_climate_ui.mjs
+```

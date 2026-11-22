@@ -610,9 +610,10 @@ async function getCurrent(env, stationKey) {
   return row ? JSON.parse(row.payload_json) : null;
 }
 async function getCurrentMonthClimate(env, stationKey) {
-  if (stationKey !== "canakci") {
-    throw new Error("Monthly climate observations are currently available for Çanakçı only");
+  if (!["canakci", "eyupsultan"].includes(stationKey) || !STATION_DEFS[stationKey]) {
+    throw new Error("Monthly climate observations are not available for station " + stationKey);
   }
+  const stationDef = STATION_DEFS[stationKey];
   if (!env.STATIONS_DB) throw new Error("Station D1 binding is unavailable");
 
   const parts = new Intl.DateTimeFormat("en-US", {
@@ -674,6 +675,11 @@ async function getCurrentMonthClimate(env, stationKey) {
   };
 
   const current = await getCurrent(env, stationKey);
+  if (stationKey === "eyupsultan" && current?.station_id &&
+      String(current.station_id) !== String(stationDef.station_id)) {
+    throw new Error("MGM Eyüpsultan station identity mismatch: expected " + stationDef.station_id +
+      ", received " + current.station_id);
+  }
   const currentTemperature = asNumber(current?.temperature_2m_c);
   const daysWithTemperature = temperatureDays.length;
   const expectedDays = day;
@@ -684,13 +690,13 @@ async function getCurrentMonthClimate(env, stationKey) {
   return {
     ok: true,
     schema: "koy-station-month.v1",
-    source: "MGM Çanakçı · station history in Cloudflare D1",
+    source: stationDef.source + " · station history in Cloudflare D1",
     quality_control: "raw MGM observations; no additional station-data quality control is applied",
     station: {
       key: stationKey,
-      station_id: current?.station_id ? String(current.station_id) : null,
-      station_name: current?.station_name || "MGM Çanakçı",
-      source_url: current?.source_url || "https://www.mgm.gov.tr/tahmin/il-ve-ilceler.aspx?il=Giresun&ilce=Çanakçı"
+      station_id: String(current?.station_id || (stationKey === "eyupsultan" ? stationDef.station_id : "")) || null,
+      station_name: current?.station_name || stationDef.station_name,
+      source_url: current?.source_url || stationDef.source_url
     },
     period_date: periodDate,
     month: {
@@ -734,7 +740,7 @@ async function getCurrentMonthClimate(env, stationKey) {
       observed_at_utc: current.observed_at_utc || null,
       fetched_at_utc: current.fetched_at_utc || null,
       age_minutes: asNumber(current.age_minutes),
-      source: current.source || "MGM Çanakçı"
+      source: current.source || stationDef.source
     } : null,
     coverage: {
       expected_days: expectedDays,
@@ -843,7 +849,7 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname;
 
-    const climateMonthMatch = path.match(/^\/api\/climate\/month\/(canakci)$/);
+    const climateMonthMatch = path.match(/^\/api\/climate\/month\/(canakci|eyupsultan)$/);
     if (climateMonthMatch) {
       try {
         const data = await getCurrentMonthClimate(env, climateMonthMatch[1]);

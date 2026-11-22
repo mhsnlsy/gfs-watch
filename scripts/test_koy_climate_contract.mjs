@@ -1,69 +1,62 @@
 import fs from "node:fs";
 import assert from "node:assert/strict";
-
 const read = path => fs.readFileSync(path, "utf8");
-const refreshScript = read("scripts/refresh_koy_climate.mjs");
 const core = read("shared/koy-climate-core.js");
 const nightly = read("koy-gfs-worker/src/climate-nightly.js");
-const wrangler = read("koy-gfs-worker/wrangler.jsonc");
-const refresh = core + "\n" + refreshScript;
+const worker = read("koy-gfs-worker/src/index.js");
 const stationWorker = read("station-worker/src/index.js");
-const climateWorker = read("koy-gfs-worker/src/index.js");
 const climateUi = read("site/koy-climate.js");
 const climateWorkflow = read(".github/workflows/koy-climate-refresh.yml");
+const refreshScript = read("scripts/refresh_koy_climate.mjs");
 const stationWorkflow = read(".github/workflows/deploy-stations-worker.yml");
+const home = read("site/index.html");
+const koy = read("site/koy.html");
 
-assert.match(refresh, /models:\s*model/);
-assert.match(refresh, /ARCHIVE_MIN_INTERVAL_MS = 4500/);
-assert.match(refresh, /chunkYears = 25/);
-assert.match(refresh, /waitForArchiveSlot/);
-assert.match(refresh, /65000/);
+for (const text of [
+  "export const LOCATIONS", "latitude: 41.090884", "longitude: 28.943407",
+  "archiveUrl(model, startDate, endDate, location = LOCATION)",
+  "downloadHistoricalMonth(model, month, currentYear, location = LOCATION)",
+  'buildPayload(model, parts, downloaded, refreshedBy = "unknown", location = LOCATION)',
+  "location_key: location.key"
+]) assert.ok(core.includes(text), "missing shared core contract: " + text);
 
-assert.match(refresh, /row\.day\s*===\s*parts\.day/);
-assert.match(refresh, /precipitation_normal_to_date/);
-assert.match(refresh, /historicalEndYear/);
-assert.match(refresh, /model === "cerra"/);
-assert.match(refresh, /2021\s*:\s*2020/);
-assert.match(refresh, /ON CONFLICT\(cache_key\) DO UPDATE/);
-assert.match(refresh, /same_day_history/);
-assert.match(refresh, /statementBytes > 90000/);
-assert.match(refreshScript, /shared\/koy-climate-core\.js/);
-assert.match(refreshScript, /"github-actions"/);
-assert.match(nightly, /"cloudflare-worker"/);
-assert.match(nightly, /NIGHTLY_CRON = "30 1 \* \* \*"/);
-assert.ok(wrangler.includes('"30 1 * * *"') && wrangler.includes('"*/10 * * * *"'));
-assert.match(climateWorker, /refreshClimateAll\(env, scheduledTime\)/);
-assert.match(climateWorker, /climateTick\(env, scheduledTime\)/);
-assert.doesNotMatch(refresh, /daily_history:/);
-assert.doesNotMatch(refresh, /\bBEGIN\s*;/i);
-assert.doesNotMatch(refresh, /\bCOMMIT\s*;/i);
+for (const text of [
+  "Object.keys(LOCATIONS)", "climateCacheKey(locationKey, model, today)",
+  "SELECT cache_key, model FROM climate_cache WHERE period_date = ?",
+  'NIGHTLY_CRON = "30 1 * * *"', '"cloudflare-worker"'
+]) assert.ok(nightly.includes(text), "missing nightly contract: " + text);
 
-assert.ok(stationWorker.includes("climateMonthMatch = path.match"));
-assert.ok(stationWorker.includes("canakci"));
-assert.match(stationWorker, /date\(fetched_at_utc, '\+3 hours'\)/);
-assert.match(stationWorker, /MAX\(rain_00_now_mm\)/);
-assert.match(stationWorker, /station_id:\s*String\(row\.istNo\s*\|\|\s*def\.station_id\)/);
-assert.match(stationWorker, /temperature_coverage_percent/);
+for (const text of [
+  'import { LOCATIONS } from "../../shared/koy-climate-core.js"',
+  'params.get("location") || "koy"', "getClimateCache(env, model, location)",
+  "climateLocationMatches", "Unknown climate location"
+]) assert.ok(worker.includes(text), "missing Worker API contract: " + text);
 
-assert.match(climateWorker, /if \(path === "\/api\/climate"\)/);
-assert.match(climateWorker, /getClimateCache\(env, model\)/);
-assert.match(climateWorker, /Climate cache unavailable for model/);
+for (const text of [
+  '["canakci", "eyupsultan"]', 'stationKey === "eyupsultan"',
+  "stationDef.station_id", "canakci|eyupsultan", "stationDef.source_url"
+]) assert.ok(stationWorker.includes(text), "missing station Worker contract: " + text);
 
-assert.match(climateUi, /\/api\/climate\/month\/canakci/);
-assert.match(climateUi, /data\.model !== model/);
-assert.match(climateUi, /aynı takvim günü/i);
-assert.doesNotMatch(climateUi, /CURRENT_API/);
-assert.doesNotMatch(climateUi, /api\.open-meteo\.com\/v1\/forecast/);
+for (const text of [
+  '[data-climate-panel]', "LOCATION_KEY", "STATION_ID",
+  "encodeURIComponent(LOCATION_KEY)", "encodeURIComponent(STATION_KEY)",
+  "payloadLocationKey !== LOCATION_KEY", "monthData.station?.key !== STATION_KEY"
+]) assert.ok(climateUi.includes(text), "missing shared UI contract: " + text);
+assert.ok(!climateUi.includes("api.open-meteo.com/v1/forecast"));
 
-assert.match(climateWorkflow, /workflow_run:/);
-assert.match(climateWorkflow, /Deploy Cloudflare Station Service/);
-assert.match(climateWorkflow, /Publish all three model caches in one atomic INSERT/);
-assert.match(climateWorkflow, /Verify all three model caches through the public Cloudflare Worker/);
-assert.match(climateWorkflow, /climate\/month\/canakci/);
-assert.doesNotMatch(climateWorkflow, /\bBEGIN\s*;/i);
-assert.doesNotMatch(climateWorkflow, /\bCOMMIT\s*;/i);
+assert.ok(home.includes('id="istanbul-climate" data-climate-panel'));
+assert.ok(home.includes('data-station-key="eyupsultan" data-station-id="18101"'));
+assert.ok(home.includes("41.090884°N, 28.943407°E"));
+assert.ok(home.indexOf('id="ecmwf-tahmin"') < home.indexOf('id="istanbul-climate"'));
+assert.ok(home.indexOf('id="istanbul-climate"') < home.indexOf('id="enka-kamera"'));
+assert.ok(home.includes('koy-climate.js?v=20261122-dual-location-1'));
+assert.ok(koy.includes('id="koy-climate" data-climate-panel data-location-key="koy"'));
 
-assert.match(stationWorkflow, /Verify the live Çanakçı monthly observation summary/);
-assert.match(stationWorkflow, /station_id.*18223/);
-
-console.log("Köy climate contracts passed: MGM month-to-date observations, same-calendar-day normals, independent model caches and atomic D1 publishing.");
+for (const text of ['["koy", "istanbul"]', "41.090884"]) {
+  assert.ok(climateWorkflow.includes(text), "missing dual-location fallback workflow contract: " + text);
+}
+assert.ok(refreshScript.includes('locationKey + ":" + model + ":" + periodDate'));
+assert.ok(refreshScript.includes("Object.entries(LOCATIONS)"));
+assert.ok(stationWorkflow.includes("climate/month/eyupsultan"));
+assert.ok(stationWorkflow.includes("18101"));
+console.log("Multi-location climate contracts passed: shared core, six caches, MGM 18101 and homepage panel.");

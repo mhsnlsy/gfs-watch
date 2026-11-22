@@ -2,52 +2,60 @@ import fs from "node:fs";
 import path from "node:path";
 import {
   MODELS,
+  LOCATIONS,
   istanbulParts,
   dateKey,
   downloadHistoricalMonth,
   buildPayload,
 } from "../shared/koy-climate-core.js";
 
-// GitHub Actions fallback. The primary nightly refresh runs inside the
-// Cloudflare Worker (koy-gfs-worker/src/climate-nightly.js); both use
-// shared/koy-climate-core.js.
-
+// GitHub Actions fallback for the Cloudflare nightly path. Publish six independent rows.
 function sqlLiteral(value) {
   return "'" + String(value ?? "").replaceAll("'", "''") + "'";
+}
+function cacheKey(locationKey, model, periodDate) {
+  return locationKey === "koy"
+    ? model + ":" + periodDate
+    : locationKey + ":" + model + ":" + periodDate;
 }
 
 async function main() {
   const parts = istanbulParts();
   const periodDate = dateKey(parts);
-  console.log("Köy climate refresh: " + periodDate);
-
+  console.log("Multi-location climate refresh: " + periodDate);
   const payloads = [];
-  for (const model of Object.keys(MODELS)) {
-    const downloaded = await downloadHistoricalMonth(model, parts.month, parts.year);
-    const payload = buildPayload(model, parts, downloaded, "github-actions");
-    payloads.push(payload);
-    console.log(JSON.stringify({
-      model,
-      period_date: payload.period_date,
-      history_years: [payload.historical_start_year, payload.historical_end_year],
-      historical_year_count: payload.historical_year_count,
-      historical_same_day_samples: payload.historical_day_sample_count,
-      archive_rows_downloaded: payload.archive_row_count,
-      same_day_history_rows: payload.same_day_history.length,
-      precipitation_supported: payload.supported.precipitation,
-      wind_supported: payload.supported.wind,
-      precipitation_normal_to_date_mm: payload.precipitation_normal_to_date.normal_mm,
-    }));
+
+  for (const [locationKey, location] of Object.entries(LOCATIONS)) {
+    for (const model of Object.keys(MODELS)) {
+      const downloaded = await downloadHistoricalMonth(model, parts.month, parts.year, location);
+      const payload = buildPayload(model, parts, downloaded, "github-actions", location);
+      payloads.push({ locationKey, payload });
+      console.log(JSON.stringify({
+        location_key: locationKey,
+        location: location.name,
+        coordinates: [location.latitude, location.longitude],
+        model,
+        period_date: payload.period_date,
+        history_years: [payload.historical_start_year, payload.historical_end_year],
+        historical_year_count: payload.historical_year_count,
+        historical_same_day_samples: payload.historical_day_sample_count,
+        archive_rows_downloaded: payload.archive_row_count,
+        same_day_history_rows: payload.same_day_history.length,
+        precipitation_supported: payload.supported.precipitation,
+        wind_supported: payload.supported.wind,
+        precipitation_normal_to_date_mm: payload.precipitation_normal_to_date.normal_mm,
+      }));
+    }
   }
 
-  if (payloads.length !== 3 || new Set(payloads.map(item => item.model)).size !== 3) {
-    throw new Error("Refusing to publish: all three independent model payloads are required");
+  const expectedCount = Object.keys(LOCATIONS).length * Object.keys(MODELS).length;
+  const keys = payloads.map(item => cacheKey(item.locationKey, item.payload.model, periodDate));
+  if (payloads.length !== expectedCount || new Set(keys).size !== expectedCount) {
+    throw new Error("Refusing to publish: expected " + expectedCount + " independent cache rows");
   }
 
-  // One multi-row INSERT is a single atomic D1 statement. D1 does not accept
-  // manual BEGIN/COMMIT statements in an import file.
-  const values = payloads.map(payload => "(" + [
-    payload.model + ":" + periodDate,
+  const values = payloads.map(({ locationKey, payload }) => "(" + [
+    cacheKey(locationKey, payload.model, periodDate),
     payload.model,
     periodDate,
     JSON.stringify(payload),
@@ -65,17 +73,15 @@ async function main() {
     "updated_at_utc=excluded.updated_at_utc;",
   ].join("\n");
 
-  // D1 rejects statements above ~100 KB (SQLITE_TOOBIG). Fail here, with a
-  // clear message, instead of in the middle of the Cloudflare upload.
   const statementBytes = Buffer.byteLength(sql, "utf8");
-  console.log("D1 statement size: " + statementBytes + " bytes");
+  console.log("Six-row D1 statement size: " + statementBytes + " bytes");
   if (statementBytes > 90000) {
     throw new Error("Refusing to publish: D1 statement is " + statementBytes + " bytes (limit ~100000)");
   }
 
   const output = path.join(process.cwd(), "koy-climate-refresh.sql");
   fs.writeFileSync(output, sql + "\n");
-  console.log("Wrote one atomic D1 statement: " + output);
+  console.log("Wrote one atomic six-row D1 upsert: " + output);
 }
 
 main().catch(error => {
