@@ -185,6 +185,12 @@ document.addEventListener("DOMContentLoaded", () => {
   .climate-now-label{font-size:11px}
 }
 </style>
+<style id="home-observation-history-mount-css">
+.home-observation-history-section{padding-top:18px}
+.home-observation-history-section #home-observation-history{margin-top:0}
+.home-observation-history-section #home-observation-history-mount{min-width:0}
+@media(max-width:560px){.home-observation-history-section{padding-top:18px}}
+</style>
 </head>
 <body>
   <header class="shell topbar">
@@ -440,6 +446,9 @@ document.addEventListener("DOMContentLoaded", () => {
     </div>
   </div>
 </section>
+    <section class="section home-observation-history-section" id="home-observation-history-section" aria-label="İstasyon gözlem geçmişi">
+      <div id="home-observation-history-mount"></div>
+    </section>
     <section class="section enka-camera-section" id="enka-kamera" aria-label="ENKA Balmumcu canlı kamera">
       <section class="enka-camera-panel" id="enka-camera-panel">
         <div class="enka-camera-head">
@@ -467,6 +476,7 @@ document.addEventListener("DOMContentLoaded", () => {
     <script type="module" src="./istanbul-sky.js?v=20261111-station-weather-icons-1"></script>
     <script src="./home-app.js?v=20261116-stale-90" defer></script>
     <script src="./koy-climate.js?v=20261122-dual-location-1" defer></script>
+    <script src="./home-observation-history.js?v=20261123-home-history-1" defer></script>
   
   <div id="pull-refresh-indicator" role="status" aria-live="polite"><span class="pull-refresh-icon">↓</span><span class="pull-refresh-label">Yenilemek için aşağı çek</span></div>
   <script>
