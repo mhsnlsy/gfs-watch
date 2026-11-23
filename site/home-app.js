@@ -155,6 +155,23 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
     const esc=value=>String(value == null ? "" : value).replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
     const timeTR=value=>new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",day:"2-digit",minute:"2-digit"}).format(new Date(value));
     const timeUTC=value=>new Intl.DateTimeFormat("tr-TR",{timeZone:"UTC",day:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(value));
+    const APP_VERSION = (() => {
+  const fallback = "1.6.1";
+  window.__ISTANBUL_HAVASI_VERSION = fallback;
+  fetch("./version.json", { cache: "no-store" })
+    .then(r => r.ok ? r.json() : null)
+    .then(v => {
+      if (v && v.version) {
+        window.__ISTANBUL_HAVASI_VERSION = String(v.version);
+        document.querySelectorAll("[data-app-version]").forEach(el => {
+          el.textContent = window.__ISTANBUL_HAVASI_VERSION;
+        });
+      }
+    })
+    .catch(() => {});
+  return fallback;
+})();
+
     // Single canonical MeteoPT display clock. The 180h table and every live forecast badge use this exact conversion.
     // MeteoPT table convention: subtract 3h from the published valid timestamp before formatting as TSİ.
     const meteoptCanonicalDateLabel=value=>{
