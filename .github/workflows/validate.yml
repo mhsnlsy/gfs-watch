@@ -101,6 +101,7 @@ jobs:
 
       - name: Validate worker JavaScript syntax
         run: |
+          node scripts/check_js_guards.mjs
           node --check web-worker/src/index.js
           node --check istanbul-gfs-worker/src/index.js
           node --check istanbul-gfs-worker/src/publication.js
@@ -142,7 +143,4 @@ jobs:
           for file in /tmp/index-inline-*.js; do
             node --check "$file"
           done
-          node --check site/koy.js
-          node --check site/ecmwf-app.js
-          node --check site/karsilastirma.js
-          node --check site/gfs-comparison-tooltip.js
+          node scripts/check_js_guards.mjs

@@ -20,14 +20,35 @@
   ];
   const TR_OFFSET_MS = 3 * 60 * 60 * 1000;
   const FONT = "system-ui,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif";
+  // Fallback matches site/version.json until the canonical document loads.
+  // This page is a classic script, so the read cannot use await here.
   let APP_VERSION = "1.6.1";
-try {
-  const versionResponse = await fetch("/version.json", { cache: "no-store" });
-  if (versionResponse.ok) {
-    const versionJson = await versionResponse.json();
-    if (versionJson?.version) APP_VERSION = String(versionJson.version);
+  function versionLabel() {
+    return APP_NAME + " v" + APP_VERSION;
   }
-} catch (_) {}
+  function applyCanonicalVersion(doc) {
+    const version = doc && doc.version ? String(doc.version).trim() : "";
+    if (!version) return;
+    APP_VERSION = version;
+    const name = doc.name ? String(doc.name).trim() : "";
+    if (name) APP_NAME = name;
+    document.querySelectorAll("[data-app-version]").forEach(node => {
+      node.textContent = version;
+    });
+    if (name) {
+      document.querySelectorAll("[data-app-name]").forEach(node => {
+        node.textContent = name;
+      });
+    }
+    const label = versionLabel();
+    document.querySelectorAll(".gfs-clone-svg text").forEach(node => {
+      if (/^İstanbul Havası v/.test(node.textContent || "")) node.textContent = label;
+    });
+  }
+  fetch("/version.json", { cache: "no-store" })
+    .then(response => response.ok ? response.json() : null)
+    .then(applyCanonicalVersion)
+    .catch(() => {});
 
   function tsLabel(utc) {
     const d = new Date(utc);
@@ -55,7 +76,7 @@ try {
 
 
   // ---- Helpers required by the SVG builder (were missing -> "isoMinute is not defined") ----
-  const APP_NAME = "İstanbul Havası";
+  let APP_NAME = "İstanbul Havası";
   function numeric(value) {
     if (value === null || value === undefined || value === "") return null;
     const n = Number(value);
@@ -276,7 +297,7 @@ function buildSvg(runs) {
     '<desc id="istanbul-gfs-svg-desc">Dört İstanbul ECMWF tahmin döngüsü aynı geçerlilik saatlerinde hizalanmıştır. Sıcaklık, 850 hPa sıcaklığı, yağış ve 10 metre rüzgârı karşılaştırılır.</desc>',
     '<g id="patch_1"><rect x="0" y="0" width="1152" height="838" style="fill: #0a1b29"/></g>',
     '<text x="63" y="34" fill="#7DD3D7" font-size="12" font-weight="700" letter-spacing="1.5" font-family="' + FONT + '">ECMWF IFS · İSTANBUL</text>',
-    '<text x="1090" y="34" text-anchor="end" fill="#8EAEB7" font-size="8" font-weight="500" font-family="' + FONT + '">İstanbul Havası v' + APP_VERSION + '</text>',
+    '<text x="1090" y="34" text-anchor="end" fill="#8EAEB7" font-size="8" font-weight="500" font-family="' + FONT + '">' + esc(versionLabel()) + '</text>',
     '<text x="63" y="76" fill="#FFFFFF" font-size="27" font-weight="750" font-family="' + FONT + '">Son ECMWF raporu · ' + series.length + ' döngü karşılaştırması</text>',
     '<text x="63" y="108" fill="#E7F2F6" font-size="14" font-family="' + FONT + '">Mevcut ECMWF çıktıları aynı geçerlilik saatlerinde (TSİ) üst üste karşılaştırılır.</text>',
     '<rect x="850" y="20" width="245" height="36" rx="11" fill="#0A1B29" stroke="#416174" stroke-width="1"/>',
