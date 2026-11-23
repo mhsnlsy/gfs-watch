@@ -201,6 +201,7 @@ def main_publish() -> None:
         )
     else:
         latest = dict(current_doc)
+        latest["briefing"] = current_payload.get("briefing")
         latest["schema"] = "gfs-watch.forecast.v1"
         latest["forecast_source"] = "meteopt"
         latest["report"] = report_entry
