@@ -168,7 +168,7 @@ def main() -> None:
 
     version = json.loads((ROOT / "site" / "version.json").read_text(encoding="utf-8"))
     if version.get("name") != "İstanbul Havası" or version.get("version") != "1.6.1":
-        raise AssertionError("Shared app identity must stay İstanbul Havası 4.0 for the official 1.6.1 release.")
+        raise AssertionError("Shared app identity must stay İstanbul Havası for the official 1.6.1 release.")
     if 'data-app-name' not in html or 'data-app-version' not in html or "./version.json" not in html:
         raise AssertionError("The website must render its name and version from site/version.json.")
     if "GFS Watch · v3.0.0" in html or "GFS Watch v3.0.0" in html:
