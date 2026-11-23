@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { buildIstanbulInteractiveSvg, buildIstanbulReportText } from "../istanbul-gfs-worker/src/publication.js";
 import { loadIstanbulTelegramFont, renderIstanbulPhotoPng } from "../istanbul-gfs-worker/src/photo.js";
 import { buildPanelAxis, seriesCalloutPlacement } from "../shared/gfs-chart-axis.js";
@@ -102,6 +103,8 @@ const troughPlace = seriesCalloutPlacement({
 });
 assert.equal(peakPlace.below, false);
 assert.equal(troughPlace.below, true);
+const appVersion = JSON.parse(readFileSync(new URL("../site/version.json", import.meta.url), "utf8"));
+assert.ok(chart.body.includes(appVersion.name + " v" + appVersion.version), "chart watermark should use site/version.json");
 assert.ok(chart.body.includes("cloudflare-js-v4"));
 assert.ok(chart.body.includes("fill: #0a1b29"));
 assert.ok(chart.body.includes("fill: #102a3a"));
