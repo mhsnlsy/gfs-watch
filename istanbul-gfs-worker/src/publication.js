@@ -10,7 +10,7 @@ const PANELS = [
 const TR_OFFSET_MS = 3 * 60 * 60 * 1000;
 const FONT = "system-ui,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif";
 const APP_NAME = "İstanbul Havası";
-const APP_VERSION = "1.6.1";
+const APP_VERSION = env?.APP_VERSION || "1.6.1";
 
 function numeric(value) {
   if (value === null || value === undefined || value === "") return null;
