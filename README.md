@@ -1,6 +1,6 @@
 # İstanbul Havası
 
-**Resmî sürüm: 1.5.0** (ana sayfa ve İstanbul GFS rapor SVG'si). Köy sayfasındaki sürüm etiketi `4.0-koy`.
+**Resmî sürüm: 1.6.1** (ana sayfa ve İstanbul GFS rapor SVG'si). Köy sayfasındaki sürüm etiketi `4.0-koy`.
 
 İstanbul ve Çanakçı için GFS/ECMWF tahminleri, canlı meteoroloji istasyonları ve yağış radarını bir araya getiren meteoroloji panosu.
 
