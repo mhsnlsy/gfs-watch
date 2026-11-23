@@ -20,7 +20,14 @@
   ];
   const TR_OFFSET_MS = 3 * 60 * 60 * 1000;
   const FONT = "system-ui,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif";
-  const APP_VERSION = "1.6.1";
+  let APP_VERSION = "1.6.1";
+try {
+  const versionResponse = await fetch("/version.json", { cache: "no-store" });
+  if (versionResponse.ok) {
+    const versionJson = await versionResponse.json();
+    if (versionJson?.version) APP_VERSION = String(versionJson.version);
+  }
+} catch (_) {}
 
   function tsLabel(utc) {
     const d = new Date(utc);
