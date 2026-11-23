@@ -2729,7 +2729,7 @@ def analyze_and_build_output(current_run_name, payload, previous_runs):
 
     # Telegram'daki 5 günlük özet, sitenin home-app.js hesaplamasının
     # Python karşılığıdır. Site canonical kabul edilir: aynı 120 saatlik pencere,
-    # aynı 3 saatlik adımlar, aynı günlük ortalamalar ve aynı trend eşikleri.
+    # aynı 3 saatlik adımlar, aynı günlük ortalamalar ve ±1°C trend eşiği.
     briefing_days = []
     briefing_points = []
 
@@ -2858,7 +2858,7 @@ def analyze_and_build_output(current_run_name, payload, previous_runs):
 
         day_title = _format_tr_date(day_key).split(" ", 1)[0]
         if not visible:
-            five_day_rain_lines.append(f"• {day_title} · yağış yok")
+            five_day_rain_lines.append(f"{day_title} · yağış yok")
             continue
 
         for spell in visible:
@@ -2869,7 +2869,7 @@ def analyze_and_build_output(current_run_name, payload, previous_runs):
             )
             period_text = f" · {period}" if period else ""
             five_day_rain_lines.append(
-                f"• {day_title} · {spell['start']:%H:%M}–{interval_end:%H:%M}"
+                f"{day_title} · {spell['start']:%H:%M}–{interval_end:%H:%M}"
                 f"{period_text} · {spell['sum']:.1f} mm"
             )
 
