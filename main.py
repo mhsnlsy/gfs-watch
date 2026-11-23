@@ -2727,72 +2727,183 @@ def analyze_and_build_output(current_run_name, payload, previous_runs):
         elif p_sum <= 0:
             text_report_lines.append("  ↳ Belirgin yağış beklenmiyor.")
 
-    # Web sitesindeki 5 günlük sıcaklık özetini Telegram metin raporuna da ekle.
-    # Aynı canonical timeline kullanılır; ayrı bir tahmin kaynağı üretilmez.
+    # Telegram'daki 5 günlük özet, sitenin home-app.js hesaplamasının
+    # Python karşılığıdır. Site canonical kabul edilir: aynı 120 saatlik pencere,
+    # aynı 3 saatlik adımlar, aynı günlük ortalamalar ve aynı trend eşikleri.
     briefing_days = []
-    for day_key in daily.get("time", [])[:5]:
-        day_points = []
-        for local_time, values in timeline.items():
-            if str(local_time).startswith(day_key + "T") and values.get("temp") is not None:
-                try:
-                    day_points.append(float(values["temp"]))
-                except (TypeError, ValueError):
-                    pass
-        if day_points:
+    briefing_points = []
+
+    # Site: forecast_hour > 0, <=120, 3 saatlik adımlar; rapor anından
+    # 30 dakika geriye kadar olan noktalar ve önümüzdeki 5 İstanbul günü.
+    today_local = now_local.date()
+    briefing_day_keys = [
+        (today_local + timedelta(days=offset)).strftime("%Y-%m-%d")
+        for offset in range(5)
+    ]
+    briefing_day_set = set(briefing_day_keys)
+
+    for local_time, values in sorted(timeline.items()):
+        try:
+            point_time = datetime.strptime(local_time, "%Y-%m-%dT%H:%M").replace(tzinfo=TR_TZ)
+            step = float(values.get("step_hour", 0))
+            temp = float(values["temp"]) if values.get("temp") is not None else None
+            precip = float(values["precip"]) if values.get("precip") is not None else 0.0
+            wind = float(values["wind"]) if values.get("wind") is not None else None
+            wind_dir = (
+                float(values["wind_direction_deg"])
+                if values.get("wind_direction_deg") is not None
+                else None
+            )
+        except (TypeError, ValueError):
+            continue
+
+        day_key = point_time.strftime("%Y-%m-%d")
+        if (
+            day_key not in briefing_day_set
+            or step <= 0
+            or step > 120
+            or step % 3 != 0
+            or point_time < now_local - timedelta(minutes=30)
+        ):
+            continue
+
+        briefing_points.append({
+            "time": point_time,
+            "day_key": day_key,
+            "step": step,
+            "temp": temp,
+            "precip": max(0.0, precip),
+            "wind": wind,
+            "wind_dir": wind_dir,
+        })
+
+    for day_index, day_key in enumerate(briefing_day_keys):
+        temps = [
+            point["temp"] for point in briefing_points
+            if point["day_key"] == day_key and point["temp"] is not None
+        ]
+        # Site requires at least two temperature points for a daily mean.
+        if len(temps) >= 2:
             briefing_days.append({
+                "day": day_index,
                 "key": day_key,
-                "mean": sum(day_points) / len(day_points),
+                "mean": sum(temps) / len(temps),
             })
 
-    # 5 günlük özetin yağış saatleri kısmı da Telegram raporuna eklenir.
     five_day_rain_lines = []
-    for day_key in daily.get("time", [])[:5]:
-        rain_points = []
-        for local_time, values in timeline.items():
-            if not str(local_time).startswith(day_key + "T") or values.get("precip") is None:
-                continue
-            try:
-                amount = max(0.0, float(values["precip"]))
-                end_time = datetime.strptime(local_time, "%Y-%m-%dT%H:%M")
-            except (TypeError, ValueError):
-                continue
-            if amount > 0:
-                rain_points.append((end_time, amount))
-        rain_points.sort(key=lambda item: item[0])
-        if not rain_points:
-            five_day_rain_lines.append(f"• {_format_tr_date(day_key)} · yağış yok")
+    # Site uses the actual forecast step spacing to close precipitation windows.
+    step_values = sorted({
+        int(point["step"]) for point in briefing_points
+        if point["step"] > 0
+    })
+    gaps = sorted(
+        step_values[index] - step_values[index - 1]
+        for index in range(1, len(step_values))
+        if 0 < step_values[index] - step_values[index - 1] <= 6
+    )
+    step_hours = gaps[len(gaps) // 2] if gaps else 3
+
+    def _site_rain_period(start_hour, end_hour):
+        if start_hour >= 18 and end_hour >= 18:
+            return "akşam"
+        if start_hour >= 18 and end_hour <= 5:
+            return ""
+        if end_hour >= 18 and start_hour < 18:
+            return "öğleden sonra–akşam"
+        if end_hour <= 5:
+            return ""
+        if 6 <= start_hour and end_hour <= 11:
+            return "sabah"
+        if 12 <= start_hour and end_hour <= 17:
+            return "öğleden sonra"
+        if start_hour >= 18:
+            return "akşam"
+        if end_hour < 12:
+            return "öğleden önce"
+        if start_hour >= 12:
+            return "öğleden sonra"
+        return ""
+
+    for day_key in briefing_day_keys:
+        day_points = [
+            point for point in briefing_points
+            if point["day_key"] == day_key
+        ]
+        if not day_points:
             continue
-        periods = []
-        for end_time, amount in rain_points:
-            if periods and end_time - periods[-1][-1][0] == timedelta(hours=3):
-                periods[-1].append((end_time, amount))
-            else:
-                periods.append([(end_time, amount)])
-        windows = []
-        for period in periods[:3]:
-            start = period[0][0] - timedelta(hours=3)
-            end = period[-1][0]
-            total = sum(value for _, value in period)
-            windows.append(f"{start:%H:%M}–{end:%H:%M} · {total:.1f} mm")
-        five_day_rain_lines.append(f"• {_format_tr_date(day_key)} · " + " | ".join(windows))
+
+        wet = [point for point in day_points if point["precip"] >= 0.2]
+        spells = []
+        current_spell = None
+        for point in wet:
+            if (
+                current_spell is None
+                or point["time"] - current_spell["end"]
+                > timedelta(hours=step_hours, minutes=1)
+            ):
+                current_spell = {
+                    "start": point["time"],
+                    "end": point["time"],
+                    "sum": 0.0,
+                }
+                spells.append(current_spell)
+            current_spell["end"] = point["time"]
+            current_spell["sum"] += point["precip"]
+
+        day_sum = sum(spell["sum"] for spell in spells)
+        visible = [
+            spell for spell in spells
+            if spell["sum"] >= 0.5 or day_sum < 2
+        ]
+
+        day_title = _format_tr_date(day_key).split(" ", 1)[0]
+        if not visible:
+            five_day_rain_lines.append(f"• {day_title} · yağış yok")
+            continue
+
+        for spell in visible:
+            interval_end = spell["end"] + timedelta(hours=step_hours)
+            period = _site_rain_period(
+                spell["start"].hour,
+                spell["end"].hour,
+            )
+            period_text = f" · {period}" if period else ""
+            five_day_rain_lines.append(
+                f"• {day_title} · {spell['start']:%H:%M}–{interval_end:%H:%M}"
+                f"{period_text} · {spell['sum']:.1f} mm"
+            )
 
     if len(briefing_days) >= 3:
-        near_term = []
-        horizon = now_local + timedelta(hours=12)
-        for local_time, values in timeline.items():
+        # Site uses the current fresh Eyüpsultan observation as the baseline.
+        # Telegram falls back to the model current value only if no station
+        # temperature is available.
+        station_temperature = None
+        if isinstance(station, dict) and station.get("temperature_2m_c") is not None:
             try:
-                point_time = datetime.strptime(local_time, "%Y-%m-%dT%H:%M").replace(tzinfo=TR_TZ)
-                if now_local <= point_time <= horizon and values.get("temp") is not None:
-                    near_term.append(float(values["temp"]))
+                station_temperature = float(station["temperature_2m_c"])
             except (TypeError, ValueError):
-                continue
-        near_mean = sum(near_term) / len(near_term) if near_term else float(curr_t)
-        baseline = (float(curr_t) + near_mean) / 2.0
+                station_temperature = None
+        current_temperature = (
+            station_temperature if station_temperature is not None else float(curr_t)
+        )
 
-        def briefing_day_label(day_key: str) -> str:
+        valid_points = [
+            point for point in briefing_points
+            if point["temp"] is not None
+        ]
+        near_term = [
+            point["temp"] for point in valid_points
+            if point["time"] <= now_local + timedelta(hours=12)
+        ]
+        near_mean = (
+            sum(near_term) / len(near_term)
+            if near_term else current_temperature
+        )
+        baseline = (current_temperature + near_mean) / 2.0
+
+        def briefing_day_label(day_key):
             try:
-                d = datetime.strptime(day_key, "%Y-%m-%d").replace(tzinfo=TR_TZ)
-                return _format_tr_date(day_key)
+                return _format_tr_date(day_key).split(" ", 1)[0]
             except (TypeError, ValueError):
                 return day_key
 
@@ -2800,7 +2911,10 @@ def analyze_and_build_output(current_run_name, payload, previous_runs):
         for index, item in enumerate(briefing_days):
             previous = baseline if index == 0 else briefing_days[index - 1]["mean"]
             delta = item["mean"] - previous
-            trend = "rise" if delta >= 0.5 else ("fall" if delta <= -0.5 else "stable")
+            trend = (
+                "fall" if delta <= -0.5
+                else ("rise" if delta >= 0.5 else "stable")
+            )
             series.append({**item, "delta": delta, "trend": trend})
 
         groups = []
@@ -2808,33 +2922,65 @@ def analyze_and_build_output(current_run_name, payload, previous_runs):
             if groups and groups[-1]["trend"] == item["trend"]:
                 groups[-1]["items"].append(item)
             else:
-                groups.append({"trend": item["trend"], "items": [item]})
+                groups.append({
+                    "trend": item["trend"],
+                    "items": [item],
+                })
 
         def day_phrase(items):
             names = [briefing_day_label(item["key"]) for item in items]
-            return names[0] + " günü" if len(names) == 1 else names[0] + "–" + names[-1] + " günleri"
+            return (
+                names[0] + " günü"
+                if len(names) == 1
+                else names[0] + "–" + names[-1] + " günleri"
+            )
 
-        first_fall = next((i for i, group in enumerate(groups) if group["trend"] == "fall"), -1)
+        first_fall = next(
+            (index for index, group in enumerate(groups) if group["trend"] == "fall"),
+            -1,
+        )
+
         if first_fall >= 0:
-            first = groups[first_fall]["items"][0]
-            when = "bugün" if first["key"] == now_local.strftime("%Y-%m-%d") else ("yarın" if first["key"] == (now_local + timedelta(days=1)).strftime("%Y-%m-%d") else first["key"])
-            summary = (f"Hava {when} ({briefing_day_label(first['key'])}) soğumaya başlıyor; "
-                       f"günlük ortalama yaklaşık {abs(first['delta']):.1f}°C düşüyor.")
-            for group in groups[first_fall + 1:]:
+            fall_group = groups[first_fall]
+            first = fall_group["items"][0]
+            when = (
+                "bugün" if first["day"] == 0
+                else ("yarın" if first["day"] == 1 else f"{first['day']} gün sonra")
+            )
+            summary = (
+                f"Hava {when} ({briefing_day_label(first['key'])}) soğumaya başlıyor; "
+                f"günlük ortalama yaklaşık {abs(first['delta']):.1f}°C düşüyor."
+            )
+            later = groups[first_fall + 1:]
+            for group in later:
                 if group["trend"] == "fall":
                     summary += f" {day_phrase(group['items'])} düşüş devam ediyor."
                 elif group["trend"] == "stable":
                     summary += f" {day_phrase(group['items'])} sıcaklık stabil seyrediyor."
                 else:
-                    summary += f" Yeniden ısınma {briefing_day_label(group['items'][0]['key'])} günü başlıyor."
+                    summary += (
+                        f" Yeniden ısınma "
+                        f"{briefing_day_label(group['items'][0]['key'])} günü başlıyor."
+                    )
+            if not any(group["trend"] == "rise" for group in later):
+                summary += " Beş günlük tahmin aralığında yeniden ısınma görünmüyor."
         else:
-            first_rise = next((group for group in groups if group["trend"] == "rise"), None)
+            first_rise = next(
+                (group for group in groups if group["trend"] == "rise"),
+                None,
+            )
             if first_rise:
                 first = first_rise["items"][0]
-                when = "bugün" if first["key"] == now_local.strftime("%Y-%m-%d") else ("yarın" if first["key"] == (now_local + timedelta(days=1)).strftime("%Y-%m-%d") else first["key"])
-                summary = (f"Belirgin ısınma {when} ({briefing_day_label(first['key'])}) başlıyor; "
-                           f"günlük ortalama yaklaşık {abs(first['delta']):.1f}°C yükseliyor.")
-                for group in groups[groups.index(first_rise) + 1:]:
+                when = (
+                    "bugün" if first["day"] == 0
+                    else ("yarın" if first["day"] == 1 else f"{first['day']} gün sonra")
+                )
+                summary = (
+                    f"Belirgin ısınma {when} ({briefing_day_label(first['key'])}) başlıyor; "
+                    f"günlük ortalama yaklaşık {abs(first['delta']):.1f}°C yükseliyor."
+                )
+                first_rise_index = groups.index(first_rise)
+                for group in groups[first_rise_index + 1:]:
                     if group["trend"] == "rise":
                         summary += f" {day_phrase(group['items'])} ısınma sürüyor."
                     elif group["trend"] == "stable":
@@ -2842,49 +2988,71 @@ def analyze_and_build_output(current_run_name, payload, previous_runs):
                     else:
                         summary += f" {day_phrase(group['items'])} sıcaklık yeniden düşüyor."
             else:
-                summary = "Önümüzdeki beş gün boyunca sıcaklık belirgin değişim göstermeden stabil seyrediyor."
+                summary = (
+                    "Önümüzdeki beş gün boyunca sıcaklık belirgin değişim "
+                    "göstermeden stabil seyrediyor."
+                )
 
+        # Same Lodos definition as the site: 10+ km/sa and direction
+        # 157.5°–247.5° (SSE–WSW).
         lodos_days = []
-        for day_key in [item["key"] for item in briefing_days]:
-            candidates = []
-            for local_time, values in timeline.items():
-                if not str(local_time).startswith(day_key + "T") or values.get("wind") is None:
-                    continue
-                try:
-                    wind = float(values["wind"])
-                    deg = float(values.get("wind_direction_deg"))
-                except (TypeError, ValueError):
-                    continue
-                if wind >= 10 and (deg < 157.5 or deg > 247.5):
-                    candidates.append((wind, local_time))
+        for day_key in briefing_day_keys:
+            candidates = [
+                point for point in briefing_points
+                if point["day_key"] == day_key
+                and point["wind"] is not None
+                and point["wind_dir"] is not None
+                and point["wind"] >= 10
+                and 157.5 <= ((point["wind_dir"] % 360) + 360) % 360 <= 247.5
+            ]
             if candidates:
-                peak_wind, peak_time = max(candidates)
-                lodos_days.append({"key": day_key, "wind": peak_wind, "time": peak_time})
+                peak = max(candidates, key=lambda point: point["wind"])
+                lodos_days.append({
+                    "key": day_key,
+                    "wind": peak["wind"],
+                })
 
         if lodos_days:
             periods = []
             for item in lodos_days:
-                if periods:
-                    prev = periods[-1]["items"][-1]
-                    prev_dt = datetime.strptime(prev["key"], "%Y-%m-%d")
-                    cur_dt = datetime.strptime(item["key"], "%Y-%m-%d")
-                    if cur_dt - prev_dt == timedelta(days=1):
-                        periods[-1]["items"].append(item)
-                        continue
-                periods.append({"items": [item]})
+                previous = periods[-1] if periods else None
+                consecutive = (
+                    previous is not None
+                    and datetime.strptime(item["key"], "%Y-%m-%d")
+                    - datetime.strptime(previous["last_key"], "%Y-%m-%d")
+                    == timedelta(days=1)
+                )
+                if consecutive:
+                    previous["last_key"] = item["key"]
+                    previous["days"].append(item)
+                else:
+                    periods.append({
+                        "first": item,
+                        "last_key": item["key"],
+                        "days": [item],
+                    })
+
             for period in periods:
-                first = period["items"][0]
-                sentence = f"{briefing_day_label(first['key'])} günü Lodos geliyor"
-                if len(period["items"]) > 1:
-                    sentence += f" ve {len(period['items'])} gün sürecek"
+                sentence = (
+                    f"{briefing_day_label(period['first']['key'])} günü Lodos geliyor"
+                )
+                duration = len(period["days"])
+                if duration > 1:
+                    sentence += f" ve {duration} gün sürecek"
                 sentence += "."
-                strong = [item for item in period["items"] if item["wind"] > 20]
-                if strong:
-                    peak = max(strong, key=lambda item: item["wind"])
-                    sentence += f" Rüzgâr {briefing_day_label(peak['key'])} günü {round(peak['wind'])} km/sa hıza çıkacak."
+                strong_days = [
+                    item for item in period["days"] if item["wind"] > 20
+                ]
+                if strong_days:
+                    peak = max(strong_days, key=lambda item: item["wind"])
+                    sentence += (
+                        f" Rüzgâr {briefing_day_label(peak['key'])} günü "
+                        f"{round(peak['wind'])} km/sa hıza çıkacak."
+                    )
                 summary += " " + sentence
 
-        summary += f" Eyüpsultan şu an {float(curr_t):.1f}°C."
+        summary += f" Eyüpsultan şu an {current_temperature:.1f}°C."
+
         text_report_lines.extend([
             "",
             "🌧 5 GÜNLÜK YAĞIŞ SAATLERİ",
@@ -2893,7 +3061,6 @@ def analyze_and_build_output(current_run_name, payload, previous_runs):
             "📊 5 GÜNLÜK SICAKLIK ÖZETİ",
             summary,
         ])
-
     if synoptic:
         text_report_lines.extend([
             "",
