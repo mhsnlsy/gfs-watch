@@ -1,0 +1,33 @@
+{
+  "name": "İstanbul Havası",
+  "short_name": "İstanbul Hava",
+  "id": "./",
+  "description": "İstanbul için GFS ve ECMWF tahminleri, istasyon gözlemleri ve yağış raporları",
+  "lang": "tr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#071521",
+  "theme_color": "#081827",
+  "icons": [
+    {
+      "src": "./favicon-192x192.png?v=20261108-city-icon-3",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./favicon-512x512.png?v=20261108-city-icon-3",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-maskable-512.png?v=20261108-city-icon-3",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
