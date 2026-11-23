@@ -1,0 +1,194 @@
+name: Köy + İstanbul Climate — Dual-location D1 Refresh
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/koy-climate-refresh.yml"
+      - "scripts/refresh_koy_climate.mjs"
+      - "shared/koy-climate-core.js"
+  schedule:
+    - cron: "30 1 * * *"
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Deploy Cloudflare Station Service", "Deploy Cloudflare Köy GFS Service"]
+    types: [completed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: koy-climate-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    name: Refresh three models for Köy and İstanbul
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      - name: Verify Cloudflare credentials
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+
+      - name: Install Wrangler
+        run: npm install --global wrangler@4
+
+      - name: Build six location/model payloads with transient-failure retries
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            rm -f koy-climate-refresh.sql
+            if node scripts/refresh_koy_climate.mjs; then exit 0; fi
+            echo "::warning::Six-row archive build failed on attempt $attempt/3."
+            if [ "$attempt" -lt 3 ]; then sleep $((30 * attempt)); fi
+          done
+          echo "::error::Dual-location climate archive build failed after three attempts."
+          exit 1
+
+      - name: Verify one D1-safe atomic six-row upsert
+        run: |
+          set -euo pipefail
+          test -s koy-climate-refresh.sql
+          if grep -Eiq '^[[:space:]]*(BEGIN|COMMIT|SAVEPOINT|ROLLBACK)' koy-climate-refresh.sql; then
+            echo "::error::D1 import must not contain manual transaction statements."
+            exit 1
+          fi
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const sql = fs.readFileSync("koy-climate-refresh.sql", "utf8").trim();
+          if (!sql.startsWith("INSERT INTO climate_cache") || !sql.includes("ON CONFLICT(cache_key) DO UPDATE")) {
+            throw new Error("Climate cache SQL is not one upsert statement");
+          }
+          for (const location of ["koy", "istanbul"]) {
+            for (const model of ["cerra", "era5", "era5_land"]) {
+              const keyPrefix = location === "koy" ? "'" + model + ":" : "'" + location + ":" + model + ":";
+              if (!sql.includes(keyPrefix)) throw new Error("Missing cache row: " + location + "/" + model);
+            }
+          }
+          if ((sql.match(/INSERT INTO climate_cache/g) || []).length !== 1) {
+            throw new Error("Expected exactly one atomic INSERT statement");
+          }
+          console.log("Verified six distinct D1 cache keys in one atomic upsert.");
+          NODE
+
+      - name: Ensure Cloudflare D1 cache table exists
+        run: |
+          set -euo pipefail
+          wrangler d1 execute gfs-watch-koy-gfs --remote --command "CREATE TABLE IF NOT EXISTS climate_cache (cache_key TEXT PRIMARY KEY, model TEXT NOT NULL, period_date TEXT NOT NULL, payload_json TEXT NOT NULL, updated_at_utc TEXT NOT NULL);"
+
+      - name: Publish all six location/model caches in one atomic INSERT
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if wrangler d1 execute gfs-watch-koy-gfs --remote --file koy-climate-refresh.sql; then exit 0; fi
+            echo "::warning::D1 publication failed on attempt $attempt/3."
+            if [ "$attempt" -lt 3 ]; then sleep $((10 * attempt)); fi
+          done
+          echo "::error::Atomic six-row D1 publication failed after three attempts."
+          exit 1
+
+      - name: Verify all six public location/model caches
+        env:
+          KOY_CLIMATE_API: https://gfs-watch-koy-gfs.muhsin-ulusoy.workers.dev/api/climate
+        run: |
+          set -euo pipefail
+          expected_date="$(TZ=Europe/Istanbul date +%F)"
+          for location in koy istanbul; do
+            for model in cerra era5 era5_land; do
+              file="$RUNNER_TEMP/$location-$model.json"
+              curl --silent --show-error --fail --retry 8 --retry-all-errors --retry-delay 3 --max-time 45 "$KOY_CLIMATE_API?location=$location&model=$model&verify=$(date +%s)" -o "$file"
+              node - "$file" "$location" "$model" "$expected_date" <<'NODE'
+          const fs = require("fs");
+          const doc = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+          const location = process.argv[3], model = process.argv[4], expectedDate = process.argv[5];
+          const data = doc.data;
+          const expected = location === "istanbul" ? [41.090884, 28.943407] : [KOY_LAT_REMOVED, KOY_LON_REMOVED];
+          if (doc.ok !== true || doc.location_key !== location || !data ||
+              data.schema !== "koy-climate.v2" || data.model !== model ||
+              data.location_key !== location || data.location?.key !== location) {
+            throw new Error("Invalid public location/model cache: " + location + "/" + model);
+          }
+          if (Math.abs(Number(data.location.latitude) - expected[0]) > 0.000001 ||
+              Math.abs(Number(data.location.longitude) - expected[1]) > 0.000001) {
+            throw new Error("Cache coordinates do not match " + location + ": " + JSON.stringify(data.location));
+          }
+          if (data.period_date !== expectedDate || !Number.isFinite(Number(data.long_term?.avg_c))) {
+            throw new Error("Model cache is stale/incomplete: " + location + "/" + model);
+          }
+          const minimumSamples = data.period_date.slice(5) === "02-29" ? 8 : 10;
+          if (!Array.isArray(data.same_day_history) || data.same_day_history.length < minimumSamples ||
+              data.same_day_history.length !== Number(data.historical_day_sample_count) ||
+              Number(data.archive_row_count) < data.same_day_history.length * 20) {
+            throw new Error("Calendar-day history is incomplete: " + location + "/" + model);
+          }
+          for (const row of data.same_day_history) {
+            if (!Array.isArray(row) || row.length !== 3 ||
+                !Number.isFinite(Number(row[0])) || !Number.isFinite(Number(row[1]))) {
+              throw new Error("Malformed same-day archive row in " + location + "/" + model);
+            }
+          }
+          if (data.supported?.precipitation === true &&
+              !Number.isFinite(Number(data.precipitation_normal_to_date?.normal_mm))) {
+            throw new Error("Historical precipitation normal is missing for " + location + "/" + model);
+          }
+          if (model === "era5_land" && data.supported?.precipitation !== false) {
+            throw new Error("ERA5-Land precipitation must not be fabricated.");
+          }
+          if (model !== "era5_land" && data.supported?.precipitation !== true) {
+            throw new Error("Precipitation support missing for " + location + "/" + model);
+          }
+          console.log(JSON.stringify({ location, model, date: data.period_date,
+            coordinates: [data.location.latitude, data.location.longitude],
+            archive_rows: data.archive_row_count, same_day_samples: data.same_day_history.length,
+            mean_c: data.long_term.avg_c, updated_at_utc: data.updated_at_utc }));
+          NODE
+            done
+          done
+
+      - name: Verify monthly MGM observations for both stations
+        env:
+          STATIONS_API: https://gfs-watch-stations.muhsin-ulusoy.workers.dev/api/climate/month
+        run: |
+          set -euo pipefail
+          for station in canakci eyupsultan; do
+            file="$RUNNER_TEMP/$station-month.json"
+            curl --silent --show-error --fail --retry 12 --retry-all-errors --retry-delay 5 --max-time 45 "$STATIONS_API/$station?verify=$(date +%s)" -o "$file"
+            node - "$file" "$station" <<'NODE'
+          const fs = require("fs");
+          const doc = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+          const station = process.argv[3];
+          const expectedId = station === "eyupsultan" ? "18101" : "18223";
+          if (doc.ok !== true || doc.schema !== "koy-station-month.v1" ||
+              doc.station?.key !== station || String(doc.station?.station_id || "") !== expectedId ||
+              !doc.month || Number(doc.month.sample_count) < 1 ||
+              Number(doc.coverage?.temperature_days) < 1) {
+            throw new Error("MGM monthly observation contract failed for " + station + ": " + JSON.stringify(doc).slice(0, 1200));
+          }
+          const numeric = value => value !== null && value !== undefined && Number.isFinite(Number(value));
+          if (!numeric(doc.month.avg_temp_c) || !numeric(doc.month.high_c) || !numeric(doc.month.low_c) ||
+              Number(doc.month.low_c) > Number(doc.month.avg_temp_c) ||
+              Number(doc.month.avg_temp_c) > Number(doc.month.high_c)) {
+            throw new Error("MGM monthly temperature statistics are inconsistent for " + station);
+          }
+          if (doc.month.precipitation_mm !== null && !numeric(doc.month.precipitation_mm)) {
+            throw new Error("Monthly precipitation must be numeric or null, not a fabricated zero.");
+          }
+          console.log(JSON.stringify({ station: doc.station, period_date: doc.period_date,
+            month: doc.month, coverage: doc.coverage, latest: doc.coverage?.latest_sample_at_utc }));
+          NODE
+          done

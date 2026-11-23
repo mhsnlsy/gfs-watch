@@ -1,0 +1,6 @@
+requests
+python-telegram-bot
+google-cloud-texttospeech
+google-auth
+matplotlib
+

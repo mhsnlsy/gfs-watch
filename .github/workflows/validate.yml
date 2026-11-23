@@ -1,0 +1,152 @@
+name: Validate GFS Watch
+# Trigger validation on the current main HEAD after repository changes.
+# Force a fresh validation run after contract-only CI updates.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/validate.yml"
+      - ".github/workflows/publish-live-site.yml"
+      - ".github/workflows/deploy-cloudflare-platform.yml"
+      - ".github/workflows/deploy-istanbul-gfs-worker.yml"
+      - ".github/workflows/deploy-gfs-guardian.yml"
+      - "gfs-guardian/**"
+      - "scripts/**"
+      - "main.py"
+      - "site/**"
+      - "web-worker/**"
+      - "istanbul-gfs-worker/**"
+      - "koy-gfs-worker/**"
+      - "station-worker/**"
+  workflow_dispatch:
+
+concurrency:
+  group: validate-gfs-watch
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Python syntax + offline contracts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Validate Python syntax
+        run: python -m py_compile main.py scripts/fetch_istanbul_gfs_meteopt.py scripts/build_istanbul_gfs_publication.py scripts/send_canonical_istanbul_gfs_telegram.py scripts/fetch_ecmwf_eps.py scripts/test_ecmwf_eps.py scripts/test_ecmwf_ui.py scripts/test_notification_pipeline.py scripts/test_850hpa_history.py scripts/poll_istanbul_gfs_10min.py scripts/backfill_gfs_wind_direction.py scripts/test_gfs_wind_direction.py scripts/test_gfs_report_chart_theme.py scripts/test_station_schema.py
+
+      - name: Run offline and UI contract smoke tests
+        run: |
+          python scripts/test_ecmwf_eps.py
+          python scripts/test_ecmwf_ui.py
+          python scripts/test_notification_pipeline.py
+          python scripts/test_850hpa_history.py
+          python scripts/test_gfs_wind_direction.py
+          python scripts/test_gfs_report_chart_theme.py
+          python scripts/test_station_schema.py
+
+  workers:
+    name: Worker + station contracts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      - name: Install Istanbul GFS Worker renderer
+        working-directory: istanbul-gfs-worker
+        run: npm install --no-audit --no-fund --no-progress
+
+      - name: Test station history switching
+        run: node scripts/test_station_history_switch.mjs
+
+      - name: Test 5-day temperature swings and rain hours
+        run: node scripts/test_briefing_swings.mjs
+
+      - name: Test tomorrow local wind phrase
+        run: node scripts/test_tomorrow_local_wind.mjs
+
+      - name: Test Istanbul worker publication
+        run: node scripts/test_istanbul_worker_publication.mjs
+
+      - name: Test Köy worker homepage-identical SVG publication
+        run: node scripts/test_koy_worker_publication.mjs
+
+      - name: Test Köy Cloudflare nightly climate refresh (offline end-to-end)
+        run: node scripts/test_koy_climate_nightly.mjs
+
+      - name: Test Köy climate data-pipeline contracts
+        run: node scripts/test_koy_climate_contract.mjs
+
+      - name: Test Köy Observation History UI and archive contract
+        run: node scripts/test_koy_observation_history.mjs
+
+      - name: Test homepage climatology and Observation History regressions
+        run: node scripts/test_home_observation_history.mjs
+
+      - name: Validate worker JavaScript syntax
+        run: |
+          node --check web-worker/src/index.js
+          node --check istanbul-gfs-worker/src/index.js
+          node --check istanbul-gfs-worker/src/publication.js
+          node --check koy-gfs-worker/src/index.js
+          node --check koy-gfs-worker/src/climate-nightly.js
+          node --check shared/koy-climate-core.js
+          node --check station-worker/src/index.js
+          node --check scripts/refresh_koy_climate.mjs
+          node --check site/koy-climate.js
+          node --check site/koy-observation-history.js
+          node --check site/home-observation-history.js
+
+  website:
+    name: Website JavaScript syntax
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      - name: Validate website JavaScript syntax
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path("site/index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script(?:\s[^>]*)?>(.*?)</script>", html, re.S)
+          inline = [script for script in scripts if script.strip()]
+          if not inline:
+              raise SystemExit("No inline script found in site/index.html")
+          for index, script in enumerate(inline):
+              Path(f"/tmp/index-inline-{index}.js").write_text(script, encoding="utf-8")
+          PY
+          for file in /tmp/index-inline-*.js; do
+            node --check "$file"
+          done
+          node --check site/koy.js
+          node --check site/ecmwf-app.js
+          node --check site/karsilastirma.js
+          node --check site/gfs-comparison-tooltip.js

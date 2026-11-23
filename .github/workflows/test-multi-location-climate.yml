@@ -1,0 +1,57 @@
+name: Multi-location Climate Contracts
+
+on:
+  pull_request:
+    paths:
+      - "shared/koy-climate-core.js"
+      - "koy-gfs-worker/**"
+      - "station-worker/**"
+      - "site/koy-climate.js"
+      - "site/koy.html"
+      - "site/index.html"
+      - "site/service-worker.js"
+      - "scripts/refresh_koy_climate.mjs"
+      - "scripts/test_koy_climate_*.mjs"
+      - "scripts/test_istanbul_climate_ui.mjs"
+      - ".github/workflows/koy-climate-refresh.yml"
+      - ".github/workflows/deploy-stations-worker.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  contracts:
+    name: Multi-location climate regression checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      - name: Check modified JavaScript syntax
+        run: |
+          set -euo pipefail
+          node --check shared/koy-climate-core.js
+          node --check koy-gfs-worker/src/climate-nightly.js
+          node --check koy-gfs-worker/src/index.js
+          node --check station-worker/src/index.js
+          node --check site/koy-climate.js
+          node --check scripts/refresh_koy_climate.mjs
+          node --check scripts/test_koy_climate_nightly.mjs
+          node --check scripts/test_koy_climate_contract.mjs
+          node --check scripts/test_istanbul_climate_ui.mjs
+
+      - name: Verify both location caches and nightly self-healing
+        run: node scripts/test_koy_climate_nightly.mjs
+
+      - name: Verify API, station identity and deployment contracts
+        run: node scripts/test_koy_climate_contract.mjs
+
+      - name: Verify homepage panel placement and PWA cache version
+        run: node scripts/test_istanbul_climate_ui.mjs

@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#081827">
+<meta name="description" content="GFS tahminlerinin gerçekleşen istasyon ölçümleriyle 16 günlük arşiv üzerinden doğrulanması.">
+<title>GFS Gerçekleşme · İstanbul Havası</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/home.css?v=20261116-gerceklesme-13">
+<link rel="stylesheet" href="/header-common.css?v=20261110-shared-header-1">
+<style>
+.shell.verif{width:min(1180px,calc(100% - 20px))}
+.verif{padding:14px 0 28px;max-width:none;margin:0}.verif h1{font:800 27px/1.08 Manrope,sans-serif;margin:0}.verif .lead{color:#9bb1bf;font-size:14px;margin:5px 0 12px}
+.controls{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}.controls label{font-size:13px;color:#9bb1bf}.controls select,.controls button{background:#102535;color:#e7f2f6;border:1px solid rgba(213,237,240,.16);padding:7px 10px;border-radius:7px;font-size:14px}.controls button{cursor:pointer;background:rgba(125,211,215,.15);border-color:rgba(125,211,215,.35);color:#c6f0ec}
+#status{padding:9px;background:rgba(255,255,255,.04);border-radius:8px;font-size:14px}
+.hero{background:linear-gradient(145deg,rgba(22,53,73,.92),rgba(10,29,43,.96));border:1px solid rgba(204,225,239,.14);border-radius:13px;padding:15px;margin-bottom:10px}.hero-kicker{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#7dd3d7;font-weight:800}.hero h2{font:800 25px/1.15 Manrope,sans-serif;margin:5px 0 4px}.hero p{margin:0;color:#b7cbd3;font-size:14px;line-height:1.4}
+.summary-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 10px}.metric-group{background:linear-gradient(160deg,rgba(18,44,62,.82),rgba(13,33,48,.92));border:1px solid rgba(204,225,239,.12);border-radius:11px;padding:11px}.metric-group h2{font:800 17px/1.1 Manrope,sans-serif;margin:0 0 8px}.metric-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}.metric{background:rgba(255,255,255,.045);border-radius:8px;padding:8px;min-height:58px}.metric span{display:block;color:#9bb1bf;font-size:10px;line-height:1.2}.metric b{display:block;color:#e7f2f6;font:800 18px/1.15 Manrope,sans-serif;margin-top:3px}.metric small{color:#8fa7b5;font-size:9px}.metric.accent b{color:#7dd3d7}.metric.warn b{color:#f2b56b}.metric.good b{color:#a9c7ff}
+.panel{background:linear-gradient(160deg,rgba(18,44,62,.72),rgba(13,33,48,.8));border:1px solid rgba(204,225,239,.12);border-radius:11px;padding:12px}.wide{margin-bottom:10px}.panel h2{font:800 18px/1.15 Manrope,sans-serif;margin:0 0 3px}.rule{color:#a9bdc7;font-size:12px;margin:0 0 7px;line-height:1.35}
+.chart-wrap{height:315px;margin-top:4px}.chart-wrap svg{width:100%;height:100%;display:block}.chart-caption{display:flex;justify-content:space-between;gap:8px;color:#8fa7b5;font-size:10px;margin-top:4px}
+.panels{display:grid;grid-template-columns:1fr 1fr;gap:8px}.detail-head{display:flex;justify-content:space-between;align-items:end;gap:8px;margin-bottom:7px}.detail-head small{color:#8fa7b5;font-size:10px}
+table.f-table{width:100%;border-collapse:collapse;font-size:13px}table.f-table th,table.f-table td{padding:5px 4px;text-align:left;border-bottom:1px solid rgba(255,255,255,.08)}table.f-table th{font-size:10px;color:#9bb1bf;font-weight:600}table.f-table .num{text-align:right;font-variant-numeric:tabular-nums}
+.stable{background:rgba(125,211,215,.1);border-radius:7px;padding:7px 8px;margin-top:7px;font-size:12px;line-height:1.35;color:#c8dce3}.method{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}.method div{background:rgba(255,255,255,.035);border-radius:7px;padding:8px;color:#b7cbd3;font-size:11px}.method b{color:#e7f2f6;display:block;margin-bottom:2px}.note{font-size:11px;color:#8fa7b5;margin-top:8px;line-height:1.4}
+@media(max-width:800px){.verif{padding-top:10px}.verif h1{font-size:22px}.hero{padding:12px}.hero h2{font-size:20px}.summary-row,.panels{grid-template-columns:1fr}.metric-grid{grid-template-columns:repeat(2,1fr)}.chart-wrap{height:290px}.method{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:430px){.shell.verif{width:calc(100% - 14px)}.metric-group{padding:9px}.metric b{font-size:17px}.metric{min-height:55px;padding:7px}.chart-wrap{height:270px}}
+
+#content{display:grid;gap:10px}
+.hero{padding:17px}
+.hero h2{font-size:24px;line-height:1.2;margin:6px 0 7px}
+.hero p{font-size:14px;line-height:1.5;max-width:900px}
+.best-pills{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+.best-pill{padding:7px 10px;border:1px solid rgba(125,211,215,.2);border-radius:8px;background:rgba(125,211,215,.08);color:#c9e5e8;font-size:12px}
+.best-pill b{color:#7dd3d7}
+.score-panel{padding:11px}
+.score-panel h2{font-size:18px;margin-bottom:4px}
+.score-intro{color:#a9bdc7;font-size:12px;line-height:1.4;margin:0 0 8px}
+.score-legend{display:flex;flex-wrap:wrap;gap:7px;margin:8px 0 10px}
+.score-legend span{font-size:10px;color:#a9bdc7;background:rgba(255,255,255,.045);padding:5px 7px;border-radius:7px}
+.score-wrap{max-height:260px;overflow-y:auto;overflow-x:hidden;border-radius:8px;background:rgba(2,12,20,.18);scrollbar-width:thin}
+.score-wrap svg{width:100%;height:auto;display:block}
+.score-wrap.expanded{max-height:360px}
+.score-toggle{display:block;margin:8px auto 0;padding:7px 12px;border:1px solid rgba(125,211,215,.28);border-radius:8px;background:rgba(125,211,215,.08);color:#bfe8e8;font-size:12px;font-weight:700;cursor:pointer}
+.score-toggle[hidden]{display:none}
+.score-caption{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;color:#8fa7b5;font-size:11px;margin-top:8px}
+.score-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.score-card{background:linear-gradient(160deg,rgba(18,44,62,.82),rgba(13,33,48,.92));border:1px solid rgba(204,225,239,.12);border-radius:11px;padding:12px;min-width:0}
+.score-card h3{font:800 16px/1.2 Manrope,sans-serif;margin:0 0 9px}
+.score-card .score-lead{font:800 24px/1.1 Manrope,sans-serif;color:#7dd3d7}
+.score-card .score-points{font-size:12px;color:#a9c7ff;margin-top:3px}
+.score-card .score-detail{font-size:12px;line-height:1.45;color:#9bb1bf;margin-top:8px}
+.score-card .score-detail b{color:#e7f2f6}
+.score-card h3{margin-bottom:8px}
+.score-rank-list{display:grid;gap:5px}
+.score-rank-row{display:grid;grid-template-columns:20px minmax(54px,1fr) 64px 48px;align-items:center;column-gap:6px;padding:6px 7px;border-radius:7px;background:rgba(255,255,255,.045);font-variant-numeric:tabular-nums}
+.score-rank-number{color:#8fa7b5;font-size:11px}
+.score-rank-lead{font:800 14px/1.1 Manrope,sans-serif;color:#7dd3d7}
+.score-rank-points{font-size:12px;font-weight:800;color:#a9c7ff;text-align:right}
+.score-rank-count{font-size:10px;color:#9bb1bf;text-align:right}
+.score-rank-detail{grid-column:2/5;color:#a9bdc7;font-size:10px;line-height:1.35;margin-top:2px}
+@media(max-width:800px){
+ .score-rank-row{grid-template-columns:20px minmax(60px,1fr) 68px 50px;padding:7px}
+ .score-rank-lead{font-size:14px}
+ .score-rank-detail{font-size:11px}
+}
+.method-panel{padding:13px}
+.method-panel h2{font-size:17px}
+.method-panel .method{grid-template-columns:repeat(3,1fr)}
+@media(max-width:800px){
+ .hero h2{font-size:21px}
+ .score-cards{grid-template-columns:1fr}
+ .score-card{padding:11px}
+ .score-card .score-lead{font-size:22px}
+ .score-panel{padding:11px}
+ .method-panel .method{grid-template-columns:1fr}
+}
+@media(max-width:430px){
+ .best-pill{font-size:11px;padding:6px 8px}
+ .score-panel h2{font-size:18px}
+ .score-wrap{max-height:240px}
+ .score-wrap.expanded{max-height:300px}
+}
+
+.hero{display:block!important}main.shell.verif{width:100%!important;max-width:1180px!important;min-width:0!important;padding-inline:14px!important;box-sizing:border-box!important;margin:0 auto!important;overflow-x:hidden!important}
+.f-help{margin-top:10px!important;font-size:12.5px!important;color:#9bb1bf!important}.f-help b{color:#e7f2f6}
+.band-wrap{overflow-x:auto}.band-table th,.band-table td{font-size:13px;padding:8px 6px}.band-table th{white-space:normal}.band-table td:first-child{font-weight:700;color:#e7f2f6}
+.band-table tr.best td{background:rgba(125,211,215,.08)}
+details.fold{padding:0}details.fold>summary{cursor:pointer;padding:12px;font:800 15px/1.2 Manrope,sans-serif;list-style:none}details.fold>summary::before{content:"▸ ";color:#7dd3d7}details.fold[open]>summary::before{content:"▾ "}
+details.fold>.score-cards,details.fold>.method,details.fold>.note{margin:0 12px 12px}
+@media(max-width:800px){.band-table th,.band-table td{font-size:12px;padding:7px 4px}}
+</style>
+</head>
+<body>
+<header class="shell topbar">
+  <a class="brand" href="/"><span class="brand-mark"><img src="/favicon-192x192.png" alt="" width="38" height="38" style="width:100%;height:100%;object-fit:contain;border-radius:inherit"></span><span>İstanbul Havası<small>Şehir için hava tahmini</small></span></a>
+  <nav aria-label="Ana gezinme">
+    <a href="/">Anasayfa</a>
+    <a href="/karsilastirma/">GFS ↔ ECMWF</a>
+    <a href="/gfs-gerceklesme.html" aria-current="page">GFS Gerçekleşme</a>
+    <a href="/koy.html">Köy</a>
+  </nav>
+  <div class="top-right"><span class="version">İstanbul Havası 1.5.0</span></div>
+</header>
+
+<main class="shell verif">
+<h1>GFS tahminleri ne kadar tutuyor?</h1>
+<p class="lead">GFS modelinin geçmişte yaptığı tahminler, aynı saatte istasyonda gerçekten ölçülen değerlerle karşılaştırıldı (son 16 gün, 64 model çalışması).</p>
+<div class="controls"><label>İstasyon <select id="station"><option value="eyupsultan">Eyüpsultan</option><option value="enka">ENKA Balmumcu</option></select></label><button id="refresh" type="button">Yenile</button></div>
+<div id="status">Veriler yükleniyor…</div>
+<div id="content" hidden>
+<section class="hero">
+  <div class="hero-kicker">Kısaca</div>
+  <h2 id="hero-title">Sonuç hesaplanıyor…</h2>
+  <p id="hero-sub"></p>
+  <div class="best-pills" id="best-summary"></div>
+  <p class="f-help"><b>F+24 nedir?</b> Modelin çalıştığı andan 24 saat sonrası için yaptığı tahmin. F sayısı büyüdükçe tahmin daha uzak bir geleceği anlatır.</p>
+</section>
+
+<section class="panel">
+  <h2>Tahmin uzaklaştıkça ne kadar şaşıyor?</h2>
+  <p class="score-intro">Tahmin ufkuna göre ortalama hata. Sayılar küçüldükçe (sıcaklık, rüzgâr) veya büyüdükçe (yağış isabeti) tahmin daha güvenilirdir.</p>
+  <div class="band-wrap"><table class="f-table band-table"><thead><tr><th>Ne kadar ilerisi?</th><th class="num">Sıcaklık hatası</th><th class="num">Rüzgâr hızı hatası</th><th class="num">Yağış var/yok isabeti</th><th class="num">Ölçüm sayısı</th></tr></thead><tbody id="band-body"></tbody></table></div>
+</section>
+
+<section class="panel score-panel">
+  <h2>Hangi F saatleri en güvenilir?</h2>
+  <p class="score-intro">F+18 ve sonrası puanlanır. F+12 ve daha yakın saatler puan dışıdır; model yeni çalıştığı için bu saatler zaten çok yakındır. Kalan her F saati sıcaklık, yağış ve rüzgâr başarısına göre 0–100 puan alır. En başarılı F saati 100'dür. Puan olasılık değil, saatlerin birbirine göre sıralamasıdır.</p>
+  <div class="score-wrap" id="score-wrap"><svg id="f-score-chart" viewBox="0 0 760 260" role="img" aria-label="GFS tahmin saatlerinin doğruluk puanı"></svg></div>
+  <button class="score-toggle" id="score-toggle" type="button" hidden>Tüm F saatlerini göster</button>
+  <div class="score-caption"><span id="score-caption">—</span></div>
+</section>
+
+<details class="panel fold">
+  <summary>Değişken bazında en iyi 10 F saati</summary>
+  <div class="score-cards" id="score-cards"></div>
+</details>
+
+<details class="panel fold method-panel">
+  <summary>Puan nasıl hesaplanıyor?</summary>
+  <div class="method">
+    <div><b>1 · Hata ölçülür</b><span>Sıcaklıkta fark ve 1 °C içinde kalma oranı, yağışta miktar farkı ve var/yok isabeti, rüzgârda hız ve yön farkı kullanılır.</span></div>
+    <div><b>2 · Eşit ağırlık</b><span>Sıcaklık, yağış ve rüzgâr puanları eşit ağırlıkla birleştirilir. F+12 ve daha yakın saatler puan dışı bırakılır. Her puanlanan F saati için en az 8 eşleşme aranır.</span></div>
+    <div><b>3 · 100 üzerinden</b><span>En iyi F saati 100 puan alır; diğerleri buna göre sıralanır.</span></div>
+  </div>
+  <p class="note">Puanlar son 16 günlük arşivde gerçekleşmiş ölçümlere dayanır. F+6 ve F+12, modelin yeni çalıştığı çok yakın saatler olduğu için puanlanmaz. Yetersiz örnekli diğer F saatleri de puan dışı kalır; eksik veri sıfır hata sayılmaz.</p>
+</details>
+</div></main>
+
+<script>
+const GFS_BASE = "https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev";
+const MIN_PAIRS = 8;
+const MIN_SCORE_LEAD = 13;
+const DRY = 0.2;
+const MATCH_MS = 45 * 60 * 1000;
+let showAllFHours = false;
+let activeScoreRows = [];
+
+function fmt(n, d = 1) {
+  return Number(n).toLocaleString("tr-TR", { minimumFractionDigits: d, maximumFractionDigits: d });
+}
+function finite(value) {
+  if (value === null || value === undefined || value === "" || typeof value === "boolean") return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+async function fetchJSON(url) {
+  const r = await fetch(url, { cache: "no-store" });
+  if (!r.ok) throw new Error("Veri alınamadı (HTTP " + r.status + ")");
+  return r.json();
+}
+function nearest(samples, time) {
+  const target = Date.parse(time);
+  if (!Number.isFinite(target)) return null;
+  let best = null, bestGap = MATCH_MS;
+  for (const sample of samples) {
+    const stamp = Date.parse(sample.observed_at_utc || sample.source_observed_at_utc || sample.logged_at_utc || "");
+    if (!Number.isFinite(stamp)) continue;
+    const gap = Math.abs(stamp - target);
+    if (gap < bestGap) { bestGap = gap; best = sample; }
+  }
+  return best;
+}
+function uniqueRuns(doc) {
+  const candidates = Array.isArray(doc.comparison_runs) ? doc.comparison_runs : [doc];
+  const seen = new Set(), runs = [];
+  for (const run of candidates.slice(0, 64)) {
+    if (run && run.run_id_utc && !seen.has(run.run_id_utc)) {
+      seen.add(run.run_id_utc);
+      runs.push(run);
+    }
+  }
+  return runs;
+}
+function circularDiff(a, b) {
+  const diff = Math.abs(a - b) % 360;
+  return diff > 180 ? 360 - diff : diff;
+}
+function collect(samples, runs) {
+  const temp = [], rain = [], wind = [];
+  const now = Date.now();
+  for (const run of runs) {
+    for (const step of (Array.isArray(run.forecast_6_hourly) ? run.forecast_6_hourly : [])) {
+      const valid = Date.parse(step.valid_time_utc || "");
+      const lead = finite(step.forecast_hour);
+      if (!Number.isFinite(valid) || valid > now || lead === null || lead <= 0 || lead > 180) continue;
+      const observation = nearest(samples, step.valid_time_utc);
+      if (!observation) continue;
+
+      const modelTemp = finite(step.temperature_2m_c);
+      const observedTemp = finite(observation.temperature_c ?? observation.temperature_2m_c);
+      if (modelTemp !== null && observedTemp !== null) {
+        temp.push({ lead: Math.round(lead), error: modelTemp - observedTemp });
+      }
+
+      const modelRain = finite(step.precipitation_6h_mm);
+      const observedRain = finite(observation.rain_6h_mm ?? observation.precipitation_6h_mm);
+      if (modelRain !== null && observedRain !== null) {
+        rain.push({
+          lead: Math.round(lead),
+          error: modelRain - observedRain,
+          hit: (modelRain >= DRY) === (observedRain >= DRY)
+        });
+      }
+
+      const modelWind = finite(step.wind_speed_10m_kmh);
+      const observedWind = finite(observation.wind_speed_kmh ?? observation.wind_speed_10m_kmh);
+      if (modelWind !== null && observedWind !== null) {
+        const modelDirection = finite(step.wind_direction_10m_deg);
+        const observedDirection = finite(observation.wind_direction ?? observation.wind_direction_10m_deg);
+        wind.push({
+          lead: Math.round(lead),
+          speedError: modelWind - observedWind,
+          directionError: modelDirection !== null && observedDirection !== null
+            ? circularDiff(modelDirection, observedDirection) : null
+        });
+      }
+    }
+  }
+  return { temp, rain, wind };
+}
+function byLead(pairs, type) {
+  const groups = new Map();
+  for (const pair of pairs) {
+    if (!groups.has(pair.lead)) groups.set(pair.lead, []);
+    groups.get(pair.lead).push(pair);
+  }
+  return Array.from(groups.entries()).sort((a, b) => a[0] - b[0]).map(([lead, group]) => {
+    if (type === "wind") {
+      const directions = group.filter(item => item.directionError !== null);
+      return {
+        lead, n: group.length,
+        speedMae: group.reduce((sum, item) => sum + Math.abs(item.speedError), 0) / group.length,
+        directionMae: directions.length
+          ? directions.reduce((sum, item) => sum + item.directionError, 0) / directions.length : null,
+        directionN: directions.length
+      };
+    }
+    const mae = group.reduce((sum, item) => sum + Math.abs(item.error), 0) / group.length;
+    const bias = group.reduce((sum, item) => sum + item.error, 0) / group.length;
+    const hitRate = type === "temp"
+      ? group.filter(item => Math.abs(item.error) <= 1).length / group.length * 100
+      : group.filter(item => item.hit).length / group.length * 100;
+    return { lead, n: group.length, mae, bias, hitRate };
+  });
+}
+function scoreAgainstBest(value, best) {
+  if (!Number.isFinite(value) || !Number.isFinite(best)) return null;
+  if (best === 0) return value === 0 ? 100 : 0;
+  return Math.max(0, Math.min(100, 100 * best / value));
+}
+function scoreAgainstHighest(value, best) {
+  if (!Number.isFinite(value) || !Number.isFinite(best)) return null;
+  if (best === 0) return value === 0 ? 100 : 0;
+  return Math.max(0, Math.min(100, 100 * value / best));
+}
+function bestByScore(rows) {
+  if (!rows.length) return null;
+  return rows.reduce((best, row) => row.score > best.score ? row : best);
+}
+function normalizeCategory(rows, rawKey) {
+  const max = rows.length ? Math.max(...rows.map(row => row[rawKey])) : 0;
+  return rows.map(row => ({ ...row, score: max > 0 ? 100 * row[rawKey] / max : 100 }));
+}
+function scoreableHours(rows) {
+  return rows.filter(row => row.lead >= MIN_SCORE_LEAD);
+}
+function buildScores(tempHours, rainHours, windHours) {
+  const scoredTemp = scoreableHours(tempHours);
+  const scoredRain = scoreableHours(rainHours);
+  const scoredWind = scoreableHours(windHours);
+  const tempEligible = scoredTemp.filter(row => row.n >= MIN_PAIRS);
+  const rainEligible = scoredRain.filter(row => row.n >= MIN_PAIRS);
+  const directionAvailable = scoredWind.some(row => row.n >= MIN_PAIRS && row.directionN >= MIN_PAIRS);
+  const windEligible = scoredWind.filter(row =>
+    row.n >= MIN_PAIRS && (!directionAvailable || row.directionN >= MIN_PAIRS)
+  );
+
+  const tempBestMae = tempEligible.length ? Math.min(...tempEligible.map(row => row.mae)) : null;
+  const tempBestHit = tempEligible.length ? Math.max(...tempEligible.map(row => row.hitRate)) : null;
+  const rainBestMae = rainEligible.length ? Math.min(...rainEligible.map(row => row.mae)) : null;
+  const rainBestHit = rainEligible.length ? Math.max(...rainEligible.map(row => row.hitRate)) : null;
+  const windBestSpeed = windEligible.length ? Math.min(...windEligible.map(row => row.speedMae)) : null;
+  const windBestDirection = directionAvailable
+    ? Math.min(...windEligible.map(row => row.directionMae)) : null;
+
+  const tempScores = normalizeCategory(tempEligible.map(row => ({
+    ...row,
+    rawScore: (
+      scoreAgainstBest(row.mae, tempBestMae) +
+      scoreAgainstHighest(row.hitRate, tempBestHit)
+    ) / 2
+  })), "rawScore");
+
+  const rainScores = normalizeCategory(rainEligible.map(row => ({
+    ...row,
+    rawScore: (
+      scoreAgainstBest(row.mae, rainBestMae) +
+      scoreAgainstHighest(row.hitRate, rainBestHit)
+    ) / 2
+  })), "rawScore");
+
+  const windScores = normalizeCategory(windEligible.map(row => {
+    const speedScore = scoreAgainstBest(row.speedMae, windBestSpeed);
+    const directionScore = directionAvailable
+      ? scoreAgainstBest(row.directionMae, windBestDirection) : null;
+    return {
+      ...row,
+      rawScore: directionAvailable ? (speedScore + directionScore) / 2 : speedScore
+    };
+  }), "rawScore");
+
+  const tempByLead = new Map(tempScores.map(row => [row.lead, row]));
+  const rainByLead = new Map(rainScores.map(row => [row.lead, row]));
+  const windByLead = new Map(windScores.map(row => [row.lead, row]));
+  const candidates = tempScores.filter(row => rainByLead.has(row.lead) && windByLead.has(row.lead));
+  const rows = candidates.map(tempRow => {
+    const rainRow = rainByLead.get(tempRow.lead);
+    const windRow = windByLead.get(tempRow.lead);
+    const baseScore = (tempRow.score + rainRow.score + windRow.score) / 3;
+    return {
+      lead: tempRow.lead,
+      tempScore: tempRow.score,
+      rainScore: rainRow.score,
+      windScore: windRow.score,
+      baseScore,
+      tempMae: tempRow.mae,
+      rainMae: rainRow.mae,
+      windMae: windRow.speedMae,
+      tempN: tempRow.n,
+      rainN: rainRow.n,
+      windN: windRow.n,
+      sampleCount: Math.min(tempRow.n, rainRow.n, windRow.n)
+    };
+  });
+  const topBase = rows.length ? Math.max(...rows.map(row => row.baseScore)) : 0;
+  for (const row of rows) row.score = topBase > 0 ? 100 * row.baseScore / topBase : 100;
+
+  rows.sort((a, b) => b.score - a.score || b.sampleCount - a.sampleCount || a.lead - b.lead);
+  const rankCategory = items => [...items].sort((a, b) =>
+    b.score - a.score || b.n - a.n || a.lead - b.lead
+  );
+  const tempRanked = rankCategory(tempScores);
+  const rainRanked = rankCategory(rainScores);
+  const windRanked = rankCategory(windScores);
+  return {
+    rows,
+    tempTop: tempRanked.slice(0, 10),
+    rainTop: rainRanked.slice(0, 10),
+    windTop: windRanked.slice(0, 10),
+    tBest: tempRanked[0] || null,
+    rBest: rainRanked[0] || null,
+    wBest: windRanked[0] || null,
+    directionIncluded: directionAvailable
+  };
+}
+function drawScoreChart(rows) {
+  const svg = document.getElementById("f-score-chart");
+  const wrap = document.getElementById("score-wrap");
+  const toggle = document.getElementById("score-toggle");
+  const NS = "http://www.w3.org/2000/svg";
+  const width = Math.max(340, Math.floor(document.querySelector(".shell.verif").clientWidth || window.innerWidth || 760));
+  const mobile = width < 760;
+  const left = width < 460 ? 58 : 64;
+  const top = mobile ? 42 : 40;
+  const rowHeight = mobile ? 34 : 28;
+  const visibleRows = showAllFHours ? rows : rows.slice(0, 5);
+  const height = Math.max(120, top + visibleRows.length * rowHeight + 18);
+  // Keep the bar plot to roughly half the available width so the right side
+  // can show the three component scores as readable columns.
+  const barWidth = Math.max(120, Math.floor(width * (mobile ? 0.43 : 0.45)) - left);
+  const barEnd = left + barWidth;
+  const scoreX = barEnd + (mobile ? 36 : 48);
+  const sampleX = width - 22;
+  const colGap = mobile ? 0 : Math.max(86, (sampleX - scoreX - 110) / 3);
+  const tempX = mobile ? null : scoreX + 100;
+  const rainX = mobile ? null : scoreX + 100 + colGap;
+  const windX = mobile ? null : scoreX + 100 + colGap * 2;
+  svg.innerHTML = "";
+  svg.setAttribute("viewBox", "0 0 " + width + " " + height);
+  svg.setAttribute("width", String(width));
+  svg.setAttribute("height", String(height));
+  svg.style.width = "100%";
+  svg.style.height = "auto";
+  wrap.classList.toggle("expanded", showAllFHours);
+  toggle.hidden = rows.length <= 8;
+  toggle.textContent = showAllFHours ? "İlk 5 F saatine dön" : "Tüm " + rows.length + " F saatini göster";
+  function node(tag, attrs, value) {
+    const element = document.createElementNS(NS, tag);
+    for (const [key, item] of Object.entries(attrs || {})) element.setAttribute(key, item);
+    if (value !== undefined) element.textContent = value;
+    svg.appendChild(element);
+    return element;
+  }
+  function label(x, y, value, color, size, anchor) {
+    return node("text", { x, y, fill: color, "font-size": size, "font-weight": 700, "text-anchor": anchor || "middle" }, value);
+  }
+  [0, 25, 50, 75, 100].forEach(tick => {
+    const x = left + barWidth * tick / 100;
+    node("line", { x1: x, x2: x, y1: 29, y2: height - 10, stroke: "rgba(255,255,255,.11)", "stroke-width": 1 });
+    node("text", { x, y: 19, fill: "#9bb1bf", "font-size": 10, "text-anchor": "middle" }, String(tick));
+  });
+  if (mobile) {
+    label(scoreX, 19, "PUAN", "#9bb1bf", 9);
+  } else {
+    label(scoreX, 19, "GENEL", "#9bb1bf", 9);
+    label(tempX, 19, "SICAKLIK", "#7dd3d7", 10);
+    label(rainX, 19, "YAĞIŞ", "#a9c7ff", 10);
+    label(windX, 19, "RÜZGÂR", "#c7b5ff", 10);
+    label(sampleX, 19, "N", "#9bb1bf", 9);
+  }
+  if (!visibleRows.length) {
+    label(width / 2, 78, "Henüz puanlanabilecek yeterli ortak veri yok.", "#b7cbd3", 14);
+    return;
+  }
+  visibleRows.forEach((row, index) => {
+    const y = top + index * rowHeight;
+    const barY = y - 8;
+    const barLength = barWidth * row.score / 100;
+    const titleText = "F+" + row.lead + " · Genel " + fmt(row.score, 0) + "/100" +
+      " · Sıcaklık " + fmt(row.tempScore, 0) + " · Yağış " + fmt(row.rainScore, 0) +
+      " · Rüzgâr " + fmt(row.windScore, 0) + " · Eşleşme " + row.tempN + "/" + row.rainN + "/" + row.windN;
+    node("text", { x: 7, y: y + 3, fill: "#8fa7b5", "font-size": 9 }, String(index + 1) + ".");
+    node("text", { x: 29, y: y + 4, fill: index === 0 ? "#7dd3d7" : "#c7d7e2", "font-size": 11, "font-weight": 800 }, "F+" + row.lead);
+    node("rect", { x: left, y: barY, width: barWidth, height: 11, rx: 6, fill: "rgba(255,255,255,.07)" });
+    node("rect", { x: left, y: barY, width: Math.max(2, barLength), height: 11, rx: 6, fill: index === 0 ? "#7dd3d7" : "#5d9eaa" });
+    label(scoreX, y + 4, fmt(row.score, 0), "#e7f2f6", 12);
+    if (!mobile) {
+      label(tempX, y + 4, fmt(row.tempScore, 0), "#7dd3d7", 14);
+      label(rainX, y + 4, fmt(row.rainScore, 0), "#a9c7ff", 14);
+      label(windX, y + 4, fmt(row.windScore, 0), "#c7b5ff", 14);
+      label(sampleX, y + 4, String(row.sampleCount), "#9bb1bf", 10);
+    } else {
+      node("text", { x: left, y: y + 17, fill: "#7dd3d7", "font-size": 9, "font-weight": 700 },
+        "Sıc. " + fmt(row.tempScore, 0));
+      node("text", { x: left + 82, y: y + 17, fill: "#a9c7ff", "font-size": 9, "font-weight": 700 },
+        "Yağış " + fmt(row.rainScore, 0));
+      node("text", { x: left + 170, y: y + 17, fill: "#c7b5ff", "font-size": 9, "font-weight": 700 },
+        "Rüzgâr " + fmt(row.windScore, 0));
+    }
+    const title = document.createElementNS(NS, "title");
+    title.textContent = titleText;
+    const group = document.createElementNS(NS, "g");
+    group.appendChild(title);
+    svg.appendChild(group);
+  });
+}
+function renderMetricCard(icon, title, rows, type) {
+  if (!rows || !rows.length) {
+    return '<section class="score-card"><h3>' + icon + ' ' + title + '</h3><div class="score-detail">Puanlama için yeterli eşleşme henüz yok.</div></section>';
+  }
+  const items = rows.map((row, index) => {
+    let detail = "";
+    if (type === "temp") {
+      detail = 'Hata ' + fmt(row.mae, 1) + ' °C · 1 °C içinde ' + fmt(row.hitRate, 0) + '%';
+    } else if (type === "rain") {
+      detail = 'Hata ' + fmt(row.mae, 1) + ' mm · Yağış tespiti ' + fmt(row.hitRate, 0) + '%';
+    } else {
+      detail = 'Hız hatası ' + fmt(row.speedMae, 1) + ' km/sa · Yön ' +
+        (row.directionMae !== null ? fmt(row.directionMae, 0) + '°' : '—');
+    }
+    return '<div class="score-rank-row">' +
+      '<span class="score-rank-number">' + (index + 1) + '.</span>' +
+      '<b class="score-rank-lead">F+' + row.lead + '</b>' +
+      '<span class="score-rank-points">' + fmt(row.score, 0) + '/100</span>' +
+      '<span class="score-rank-count">N=' + row.n + '</span>' +
+      '<small class="score-rank-detail">' + detail + '</small>' +
+      '</div>';
+  }).join("");
+  return '<section class="score-card">' +
+    '<h3>' + icon + ' ' + title + ' · En iyi 10</h3>' +
+    '<div class="score-rank-list">' + items + '</div>' +
+    '</section>';
+}
+function renderBands(pairs) {
+  const bands = [["İlk gün (F+6–24)", 0, 24], ["2.–3. gün (F+30–72)", 25, 72], ["4.–5. gün (F+78–120)", 73, 120], ["6.–7. gün (F+126–180)", 121, 180]];
+  const avg = (a, f) => a.length ? a.reduce((x, y) => x + f(y), 0) / a.length : null;
+  const rows = bands.map(([name, lo, hi]) => {
+    const t = pairs.temp.filter(p => p.lead >= lo && p.lead <= hi);
+    const r = pairs.rain.filter(p => p.lead >= lo && p.lead <= hi);
+    const w = pairs.wind.filter(p => p.lead >= lo && p.lead <= hi);
+    return { name, n: Math.min(t.length, r.length, w.length),
+      t: avg(t, p => Math.abs(p.error)), w: avg(w, p => Math.abs(p.speedError)),
+      r: r.length ? r.filter(p => p.hit).length / r.length * 100 : null };
+  });
+  const ok = rows.filter(x => x.n >= MIN_PAIRS && x.t !== null);
+  const best = ok.length ? ok.reduce((a, b) => b.t < a.t ? b : a) : null;
+  document.getElementById("band-body").innerHTML = rows.map(x => x.n < MIN_PAIRS
+    ? '<tr><td>' + x.name + '</td><td class="num" colspan="4">Yeterli ölçüm yok</td></tr>'
+    : '<tr' + (x === best ? ' class="best"' : '') + '><td>' + x.name + '</td><td class="num">' + fmt(x.t, 1) + ' °C</td><td class="num">' +
+      fmt(x.w, 1) + ' km/sa</td><td class="num">%' + fmt(x.r, 0) + '</td><td class="num">' + x.n + '</td></tr>').join("");
+}
+function renderBestPills(scores) {
+  const rows = scores.rows;
+  if (!rows.length) {
+    document.getElementById("best-summary").innerHTML = "";
+    return;
+  }
+  const top = rows[0];
+  document.getElementById("best-summary").innerHTML =
+    '<span class="best-pill">Genel: <b>F+' + top.lead + '</b></span>' +
+    '<span class="best-pill">Sıcaklık: <b>F+' + scores.tBest.lead + '</b></span>' +
+    '<span class="best-pill">Yağış: <b>F+' + scores.rBest.lead + '</b></span>' +
+    '<span class="best-pill">Rüzgâr: <b>F+' + scores.wBest.lead + '</b></span>';
+}
+async function load() {
+  const station = document.getElementById("station").value;
+  const status = document.getElementById("status");
+  const content = document.getElementById("content");
+  status.hidden = false;
+  status.textContent = "GFS tahminleri ve istasyon ölçümleri karşılaştırılıyor…";
+  content.hidden = true;
+  try {
+    const results = await Promise.all([
+      fetchJSON(location.origin + "/api/history/" + station + "?hours=384"),
+      fetchJSON(GFS_BASE + "/gfs/verification")
+    ]);
+    const history = results[0], documentData = results[1];
+    const runs = uniqueRuns(documentData);
+    const samples = Array.isArray(history.samples) ? history.samples : [];
+    const pairs = collect(samples, runs);
+    const tempHours = byLead(pairs.temp, "temp");
+    const rainHours = byLead(pairs.rain, "rain");
+    const windHours = byLead(pairs.wind, "wind");
+    const scores = buildScores(tempHours, rainHours, windHours);
+    activeScoreRows = scores.rows;
+    showAllFHours = false;
+
+    const overallTempMae = pairs.temp.length
+      ? pairs.temp.reduce((sum, item) => sum + Math.abs(item.error), 0) / pairs.temp.length : null;
+    const overallRainMae = pairs.rain.length
+      ? pairs.rain.reduce((sum, item) => sum + Math.abs(item.error), 0) / pairs.rain.length : null;
+    const overallRainHit = pairs.rain.length
+      ? pairs.rain.filter(item => item.hit).length / pairs.rain.length * 100 : null;
+    const overallWindMae = pairs.wind.length
+      ? pairs.wind.reduce((sum, item) => sum + Math.abs(item.speedError), 0) / pairs.wind.length : null;
+
+    if (scores.rows.length) {
+      const winner = scores.rows[0];
+      document.getElementById("hero-title").textContent =
+        "En güvenilir tahmin: modelden " + winner.lead + " saat sonrası (F+" + winner.lead + ").";
+      document.getElementById("hero-sub").textContent =
+        "Sıcaklık, yağış ve rüzgâr birlikte değerlendirildiğinde bu saat ölçümlere en yakın çıktı. F+12 ve daha yakın saatler puan dışı bırakıldı. Aşağıdaki tablo, tahmin uzaklaştıkça hatanın nasıl değiştiğini gösteriyor.";
+    } else {
+      document.getElementById("hero-title").textContent = "Henüz ortak puanlama için yeterli veri yok.";
+      document.getElementById("hero-sub").textContent =
+        "Her F saatinde sıcaklık, yağış ve rüzgâr için en az " + MIN_PAIRS + " ölçüm eşleşmesi gerekiyor.";
+    }
+
+    renderBands(pairs);
+    renderBestPills(scores);
+    drawScoreChart(scores.rows);
+    document.getElementById("score-caption").textContent =
+      scores.rows.length + " F saati puanlandı · F+12 ve daha yakın saatler puan dışı · " +
+      runs.length + " GFS döngüsü · " + samples.length + " istasyon gözlemi · " +
+      MIN_PAIRS + " eşleşme alt sınırı";
+
+    document.getElementById("score-cards").innerHTML = [
+      renderMetricCard("🌡️", "Sıcaklıkta en iyi", scores.tempTop, "temp"),
+      renderMetricCard("🌧️", "Yağışta en iyi", scores.rainTop, "rain"),
+      renderMetricCard("💨", "Rüzgârda en iyi", scores.windTop, "wind")
+    ].join("");
+
+    if (!scores.rows.length) {
+      status.textContent = "Veriler geldi; ancak her F saatinde üç değişken için de en az " +
+        MIN_PAIRS + " eşleşme bulunmadığından genel puan hesaplanamadı.";
+    } else {
+      status.hidden = true;
+    }
+    content.hidden = false;
+  } catch (error) {
+    status.textContent = "Hata: " + (error.message || "veri alınamadı");
+  }
+}
+document.getElementById("score-toggle").onclick = () => {
+  showAllFHours = !showAllFHours;
+  drawScoreChart(activeScoreRows);
+};
+window.addEventListener("resize", () => { if (activeScoreRows.length) drawScoreChart(activeScoreRows); });
+document.getElementById("station").onchange = load;
+document.getElementById("refresh").onclick = load;
+load();
+</script>
+</body>
+</html>

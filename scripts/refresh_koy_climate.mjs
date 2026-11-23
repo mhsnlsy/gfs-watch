@@ -1,0 +1,90 @@
+import fs from "node:fs";
+import path from "node:path";
+import {
+  MODELS,
+  LOCATIONS,
+  istanbulParts,
+  dateKey,
+  downloadHistoricalMonth,
+  buildPayload,
+} from "../shared/koy-climate-core.js";
+
+// GitHub Actions fallback for the Cloudflare nightly path. Publish six independent rows.
+function sqlLiteral(value) {
+  return "'" + String(value ?? "").replaceAll("'", "''") + "'";
+}
+function cacheKey(locationKey, model, periodDate) {
+  return locationKey === "koy"
+    ? model + ":" + periodDate
+    : locationKey + ":" + model + ":" + periodDate;
+}
+
+async function main() {
+  const parts = istanbulParts();
+  const periodDate = dateKey(parts);
+  console.log("Multi-location climate refresh: " + periodDate);
+  const payloads = [];
+
+  for (const [locationKey, location] of Object.entries(LOCATIONS)) {
+    for (const model of Object.keys(MODELS)) {
+      const downloaded = await downloadHistoricalMonth(model, parts.month, parts.year, location);
+      const payload = buildPayload(model, parts, downloaded, "github-actions", location);
+      payloads.push({ locationKey, payload });
+      console.log(JSON.stringify({
+        location_key: locationKey,
+        location: location.name,
+        coordinates: [location.latitude, location.longitude],
+        model,
+        period_date: payload.period_date,
+        history_years: [payload.historical_start_year, payload.historical_end_year],
+        historical_year_count: payload.historical_year_count,
+        historical_same_day_samples: payload.historical_day_sample_count,
+        archive_rows_downloaded: payload.archive_row_count,
+        same_day_history_rows: payload.same_day_history.length,
+        precipitation_supported: payload.supported.precipitation,
+        wind_supported: payload.supported.wind,
+        precipitation_normal_to_date_mm: payload.precipitation_normal_to_date.normal_mm,
+      }));
+    }
+  }
+
+  const expectedCount = Object.keys(LOCATIONS).length * Object.keys(MODELS).length;
+  const keys = payloads.map(item => cacheKey(item.locationKey, item.payload.model, periodDate));
+  if (payloads.length !== expectedCount || new Set(keys).size !== expectedCount) {
+    throw new Error("Refusing to publish: expected " + expectedCount + " independent cache rows");
+  }
+
+  const values = payloads.map(({ locationKey, payload }) => "(" + [
+    cacheKey(locationKey, payload.model, periodDate),
+    payload.model,
+    periodDate,
+    JSON.stringify(payload),
+    payload.updated_at_utc,
+  ].map(sqlLiteral).join(", ") + ")");
+
+  const sql = [
+    "INSERT INTO climate_cache (cache_key, model, period_date, payload_json, updated_at_utc)",
+    "VALUES",
+    values.join(",\n"),
+    "ON CONFLICT(cache_key) DO UPDATE SET",
+    "model=excluded.model,",
+    "period_date=excluded.period_date,",
+    "payload_json=excluded.payload_json,",
+    "updated_at_utc=excluded.updated_at_utc;",
+  ].join("\n");
+
+  const statementBytes = Buffer.byteLength(sql, "utf8");
+  console.log("Six-row D1 statement size: " + statementBytes + " bytes");
+  if (statementBytes > 90000) {
+    throw new Error("Refusing to publish: D1 statement is " + statementBytes + " bytes (limit ~100000)");
+  }
+
+  const output = path.join(process.cwd(), "koy-climate-refresh.sql");
+  fs.writeFileSync(output, sql + "\n");
+  console.log("Wrote one atomic six-row D1 upsert: " + output);
+}
+
+main().catch(error => {
+  console.error(error?.stack || String(error));
+  process.exit(1);
+});

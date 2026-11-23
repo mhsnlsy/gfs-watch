@@ -1,0 +1,47 @@
+/* Shared header layout — Anasayfa + Köy */
+@media(max-width:560px){
+  .topbar{
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr) auto!important;
+    grid-template-rows:auto auto!important;
+    align-items:center!important;
+    justify-content:initial!important;
+    flex-wrap:initial!important;
+    min-height:0!important;
+    height:auto!important;
+    padding:10px 0!important;
+    column-gap:10px!important;
+    row-gap:30px!important;
+  }
+  .topbar .brand{grid-column:1;grid-row:1!important;margin:0!important}
+  .topbar .top-right{grid-column:2;grid-row:1!important;margin-left:0!important}
+  .topbar nav{
+    grid-column:1 / -1!important;
+    grid-row:2!important;
+    order:initial!important;
+    width:100%!important;
+    max-width:100%!important;
+    display:flex!important;
+    gap:16px!important;
+    margin:0!important;
+    padding:0!important;
+    overflow-x:auto!important;
+    white-space:nowrap!important;
+    scrollbar-width:none!important;
+  }
+  .topbar nav::-webkit-scrollbar{display:none!important}
+  .topbar nav a{
+    min-height:0!important;
+    height:auto!important;
+    display:inline!important;
+    flex:none!important;
+    padding:0!important;
+    margin:0!important;
+    border:0!important;
+    border-radius:0!important;
+    background:transparent!important;
+    box-shadow:none!important;
+    font-size:11px!important;
+    line-height:1.2!important;
+  }
+}
