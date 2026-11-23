@@ -214,7 +214,11 @@ def main() -> None:
     assert 'data-gfs-series-run-id' in koy_worker
     assert "node scripts/test_koy_worker_publication.mjs" in validate_workflow
     assert "node --check koy-gfs-worker/src/index.js" in validate_workflow
-    assert "node --check site/gfs-comparison-tooltip.js" in validate_workflow
+    assert "node scripts/check_js_guards.mjs" in validate_workflow
+    js_guards = read("scripts/check_js_guards.mjs")
+    assert 'walkJs(path.join(root, "site"))' in js_guards
+    assert '"--check"' in js_guards
+    assert (ROOT / "site/gfs-comparison-tooltip.js").is_file()
     assert "matplotlib" not in koy_svg_workflow.lower()
     assert "workflow_run:" not in platform_workflow
     assert "actions/workflows/istanbul-gfs-10min.yml/dispatches" not in gfs_worker
