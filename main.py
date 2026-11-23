@@ -3053,6 +3053,17 @@ def analyze_and_build_output(current_run_name, payload, previous_runs):
 
         summary += f" Eyüpsultan şu an {current_temperature:.1f}°C."
 
+        # Canonical 5-day briefing output. Telegram and the website consume
+        # this exact text/line set so they cannot drift into separate logic.
+        payload["briefing"] = {
+            "schema": "gfs-watch.five-day-briefing.v1",
+            "trend_threshold_c": 1.0,
+            "station_name": "Eyüpsultan",
+            "rain_lines": list(five_day_rain_lines),
+            "temperature_text": summary,
+            "generated_at_istanbul": now_local.isoformat(timespec="seconds"),
+        }
+
         text_report_lines.extend([
             "",
             "🌧 5 GÜNLÜK YAĞIŞ SAATLERİ",
