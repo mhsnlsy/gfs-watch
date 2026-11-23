@@ -20,7 +20,7 @@
   ];
   const TR_OFFSET_MS = 3 * 60 * 60 * 1000;
   const FONT = "system-ui,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif";
-  const APP_VERSION = "1.5.0";
+  const APP_VERSION = "1.6.1";
 
   function tsLabel(utc) {
     const d = new Date(utc);
