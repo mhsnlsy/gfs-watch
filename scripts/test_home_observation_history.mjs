@@ -2,7 +2,9 @@ import fs from "node:fs";
 import assert from "node:assert/strict";
 
 const html = fs.readFileSync("site/index.html", "utf8");
+const koyHtml = fs.readFileSync("site/koy.html", "utf8");
 const js = fs.readFileSync("site/home-observation-history.js", "utf8");
+const koyJs = fs.readFileSync("site/koy-observation-history.js", "utf8");
 const climate = fs.readFileSync("site/koy-climate.js", "utf8");
 
 // Mount contract
@@ -17,6 +19,14 @@ assert.ok(!js.includes("showTooltipAtX") && !js.includes('$("oh-tooltip")'), "de
 assert.ok(!js.includes('"Köy Observation History:"'), "log label must name the homepage card");
 assert.match(js, /domain\.t0/, "x axis must be time based");
 assert.match(js, /data-retry/, "failed history load needs a retry button");
+
+// The Köy page's observation history card is a near-duplicate file and shared every one
+// of the above bugs; it must carry the same fixes, under its own ids/labels.
+assert.ok(!koyJs.includes("showTooltipAtX") && !koyJs.includes('$("oh-tooltip")'), "Köy: dead tooltip helpers");
+assert.match(koyJs, /domain\.t0/, "Köy: x axis must be time based");
+assert.match(koyJs, /data-retry/, "Köy: failed history load needs a retry button");
+assert.match(koyJs, /function bucketMinutes/, "Köy: bucket size must come from the shared helper");
+assert.ok(!/const bucket=key<=48\?10:key<=168\?30:60;/.test(koyJs), "Köy: load() must reuse bucketMinutes, not a second copy");
 
 // Climatology regressions
 assert.match(climate, /monthNameFromPeriod/);
@@ -56,5 +66,14 @@ assert.deepEqual(values([
 assert.deepEqual(values([
   at("2026-11-22T10:00:00", 0), at("2026-11-23T10:00:00", 0)
 ]), [0, 0]);
+
+// Same behavioural test, run against the Köy copy of localDailyPrecipitation.
+const koyMatch = koyJs.match(/function localDailyPrecipitation\(points\)\{[\s\S]*?\n\}/);
+assert.ok(koyMatch, "Köy: localDailyPrecipitation must exist");
+const koyLocalDailyPrecipitation = new Function(koyMatch[0] + "; return localDailyPrecipitation;")();
+assert.deepEqual(
+  koyLocalDailyPrecipitation([at("2026-11-22T20:50:00", 4.0), at("2026-11-22T21:00:00", 4.0), at("2026-11-22T21:10:00", 0.0), at("2026-11-22T21:20:00", 0.2)]).map(p => p.value),
+  [4.0, 0, 0, 0.2]
+);
 
 console.log("Home observation history and climatology regression tests passed.");

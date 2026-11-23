@@ -22,5 +22,5 @@ assert.ok(script.includes('document.querySelector("[data-climate-panel]")'));
 assert.ok(script.includes('root.querySelector("#" + id)'));
 assert.ok(script.includes('encodeURIComponent(LOCATION_KEY)'));
 assert.ok(script.includes('monthData.station?.key !== STATION_KEY'));
-assert.ok(sw.includes("istanbul-hava-shell-v39-climate-history-fixes"));
+assert.ok(sw.includes("istanbul-hava-shell-v40-koy-history-fixes"));
 console.log("Homepage climatology UI contract passed.");
