@@ -4,11 +4,45 @@
     android:layout_height="match_parent"
     android:background="#0B1D2D"
     android:padding="16dp">
-    <TextView
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:gravity="center"
-        android:text="İstanbul Havası&#10;Veriler yükleniyor…"
-        android:textColor="#F2F7FA"
-        android:textSize="14sp" />
+        android:layout_height="wrap_content"
+        android:layout_gravity="top"
+        android:orientation="vertical">
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="İSTANBUL HAVASI"
+            android:textColor="#F2F7FA"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:text="Canlı gözlem yükleniyor…"
+            android:textColor="#9BB2C4"
+            android:textSize="10sp" />
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="—°"
+            android:textColor="#F7FAFC"
+            android:textSize="34sp"
+            android:textStyle="bold" />
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Sıcaklık · Yağış · Rüzgâr · Nem"
+            android:textColor="#D8E5ED"
+            android:textSize="11sp" />
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Arka planda canlı veri alınıyor."
+            android:textColor="#8FD8C4"
+            android:textSize="9sp" />
+    </LinearLayout>
 </FrameLayout>
