@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build homepage-matched Android widget
+    name: Build installable APK
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -32,34 +32,30 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.13"
-
-      - name: Verify the same public API gateway used by the native widget
+      - name: Verify same-origin widget APIs
         shell: bash
         run: |
           set -euo pipefail
-          base="https://gfs-watch-web.muhsin-ulusoy.workers.dev"
+          base="https://istanbulunhavasi.com"
           cb="$(date +%s)"
-          curl --fail --silent --show-error --retry 2 --max-time 30 "$base/api/stations/eyupsultan?cb=$cb" -o /tmp/station.json
-          jq -e '.ok == true and .station.station_id == "18101" and (.station.temperature_2m_c != null)' /tmp/station.json
-          curl --fail --silent --show-error --retry 2 --max-time 30 "$base/api/history/eyupsultan?hours=72&cb=$cb" -o /tmp/history.json
-          jq -e '.ok == true and (.samples | type == "array")' /tmp/history.json
-          if ! curl --fail --silent --show-error --retry 2 --max-time 40 "$base/gfs/latest?cb=$cb" -o /tmp/forecast.json; then
-            curl --fail --silent --show-error --retry 2 --max-time 30 "$base/gfs/f72?cb=$cb" -o /tmp/forecast.json
-          fi
-          jq -e 'type == "object" and (.forecast_6_hourly | type == "array") and (.daily_summary | type == "array")' /tmp/forecast.json
-          echo "Widget station, 72-hour archive and GFS forecast gateway checks passed."
-
+          curl --fail --silent --show-error --retry 2 --max-time 25 "$base/api/stations/eyupsultan?cb=$cb" -o /tmp/station.json
+          jq -e '.ok == true and (.station.station_id == "18101") and (.station.temperature_2m_c != null)' /tmp/station.json
+          curl --fail --silent --show-error --retry 2 --max-time 25 "$base/api/stations/sisli?cb=$cb" -o /tmp/sisli.json
+          jq -e '.ok == true and (.station.station_id == "18401")' /tmp/sisli.json
+          curl --fail --silent --show-error --retry 2 --max-time 25 "$base/api/history/eyupsultan?hours=72&cb=$cb" -o /tmp/history.json
+          jq -e '.ok == true and ((.samples | type) == "array")' /tmp/history.json
+          curl --fail --silent --show-error --retry 2 --max-time 25 "$base/gfs/latest?cb=$cb" -o /tmp/forecast.json
+          jq -e '((.forecast_6_hourly | type) == "array") and ((.daily_summary | type) == "array")' /tmp/forecast.json
+          echo "Same-origin station, history and GFS APIs are valid."
       - name: Build debug APK
         working-directory: android
         run: gradle --no-daemon :app:assembleDebug
-
       - name: Rename APK
         run: cp android/app/build/outputs/apk/debug/app-debug.apk android/Istanbul-Havasi-debug.apk
-
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Istanbul-Havasi-Homepage-Exact-Widget
+          name: Istanbul-Havasi-Android-APK
           path: android/Istanbul-Havasi-debug.apk
           if-no-files-found: error
           retention-days: 30

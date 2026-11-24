@@ -2,11 +2,11 @@ package com.muhsin.istanbulhavasi.widget
 
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 
 class IstanbulWeatherWidgetReceiver : AppWidgetProvider() {
-
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         WeatherWidgetScheduler.cancelObsoleteSchedules(context)
         ids.forEach { id -> WeatherWidgetViews.showLoading(context, manager, id) }
@@ -16,19 +16,14 @@ class IstanbulWeatherWidgetReceiver : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         when (intent.action) {
-            WeatherWidgetScheduler.MANUAL_REFRESH_ACTION -> {
-                val manager = AppWidgetManager.getInstance(context)
-                val ids = manager.getAppWidgetIds(
-                    android.content.ComponentName(context, IstanbulWeatherWidgetReceiver::class.java)
-                )
-                if (ids.isNotEmpty()) WeatherWidgetScheduler.refreshNow(context)
-            }
+            WeatherWidgetScheduler.MANUAL_REFRESH_ACTION -> refreshIfPresent(context)
             WeatherWidgetScheduler.SELECT_STATION_ACTION -> {
-                val key = intent.getStringExtra(WeatherWidgetScheduler.EXTRA_STATION_KEY)
-                    ?.takeIf { it in setOf("enka", "eyupsultan", "sisli") } ?: "eyupsultan"
-                context.getSharedPreferences("istanbul_weather_widget", Context.MODE_PRIVATE)
-                    .edit().putString("selected_station", key).apply()
-                WeatherWidgetScheduler.refreshNow(context)
+                val selected = intent.getStringExtra(WeatherWidgetScheduler.EXTRA_STATION_KEY)
+                if (selected in setOf("enka", "eyupsultan", "sisli")) {
+                    context.getSharedPreferences("istanbul-havasi-widget", Context.MODE_PRIVATE)
+                        .edit().putString("station-key", selected).apply()
+                    refreshIfPresent(context)
+                }
             }
         }
     }
@@ -38,18 +33,16 @@ class IstanbulWeatherWidgetReceiver : AppWidgetProvider() {
         WeatherWidgetScheduler.cancelObsoleteSchedules(context)
     }
 
-    override fun onAppWidgetOptionsChanged(
-        context: Context,
-        manager: AppWidgetManager,
-        appWidgetId: Int,
-        newOptions: android.os.Bundle
-    ) {
-        super.onAppWidgetOptionsChanged(context, manager, appWidgetId, newOptions)
-        WeatherWidgetScheduler.refreshNow(context)
-    }
-
     override fun onDisabled(context: Context) {
         WeatherWidgetScheduler.cancelAll(context)
         super.onDisabled(context)
+    }
+
+    private fun refreshIfPresent(context: Context) {
+        val manager = AppWidgetManager.getInstance(context)
+        val ids = manager.getAppWidgetIds(
+            ComponentName(context, IstanbulWeatherWidgetReceiver::class.java)
+        )
+        if (ids.isNotEmpty()) WeatherWidgetScheduler.refreshNow(context)
     }
 }
