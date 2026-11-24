@@ -32,46 +32,40 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.13"
-      - name: Verify widget APIs through the same gateway order as the app
+
+      - name: Verify gateway and dedicated Workers independently
         shell: bash
         run: |
           set -euo pipefail
-          bases=(
-            "https://gfs-watch-web.muhsin-ulusoy.workers.dev"
-            "https://istanbulunhavasi.com"
-            "https://www.istanbulunhavasi.com"
-          )
           cb="$(date +%s)"
-          fetch_first_valid() {
-            local path="$1"
-            local output="$2"
-            local base
-            for base in "${bases[@]}"; do
-              echo "Checking $base$path"
-              if curl --fail --silent --show-error --max-time 30 "$base$path" -o "$output"; then
-                echo "API source: $base"
-                return 0
-              fi
-            done
-            echo "No API base returned $path" >&2
-            return 1
-          }
-          fetch_first_valid "/api/stations/eyupsultan?cb=$cb" /tmp/station.json
-          jq -e '.ok == true and (.station.station_id == "18101") and (.station.temperature_2m_c != null)' /tmp/station.json
-          fetch_first_valid "/api/stations/sisli?cb=$cb" /tmp/sisli.json
-          jq -e '.ok == true and (.station.station_id == "18401")' /tmp/sisli.json
-          fetch_first_valid "/api/history/eyupsultan?hours=72&cb=$cb" /tmp/history.json
-          jq -e '.ok == true and ((.samples | type) == "array")' /tmp/history.json
-          if ! fetch_first_valid "/gfs/latest?cb=$cb" /tmp/forecast.json; then
-            fetch_first_valid "/gfs/f72?cb=$cb" /tmp/forecast.json
-          fi
-          jq -e '((.forecast_6_hourly | type) == "array") and ((.daily_summary | type) == "array")' /tmp/forecast.json
-          echo "Widget station, history and forecast APIs passed."
+          gateway="https://gfs-watch-web.muhsin-ulusoy.workers.dev"
+          stations="https://gfs-watch-stations.muhsin-ulusoy.workers.dev"
+          gfs="https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev"
+
+          curl --fail --silent --show-error --retry 2 --max-time 30 "$gateway/api/stations/eyupsultan?cb=$cb" -o /tmp/station-gateway.json
+          jq -e '.ok == true and .station.station_id == "18101" and (.station.temperature_2m_c != null)' /tmp/station-gateway.json
+          curl --fail --silent --show-error --retry 2 --max-time 30 "$stations/api/stations/eyupsultan?cb=$cb" -o /tmp/station-direct.json
+          jq -e '.ok == true and .station.station_id == "18101" and (.station.temperature_2m_c != null)' /tmp/station-direct.json
+
+          curl --fail --silent --show-error --retry 2 --max-time 30 "$gateway/api/history/eyupsultan?hours=72&cb=$cb" -o /tmp/history-gateway.json
+          jq -e '.ok == true and (.samples | type == "array")' /tmp/history-gateway.json
+          curl --fail --silent --show-error --retry 2 --max-time 30 "$stations/api/history/eyupsultan?hours=72&cb=$cb" -o /tmp/history-direct.json
+          jq -e '.ok == true and (.samples | type == "array")' /tmp/history-direct.json
+
+          curl --fail --silent --show-error --retry 2 --max-time 40 "$gateway/gfs/latest?cb=$cb" -o /tmp/gfs-gateway.json
+          jq -e '(.forecast_6_hourly | type == "array") and (.daily_summary | type == "array")' /tmp/gfs-gateway.json
+          curl --fail --silent --show-error --retry 2 --max-time 40 "$gfs/gfs/latest?cb=$cb" -o /tmp/gfs-direct.json
+          jq -e '(.forecast_6_hourly | type == "array") and (.daily_summary | type == "array")' /tmp/gfs-direct.json
+
+          echo "Gateway and direct station/GFS Workers are independently reachable and return valid payloads."
+
       - name: Build debug APK
         working-directory: android
         run: gradle --no-daemon :app:assembleDebug
+
       - name: Rename APK
         run: cp android/app/build/outputs/apk/debug/app-debug.apk android/Istanbul-Havasi-debug.apk
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:

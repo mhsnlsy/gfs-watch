@@ -8,9 +8,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 import java.net.UnknownHostException
-import java.net.URL
-import java.net.InetAddress
-import okhttp3.Dns
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
@@ -86,32 +83,18 @@ data class WeatherSnapshot(
 )
 
 object WeatherRepository {
-    // The native widget uses the same Cloudflare gateway as the live site.
-    // Custom-domain hosts remain fallbacks, not the sole dependency.
-    private const val SITE_HOST = "istanbulunhavasi.com"
-    private val apiBases = listOf(
-        "https://istanbulunhavasi.com",
-        "https://www.istanbulunhavasi.com"
-    )
-    private val cloudflareBootstrapIps by lazy {
-        listOf(InetAddress.getByName("104.21.11.161"), InetAddress.getByName("172.67.166.106"))
-    }
+    // Use real hostnames and the OS DNS resolver. Never pin Cloudflare anycast
+    // IPs: a reachable IP can vary by network and Cloudflare routing.
+    private const val WEB_GATEWAY = "https://gfs-watch-web.muhsin-ulusoy.workers.dev"
+    private const val STATIONS_WORKER = "https://gfs-watch-stations.muhsin-ulusoy.workers.dev"
+    private const val GFS_WORKER = "https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev"
+    private const val SITE = "https://istanbulunhavasi.com"
+    private const val WWW_SITE = "https://www.istanbulunhavasi.com"
     private val httpClient by lazy {
         OkHttpClient.Builder()
-            .dns(object : Dns {
-                override fun lookup(hostname: String): List<InetAddress> {
-                    val system = runCatching { Dns.SYSTEM.lookup(hostname) }.getOrDefault(emptyList())
-                    if (hostname.equals(SITE_HOST, true) || hostname.equals("www.$SITE_HOST", true)) {
-                        val candidates = (system + cloudflareBootstrapIps).distinct()
-                        if (candidates.isNotEmpty()) return candidates
-                    }
-                    if (system.isNotEmpty()) return system
-                    throw UnknownHostException("DNS $hostname")
-                }
-            })
-            .connectTimeout(6, TimeUnit.SECONDS)
-            .readTimeout(9, TimeUnit.SECONDS)
-            .callTimeout(22, TimeUnit.SECONDS)
+            .connectTimeout(8, TimeUnit.SECONDS)
+            .readTimeout(12, TimeUnit.SECONDS)
+            .callTimeout(30, TimeUnit.SECONDS)
             .retryOnConnectionFailure(true)
             .build()
     }
@@ -327,17 +310,24 @@ object WeatherRepository {
     }
 
     /**
-     * Try the same public routes used by the homepage through the Cloudflare
-     * gateway first, then both custom-domain variants. The final diagnostic
-     * includes each hostname so a DNS failure is attributable, not generic.
+     * Route each request through the shared website gateway first, then the
+     * dedicated data Worker for that service, and finally the custom domains.
+     * Every host is resolved normally by Android/OkHttp; no fixed IP fallback.
      */
     private fun getJsonWithFallback(path: String): JSONObject {
+        val bases = when {
+            path.startsWith("/api/stations/") || path.startsWith("/api/history/") ->
+                listOf(WEB_GATEWAY, STATIONS_WORKER, SITE, WWW_SITE)
+            path.startsWith("/gfs/") ->
+                listOf(WEB_GATEWAY, GFS_WORKER, SITE, WWW_SITE)
+            else -> listOf(WEB_GATEWAY, SITE, WWW_SITE)
+        }
         val failures = mutableListOf<String>()
-        for (base in apiBases) {
+        for (base in bases) {
+            val host = base.removePrefix("https://").substringBefore("/")
             try {
                 return getJson(base + path)
             } catch (error: Exception) {
-                val host = base.removePrefix("https://").removePrefix("http://").substringBefore("/")
                 val dnsCause = generateSequence(error as Throwable) { it.cause }
                     .firstOrNull { it is UnknownHostException }
                 val message = if (dnsCause != null) {
