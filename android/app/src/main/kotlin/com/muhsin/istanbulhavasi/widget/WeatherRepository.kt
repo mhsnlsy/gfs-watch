@@ -71,8 +71,6 @@ data class WeatherSnapshot(
 
 object WeatherRepository {
     private const val SITE_BASE_URL = "https://istanbulunhavasi.com"
-    private const val STATIONS_BASE_URL = "https://gfs-watch-stations.muhsin-ulusoy.workers.dev"
-    private const val GFS_BASE_URL = "https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev"
     private const val CONNECT_TIMEOUT_MS = 4_500
     private const val READ_TIMEOUT_MS = 7_000
     private val tr = Locale("tr", "TR")
@@ -92,31 +90,19 @@ object WeatherRepository {
             }
             val sisliTask = async {
                 runCatching {
-                    getJsonWithFallback(
-                        "$STATIONS_BASE_URL/api/stations/sisli?t=$cacheKey",
-                        "$SITE_BASE_URL/api/stations/sisli?t=$cacheKey"
-                    ).optJSONObject("station")
+                    getJson("$SITE_BASE_URL/api/stations/sisli?t=$cacheKey").optJSONObject("station")
                 }.getOrNull()
             }
             val historyTask = async {
                 runCatching {
-                    getJsonWithFallback(
-                        "$STATIONS_BASE_URL/api/history/eyupsultan?hours=72&t=$cacheKey",
-                        "$SITE_BASE_URL/api/history/eyupsultan?hours=72&t=$cacheKey"
-                    ).optJSONArray("samples")
+                    getJson("$SITE_BASE_URL/api/history/eyupsultan?hours=72&t=$cacheKey").optJSONArray("samples")
                 }.getOrNull()
             }
             val forecastTask = async {
                 runCatching {
-                    getJsonWithFallback(
-                        "$GFS_BASE_URL/gfs/latest?t=$cacheKey",
-                        "$SITE_BASE_URL/gfs/latest?t=$cacheKey"
-                    )
+                    getJson("$SITE_BASE_URL/gfs/latest?t=$cacheKey")
                 }.recoverCatching {
-                    getJsonWithFallback(
-                        "$GFS_BASE_URL/gfs/f72?t=$cacheKey",
-                        "$SITE_BASE_URL/gfs/f72?t=$cacheKey"
-                    )
+                    getJson("$SITE_BASE_URL/gfs/f72?t=$cacheKey")
                 }.getOrNull()
             }
 
@@ -207,18 +193,6 @@ object WeatherRepository {
             daily = daily,
             history = history
         )
-    }
-
-    private fun getJsonWithFallback(primary: String, fallback: String): JSONObject {
-        var firstError: Exception? = null
-        for (address in listOf(primary, fallback)) {
-            try {
-                return getJson(address)
-            } catch (error: Exception) {
-                if (firstError == null) firstError = error
-            }
-        }
-        throw firstError ?: IllegalStateException("Weather API unavailable")
     }
 
     private fun getJson(address: String): JSONObject {

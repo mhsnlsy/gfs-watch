@@ -258,54 +258,6 @@
     </LinearLayout>
 
     <LinearLayout
-        android:id="@+id/widget_history_panel"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="5dp"
-        android:padding="8dp"
-        android:orientation="vertical"
-        android:background="@drawable/widget_panel_bg">
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="EYÜPSULTAN · GERÇEK ÖLÇÜMLER · SON 24 SAAT"
-            android:textColor="#8DD0CC"
-            android:textSize="8sp"
-            android:textStyle="bold"/>
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:orientation="horizontal">
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:orientation="vertical"
-                android:paddingRight="3dp">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Sıcaklık" android:textColor="#E7F2F6" android:textSize="10sp" android:textStyle="bold"/>
-                <ImageView android:id="@+id/widget_temp_history_chart" android:layout_width="match_parent" android:layout_height="62dp" android:scaleType="fitCenter" android:contentDescription="Son 24 saat sıcaklık grafiği"/>
-                <TextView android:id="@+id/widget_temp_history_meta" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="MGM ölçüm arşivi" android:textColor="#7F98A7" android:textSize="6sp"/>
-            </LinearLayout>
-            <TextView
-                android:layout_width="1dp"
-                android:layout_height="82dp"
-                android:background="#294351"
-                android:text=""/>
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:orientation="vertical"
-                android:paddingLeft="3dp">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Yağış" android:textColor="#E7F2F6" android:textSize="10sp" android:textStyle="bold"/>
-                <ImageView android:id="@+id/widget_rain_history_chart" android:layout_width="match_parent" android:layout_height="62dp" android:scaleType="fitCenter" android:contentDescription="Son 24 saat yağış grafiği"/>
-                <TextView android:id="@+id/widget_rain_history_meta" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="MGM · saatlik" android:textColor="#7F98A7" android:textSize="6sp"/>
-            </LinearLayout>
-        </LinearLayout>
-    </LinearLayout>
-
-    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="3dp"
