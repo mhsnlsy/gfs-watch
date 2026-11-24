@@ -7,9 +7,13 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
+import java.net.InetAddress
 import java.net.UnknownHostException
+import java.net.URLEncoder
+import okhttp3.Dns
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import java.time.Instant
 import java.time.LocalDate
@@ -90,13 +94,122 @@ object WeatherRepository {
     private const val GFS_WORKER = "https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev"
     private const val SITE = "https://istanbulunhavasi.com"
     private const val WWW_SITE = "https://www.istanbulunhavasi.com"
+    private data class DnsCacheEntry(
+        val addresses: List<InetAddress>,
+        val expiresAtElapsedMs: Long
+    )
+
+    private val dnsCache = ConcurrentHashMap<String, DnsCacheEntry>()
+
+    // These bootstrap addresses are ONLY used to reach public DoH resolvers.
+    // Weather API endpoints are never pinned to a fixed origin IP.
+    private fun bootstrapAddress(host: String, ip: String): InetAddress {
+        val bytes = ip.split(".").map { it.toInt().toByte() }.toByteArray()
+        return InetAddress.getByAddress(host, bytes)
+    }
+
+    private val dohClient by lazy {
+        OkHttpClient.Builder()
+            .dns(object : Dns {
+                override fun lookup(hostname: String): List<InetAddress> =
+                    when (hostname.lowercase(Locale.ROOT)) {
+                        "dns.google" -> listOf(
+                            bootstrapAddress(hostname, "8.8.8.8"),
+                            bootstrapAddress(hostname, "8.8.4.4")
+                        )
+                        "cloudflare-dns.com" -> listOf(
+                            bootstrapAddress(hostname, "1.1.1.1"),
+                            bootstrapAddress(hostname, "1.0.0.1")
+                        )
+                        else -> Dns.SYSTEM.lookup(hostname)
+                    }
+            })
+            .connectTimeout(3, TimeUnit.SECONDS)
+            .readTimeout(3, TimeUnit.SECONDS)
+            .callTimeout(4, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(false)
+            .build()
+    }
+
+    private val resilientDns = object : Dns {
+        override fun lookup(hostname: String): List<InetAddress> {
+            val system = runCatching { Dns.SYSTEM.lookup(hostname) }.getOrNull()
+            if (!system.isNullOrEmpty()) return system
+
+            val key = hostname.lowercase(Locale.ROOT)
+            val cached = dnsCache[key]
+            if (cached != null && cached.expiresAtElapsedMs > android.os.SystemClock.elapsedRealtime()) {
+                return cached.addresses
+            }
+
+            val resolved = resolveWithDoh(hostname)
+            if (resolved.isNotEmpty()) {
+                dnsCache[key] = DnsCacheEntry(
+                    resolved,
+                    android.os.SystemClock.elapsedRealtime() + 5 * 60_000L
+                )
+                return resolved
+            }
+
+            throw UnknownHostException("DNS $hostname · Android DNS and Google/Cloudflare DoH failed")
+        }
+    }
+
     private val httpClient by lazy {
         OkHttpClient.Builder()
+            .dns(resilientDns)
             .connectTimeout(8, TimeUnit.SECONDS)
             .readTimeout(12, TimeUnit.SECONDS)
-            .callTimeout(30, TimeUnit.SECONDS)
+            .callTimeout(35, TimeUnit.SECONDS)
             .retryOnConnectionFailure(true)
             .build()
+    }
+
+    /**
+     * Android Private DNS/VPN DNS can fail for all API hosts. Resolve via two
+     * independent HTTPS DNS providers, then keep the original hostname for
+     * HTTPS Host, certificate validation and TLS SNI.
+     */
+    private fun resolveWithDoh(hostname: String): List<InetAddress> {
+        val encoded = URLEncoder.encode(hostname, "UTF-8")
+        val endpoints = listOf(
+            "https://dns.google/resolve?name=$encoded&type=A" to "application/dns-json",
+            "https://cloudflare-dns.com/dns-query?name=$encoded&type=A" to "application/dns-json"
+        )
+        for ((address, accept) in endpoints) {
+            try {
+                val request = Request.Builder()
+                    .url(address)
+                    .get()
+                    .header("Accept", accept)
+                    .header("Cache-Control", "no-cache")
+                    .build()
+                dohClient.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) return@use
+                    val document = JSONObject(response.body?.string().orEmpty())
+                    if (document.optInt("Status", -1) != 0) return@use
+                    val answers = document.optJSONArray("Answer") ?: return@use
+                    val addresses = (0 until answers.length()).mapNotNull { index ->
+                        val answer = answers.optJSONObject(index) ?: return@mapNotNull null
+                        if (answer.optInt("type") != 1) return@mapNotNull null
+                        parseIpv4(answer.optString("data"))
+                    }.distinct()
+                    if (addresses.isNotEmpty()) return addresses
+                }
+            } catch (_: Exception) {
+                // Try the independent second DoH provider.
+            }
+        }
+        return emptyList()
+    }
+
+    private fun parseIpv4(value: String): InetAddress? {
+        val parts = value.split(".")
+        if (parts.size != 4) return null
+        val octets = parts.map { it.toIntOrNull()?.takeIf { n -> n in 0..255 } ?: return null }
+        return runCatching {
+            InetAddress.getByAddress(octets.map { it.toByte() }.toByteArray())
+        }.getOrNull()
     }
     private val tr = Locale("tr", "TR")
     private val istanbul = ZoneId.of("Europe/Istanbul")
