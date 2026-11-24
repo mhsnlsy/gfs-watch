@@ -16,6 +16,7 @@ import androidx.work.WorkManager
 import java.util.concurrent.TimeUnit
 
 object WeatherWidgetScheduler {
+    private const val TAG = "IstanbulWeatherWidget"
     private const val PERIODIC_WORK = "istanbul-havasi-full-dashboard-refresh"
     private const val IMMEDIATE_WORK = "istanbul-havasi-full-dashboard-refresh-now"
     const val ALARM_ACTION = "com.muhsin.istanbulhavasi.widget.REFRESH_ALARM"
@@ -80,5 +81,4 @@ object WeatherWidgetScheduler {
         WorkManager.getInstance(context).cancelUniqueWork(IMMEDIATE_WORK)
     }
 
-    companion object { private const val TAG = "IstanbulWeatherWidget" }
 }
