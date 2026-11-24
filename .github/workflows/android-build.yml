@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: android-apk-build
@@ -88,3 +88,16 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish APK to a stable GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cp android/app/build/outputs/apk/debug/app-debug.apk istanbul-hava-debug.apk
+          gh release delete android-debug-latest --yes --cleanup-tag --repo "$GITHUB_REPOSITORY" || true
+          gh release create android-debug-latest istanbul-hava-debug.apk \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "İstanbul Havası debug APK (latest)" \
+            --notes "Automated debug build from commit ${GITHUB_SHA}. Always the latest android-capacitor build; install over the previous APK (same stable debug signing key) to update in place." \
+            --target "$GITHUB_SHA"
