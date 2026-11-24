@@ -20,8 +20,8 @@ function numeric(value) {
 }
 
 function escapeXml(value) {
-  return String(value ?? "").replace(/[&<>\"']/g, char => ({
-    "&": "&", "<": "<", ">": ">", "\"": """, "'": "'",
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&apos;",
   })[char]);
 }
 
@@ -348,39 +348,85 @@ export function buildIstanbulInteractiveSvg(runs) {
         label: item.label,
         run_id_utc: item.document.run_id_utc,
         color: item.color,
+        lead_hours: leadHours,
         values,
-        leadHours,
-        directions,
+        y_positions: yPositions,
+        directions_deg: directions,
       });
     });
-    parts.push('</g>');
+
     metadata.push({
       id: spec.id,
       title: spec.title,
       unit: spec.unit,
+      plot: { x: plotX, y: plotY, width: plotWidth, height: plotHeight },
+      x_positions: xPositions.map(value => Number(value.toFixed(3))),
+      valid_times: localLabels.map(item => ({
+        local_key: item.localKey,
+        label: item.label,
+        utc_label: item.utcLabel,
+      })),
       series: panelSeries,
     });
+
+    if (!allValues.length) {
+      parts.push('<text x="' + (plotX + plotWidth / 2) + '" y="' + (plotY + plotHeight / 2) +
+        '" text-anchor="middle" fill="#E7F2F6" font-size="13" font-family="' + FONT + '">Bu değişken için veri yok</text>');
+    }
+    parts.push("</g>");
   });
 
+  const metadataText = JSON.stringify({ version: 1, renderer: "cloudflare-js-v4", panels: metadata })
+    .replace(/\]\]>/g, "]]\\u003e");
   parts.push(
-    '<script type="application/json" id="istanbul-gfs-metadata">' + escapeXml(JSON.stringify({
-      run_ids: series.map(item => item.document.run_id_utc),
-      valid_times_utc: validKeys,
-      local_labels: localLabels,
-      invalid_by_series: invalidBySeries,
-      panels: metadata,
-    })) + '</script>',
-    '</svg>'
+    '<text x="63" y="810" fill="#E7F2F6" font-size="11" font-family="' + FONT + '">Aynı geçerlilik saatleri (TSİ) · ' +
+    validKeys.length + ' ortak nokta · ' + series.length + ' döngü</text>',
+    '<text x="1090" y="810" text-anchor="end" fill="#E7F2F6" font-size="10" font-family="' + FONT +
+    '">Kaynak: MeteoPT GFS · İstanbul nokta tahmini</text>',
+    invalidBySeries.some(item => item.forecast_hours.length)
+      ? '<text x="63" y="828" fill="#F3C96B" font-size="9" font-family="' + FONT + '">Veri kalite notu: ' +
+        invalidBySeries.filter(item => item.forecast_hours.length).map(item =>
+          escapeXml(runLabel(item.run_id_utc, item.run_id_utc === series[series.length - 1].document.run_id_utc)) +
+          ' · geçersiz F: ' + item.forecast_hours.join(", ")
+        ).join(" · ") + '</text>'
+      : '',
+    '<metadata id="gfs-renderer-version">cloudflare-js-v4</metadata>',
+    '<metadata id="gfs-interactive-data"><![CDATA[' + metadataText + ']]></metadata>',
+    '<g id="gfs-interaction-layer">'
   );
-  return parts.join("\n");
+  metadata.forEach(panel => {
+    const plot = panel.plot;
+    const xStart = panel.x_positions[0];
+    parts.push(
+      '<g class="gfs-panel-interaction" data-panel-id="' + panel.id + '">',
+      '<rect class="gfs-hit-area" data-panel-id="' + panel.id + '" x="' + plot.x + '" y="' + plot.y +
+      '" width="' + plot.width + '" height="' + plot.height + '" fill="transparent" pointer-events="all" tabindex="0" role="group" aria-label="' +
+      escapeXml(panel.title) + ' grafiği; ok tuşlarıyla geçerlilik saatleri arasında gezinin"/>',
+      '<line class="gfs-tooltip-crosshair" x1="' + xStart + '" x2="' + xStart + '" y1="' + plot.y +
+      '" y2="' + (plot.y + plot.height) + '" stroke="#EAF5F8" stroke-width="1.1" stroke-dasharray="4 4" opacity=".78" visibility="hidden" pointer-events="none"/>',
+      '<g class="gfs-tooltip-markers" pointer-events="none"></g>',
+      "</g>"
+    );
+  });
+  parts.push("</g></svg>");
+  const body = parts.join("");
+  if (body.length > 1800000) throw new Error("Generated Istanbul SVG exceeds the D1 publication row safety limit");
+  const latest = series[series.length - 1].document;
+  return {
+    key: "notifications/istanbul-gfs-" + runStamp(latest.run_id_utc) + "-comparison.svg",
+    run_id_utc: latest.run_id_utc,
+    body,
+    common_valid_time_count: validKeys.length,
+  };
 }
+
 
 function briefingDayKey(date) {
   const d = localDate(date);
-  return d.getUTCFullYear() + "-" + pad2(d.getUTCMonth() + 1) + "-" + pad2(d.getUTCDate());
+  return d.getUTCFullYear()+"-"+pad2(d.getUTCMonth()+1)+"-"+pad2(d.getUTCDate());
 }
 function briefingDayKeys(now) {
-  const base = new Date(now);
+  const base = localDate(now);
   base.setUTCHours(0,0,0,0);
   return Array.from({length:5}, (_,i) => briefingDayKey(new Date(base.getTime()+i*86400000)));
 }
@@ -482,37 +528,282 @@ export function buildIstanbulBriefingSvg(document, now=new Date(), stationObserv
     .filter(p => ["temperature_2m_c","temperature_850hpa_c","precipitation_6h_mm","wind_speed_10m_kmh"]
       .every(field => numeric(p?.[field]) === null))
     .map(p => Number(p?.forecast_hour))
-    .filter(Number.isFinite))].sort((a,b)=>a-b);
+    .filter(Number.isFinite)
+    .sort((a,b)=>a-b))];
   const rainLines=briefingRainLines(points);
-  const temperatureText=briefingTemperatureSummary(points, stationObservation);
-  const temperatureLines=briefingWrap(temperatureText);
-  const W=720, H=1280;
-  const parts=[
-    '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img">',
-    '<rect width="' + W + '" height="' + H + '" fill="#0A1B29"/>',
-    '<text x="36" y="52" fill="#7DD3D7" font-size="14" font-weight="700" letter-spacing="1.4" font-family="' + FONT + '">GFS · İSTANBUL</text>',
-    '<text x="684" y="52" text-anchor="end" fill="#8EAEB7" font-size="10" font-family="' + FONT + '">' + escapeXml(APP_NAME) + ' v' + escapeXml(APP_VERSION) + '</text>',
-    '<text x="36" y="98" fill="#FFFFFF" font-size="28" font-weight="750" font-family="' + FONT + '">5 günlük özet</text>',
-    '<text x="36" y="128" fill="#E7F2F6" font-size="14" font-family="' + FONT + '">Son GFS çıktısı · ' + escapeXml(runStamp(document.run_id_utc)) + '</text>',
-  ];
-  let y=180;
-  parts.push('<text x="36" y="' + y + '" fill="#FFFFFF" font-size="18" font-weight="700" font-family="' + FONT + '">YAĞIŞ SAATLERİ</text>');
-  y+=32;
-  for(const line of rainLines){
-    parts.push('<text x="36" y="' + y + '" fill="#E7F2F6" font-size="15" font-family="' + FONT + '">' + escapeXml(line) + '</text>');
-    y+=26;
+  const tempLines=briefingWrap(briefingTemperatureSummary(points,stationObservation),38);
+  const W=1080,H=1920, outerX=56, outerW=968, firstY=300, gap=28;
+  const rowH=lines=>72+Math.max(1,lines.length)*58+72;
+  const rainH=rowH(rainLines), tempH=rowH(tempLines);
+  const secondY=firstY+rainH+gap, footerY=secondY+tempH+64;
+  const esc=escapeXml;
+  const draw=(y,label,lines,h)=>'<rect x="'+outerX+'" y="'+y+'" width="'+outerW+'" height="'+h+'" rx="28" fill="#0D2433" stroke="#294654" stroke-width="2"/>'+
+    '<text x="'+(outerX+40)+'" y="'+(y+64)+'" fill="#8FD0C8" font-family="Inter, sans-serif" font-size="26" font-weight="700" letter-spacing="2.2">'+esc(label.toUpperCase())+'</text>'+
+    lines.map((line,i)=>'<text x="'+(outerX+40)+'" y="'+(y+116+i*58)+'" fill="#E7F2F6" font-family="Inter, sans-serif" font-size="40" font-weight="500">'+esc(line)+'</text>').join("");
+  const body='<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'">'+
+    '<rect width="'+W+'" height="'+H+'" fill="#081827"/>'+
+    '<text x="'+outerX+'" y="180" fill="#EDF5F8" font-family="Inter, sans-serif" font-size="64" font-weight="800">İstanbul Havası</text>'+
+    '<text x="'+outerX+'" y="252" fill="#EDF5F8" font-family="Inter, sans-serif" font-size="64" font-weight="800">5 günlük özet</text>'+
+    '<text x="'+outerX+'" y="298" fill="#9BB1BF" font-family="Inter, sans-serif" font-size="28" font-weight="500">Yağış saatleri ve sıcaklık eğilimi · Eyüpsultan</text>'+
+    draw(firstY,"Yağış saatleri",rainLines.length?rainLines:["Önümüzdeki günler için çıktı yok."],rainH)+
+    draw(secondY,"5 günlük sıcaklık",tempLines,tempH)+
+    '<text x="'+outerX+'" y="'+footerY+'" fill="#6F8997" font-family="Inter, sans-serif" font-size="26">istanbulunhavasi.com</text>'+
+    (invalidSteps.length
+      ? '<text x="'+outerX+'" y="'+(footerY+42)+'" fill="#F3C96B" font-family="Inter, sans-serif" font-size="21">Veri kalite notu · geçersiz: '+esc(invalidSteps.map(v=>"F"+v).join(", "))+'</text>'
+      : '')+
+    '</svg>';
+  return { key:"notifications/istanbul-gfs-"+runStamp(document.run_id_utc)+"-5day-briefing.svg", run_id_utc:document.run_id_utc, body, width:W, height:H };
+}
+
+export function buildIstanbulReportText(document, now = new Date(), stationObservation = null) {
+  const run = new Date(document.run_id_utc);
+  if (!Number.isFinite(run.getTime())) throw new Error("Invalid Istanbul GFS report run");
+
+  const nowLocal = localDate(now);
+  const forecast = (Array.isArray(document.forecast_6_hourly) ? document.forecast_6_hourly : [])
+    .filter(point => Number.isFinite(Date.parse(point?.valid_time_utc || "")))
+    .slice()
+    .sort((a, b) => Date.parse(a.valid_time_utc) - Date.parse(b.valid_time_utc));
+  const todayKey = nowLocal.getUTCFullYear() + "-" + pad2(nowLocal.getUTCMonth() + 1) + "-" + pad2(nowLocal.getUTCDate());
+  const dayNames = ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"];
+  const fullDayNames = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
+
+  const localParts = value => {
+    const date = localDate(value);
+    return {
+      date,
+      key: date.getUTCFullYear() + "-" + pad2(date.getUTCMonth() + 1) + "-" + pad2(date.getUTCDate()),
+      day: fullDayNames[date.getUTCDay()],
+      shortDay: dayNames[date.getUTCDay()],
+      dateLabel: pad2(date.getUTCDate()) + "." + pad2(date.getUTCMonth() + 1),
+      time: pad2(date.getUTCHours()) + ":" + pad2(date.getUTCMinutes()),
+    };
+  };
+  const formatRange = (values, suffix) => {
+    const clean = values.filter(value => value !== null && value !== undefined && Number.isFinite(Number(value)))
+      .map(Number);
+    if (!clean.length) return null;
+    const low = Math.min(...clean);
+    const high = Math.max(...clean);
+    const value = Math.abs(high - low) < 0.05
+      ? formatNumber(low) + suffix
+      : formatNumber(low) + "–" + formatNumber(high) + suffix;
+    return value;
+  };
+  const windDirection = degrees => {
+    const value = numeric(degrees);
+    if (value === null) return "";
+    const names = ["K", "KD", "D", "GD", "G", "GB", "B", "KB"];
+    return names[Math.round((((value % 360) + 360) % 360) / 45) % 8];
+  };
+  const windText = point => {
+    const speed = numeric(point?.wind_speed_10m_kmh);
+    if (speed === null) return null;
+    const direction = windDirection(point?.wind_direction_10m_deg);
+    return formatNumber(speed) + " km/sa" + (direction ? " " + direction : "");
+  };
+  const timeLabel = value => {
+    const part = localParts(value);
+    return part.shortDay + " " + part.time;
+  };
+
+  const sections = [];
+  sections.push([
+    "🌦 İSTANBUL GFS · " + pad2(run.getUTCHours()) + "Z",
+    "🕒 " + formatTrDate(nowLocal) + " TSİ · Model: " + formatUtcDate(run) + " UTC",
+    "📡 Kaynak: MeteoPT GFS · " + (Number(document.forecast_horizon_hours) || 180) + " saat tahmin",
+  ].join("\n"));
+
+  // Station block is shown only when at least one real measurement is present.
+  // A failed station request must not create a wall of meaningless em dashes.
+  const station = stationObservation && typeof stationObservation === "object" ? stationObservation : null;
+  if (station) {
+    const temperature = numeric(station.temperature_2m_c);
+    const humidity = numeric(station.humidity_percent);
+    const pressure = numeric(station.station_pressure_hpa ?? station.actual_station_pressure_hpa);
+    const wind = numeric(station.wind_speed_10m_kmh);
+    const rain = numeric(station.precipitation_daily_mm);
+    const measurements = [];
+    if (temperature !== null) measurements.push("🌡 " + formatNumber(temperature) + "°C");
+    if (humidity !== null) measurements.push("💧 %" + formatNumber(humidity));
+    if (pressure !== null) measurements.push("🧭 " + formatNumber(pressure) + " hPa");
+    const windDirectionLabel = String(station.wind_direction_cardinal || "").trim();
+    if (wind !== null) measurements.push("💨 " + (windDirectionLabel ? windDirectionLabel + " " : "") + formatNumber(wind) + " km/sa");
+    if (rain !== null) measurements.push("🌧 " + formatNumber(rain) + " mm bugün");
+    if (measurements.length) {
+      const stationLines = [
+        "📍 " + String(station.station_name || "ENKA Balmumcu").toLocaleUpperCase("tr-TR"),
+        measurements.join(" · "),
+      ];
+      if (station.observed_at_utc) {
+        const observed = localParts(station.observed_at_utc);
+        const age = numeric(station.age_minutes);
+        stationLines.push("🕒 Ölçüm: " + observed.dateLabel + " " + observed.time +
+          " TSİ" + (age !== null ? " · " + Math.round(age) + " dk önce" : ""));
+      }
+      const age = numeric(station.age_minutes);
+      if (station.is_stale === true || (age !== null && age > 20)) {
+        stationLines.push("⚠️ İstasyon ölçümü güncel değil.");
+      }
+      sections.push(stationLines.join("\n"));
+    }
   }
-  y+=18;
-  parts.push('<text x="36" y="' + y + '" fill="#FFFFFF" font-size="18" font-weight="700" font-family="' + FONT + '">5 GÜNLÜK SICAKLIK</text>');
-  y+=32;
-  for(const line of temperatureLines){
-    parts.push('<text x="36" y="' + y + '" fill="#E7F2F6" font-size="15" font-family="' + FONT + '">' + escapeXml(line) + '</text>');
-    y+=26;
+
+  // A compact 24-hour outlook adds humidity and direction without pretending
+  // a single model point is a min/max range.
+  const next24End = now.getTime() + 24 * 3600000;
+  const next24 = forecast.filter(point => {
+    const time = Date.parse(point.valid_time_utc);
+    return time > now.getTime() && time <= next24End;
+  });
+  const outlook = ["⏱ ÖNÜMÜZDEKİ 24 SAAT"];
+  if (next24.length) {
+    const firstTime = localParts(next24[0].valid_time_utc);
+    const lastTime = localParts(next24[next24.length - 1].valid_time_utc);
+    outlook.push("Tahmin noktaları: " + firstTime.dateLabel + " " + firstTime.time +
+      " – " + lastTime.dateLabel + " " + lastTime.time + " TSİ");
+    const temperatures = formatRange(next24.map(point => numeric(point.temperature_2m_c)), "°C");
+    const humidities = formatRange(next24.map(point => numeric(point.humidity_2m_percent)), "%");
+    const rainValues = next24.map(point => numeric(point.precipitation_6h_mm))
+      .filter(value => value !== null);
+    const winds = next24.map(point => point).filter(point => numeric(point.wind_speed_10m_kmh) !== null);
+    if (temperatures) {
+      let line = "🌡 " + temperatures;
+      if (next24.map(point => numeric(point.temperature_2m_c)).filter(value => value !== null).length === 1) {
+        line += " · " + timeLabel(next24.find(point => numeric(point.temperature_2m_c) !== null).valid_time_utc);
+      }
+      outlook.push(line);
+    }
+    if (humidities) outlook.push("💧 Nem: " + humidities);
+    if (rainValues.length) {
+      const totalRain = rainValues.reduce((sum, value) => sum + Math.max(0, value), 0);
+      outlook.push(totalRain < 0.1 ? "🌧 Yağış beklenmiyor" : "🌧 Beklenen toplam: " + formatNumber(totalRain) + " mm");
+    }
+    if (winds.length) {
+      const peak = winds.reduce((best, point) =>
+        numeric(point.wind_speed_10m_kmh) > numeric(best.wind_speed_10m_kmh) ? point : best
+      );
+      outlook.push("💨 En yüksek rüzgâr: " + windText(peak));
+    }
+  } else {
+    outlook.push("Bu zaman aralığında kullanılabilir tahmin noktası yok.");
   }
-  if(invalidSteps.length){
-    y+=12;
-    parts.push('<text x="36" y="' + y + '" fill="#F1C98B" font-size="12" font-family="' + FONT + '">Not: F' + invalidSteps.join(", F") + ' adımları geçersiz (tüm alanlar -).</text>');
+  sections.push(outlook.join("\n"));
+
+  // Chronological daily narrative: each forecast day gets its own block so
+  // the site report reads like a timeline rather than a compressed data row.
+  const days = (Array.isArray(document.daily_summary) ? document.daily_summary : [])
+    .filter(day => String(day.date_istanbul || "") >= todayKey)
+    .slice(0, 5);
+  const dailyLines = ["📅 KRONOLOJİK HAVA ÖZETİ"];
+  const dayRecords = [];
+  for (const day of days) {
+    const [year, month, date] = String(day.date_istanbul).split("-").map(Number);
+    if (!year || !month || !date) continue;
+    const local = new Date(Date.UTC(year, month - 1, date));
+    const avg = [numeric(day.temperature_min_c), numeric(day.temperature_max_c)]
+      .filter(value => value !== null);
+    const avgTemp = avg.length ? avg.reduce((sum, value) => sum + value, 0) / avg.length : null;
+    dayRecords.push({ day, local, avgTemp });
   }
-  parts.push('</svg>');
-  return parts.join("\n");
+
+  // The source may arrive in any order. The report itself must always read
+  // from the earliest forecast day to the latest forecast day.
+  dayRecords.sort((a, b) => a.local.getTime() - b.local.getTime());
+
+  for (let index = 0; index < dayRecords.length; index += 1) {
+    const { day, local, avgTemp } = dayRecords[index];
+    const label = fullDayNames[local.getUTCDay()] + " " + pad2(local.getUTCDate()) + "." + pad2(local.getUTCMonth() + 1);
+    dailyLines.push("• " + label);
+
+    const tempRange = formatRange([
+      numeric(day.temperature_min_c), numeric(day.temperature_max_c)
+    ], "°C");
+    if (tempRange) {
+      let trend = "";
+      const previous = index > 0 ? dayRecords[index - 1].avgTemp : null;
+      if (previous !== null && avgTemp !== null) {
+        const delta = avgTemp - previous;
+        if (Math.abs(delta) >= 0.5) {
+          trend = delta < 0
+            ? " · günlük ortalama yaklaşık " + formatNumber(Math.abs(delta)) + "°C düşüyor"
+            : " · günlük ortalama yaklaşık " + formatNumber(delta) + "°C yükseliyor";
+        } else {
+          trend = " · sıcaklık stabil";
+        }
+      }
+      dailyLines.push("  Sıcaklık: " + tempRange + trend);
+    }
+
+    const rain = numeric(day.precipitation_total_mm);
+    if (rain !== null) {
+      dailyLines.push(rain < 0.1
+        ? "  Yağış: beklenmiyor"
+        : "  Yağış: yaklaşık " + formatNumber(rain) + " mm");
+    }
+
+    const windSpeed = numeric(day.wind_speed_max_10m_kmh);
+    if (windSpeed !== null) {
+      const direction = windDirection(day.wind_direction_max_10m_deg);
+      dailyLines.push("  Rüzgâr: " + formatNumber(windSpeed) + " km/sa" + (direction ? " " + direction : ""));
+    }
+  }
+
+  if (station) {
+    const stationTemperature = numeric(station.temperature_2m_c);
+    if (stationTemperature !== null && dailyLines.length > 1) {
+      dailyLines.splice(1, 0, "  Eyüpsultan şu an " + formatNumber(stationTemperature) + "°C");
+    }
+  }
+  if (dailyLines.length === 1) dailyLines.push("Günlük özet verisi bulunmuyor.");
+  sections.push(dailyLines.join("\n"));
+
+  // Convert non-zero forecast precipitation points into concise time windows.
+  const rainHorizonEnd = now.getTime() + 72 * 3600000;
+  const rainPoints = forecast.filter(point => {
+    const time = Date.parse(point.valid_time_utc);
+    const amount = numeric(point.precipitation_6h_mm);
+    return time > now.getTime() && time <= rainHorizonEnd && amount !== null;
+  });
+  const rainEvents = [];
+  let activeEvent = null;
+  const flushRainEvent = () => {
+    if (activeEvent) rainEvents.push(activeEvent);
+    activeEvent = null;
+  };
+  for (const point of rainPoints) {
+    const amount = Math.max(0, numeric(point.precipitation_6h_mm));
+    if (amount < 0.2) {
+      flushRainEvent();
+      continue;
+    }
+    const time = Date.parse(point.valid_time_utc);
+    if (!activeEvent) {
+      activeEvent = { start: point.valid_time_utc, end: point.valid_time_utc, total: amount, count: 1, endTime: time };
+    } else {
+      activeEvent.end = point.valid_time_utc;
+      activeEvent.endTime = time;
+      activeEvent.total += amount;
+      activeEvent.count += 1;
+    }
+  }
+  flushRainEvent();
+  const rainLines = ["🌧 YAĞIŞ ZAMANLARI · 72 SAAT"];
+  if (rainEvents.length) {
+    for (const event of rainEvents.slice(0, 4)) {
+      const start = localParts(event.start);
+      const end = localParts(event.end);
+      const label = event.start === event.end
+        ? start.day + " " + start.time
+        : start.day + " " + start.time + " – " +
+          (start.key === end.key ? end.time : end.day + " " + end.time);
+      rainLines.push("• " + label + " · yaklaşık " + formatNumber(event.total) + " mm");
+    }
+    if (rainEvents.length > 4) rainLines.push("Diğer yağış sinyalleri günlük toplamda gösteriliyor.");
+  } else {
+    rainLines.push("Anlamlı yağış sinyali beklenmiyor.");
+  }
+  sections.push(rainLines.join("\n"));
+
+  return sections.filter(Boolean).join("\n\n");
 }
