@@ -82,10 +82,7 @@ object WeatherRepository {
         coroutineScope {
             val cacheKey = System.currentTimeMillis() / 15_000L
             val stationTask = async {
-                getJsonWithFallback(
-                    "$STATIONS_BASE_URL/api/stations/eyupsultan?t=$cacheKey",
-                    "$SITE_BASE_URL/api/stations/eyupsultan?t=$cacheKey"
-                ).optJSONObject("station")
+                getJson("$SITE_BASE_URL/api/stations/eyupsultan?t=$cacheKey").optJSONObject("station")
                     ?: throw IllegalStateException("MGM Eyüpsultan istasyon verisi bulunamadı")
             }
             val sisliTask = async {
