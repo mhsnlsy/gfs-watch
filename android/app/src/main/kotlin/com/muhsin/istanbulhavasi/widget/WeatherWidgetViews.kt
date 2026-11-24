@@ -47,10 +47,6 @@ object WeatherWidgetViews {
             views.setTextViewText(R.id.widget_dew, snapshot.dewPoint)
             views.setTextViewText(R.id.widget_pressure, snapshot.pressure)
             views.setTextViewText(R.id.widget_observed, snapshot.observedAt)
-            val recentTemperatures = snapshot.history.mapNotNull { it.temperatureC }
-            val recentRain = snapshot.history.mapNotNull { it.rain1hMm }
-            views.setTextViewText(R.id.widget_temp_history_meta, if (recentTemperatures.isEmpty()) "Sıcaklık kaydı bekleniyor" else "${recentTemperatures.size} kayıt · 30 dk ortalama")
-            views.setTextViewText(R.id.widget_rain_history_meta, if (recentRain.isEmpty()) "MGM · arşiv bekleniyor" else "${recentRain.size} kayıt · saatlik kayan toplam")
 
             val rainBadge = if ((snapshot.rain.removeSuffix(" mm").replace(',', '.').toDoubleOrNull() ?: 0.0) >= 0.1) {
                 "Yağış var · son 1 saatte " + snapshot.rain
