@@ -28,14 +28,19 @@ data class WeatherSnapshot(
 )
 
 object WeatherRepository {
-    private const val BASE_URL = "https://istanbulunhavasi.com"
+    private const val SITE_BASE_URL = "https://istanbulunhavasi.com"
+    private const val STATIONS_BASE_URL = "https://gfs-watch-stations.muhsin-ulusoy.workers.dev"
+    private const val GFS_BASE_URL = "https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev"
     private const val CONNECT_TIMEOUT_MS = 12_000
     private const val READ_TIMEOUT_MS = 12_000
     private val tr = Locale("tr", "TR")
     private val dayFormatter = DateTimeFormatter.ofPattern("EEE", tr)
 
     fun fetch(): WeatherSnapshot {
-        val stationRoot = getJson("$BASE_URL/api/stations/eyupsultan")
+        val stationRoot = getJsonWithFallback(
+            "$STATIONS_BASE_URL/api/stations/eyupsultan",
+            "$SITE_BASE_URL/api/stations/eyupsultan"
+        )
         val station = stationRoot.optJSONObject("station")
             ?: throw IllegalStateException("Eyüpsultan istasyon verisi bulunamadı")
 
@@ -51,7 +56,9 @@ object WeatherRepository {
         }.getOrNull()
         val fresh = ageMinutes != null && ageMinutes <= 90.0
 
-        val forecast = runCatching { getJson("$BASE_URL/gfs/f72") }.getOrNull()
+        val forecast = runCatching {
+            getJsonWithFallback("$GFS_BASE_URL/gfs/f72", "$SITE_BASE_URL/gfs/f72")
+        }.getOrNull()
         val rainSummary = forecast?.let { rainWindow(it.optJSONArray("forecast_6_hourly")) }
             ?: "Yağış tahmini şu anda alınamıyor."
         val days = forecast?.let { dailyForecasts(it.optJSONArray("daily_summary")) }.orEmpty()
@@ -72,6 +79,18 @@ object WeatherRepository {
             rainForecast = rainSummary,
             daily = days
         )
+    }
+
+    private fun getJsonWithFallback(primary: String, fallback: String): JSONObject {
+        var firstError: Exception? = null
+        for (address in listOf(primary, fallback)) {
+            try {
+                return getJson(address)
+            } catch (error: Exception) {
+                if (firstError == null) firstError = error
+            }
+        }
+        throw firstError ?: IllegalStateException("Weather API unavailable")
     }
 
     private fun getJson(address: String): JSONObject {
