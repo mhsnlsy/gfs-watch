@@ -26,7 +26,6 @@
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.muhsin.istanbulhavasi.widget.REFRESH_ALARM" />
                 <action android:name="com.muhsin.istanbulhavasi.widget.REFRESH_MANUAL" />
             </intent-filter>
             <meta-data
@@ -34,13 +33,19 @@
                 android:resource="@xml/istanbul_weather_widget_info" />
         </receiver>
         <receiver
+            android:name=".widget.WidgetScreenReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.USER_PRESENT" />
+            </intent-filter>
+        </receiver>
+        <receiver
             android:name=".widget.WidgetBootReceiver"
             android:enabled="true"
             android:exported="false">
             <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-                <action android:name="android.intent.action.PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
     </application>

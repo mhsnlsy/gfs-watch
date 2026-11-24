@@ -21,10 +21,14 @@ class WeatherWidgetWorker(appContext: Context, params: WorkerParameters) :
         try {
             val snapshot = WeatherRepository.fetch()
             WeatherWidgetViews.refresh(applicationContext, manager, ids, snapshot)
-            android.util.Log.i(TAG, "Full dashboard widget refreshed; ageMinutes=${snapshot.ageMinutes}; history=${snapshot.history.size}; runs=${snapshot.forecastRuns.size}")
+            android.util.Log.i(
+                TAG,
+                "Event-driven widget refresh complete; ageMinutes=${snapshot.ageMinutes}; " +
+                    "history=${snapshot.history.size}; runs=${snapshot.forecastRuns.size}"
+            )
             Result.success()
         } catch (error: Throwable) {
-            android.util.Log.e(TAG, "Full dashboard widget refresh failed", error)
+            android.util.Log.e(TAG, "Event-driven widget refresh failed", error)
             val message = when (error) {
                 is java.net.UnknownHostException -> "DNS"
                 is java.net.SocketTimeoutException -> "zaman aşımı"
@@ -32,7 +36,10 @@ class WeatherWidgetWorker(appContext: Context, params: WorkerParameters) :
                 else -> (error.message ?: error.javaClass.simpleName).take(90)
             }
             WeatherWidgetViews.showRefreshFailure(applicationContext, manager, ids, message)
-            if (runAttemptCount < 5) Result.retry() else Result.failure()
+
+            // No automatic retry loop: the next attempt happens only on the
+            // next screen unlock or explicit tap on the widget.
+            Result.failure()
         }
     }
 

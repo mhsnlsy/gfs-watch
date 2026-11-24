@@ -4,15 +4,14 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 
+/**
+ * Cleans up recurring alarms/work left behind by earlier APK versions.
+ * It intentionally does not refresh on boot or package replacement.
+ */
 class WidgetBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        when (intent.action) {
-            Intent.ACTION_BOOT_COMPLETED,
-            Intent.ACTION_MY_PACKAGE_REPLACED,
-            Intent.ACTION_PACKAGE_REPLACED -> {
-                WeatherWidgetScheduler.schedule(context)
-                WeatherWidgetScheduler.refreshNow(context)
-            }
+        if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
+            WeatherWidgetScheduler.cancelObsoleteSchedules(context)
         }
     }
 }
