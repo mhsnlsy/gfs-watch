@@ -4,39 +4,45 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import androidx.work.*
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
 import java.util.concurrent.TimeUnit
 
 object WeatherWidgetScheduler {
-    private const val PERIODIC_WORK = "istanbul-havasi-widget-refresh"
-    private const val IMMEDIATE_WORK = "istanbul-havasi-widget-refresh-now"
-    const val ALARM_ACTION = "com.muhsin.istanbulhavasi.widget.REFRESH"
+    private const val PERIODIC_WORK = "istanbul-havasi-full-dashboard-refresh"
+    private const val IMMEDIATE_WORK = "istanbul-havasi-full-dashboard-refresh-now"
+    const val ALARM_ACTION = "com.muhsin.istanbulhavasi.widget.REFRESH_ALARM"
+    const val MANUAL_REFRESH_ACTION = "com.muhsin.istanbulhavasi.widget.REFRESH_MANUAL"
 
     private fun networkConstraints() = Constraints.Builder()
         .setRequiredNetworkType(NetworkType.CONNECTED)
         .build()
 
     fun schedule(context: Context) {
-        // AlarmManager is used for the widget heartbeat because WorkManager's
-        // periodic minimum is 15 minutes. The station itself is refreshed
-        // every ~5 minutes, so the widget should follow that cadence.
-        val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val intent = Intent(context, IstanbulWeatherWidgetReceiver::class.java).apply {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val alarmIntent = Intent(context, IstanbulWeatherWidgetReceiver::class.java).apply {
             action = ALARM_ACTION
         }
-        val pending = PendingIntent.getBroadcast(
-            context, 4701, intent,
+        val alarmPending = PendingIntent.getBroadcast(
+            context, 4701, alarmIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val first = System.currentTimeMillis() + 5 * 60_000L
-        alarm.setInexactRepeating(
+        alarmManager.setInexactRepeating(
             AlarmManager.RTC_WAKEUP,
-            first,
-            5 * 60_000L,
-            pending
+            System.currentTimeMillis() + 2 * 60_000L,
+            2 * 60_000L,
+            alarmPending
         )
 
-        // Keep WorkManager as a resilient fallback for devices that defer alarms.
+        // Resilient backup. WorkManager deliberately remains separate from the
+        // 2-minute alarm because Android's minimum periodic interval is 15 min.
         val request = PeriodicWorkRequestBuilder<WeatherWidgetWorker>(15, TimeUnit.MINUTES)
             .setConstraints(networkConstraints())
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
@@ -45,6 +51,7 @@ object WeatherWidgetScheduler {
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(
             PERIODIC_WORK, ExistingPeriodicWorkPolicy.UPDATE, request
         )
+        android.util.Log.i(TAG, "Widget refresh scheduled: 2-minute inexact alarm + 15-minute WorkManager backup")
     }
 
     fun refreshNow(context: Context) {
@@ -60,16 +67,18 @@ object WeatherWidgetScheduler {
     }
 
     fun cancel(context: Context) {
-        val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val intent = Intent(context, IstanbulWeatherWidgetReceiver::class.java).apply {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val alarmIntent = Intent(context, IstanbulWeatherWidgetReceiver::class.java).apply {
             action = ALARM_ACTION
         }
-        val pending = PendingIntent.getBroadcast(
-            context, 4701, intent,
+        val alarmPending = PendingIntent.getBroadcast(
+            context, 4701, alarmIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        alarm.cancel(pending)
+        alarmManager.cancel(alarmPending)
         WorkManager.getInstance(context).cancelUniqueWork(PERIODIC_WORK)
         WorkManager.getInstance(context).cancelUniqueWork(IMMEDIATE_WORK)
     }
+
+    companion object { private const val TAG = "IstanbulWeatherWidget" }
 }

@@ -1,9 +1,10 @@
 package com.muhsin.istanbulhavasi.widget
 
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
-import android.appwidget.AppWidgetManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -13,15 +14,24 @@ class WeatherWidgetWorker(appContext: Context, params: WorkerParameters) :
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val manager = AppWidgetManager.getInstance(applicationContext)
         val ids = manager.getAppWidgetIds(
-            android.content.ComponentName(applicationContext, IstanbulWeatherWidgetReceiver::class.java)
+            ComponentName(applicationContext, IstanbulWeatherWidgetReceiver::class.java)
         )
         if (ids.isEmpty()) return@withContext Result.success()
 
-        return@withContext try {
-            WeatherWidgetViews.refresh(applicationContext, manager, ids)
+        try {
+            val snapshot = WeatherRepository.fetch()
+            WeatherWidgetViews.refresh(applicationContext, manager, ids, snapshot)
+            android.util.Log.i(TAG, "Full dashboard widget refreshed; ageMinutes=${snapshot.ageMinutes}; history=${snapshot.history.size}; runs=${snapshot.forecastRuns.size}")
             Result.success()
         } catch (error: Throwable) {
-            android.util.Log.e(TAG, "Widget background refresh failed", error)
+            android.util.Log.e(TAG, "Full dashboard widget refresh failed", error)
+            val message = when (error) {
+                is java.net.UnknownHostException -> "DNS"
+                is java.net.SocketTimeoutException -> "zaman aşımı"
+                is javax.net.ssl.SSLException -> "SSL"
+                else -> (error.message ?: error.javaClass.simpleName).take(90)
+            }
+            WeatherWidgetViews.showRefreshFailure(applicationContext, manager, ids, message)
             if (runAttemptCount < 5) Result.retry() else Result.failure()
         }
     }
