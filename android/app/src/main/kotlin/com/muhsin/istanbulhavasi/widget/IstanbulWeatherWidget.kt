@@ -13,6 +13,7 @@ import androidx.glance.action.actionRunCallback
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.currentState
@@ -32,6 +33,8 @@ import androidx.glance.unit.ColorProvider
 import com.muhsin.istanbulhavasi.MainActivity
 
 class IstanbulWeatherWidget : GlanceAppWidget() {
+    override val sizeMode = SizeMode.Exact
+
     override suspend fun provideGlance(context: android.content.Context, id: GlanceId) {
         provideContent {
             val state = currentState<Preferences>()
