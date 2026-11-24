@@ -38,7 +38,7 @@ class IstanbulWeatherWidget : GlanceAppWidget() {
         provideContent {
             val state = currentState<Preferences>()
             val size = LocalSize.current
-            val expanded = size.height >= 175.dp && size.width >= 220.dp
+            val expanded = size.height >= 175.dp && size.width >= 150.dp
             val temperature = state[WidgetState.temperature] ?: "—°"
             val feelsLike = state[WidgetState.feelsLike] ?: "—°"
             val rain = state[WidgetState.rain] ?: "— mm"
@@ -49,6 +49,7 @@ class IstanbulWeatherWidget : GlanceAppWidget() {
             val freshness = state[WidgetState.freshness] ?: "VERİ BEKLENİYOR"
             val observedAt = state[WidgetState.observedAt] ?: "İlk veri bekleniyor"
             val rainForecast = state[WidgetState.rainForecast] ?: "Yağış tahmini bekleniyor."
+            val diagnostic = state[WidgetState.diagnostic] ?: "İlk veri alımı için bağlantı bekleniyor."
 
             Column(
                 modifier = GlanceModifier.fillMaxSize()
@@ -73,6 +74,11 @@ class IstanbulWeatherWidget : GlanceAppWidget() {
                 Text("$station · İstanbul", style = TextStyle(
                     color = ColorProvider(Color(0xFF9BB2C4)), fontSize = 10.sp
                 ))
+                if (diagnostic.isNotBlank()) {
+                    Text(diagnostic, maxLines = 2, style = TextStyle(
+                        color = ColorProvider(Color(0xFFFFC66D)), fontSize = 9.sp
+                    ))
+                }
                 Spacer(GlanceModifier.height(5.dp))
                 Row(
                     modifier = GlanceModifier.fillMaxWidth(),

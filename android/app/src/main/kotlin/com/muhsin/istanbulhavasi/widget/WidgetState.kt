@@ -1,7 +1,5 @@
 package com.muhsin.istanbulhavasi.widget
-
 import androidx.datastore.preferences.core.stringPreferencesKey
-
 object WidgetState {
     val temperature = stringPreferencesKey("temperature")
     val feelsLike = stringPreferencesKey("feels_like")
@@ -13,5 +11,6 @@ object WidgetState {
     val freshness = stringPreferencesKey("freshness")
     val observedAt = stringPreferencesKey("observed_at")
     val rainForecast = stringPreferencesKey("rain_forecast")
+    val diagnostic = stringPreferencesKey("diagnostic")
     fun day(index: Int, field: String) = stringPreferencesKey("day_" + index + "_" + field)
 }
