@@ -337,7 +337,7 @@ object WeatherRepository {
             try {
                 return getJson(base + path)
             } catch (error: Exception) {
-                val host = runCatching { URL(base).host }.getOrDefault(base)
+                val host = base.removePrefix("https://").removePrefix("http://").substringBefore("/")
                 val dnsCause = generateSequence(error as Throwable) { it.cause }
                     .firstOrNull { it is UnknownHostException }
                 val message = if (dnsCause != null) {
