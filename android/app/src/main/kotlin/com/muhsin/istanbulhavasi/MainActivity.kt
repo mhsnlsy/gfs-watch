@@ -88,7 +88,7 @@ class MainActivity : ComponentActivity() {
             visibility = View.GONE
             setOnClickListener {
                 this@MainActivity.errorView.visibility = View.GONE
-                this@MainActivity.this@MainActivity.progress.visibility = View.VISIBLE
+                this@MainActivity.progress.visibility = View.VISIBLE
                 this@MainActivity.webView.loadUrl(HOME_URL)
             }
         }
