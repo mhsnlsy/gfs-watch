@@ -24,7 +24,7 @@ class WeatherWidgetWorker(appContext: Context, params: WorkerParameters) :
             android.util.Log.i(
                 TAG,
                 "Event-driven widget refresh complete; ageMinutes=${snapshot.ageMinutes}; " +
-                    "history=${snapshot.history.size}; runs=${snapshot.forecastRuns.size}"
+                    "history=${snapshot.history.size}"
             )
             Result.success()
         } catch (error: Throwable) {
