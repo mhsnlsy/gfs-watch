@@ -55,7 +55,7 @@ class MainActivity : ComponentActivity() {
                     return true
                 }
                 override fun onPageFinished(view: WebView, url: String) {
-                    progress.visibility = View.GONE
+                    this@MainActivity.progress.visibility = View.GONE
                     errorView.visibility = View.GONE
                 }
                 override fun onReceivedError(
@@ -64,7 +64,7 @@ class MainActivity : ComponentActivity() {
                     error: WebResourceError
                 ) {
                     if (request.isForMainFrame) {
-                        progress.visibility = View.GONE
+                        this@MainActivity.progress.visibility = View.GONE
                         errorView.visibility = View.VISIBLE
                         errorView.text = "İstanbul Havası bağlantısı kurulamadı.\n\nTekrar denemek için dokun."
                     }
@@ -88,7 +88,7 @@ class MainActivity : ComponentActivity() {
             visibility = View.GONE
             setOnClickListener {
                 this@MainActivity.errorView.visibility = View.GONE
-                this@MainActivity.progress.visibility = View.VISIBLE
+                this@MainActivity.this@MainActivity.progress.visibility = View.VISIBLE
                 this@MainActivity.webView.loadUrl(HOME_URL)
             }
         }
