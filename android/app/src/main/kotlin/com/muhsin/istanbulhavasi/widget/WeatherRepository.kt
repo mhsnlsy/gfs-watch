@@ -38,8 +38,8 @@ object WeatherRepository {
 
     fun fetch(): WeatherSnapshot {
         val stationRoot = getJsonWithFallback(
-            "$STATIONS_BASE_URL/api/stations/eyupsultan",
-            "$SITE_BASE_URL/api/stations/eyupsultan"
+            "$STATIONS_BASE_URL/api/stations/eyupsultan?ts=" + (System.currentTimeMillis() / 30_000L),
+            "$SITE_BASE_URL/api/stations/eyupsultan?ts=" + (System.currentTimeMillis() / 30_000L)
         )
         val station = stationRoot.optJSONObject("station")
             ?: throw IllegalStateException("Eyüpsultan istasyon verisi bulunamadı")
@@ -57,7 +57,7 @@ object WeatherRepository {
         val fresh = ageMinutes != null && ageMinutes <= 90.0
 
         val forecast = runCatching {
-            getJsonWithFallback("$GFS_BASE_URL/gfs/f72", "$SITE_BASE_URL/gfs/f72")
+            getJsonWithFallback("$GFS_BASE_URL/gfs/f72?ts=" + (System.currentTimeMillis() / 60_000L), "$SITE_BASE_URL/gfs/f72?ts=" + (System.currentTimeMillis() / 60_000L))
         }.getOrNull()
         val rainSummary = forecast?.let { rainWindow(it.optJSONArray("forecast_6_hourly")) }
             ?: "Yağış tahmini şu anda alınamıyor."
