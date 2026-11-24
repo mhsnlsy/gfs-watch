@@ -20,6 +20,7 @@ public final class WidgetRenderer {
         updateSmall(context, manager, manager.getAppWidgetIds(new ComponentName(context, WeatherWidgetProvider.class)));
         updateWide(context, manager, manager.getAppWidgetIds(new ComponentName(context, WeatherWideWidgetProvider.class)));
         updateDashboard(context, manager, manager.getAppWidgetIds(new ComponentName(context, WeatherDashboardWidgetProvider.class)));
+        updateLive(context, manager, manager.getAppWidgetIds(new ComponentName(context, WeatherLiveWidgetProvider.class)));
     }
     public static void updateSmall(Context context, AppWidgetManager manager, int[] ids) {
         for (int id : ids) manager.updateAppWidget(id, build(context, false));
@@ -42,6 +43,42 @@ public final class WidgetRenderer {
             v.setOnClickPendingIntent(R.id.widget_root, pi);
             manager.updateAppWidget(id, v);
         }
+    }
+    public static void updateLive(Context context, AppWidgetManager manager, int[] ids) {
+        for (int id : ids) manager.updateAppWidget(id, buildLive(context));
+    }
+    private static RemoteViews buildLive(Context context) {
+        SharedPreferences p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        RemoteViews v = new RemoteViews(context.getPackageName(), R.layout.widget_weather_live);
+        String temp=p.getString("temperature","--°"), station=p.getString("station","Canlı gözlem bekleniyor");
+        String feels=p.getString("feels_like","--"), icon=p.getString("weather_icon","☁️");
+        String rain=p.getString("rain_now","--"), wind=p.getString("wind","--"), dir=p.getString("wind_direction","--");
+        String humidity=p.getString("humidity","--");
+        String message=p.getString("important_message","Canlı gözlem bekleniyor");
+        String rainHours=p.getString("rain_hours_lines","Yakın saatlerde belirgin yağış beklenmiyor.");
+        String fiveDay=p.getString("five_day_lines","5 günlük sıcaklık tahmini bekleniyor.");
+        String age=p.getString("observation_age","Ölçüm zamanı yok");
+        boolean stationStale=p.getBoolean("station_stale",true), forecastStale=p.getBoolean("data_stale",false);
+        long observed=p.getLong("last_successful_fetch_at",0L);
+        v.setTextViewText(R.id.widget_live_status, stationStale?"ESKİ VERİ":"CANLI");
+        v.setTextViewText(R.id.widget_live_station, station);
+        v.setTextViewText(R.id.widget_live_temperature, temp);
+        v.setTextViewText(R.id.widget_live_feels, "Hissedilen "+feels);
+        v.setTextViewText(R.id.widget_live_icon, icon);
+        v.setTextViewText(R.id.widget_live_rain, rain+" mm");
+        v.setTextViewText(R.id.widget_live_wind, wind+" km/sa");
+        v.setTextViewText(R.id.widget_live_wind_dir, "Yön "+dir);
+        v.setTextViewText(R.id.widget_live_humidity, humidity+"%");
+        v.setTextViewText(R.id.widget_live_message, message);
+        v.setTextViewText(R.id.widget_live_rain_hours, rainHours);
+        v.setTextViewText(R.id.widget_live_five_day, fiveDay);
+        String updated=observed>0?new SimpleDateFormat("HH:mm",Locale.forLanguageTag("tr-TR")).format(new Date(observed)):"--:--";
+        v.setTextViewText(R.id.widget_live_updated,(stationStale?"SON GÖZLEM · ":"ÖLÇÜM · ")+age+" · "+updated+(forecastStale?" · GFS önbellek":""));
+        Intent open=new Intent(context,MainActivity.class);
+        open.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        PendingIntent pending=PendingIntent.getActivity(context,5202,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+        v.setOnClickPendingIntent(R.id.widget_root,pending);
+        return v;
     }
     private static RemoteViews build(Context context, boolean wide) {
         SharedPreferences p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);

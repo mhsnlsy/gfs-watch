@@ -73,16 +73,16 @@ if (await exists(gradleGroovy)) {
 const appGradlePath = await exists(gradleGroovy) ? gradleGroovy : gradleKts;
 let appGradle = await readFile(appGradlePath, 'utf8');
 if (/versionCode\s+\d+/.test(appGradle)) {
-  appGradle = appGradle.replace(/versionCode\s+\d+/, 'versionCode 10404');
+  appGradle = appGradle.replace(/versionCode\s+\d+/, 'versionCode 10500');
 } else {
   appGradle = appGradle.replace(/defaultConfig\s*\{/, match =>
-    match + '\n        versionCode 10404'
+    match + '\n        versionCode 10500'
   );
 }
 if (/versionName\s+["'][^"']+["']/.test(appGradle)) {
-  appGradle = appGradle.replace(/versionName\s+["'][^"']+["']/, 'versionName "1.4.4"');
+  appGradle = appGradle.replace(/versionName\s+["'][^"']+["']/, 'versionName "1.5.0"');
 } else {
-  appGradle = appGradle.replace(/versionCode\s+10404/, 'versionCode 10404\n        versionName "1.4.4"');
+  appGradle = appGradle.replace(/versionCode\s+10500/, 'versionCode 10500\n        versionName "1.5.0"');
 }
 await writeFile(appGradlePath, appGradle);
 
@@ -114,6 +114,10 @@ const receivers = [
   `        <receiver android:name=".WeatherDashboardWidgetProvider" android:exported="true">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_weather_dashboard_info" />
+        </receiver>`,
+  `        <receiver android:name=".WeatherLiveWidgetProvider" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_weather_live_info" />
         </receiver>`
 ];
 for (const receiver of receivers) {

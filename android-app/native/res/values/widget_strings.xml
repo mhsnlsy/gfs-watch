@@ -2,4 +2,5 @@
 <resources>
     <string name="widget_weather_small_description">İstanbul sıcaklığı, yağış ve rüzgâr özeti</string>
     <string name="widget_weather_wide_description">İstanbul hava durumu ve önümüzdeki saatlerin yağış bilgisi</string>
+    <string name="widget_weather_live_description">Canlı gözlem: anlık sıcaklık, yağış, rüzgâr, nem, yağış saatleri ve 5 günlük sıcaklık</string>
 </resources>

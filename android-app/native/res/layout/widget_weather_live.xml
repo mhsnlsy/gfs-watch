@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+ android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent"
+ android:background="@drawable/widget_background" android:clickable="true" android:focusable="true"
+ android:orientation="vertical" android:padding="14dp">
+
+ <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+  android:orientation="horizontal" android:gravity="center_vertical">
+  <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+   android:text="İSTANBUL HAVASI" android:textColor="#E5F2F6" android:textSize="12sp" android:textStyle="bold"/>
+  <TextView android:id="@+id/widget_live_status" android:layout_width="wrap_content" android:layout_height="wrap_content"
+   android:text="VERİ BEKLENİYOR" android:textColor="#7DD3D7" android:textSize="9sp" android:textStyle="bold"/>
+ </LinearLayout>
+ <TextView android:id="@+id/widget_live_station" android:layout_width="match_parent" android:layout_height="wrap_content"
+  android:layout_marginTop="1dp" android:ellipsize="end" android:maxLines="1"
+  android:text="Eyüpsultan · İstanbul" android:textColor="#8FAAB8" android:textSize="10sp"/>
+
+ <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+  android:layout_marginTop="10dp" android:orientation="horizontal" android:gravity="center_vertical">
+  <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+   android:orientation="vertical">
+   <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:text="ANLIK SICAKLIK" android:textColor="#8FAAB8" android:textSize="8sp" android:textStyle="bold"/>
+   <TextView android:id="@+id/widget_live_temperature" android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:includeFontPadding="false" android:text="--°" android:textColor="#F2F8FB" android:textSize="34sp" android:textStyle="bold"/>
+   <TextView android:id="@+id/widget_live_feels" android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:layout_marginTop="2dp" android:text="Hissedilen --°" android:textColor="#B9D6E0" android:textSize="10sp"/>
+  </LinearLayout>
+  <TextView android:id="@+id/widget_live_icon" android:layout_width="wrap_content" android:layout_height="wrap_content"
+   android:text="☁️" android:textSize="36sp"/>
+ </LinearLayout>
+
+ <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+  android:layout_marginTop="10dp" android:orientation="horizontal" android:baselineAligned="false">
+  <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+   android:layout_marginEnd="4dp" android:padding="8dp" android:orientation="vertical"
+   android:background="@drawable/widget_tile_background">
+   <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:text="YAĞIŞ" android:textColor="#8FAAB8" android:textSize="8sp" android:textStyle="bold"/>
+   <TextView android:id="@+id/widget_live_rain" android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:layout_marginTop="3dp" android:text="-- mm" android:textColor="#7DD3D7" android:textSize="13sp" android:textStyle="bold"/>
+   <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:text="Son 1 saat" android:textColor="#8FAAB8" android:textSize="7sp"/>
+  </LinearLayout>
+  <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+   android:layout_marginStart="4dp" android:layout_marginEnd="4dp" android:padding="8dp" android:orientation="vertical"
+   android:background="@drawable/widget_tile_background">
+   <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:text="RÜZGÂR" android:textColor="#8FAAB8" android:textSize="8sp" android:textStyle="bold"/>
+   <TextView android:id="@+id/widget_live_wind" android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:layout_marginTop="3dp" android:ellipsize="end" android:maxLines="1"
+    android:text="-- km/sa" android:textColor="#E5F2F6" android:textSize="13sp" android:textStyle="bold"/>
+   <TextView android:id="@+id/widget_live_wind_dir" android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:text="Yön --" android:textColor="#8FAAB8" android:textSize="7sp"/>
+  </LinearLayout>
+  <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+   android:layout_marginStart="4dp" android:padding="8dp" android:orientation="vertical"
+   android:background="@drawable/widget_tile_background">
+   <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:text="NEM" android:textColor="#8FAAB8" android:textSize="8sp" android:textStyle="bold"/>
+   <TextView android:id="@+id/widget_live_humidity" android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:layout_marginTop="3dp" android:text="--%" android:textColor="#E5F2F6" android:textSize="13sp" android:textStyle="bold"/>
+   <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:text="Bağıl nem" android:textColor="#8FAAB8" android:textSize="7sp"/>
+  </LinearLayout>
+ </LinearLayout>
+
+ <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+  android:layout_marginTop="10dp" android:text="ÖNÜMÜZDEKİ YAĞIŞ" android:textColor="#8FAAB8" android:textSize="8sp" android:textStyle="bold"/>
+ <TextView android:id="@+id/widget_live_message" android:layout_width="match_parent" android:layout_height="wrap_content"
+  android:layout_marginTop="3dp" android:ellipsize="end" android:maxLines="2"
+  android:text="Yağış tahmini bekleniyor." android:textColor="#E5F2F6" android:textSize="11sp"/>
+
+ <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+  android:layout_marginTop="9dp" android:text="YAĞIŞ SAATLERİ" android:textColor="#8FAAB8" android:textSize="8sp" android:textStyle="bold"/>
+ <TextView android:id="@+id/widget_live_rain_hours" android:layout_width="match_parent" android:layout_height="wrap_content"
+  android:layout_marginTop="3dp" android:maxLines="3"
+  android:text="Yakın saatlerde belirgin yağış beklenmiyor." android:textColor="#D5EAF0" android:textSize="10sp"/>
+
+ <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+  android:layout_marginTop="9dp" android:text="5 GÜNLÜK SICAKLIK" android:textColor="#8FAAB8" android:textSize="8sp" android:textStyle="bold"/>
+ <TextView android:id="@+id/widget_live_five_day" android:layout_width="match_parent" android:layout_height="wrap_content"
+  android:layout_marginTop="3dp" android:ellipsize="end" android:maxLines="2"
+  android:text="5 günlük sıcaklık tahmini bekleniyor." android:textColor="#D5EAF0" android:textSize="10sp"/>
+
+ <TextView android:id="@+id/widget_live_updated" android:layout_width="match_parent" android:layout_height="wrap_content"
+  android:layout_marginTop="9dp" android:text="Ölçüm zamanı bekleniyor" android:textColor="#8FAAB8" android:textSize="8sp"/>
+</LinearLayout>

@@ -96,6 +96,7 @@ public final class WeatherData {
 
         evaluateRainAlerts(context, prefs, live && !stationStale ? station : null, forecast, latest);
         DashboardInsights.update(context, eyupsultanDoc == null ? null : eyupsultanDoc.optJSONObject("station_observation"), enkaForComparison, points, stationStale);
+        LiveWidgetInsights.update(context, live ? station : null, live, points, observedRain, temperature, humidity, wind);
         WidgetRenderer.renderAll(context);
     }
 
@@ -128,7 +129,7 @@ public final class WeatherData {
             connection.setReadTimeout(18000);
             connection.setUseCaches(false);
             connection.setRequestProperty("Accept", "application/json");
-            connection.setRequestProperty("User-Agent", "IstanbulHava-Android/1.4.3");
+            connection.setRequestProperty("User-Agent", "IstanbulHava-Android/1.5.0");
             int status = connection.getResponseCode();
             InputStream stream = status >= 200 && status < 300 ? connection.getInputStream() : connection.getErrorStream();
             if (stream == null || status < 200 || status >= 300) throw new IllegalStateException("Weather endpoint HTTP " + status);
