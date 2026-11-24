@@ -33,4 +33,5 @@ dependencies {
     implementation("androidx.datastore:datastore-preferences:1.1.3")
     implementation("androidx.glance:glance-appwidget:1.1.1")
     implementation("androidx.work:work-runtime-ktx:2.10.1")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
 }
