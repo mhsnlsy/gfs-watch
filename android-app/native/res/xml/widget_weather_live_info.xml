@@ -3,7 +3,7 @@
     android:description="@string/widget_weather_live_description"
     android:initialLayout="@layout/widget_weather_live"
     android:minWidth="250dp"
-    android:minHeight="320dp"
+    android:minHeight="420dp"
     android:minResizeWidth="180dp"
     android:minResizeHeight="220dp"
     android:resizeMode="horizontal|vertical"

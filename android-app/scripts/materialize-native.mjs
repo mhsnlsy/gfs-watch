@@ -73,16 +73,16 @@ if (await exists(gradleGroovy)) {
 const appGradlePath = await exists(gradleGroovy) ? gradleGroovy : gradleKts;
 let appGradle = await readFile(appGradlePath, 'utf8');
 if (/versionCode\s+\d+/.test(appGradle)) {
-  appGradle = appGradle.replace(/versionCode\s+\d+/, 'versionCode 10500');
+  appGradle = appGradle.replace(/versionCode\s+\d+/, 'versionCode 10501');
 } else {
   appGradle = appGradle.replace(/defaultConfig\s*\{/, match =>
-    match + '\n        versionCode 10500'
+    match + '\n        versionCode 10501'
   );
 }
 if (/versionName\s+["'][^"']+["']/.test(appGradle)) {
-  appGradle = appGradle.replace(/versionName\s+["'][^"']+["']/, 'versionName "1.5.0"');
+  appGradle = appGradle.replace(/versionName\s+["'][^"']+["']/, 'versionName "1.5.1"');
 } else {
-  appGradle = appGradle.replace(/versionCode\s+10500/, 'versionCode 10500\n        versionName "1.5.0"');
+  appGradle = appGradle.replace(/versionCode\s+10501/, 'versionCode 10501\n        versionName "1.5.1"');
 }
 await writeFile(appGradlePath, appGradle);
 
