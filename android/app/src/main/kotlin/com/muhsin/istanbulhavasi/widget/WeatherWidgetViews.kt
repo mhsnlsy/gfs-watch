@@ -103,7 +103,6 @@ object WeatherWidgetViews {
                 "${snapshot.stationName} · MGM · saatlik kayan 1 saatlik toplam · $coverageRain arşiv"
             )
 
-            setTabState(views, snapshot.stationKey)
             attachActions(context, views, id)
             manager.updateAppWidget(id, views)
         }
@@ -120,24 +119,6 @@ object WeatherWidgetViews {
         }
     }
 
-    private fun setTabState(views: RemoteViews, selected: String) {
-        views.setInt(
-            R.id.widget_tab_enka,
-            "setBackgroundResource",
-            if (selected == "enka") R.drawable.widget_station_selected_bg else R.drawable.widget_station_bg
-        )
-        views.setInt(
-            R.id.widget_tab_eyupsultan,
-            "setBackgroundResource",
-            if (selected == "eyupsultan") R.drawable.widget_station_selected_bg else R.drawable.widget_station_bg
-        )
-        views.setInt(
-            R.id.widget_tab_sisli,
-            "setBackgroundResource",
-            if (selected == "sisli") R.drawable.widget_station_selected_bg else R.drawable.widget_station_bg
-        )
-    }
-
     private fun attachActions(context: Context, views: RemoteViews, id: Int) {
         val refreshIntent = Intent(context, IstanbulWeatherWidgetReceiver::class.java).apply {
             action = WeatherWidgetScheduler.MANUAL_REFRESH_ACTION
@@ -147,20 +128,8 @@ object WeatherWidgetViews {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         views.setOnClickPendingIntent(R.id.widget_refresh, refreshPending)
-
-        fun stationPending(key: String, request: Int): PendingIntent {
-            val intent = Intent(context, IstanbulWeatherWidgetReceiver::class.java).apply {
-                action = WeatherWidgetScheduler.SELECT_STATION_ACTION
-                putExtra(WeatherWidgetScheduler.EXTRA_STATION_KEY, key)
-            }
-            return PendingIntent.getBroadcast(
-                context, request + id, intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-        }
-        views.setOnClickPendingIntent(R.id.widget_tab_enka, stationPending("enka", 53_000))
-        views.setOnClickPendingIntent(R.id.widget_tab_eyupsultan, stationPending("eyupsultan", 54_000))
-        views.setOnClickPendingIntent(R.id.widget_tab_sisli, stationPending("sisli", 55_000))
+        // The only station control is the fixed MGM Eyüpsultan selector.
+        views.setOnClickPendingIntent(R.id.widget_tab_eyupsultan, refreshPending)
 
         val openPending = PendingIntent.getActivity(
             context, 52_000 + id, Intent(context, MainActivity::class.java),

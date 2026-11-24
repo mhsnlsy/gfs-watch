@@ -16,10 +16,23 @@
       <TextView android:id="@+id/widget_refresh" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginLeft="5dp" android:padding="3dp" android:text="↻" android:textColor="#91D4D8" android:textSize="17sp"/>
     </LinearLayout>
 
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="7dp" android:padding="3dp" android:orientation="horizontal" android:background="@drawable/widget_panel_bg">
-      <TextView android:id="@+id/widget_tab_enka" android:layout_width="0dp" android:layout_height="31dp" android:layout_weight="1" android:gravity="center" android:text="ENKA Balmumcu" android:textColor="#96B2C0" android:textSize="8sp" android:background="@drawable/widget_station_bg"/>
-      <TextView android:id="@+id/widget_tab_eyupsultan" android:layout_width="0dp" android:layout_height="31dp" android:layout_weight="1" android:layout_marginLeft="3dp" android:layout_marginRight="3dp" android:gravity="center" android:text="Eyüpsultan" android:textColor="#E0F6F6" android:textSize="9sp" android:textStyle="bold" android:background="@drawable/widget_station_selected_bg"/>
-      <TextView android:id="@+id/widget_tab_sisli" android:layout_width="0dp" android:layout_height="31dp" android:layout_weight="1" android:gravity="center" android:text="Şişli" android:textColor="#96B2C0" android:textSize="8sp" android:background="@drawable/widget_station_bg"/>
+    <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="7dp"
+      android:padding="3dp"
+      android:orientation="horizontal"
+      android:background="@drawable/widget_panel_bg">
+      <TextView
+        android:id="@+id/widget_tab_eyupsultan"
+        android:layout_width="match_parent"
+        android:layout_height="31dp"
+        android:gravity="center"
+        android:text="EYÜPSULTAN · MGM 18101"
+        android:textColor="#E0F6F6"
+        android:textSize="9sp"
+        android:textStyle="bold"
+        android:background="@drawable/widget_station_selected_bg"/>
     </LinearLayout>
 
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:gravity="center_vertical">

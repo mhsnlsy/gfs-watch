@@ -18,12 +18,10 @@ class WeatherWidgetWorker(appContext: Context, params: WorkerParameters) :
         )
         if (ids.isEmpty()) return@withContext Result.success()
 
-        val stationKey = applicationContext
-            .getSharedPreferences("istanbul-havasi-widget", Context.MODE_PRIVATE)
-            .getString("station-key", "eyupsultan") ?: "eyupsultan"
+        val stationKey = "eyupsultan"
 
         try {
-            val snapshot = WeatherRepository.fetch(stationKey)
+            val snapshot = WeatherRepository.fetch("eyupsultan")
             WeatherWidgetViews.refresh(applicationContext, manager, ids, snapshot)
             android.util.Log.i(
                 TAG,
