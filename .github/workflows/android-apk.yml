@@ -32,6 +32,17 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.13"
+      - name: Verify live widget API endpoints
+        shell: bash
+        run: |
+          set -euo pipefail
+          station_url="https://gfs-watch-stations.muhsin-ulusoy.workers.dev/api/stations/eyupsultan"
+          forecast_url="https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev/gfs/f72"
+          curl --fail --silent --show-error --retry 2 --max-time 25 "$station_url" -o /tmp/station.json
+          jq -e '.ok == true and (.station.temperature_2m_c != null) and (.station.station_id == "18101")' /tmp/station.json
+          curl --fail --silent --show-error --retry 2 --max-time 25 "$forecast_url" -o /tmp/forecast.json
+          jq -e 'type == "object" and (has("forecast_6_hourly") or has("daily_summary") or has("data"))' /tmp/forecast.json
+          echo "Live station and forecast endpoints responded with JSON."
       - name: Build debug APK
         working-directory: android
         run: gradle --no-daemon :app:assembleDebug

@@ -5,15 +5,22 @@ import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import javax.net.ssl.SSLException
 
 class WeatherWidgetWorker(appContext: Context, params: WorkerParameters) :
     CoroutineWorker(appContext, params) {
 
-    override suspend fun doWork(): Result {
-        return try {
+    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        val manager = GlanceAppWidgetManager(applicationContext)
+        val ids = manager.getGlanceIds(IstanbulWeatherWidget::class.java)
+        if (ids.isEmpty()) return@withContext Result.success()
+
+        try {
             val snapshot = WeatherRepository.fetch()
-            val manager = GlanceAppWidgetManager(applicationContext)
-            val ids = manager.getGlanceIds(IstanbulWeatherWidget::class.java)
             ids.forEach { id ->
                 updateAppWidgetState(applicationContext, id) { state ->
                     state[WidgetState.temperature] = snapshot.temperature
@@ -26,6 +33,7 @@ class WeatherWidgetWorker(appContext: Context, params: WorkerParameters) :
                     state[WidgetState.freshness] = snapshot.freshness
                     state[WidgetState.observedAt] = snapshot.observedAt
                     state[WidgetState.rainForecast] = snapshot.rainForecast
+                    state[WidgetState.diagnostic] = ""
                     for (index in 0 until 5) {
                         val day = snapshot.daily.getOrNull(index)
                         state[WidgetState.day(index, "label")] = day?.day ?: "—"
@@ -36,10 +44,35 @@ class WeatherWidgetWorker(appContext: Context, params: WorkerParameters) :
                 }
                 IstanbulWeatherWidget().update(applicationContext, id)
             }
+            android.util.Log.i(TAG, "Widget data updated successfully; widgets=" + ids.size)
             Result.success()
         } catch (error: Exception) {
-            android.util.Log.w("IstanbulWeatherWidget", "Widget update failed", error)
-            if (runAttemptCount < 3) Result.retry() else Result.failure()
+            val detail = friendlyError(error)
+            android.util.Log.e(TAG, "Background weather fetch failed: " + detail, error)
+            ids.forEach { id ->
+                runCatching {
+                    updateAppWidgetState(applicationContext, id) { state ->
+                        state[WidgetState.freshness] = "BAĞLANTI SORUNU"
+                        state[WidgetState.diagnostic] = detail
+                    }
+                    IstanbulWeatherWidget().update(applicationContext, id)
+                }.onFailure { updateError ->
+                    android.util.Log.e(TAG, "Could not publish widget diagnostic", updateError)
+                }
+            }
+            if (runAttemptCount < 5) Result.retry() else Result.failure()
         }
     }
+
+    private fun friendlyError(error: Exception): String {
+        val cause = generateSequence(error) { it.cause }.last()
+        return when (cause) {
+            is UnknownHostException -> "DNS: hava sunucusuna ulaşılamadı"
+            is SocketTimeoutException -> "Bağlantı zaman aşımına uğradı"
+            is SSLException -> "Güvenli sunucu bağlantısı kurulamadı"
+            else -> (error.message ?: error.javaClass.simpleName).take(110)
+        }
+    }
+
+    companion object { private const val TAG = "IstanbulWeatherWidget" }
 }
