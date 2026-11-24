@@ -25,6 +25,8 @@ object WeatherWidgetScheduler {
     private const val LEGACY_ALARM_REQUEST_CODE = 4701
 
     const val MANUAL_REFRESH_ACTION = "com.muhsin.istanbulhavasi.widget.REFRESH_MANUAL"
+    const val SELECT_STATION_ACTION = "com.muhsin.istanbulhavasi.widget.SELECT_STATION"
+    const val EXTRA_STATION_KEY = "station_key"
 
     private fun networkConstraints() = Constraints.Builder()
         .setRequiredNetworkType(NetworkType.CONNECTED)
