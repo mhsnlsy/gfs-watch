@@ -60,7 +60,10 @@ public final class WeatherData {
 
         JSONObject eyupsultanDoc = fetchOptional(context, "api/stations/eyupsultan");
         JSONObject enkaDoc = fetchOptional(context, "api/stations/enka");
+        JSONObject sisliDoc = fetchOptional(context, "api/stations/sisli");
+        JSONObject history24h = fetchOptional(context, "api/history/eyupsultan?hours=24", "api/history/eyupsultan-24h");
         JSONObject enkaForComparison = freshStation(enkaDoc, false);
+        JSONObject sisliForComparison = freshStation(sisliDoc, false);
         JSONObject station = freshStation(eyupsultanDoc, true);
         if (station == null) station = freshStation(enkaDoc, false);
         boolean live = station != null;
@@ -107,8 +110,9 @@ public final class WeatherData {
         edit.apply();
 
         evaluateRainAlerts(context, prefs, live && !stationStale ? station : null, forecast, latest);
-        DashboardInsights.update(context, eyupsultanDoc == null ? null : eyupsultanDoc.optJSONObject("station_observation"), enkaForComparison, points, stationStale);
-        LiveWidgetInsights.update(context, live ? station : null, live, points, observedRain, temperature, humidity, wind);
+        DashboardInsights.update(context, eyupsultanDoc == null ? null : eyupsultanDoc.optJSONObject("station"), enkaForComparison, points, stationStale);
+        LiveWidgetInsights.update(context, live ? station : null, live, points, observedRain, temperature, humidity, wind,
+                sisliForComparison, history24h, direction, dew);
         WidgetRenderer.renderAll(context);
     }
 
@@ -118,15 +122,19 @@ public final class WeatherData {
         return Double.isFinite(value) ? value : Double.NaN;
     }
 
-    private static JSONObject fetchOptional(Context context, String key) {
+    private static JSONObject fetchOptional(Context context, String path) {
+        return fetchOptional(context, path, path);
+    }
+
+    private static JSONObject fetchOptional(Context context, String path, String cacheKey) {
         try {
-            String body = download(key);
+            String body = download(path);
             JSONObject document = new JSONObject(body);
-            CacheFiles.save(context, key, body);
+            CacheFiles.save(context, cacheKey, body);
             return document;
         } catch (Exception ignored) {
             try {
-                String cached = CacheFiles.read(context, key);
+                String cached = CacheFiles.read(context, cacheKey);
                 return cached == null ? null : new JSONObject(cached);
             } catch (Exception alsoIgnored) { return null; }
         }

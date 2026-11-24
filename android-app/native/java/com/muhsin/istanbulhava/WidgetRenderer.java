@@ -51,29 +51,50 @@ public final class WidgetRenderer {
         SharedPreferences p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         RemoteViews v = new RemoteViews(context.getPackageName(), R.layout.widget_weather_live);
         String temp=p.getString("temperature","--°"), station=p.getString("station","Canlı gözlem bekleniyor");
-        String feels=p.getString("feels_like","--"), icon=p.getString("weather_icon","☁️");
+        String feels=p.getString("feels_like","--"), feelsRange=p.getString("feels_like_range","");
+        String icon=p.getString("weather_icon","☁️");
         String rain=p.getString("rain_now","--"), wind=p.getString("wind","--"), dir=p.getString("wind_direction","--");
-        String humidity=p.getString("humidity","--");
+        String humidity=p.getString("humidity","--"), pressure=p.getString("pressure","--"), dew=p.getString("dew_point_live","--");
         String message=p.getString("important_message","Canlı gözlem bekleniyor");
-        String rainHours=p.getString("rain_hours_lines","Yakın saatlerde belirgin yağış beklenmiyor.");
+        String rainHours=p.getString("rain_hours_lines","Yağış tahmini bekleniyor.");
         String fiveDay=p.getString("five_day_lines","5 günlük sıcaklık tahmini bekleniyor.");
         String age=p.getString("observation_age","Ölçüm zamanı yok");
+        String compareSisli=p.getString("compare_sisli",""), compare24h=p.getString("compare_24h","");
+        String sunrise=p.getString("sunrise","--:--"), sunset=p.getString("sunset","--:--");
+        String skyStatus=p.getString("sky_status","");
         boolean stationStale=p.getBoolean("station_stale",true), forecastStale=p.getBoolean("data_stale",false);
         long observed=p.getLong("last_successful_fetch_at",0L);
-        v.setTextViewText(R.id.widget_live_status, stationStale?"ESKİ VERİ":"CANLI");
+        v.setTextViewText(R.id.widget_live_status, stationStale?"ESKİ":"CANLI ÖLÇÜM");
         v.setTextViewText(R.id.widget_live_station, station);
         v.setTextViewText(R.id.widget_live_temperature, temp);
-        v.setTextViewText(R.id.widget_live_feels, "Hissedilen "+feels);
         v.setTextViewText(R.id.widget_live_icon, icon);
+        v.setTextViewText(R.id.widget_live_feels, feels);
+        v.setTextViewText(R.id.widget_live_feels_range, feelsRange);
         v.setTextViewText(R.id.widget_live_rain, rain+" mm");
         v.setTextViewText(R.id.widget_live_wind, wind+" km/sa");
         v.setTextViewText(R.id.widget_live_wind_dir, "Yön "+dir);
         v.setTextViewText(R.id.widget_live_humidity, humidity+"%");
+        v.setTextViewText(R.id.widget_live_dew, dew);
+        v.setTextViewText(R.id.widget_live_pressure, pressure+" hPa");
+        v.setTextViewText(R.id.widget_live_sun, "Gün doğumu "+sunrise+" · Gün batımı "+sunset);
+        v.setTextViewText(R.id.widget_live_sky_status, skyStatus.isEmpty()?"Gözlem bekleniyor":skyStatus);
         v.setTextViewText(R.id.widget_live_message, message);
         v.setTextViewText(R.id.widget_live_rain_hours, rainHours);
         v.setTextViewText(R.id.widget_live_five_day, fiveDay);
+        if (compareSisli.isEmpty()) {
+            v.setViewVisibility(R.id.widget_live_compare_sisli, android.view.View.GONE);
+        } else {
+            v.setViewVisibility(R.id.widget_live_compare_sisli, android.view.View.VISIBLE);
+            v.setTextViewText(R.id.widget_live_compare_sisli, compareSisli);
+        }
+        if (compare24h.isEmpty()) {
+            v.setViewVisibility(R.id.widget_live_compare_24h, android.view.View.GONE);
+        } else {
+            v.setViewVisibility(R.id.widget_live_compare_24h, android.view.View.VISIBLE);
+            v.setTextViewText(R.id.widget_live_compare_24h, compare24h);
+        }
         String updated=observed>0?new SimpleDateFormat("HH:mm",Locale.forLanguageTag("tr-TR")).format(new Date(observed)):"--:--";
-        v.setTextViewText(R.id.widget_live_updated,(stationStale?"SON GÖZLEM · ":"ÖLÇÜM · ")+age+" · "+updated+(forecastStale?" · GFS önbellek":""));
+        v.setTextViewText(R.id.widget_live_updated,(stationStale?"Son gözlem · ":"Son ölçüm · ")+updated+" · "+age+(forecastStale?" · GFS önbellek":""));
         Intent open=new Intent(context,MainActivity.class);
         open.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent pending=PendingIntent.getActivity(context,5202,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
