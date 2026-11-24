@@ -13,7 +13,7 @@ This branch builds a native Android companion app that opens the **live GitHub P
 
 ## Native Android features
 
-- Native 2×2 and 4×2 home-screen widgets.
+- Native 2×2, 4×2, 4×3 dashboard and a 4×5 "live observation" home-screen widget (temperature, feels-like, rain/wind/humidity, next rain, rain hours, 5-day temperature).
 - WorkManager refresh scheduling (15-minute periodic minimum) for widget data and rain-alert checks.
 - Rain alerts for fresh MGM station observations and near-term GFS forecast precipitation.
 - A native weather JSON cache used by the Android companion features.
@@ -47,7 +47,7 @@ Every push to `android-capacitor` runs the Android workflow. The installable deb
 1. Install the latest APK over the previous one. The CI keeps a stable debug signing key so updates use the same signature.
 2. Open the app while online. It should display the same current page as GitHub Pages.
 3. Publish a harmless visual change to Pages, then wait for deployment and the site's five-minute reload cycle or relaunch the app. The app should reflect the Pages version without an APK update.
-4. Add both widgets from the Android home-screen widget picker.
+4. Add the widgets (small, wide, dashboard, live) from the Android home-screen widget picker.
 5. After the first successful online load, briefly disable internet to confirm the Pages service worker's offline shell/data cache. Widgets retain their last rendered values.
 
 ## Limits
