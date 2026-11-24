@@ -49,7 +49,6 @@ object WeatherWidgetScheduler {
         legacyPendingIntent.cancel()
 
         val workManager = WorkManager.getInstance(context)
-        workManager.cancelUniquePeriodicWork(PERIODIC_WORK)
         // The previous release also cancelled this name through cancelUniqueWork.
         workManager.cancelUniqueWork(PERIODIC_WORK)
     }

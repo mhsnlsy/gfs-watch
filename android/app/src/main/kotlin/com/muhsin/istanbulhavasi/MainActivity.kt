@@ -26,8 +26,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = Color.rgb(7, 21, 33)
         window.navigationBarColor = Color.rgb(7, 21, 33)
-        WeatherWidgetScheduler.schedule(this)
-        WeatherWidgetScheduler.refreshNow(this)
+        // Migration safety: remove periodic refresh jobs left by previous APKs.
+        // The widget now refreshes on USER_PRESENT and explicit widget tap only.
+        WeatherWidgetScheduler.cancelObsoleteSchedules(this)
 
         val root = FrameLayout(this).apply { setBackgroundColor(Color.rgb(7, 21, 33)) }
         webView = WebView(this).apply {
