@@ -1,82 +1,158 @@
 package com.muhsin.istanbulhavasi.widget
 
-import com.muhsin.istanbulhavasi.R
-
+import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.Context
+import android.content.Intent
 import android.widget.RemoteViews
+import com.muhsin.istanbulhavasi.MainActivity
+import com.muhsin.istanbulhavasi.R
 import java.util.Locale
 
 object WeatherWidgetViews {
 
     fun showLoading(context: Context, manager: AppWidgetManager, id: Int) {
-        val views = RemoteViews(context.packageName, R.layout.widget_weather)
-        views.setTextViewText(R.id.widget_status, "VERİ ALINIYOR")
-        views.setTextViewText(R.id.widget_station, "Eyüpsultan · İstanbul")
+        val views = RemoteViews(context.packageName, R.layout.widget_dashboard)
+        views.setTextViewText(R.id.widget_status, "CANLI VERİ ALINIYOR")
+        views.setTextViewText(R.id.widget_station, "MGM Eyüpsultan · İstanbul")
         views.setTextViewText(R.id.widget_temperature, "—°")
         views.setTextViewText(R.id.widget_feels, "Hissedilen —°")
         views.setTextViewText(R.id.widget_rain, "— mm")
         views.setTextViewText(R.id.widget_wind, "— km/sa")
-        views.setTextViewText(R.id.widget_direction, "Yön —")
         views.setTextViewText(R.id.widget_humidity, "—%")
-        views.setTextViewText(R.id.widget_forecast, "Canlı gözlem yükleniyor…")
-        views.setTextViewText(R.id.widget_observed, "Bağlantı kuruluyor…")
+        views.setTextViewText(R.id.widget_dew, "—°")
+        views.setTextViewText(R.id.widget_pressure, "— hPa")
+        views.setTextViewText(R.id.widget_observed, "MGM 18101 bağlantısı kuruluyor…")
+        views.setTextViewText(R.id.widget_rain_brief, "Yağış saatleri yükleniyor…")
+        views.setTextViewText(R.id.widget_temperature_brief, "Beş günlük sıcaklık eğilimi yükleniyor…")
+        manager.updateAppWidget(id, views)
+        attachActions(context, views, id)
         manager.updateAppWidget(id, views)
     }
 
-    suspend fun refresh(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        try {
-            val snapshot = WeatherRepository.fetch()
-            ids.forEach { id ->
-                val views = RemoteViews(context.packageName, R.layout.widget_weather)
-                views.setTextViewText(R.id.widget_status, snapshot.freshness)
-                views.setTextViewText(R.id.widget_station, snapshot.station + " · İstanbul")
-                views.setTextViewText(R.id.widget_temperature, snapshot.temperature)
-                views.setTextViewText(R.id.widget_feels, "Hissedilen " + snapshot.feelsLike)
-                views.setTextViewText(R.id.widget_rain, snapshot.rain)
-                views.setTextViewText(R.id.widget_wind, snapshot.wind)
-                views.setTextViewText(R.id.widget_direction, snapshot.windDirection)
-                views.setTextViewText(R.id.widget_humidity, snapshot.humidity)
-                views.setTextViewText(R.id.widget_forecast, snapshot.rainForecast)
-                views.setTextViewText(R.id.widget_observed, snapshot.observedAt)
-                for (index in 0 until 5) {
-                    val day = snapshot.daily.getOrNull(index)
-                    views.setTextViewText(dayId(index, "label"), day?.day ?: "—")
-                    views.setTextViewText(dayId(index, "icon"), day?.icon ?: "·")
-                    views.setTextViewText(dayId(index, "high"), day?.high ?: "—°")
-                    views.setTextViewText(dayId(index, "low"), day?.low ?: "—°")
+    fun refresh(context: Context, manager: AppWidgetManager, ids: IntArray, snapshot: WeatherSnapshot) {
+        val tempChart = WeatherWidgetCharts.temperatureHistory(context, snapshot.history)
+        val rainChart = WeatherWidgetCharts.rainHistory(context, snapshot.history)
+        val forecastChart = WeatherWidgetCharts.forecastTemperature(context, snapshot.forecastRuns)
+
+        ids.forEach { id ->
+            val views = RemoteViews(context.packageName, R.layout.widget_dashboard)
+            views.setTextViewText(R.id.widget_status, snapshot.freshness)
+            views.setTextViewText(R.id.widget_station, snapshot.stationName + " · İstanbul")
+            views.setTextViewText(R.id.widget_temperature, snapshot.temperature)
+            views.setTextViewText(R.id.widget_feels, "Hissedilen " + snapshot.feelsLike)
+            views.setTextViewText(R.id.widget_rain, snapshot.rain)
+            views.setTextViewText(R.id.widget_wind, snapshot.wind)
+            views.setTextViewText(R.id.widget_wind_direction, snapshot.windDirection)
+            views.setTextViewText(R.id.widget_humidity, snapshot.humidity)
+            views.setTextViewText(R.id.widget_dew, snapshot.dewPoint)
+            views.setTextViewText(R.id.widget_pressure, snapshot.pressure)
+            views.setTextViewText(R.id.widget_observed, snapshot.observedAt)
+
+            val rainBadge = if ((snapshot.rain.removeSuffix(" mm").replace(',', '.').toDoubleOrNull() ?: 0.0) >= 0.1) {
+                "Yağış var · son 1 saatte " + snapshot.rain
+            } else {
+                "Yağış yok"
+            }
+            val windBadge = windBadge(snapshot.windDirection, snapshot.wind)
+            views.setTextViewText(
+                R.id.widget_current_brief,
+                if (windBadge.isBlank()) rainBadge else "$rainBadge · $windBadge"
+            )
+
+            val deltaText = snapshot.temperature24hDelta?.let { delta ->
+                when {
+                    kotlin.math.abs(delta) < 0.05 -> "Son 24 saatle aynı sıcaklık"
+                    delta > 0 -> "Son 24 saatten ${format(delta)}° daha sıcak"
+                    else -> "Son 24 saatten ${format(kotlin.math.abs(delta))}° daha soğuk"
                 }
-                manager.updateAppWidget(id, views)
+            }.orEmpty()
+            views.setTextViewText(R.id.widget_24h_delta, deltaText)
+            views.setTextViewText(R.id.widget_station_compare, snapshot.temperatureCompare)
+
+            views.setTextViewText(
+                R.id.widget_rain_brief,
+                snapshot.rainForecastLines.joinToString("\n").ifBlank { "Önümüzdeki beş gün için yağış tahmini bekleniyor." }
+            )
+            views.setTextViewText(R.id.widget_temperature_brief, snapshot.temperatureNarrative)
+
+            for (index in 0 until 5) {
+                val day = snapshot.daily.getOrNull(index)
+                views.setTextViewText(dayLabelId(index), day?.label ?: "—")
+                views.setTextViewText(dayIconId(index), day?.icon ?: "·")
+                views.setTextViewText(dayHighId(index), day?.high ?: "—°")
+                views.setTextViewText(dayLowId(index), day?.low ?: "—°")
             }
-        } catch (error: Throwable) {
-            val message = when (error) {
-                is java.net.UnknownHostException -> "DNS bağlantısı kurulamadı"
-                is java.net.SocketTimeoutException -> "Sunucu zaman aşımına uğradı"
-                is javax.net.ssl.SSLException -> "Güvenli bağlantı kurulamadı"
-                else -> (error.message ?: error.javaClass.simpleName).take(100)
-            }
-            ids.forEach { id ->
-                val views = RemoteViews(context.packageName, R.layout.widget_weather)
-                views.setTextViewText(R.id.widget_status, "BAĞLANTI SORUNU")
-                views.setTextViewText(R.id.widget_station, "Eyüpsultan · İstanbul")
-                views.setTextViewText(R.id.widget_temperature, "—°")
-                views.setTextViewText(R.id.widget_forecast, message)
-                views.setTextViewText(R.id.widget_observed, "Yenilemek için uygulamayı aç")
-                manager.updateAppWidget(id, views)
-            }
-            throw error
+
+            views.setImageViewBitmap(R.id.widget_temp_history_chart, tempChart)
+            views.setImageViewBitmap(R.id.widget_rain_history_chart, rainChart)
+            views.setImageViewBitmap(R.id.widget_gfs_temperature_chart, forecastChart)
+
+            attachActions(context, views, id)
+            manager.updateAppWidget(id, views)
         }
     }
 
-    private fun dayId(index: Int, part: String): Int {
-        return when ("$index:$part") {
-            "0:label" -> R.id.day0_label; "0:icon" -> R.id.day0_icon; "0:high" -> R.id.day0_high; "0:low" -> R.id.day0_low
-            "1:label" -> R.id.day1_label; "1:icon" -> R.id.day1_icon; "1:high" -> R.id.day1_high; "1:low" -> R.id.day1_low
-            "2:label" -> R.id.day2_label; "2:icon" -> R.id.day2_icon; "2:high" -> R.id.day2_high; "2:low" -> R.id.day2_low
-            "3:label" -> R.id.day3_label; "3:icon" -> R.id.day3_icon; "3:high" -> R.id.day3_high; "3:low" -> R.id.day3_low
-            else -> when (part) {
-                "label" -> R.id.day4_label; "icon" -> R.id.day4_icon; "high" -> R.id.day4_high; else -> R.id.day4_low
-            }
+    fun showRefreshFailure(context: Context, manager: AppWidgetManager, ids: IntArray, message: String) {
+        ids.forEach { id ->
+            val views = RemoteViews(context.packageName, R.layout.widget_dashboard)
+            views.setTextViewText(R.id.widget_status, "SON VERİ KORUNUYOR")
+            views.setTextViewText(R.id.widget_refresh_note, "Yenileme başarısız: $message")
+            attachActions(context, views, id)
+            manager.partiallyUpdateAppWidget(id, views)
         }
+    }
+
+    private fun attachActions(context: Context, views: RemoteViews, id: Int) {
+        val refreshIntent = Intent(context, IstanbulWeatherWidgetReceiver::class.java).apply {
+            action = WeatherWidgetScheduler.MANUAL_REFRESH_ACTION
+        }
+        val refreshPending = PendingIntent.getBroadcast(
+            context,
+            51_000 + id,
+            refreshIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        views.setOnClickPendingIntent(R.id.widget_refresh, refreshPending)
+
+        val openIntent = Intent(context, MainActivity::class.java)
+        val openPending = PendingIntent.getActivity(
+            context,
+            52_000 + id,
+            openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        views.setOnClickPendingIntent(R.id.widget_open_app, openPending)
+        views.setOnClickPendingIntent(R.id.widget_temperature, openPending)
+    }
+
+    private fun windBadge(direction: String, wind: String): String {
+        val speed = wind.substringBefore(" ").replace(',', '.').toDoubleOrNull() ?: 0.0
+        if (speed < 10.5) return ""
+        return when {
+            direction.contains("Kuzeybatı", true) || direction.contains("Kuzey-kuzeybatı", true) ||
+                direction.contains("Batı-kuzeybatı", true) -> "Karayel hâkim"
+            direction.contains("Kuzeydoğu", true) || direction.contains("Kuzey-kuzeydoğu", true) ||
+                direction.contains("Doğu-kuzeydoğu", true) -> "Poyraz hâkim"
+            direction.contains("Güney", true) || direction.contains("Batı-güneybatı", true) ||
+                direction.contains("Batı", true) -> "Lodos hâkim"
+            else -> ""
+        }
+    }
+
+    private fun format(value: Double): String =
+        String.format(Locale("tr", "TR"), "%.1f", value).replace('.', ',')
+
+    private fun dayLabelId(i: Int) = when (i) {
+        0 -> R.id.day0_label; 1 -> R.id.day1_label; 2 -> R.id.day2_label; 3 -> R.id.day3_label; else -> R.id.day4_label
+    }
+    private fun dayIconId(i: Int) = when (i) {
+        0 -> R.id.day0_icon; 1 -> R.id.day1_icon; 2 -> R.id.day2_icon; 3 -> R.id.day3_icon; else -> R.id.day4_icon
+    }
+    private fun dayHighId(i: Int) = when (i) {
+        0 -> R.id.day0_high; 1 -> R.id.day1_high; 2 -> R.id.day2_high; 3 -> R.id.day3_high; else -> R.id.day4_high
+    }
+    private fun dayLowId(i: Int) = when (i) {
+        0 -> R.id.day0_low; 1 -> R.id.day1_low; 2 -> R.id.day2_low; 3 -> R.id.day3_low; else -> R.id.day4_low
     }
 }
