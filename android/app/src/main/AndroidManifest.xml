@@ -27,7 +27,6 @@
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.muhsin.istanbulhavasi.widget.REFRESH_MANUAL" />
-                <action android:name="com.muhsin.istanbulhavasi.widget.SELECT_STATION" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
