@@ -158,9 +158,9 @@ object WeatherRepository {
     private val httpClient by lazy {
         OkHttpClient.Builder()
             .dns(resilientDns)
-            .connectTimeout(8, TimeUnit.SECONDS)
-            .readTimeout(12, TimeUnit.SECONDS)
-            .callTimeout(35, TimeUnit.SECONDS)
+            .connectTimeout(3, TimeUnit.SECONDS)
+            .readTimeout(5, TimeUnit.SECONDS)
+            .callTimeout(8, TimeUnit.SECONDS)
             .retryOnConnectionFailure(true)
             .build()
     }
@@ -430,10 +430,10 @@ object WeatherRepository {
     private fun getJsonWithFallback(path: String): JSONObject {
         val bases = when {
             path.startsWith("/api/stations/") || path.startsWith("/api/history/") ->
-                listOf(WEB_GATEWAY, STATIONS_WORKER, SITE, WWW_SITE)
+                listOf(SITE, STATIONS_WORKER, WEB_GATEWAY)
             path.startsWith("/gfs/") ->
-                listOf(WEB_GATEWAY, GFS_WORKER, SITE, WWW_SITE)
-            else -> listOf(WEB_GATEWAY, SITE, WWW_SITE)
+                listOf(SITE, GFS_WORKER, WEB_GATEWAY)
+            else -> listOf(SITE, WEB_GATEWAY)
         }
         val failures = mutableListOf<String>()
         for (base in bases) {

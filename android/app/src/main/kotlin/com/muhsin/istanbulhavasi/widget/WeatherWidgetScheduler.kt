@@ -7,6 +7,7 @@ import android.content.Intent
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OutOfQuotaPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 
@@ -42,6 +43,7 @@ object WeatherWidgetScheduler {
         val request = OneTimeWorkRequestBuilder<WeatherWidgetWorker>()
             .setConstraints(networkConstraints())
             .addTag(IMMEDIATE_WORK)
+            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(
             IMMEDIATE_WORK, ExistingWorkPolicy.REPLACE, request
