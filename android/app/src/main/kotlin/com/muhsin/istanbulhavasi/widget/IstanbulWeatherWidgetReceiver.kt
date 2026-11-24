@@ -29,6 +29,16 @@ class IstanbulWeatherWidgetReceiver : AppWidgetProvider() {
         WeatherWidgetScheduler.cancelObsoleteSchedules(context)
     }
 
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        manager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: android.os.Bundle
+    ) {
+        super.onAppWidgetOptionsChanged(context, manager, appWidgetId, newOptions)
+        WeatherWidgetScheduler.refreshNow(context)
+    }
+
     override fun onDisabled(context: Context) {
         WeatherWidgetScheduler.cancelAll(context)
         super.onDisabled(context)
