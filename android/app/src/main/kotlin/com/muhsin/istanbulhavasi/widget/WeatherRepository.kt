@@ -66,8 +66,7 @@ data class WeatherSnapshot(
     val rainForecastLines: List<String>,
     val temperatureNarrative: String,
     val daily: List<DailyForecast>,
-    val history: List<HistorySample>,
-    val forecastRuns: List<ForecastRun>
+    val history: List<HistorySample>
 )
 
 object WeatherRepository {
@@ -164,7 +163,6 @@ object WeatherRepository {
 
         val forecastPoints = parseForecastPoints(forecast?.optJSONArray("forecast_6_hourly"))
         val daily = parseDaily(forecast?.optJSONArray("daily_summary"))
-        val runs = parseForecastRuns(forecast)
         val rainLines = buildRainLines(forecastPoints)
         val temperatureNarrative = buildTemperatureNarrative(temp, forecastPoints, daily)
 
@@ -207,8 +205,7 @@ object WeatherRepository {
             rainForecastLines = rainLines,
             temperatureNarrative = temperatureNarrative,
             daily = daily,
-            history = history,
-            forecastRuns = runs
+            history = history
         )
     }
 
@@ -290,18 +287,6 @@ object WeatherRepository {
                 windDirectionDeg = number(row, "wind_direction_10m_deg")
             )
         }.sortedBy { it.timeMillis }
-    }
-
-    private fun parseForecastRuns(document: JSONObject?): List<ForecastRun> {
-        val comparison = document?.optJSONArray("comparison_runs") ?: JSONArray()
-        val selected = (0 until comparison.length()).mapNotNull { comparison.optJSONObject(it) }
-            .sortedBy { parseInstant(it.optString("run_id_utc")) ?: 0L }
-            .takeLast(4)
-        return selected.mapNotNull { run ->
-            val runTime = parseInstant(run.optString("run_id_utc")) ?: return@mapNotNull null
-            val label = Instant.ofEpochMilli(runTime).atZone(ZoneOffset.UTC).format(DateTimeFormatter.ofPattern("HH'Z'"))
-            ForecastRun(label, runTime, parseForecastPoints(run.optJSONArray("forecast_6_hourly")))
-        }
     }
 
     private fun buildRainLines(points: List<ForecastPoint>): List<String> {

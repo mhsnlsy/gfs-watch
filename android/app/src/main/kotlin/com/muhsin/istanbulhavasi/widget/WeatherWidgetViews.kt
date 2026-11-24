@@ -33,10 +33,14 @@ object WeatherWidgetViews {
     fun refresh(context: Context, manager: AppWidgetManager, ids: IntArray, snapshot: WeatherSnapshot) {
         val tempChart = WeatherWidgetCharts.temperatureHistory(context, snapshot.history)
         val rainChart = WeatherWidgetCharts.rainHistory(context, snapshot.history)
-        val forecastChart = WeatherWidgetCharts.forecastTemperature(context, snapshot.forecastRuns)
 
         ids.forEach { id ->
             val views = RemoteViews(context.packageName, R.layout.widget_dashboard)
+            val options = manager.getAppWidgetOptions(id)
+            val heightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 280)
+            val showHistory = heightDp >= 420
+            views.setViewVisibility(R.id.widget_history_panel, if (showHistory) android.view.View.VISIBLE else android.view.View.GONE)
+            views.setViewVisibility(R.id.widget_temperature_brief, if (heightDp >= 320) android.view.View.VISIBLE else android.view.View.GONE)
             views.setTextViewText(R.id.widget_status, snapshot.freshness)
             views.setTextViewText(R.id.widget_station, snapshot.stationName + " · İstanbul")
             views.setTextViewText(R.id.widget_temperature, snapshot.temperature)
@@ -91,7 +95,6 @@ object WeatherWidgetViews {
 
             views.setImageViewBitmap(R.id.widget_temp_history_chart, tempChart)
             views.setImageViewBitmap(R.id.widget_rain_history_chart, rainChart)
-            views.setImageViewBitmap(R.id.widget_gfs_temperature_chart, forecastChart)
 
             attachActions(context, views, id)
             manager.updateAppWidget(id, views)
