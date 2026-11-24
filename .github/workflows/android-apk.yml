@@ -32,21 +32,41 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.13"
-      - name: Verify same-origin widget APIs
+      - name: Verify widget APIs through the same gateway order as the app
         shell: bash
         run: |
           set -euo pipefail
-          base="https://istanbulunhavasi.com"
+          bases=(
+            "https://gfs-watch-web.muhsin-ulusoy.workers.dev"
+            "https://istanbulunhavasi.com"
+            "https://www.istanbulunhavasi.com"
+          )
           cb="$(date +%s)"
-          curl --fail --silent --show-error --retry 2 --max-time 25 "$base/api/stations/eyupsultan?cb=$cb" -o /tmp/station.json
+          fetch_first_valid() {
+            local path="$1"
+            local output="$2"
+            local base
+            for base in "${bases[@]}"; do
+              echo "Checking $base$path"
+              if curl --fail --silent --show-error --max-time 30 "$base$path" -o "$output"; then
+                echo "API source: $base"
+                return 0
+              fi
+            done
+            echo "No API base returned $path" >&2
+            return 1
+          }
+          fetch_first_valid "/api/stations/eyupsultan?cb=$cb" /tmp/station.json
           jq -e '.ok == true and (.station.station_id == "18101") and (.station.temperature_2m_c != null)' /tmp/station.json
-          curl --fail --silent --show-error --retry 2 --max-time 25 "$base/api/stations/sisli?cb=$cb" -o /tmp/sisli.json
+          fetch_first_valid "/api/stations/sisli?cb=$cb" /tmp/sisli.json
           jq -e '.ok == true and (.station.station_id == "18401")' /tmp/sisli.json
-          curl --fail --silent --show-error --retry 2 --max-time 25 "$base/api/history/eyupsultan?hours=72&cb=$cb" -o /tmp/history.json
+          fetch_first_valid "/api/history/eyupsultan?hours=72&cb=$cb" /tmp/history.json
           jq -e '.ok == true and ((.samples | type) == "array")' /tmp/history.json
-          curl --fail --silent --show-error --retry 2 --max-time 25 "$base/gfs/latest?cb=$cb" -o /tmp/forecast.json
+          if ! fetch_first_valid "/gfs/latest?cb=$cb" /tmp/forecast.json; then
+            fetch_first_valid "/gfs/f72?cb=$cb" /tmp/forecast.json
+          fi
           jq -e '((.forecast_6_hourly | type) == "array") and ((.daily_summary | type) == "array")' /tmp/forecast.json
-          echo "Same-origin station, history and GFS APIs are valid."
+          echo "Widget station, history and forecast APIs passed."
       - name: Build debug APK
         working-directory: android
         run: gradle --no-daemon :app:assembleDebug

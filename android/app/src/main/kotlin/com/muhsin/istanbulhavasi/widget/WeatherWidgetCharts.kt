@@ -114,56 +114,6 @@ object WeatherWidgetCharts {
             }
         }
 
-    fun forecastTemperature(context: Context, runs: List<ForecastRun>): Bitmap =
-        newBitmap(700, 220) { canvas ->
-            drawHistoryBase(canvas, 700f, 220f)
-            val now = System.currentTimeMillis()
-            val end = now + 5 * 24 * 3_600_000L
-            val validRuns = runs.filter { run -> run.points.any { it.temperatureC != null } }.takeLast(4)
-            if (validRuns.isEmpty()) {
-                drawCentered(canvas, "GFS sıcaklık grafiği bekleniyor", 350f, 116f)
-                return@newBitmap
-            }
-            val allValues = validRuns.flatMap { run ->
-                run.points.filter { it.timeMillis in now..end }.mapNotNull { it.temperatureC }
-            }
-            if (allValues.isEmpty()) {
-                drawCentered(canvas, "GFS sıcaklık noktası bulunamadı", 350f, 116f)
-                return@newBitmap
-            }
-            val minValue = (allValues.min() - 1.0).toFloat()
-            val maxValue = (allValues.max() + 1.0).toFloat()
-            val low = if (maxValue - minValue < 2f) minValue - 1f else minValue
-            val high = if (maxValue - minValue < 2f) maxValue + 1f else maxValue
-            val left = 42f; val right = 14f; val top = 34f; val bottom = 30f
-            val x = { time: Long -> left + ((time - now).toFloat() / (end - now)) * (700f - left - right) }
-            val y = { value: Double -> top + ((high - value.toFloat()) / (high - low)) * (220f - top - bottom) }
-            for (tick in 0..3) {
-                val yy = top + tick * (220f - top - bottom) / 3f
-                drawLine(canvas, left, yy, 700f - right, yy, GRID, 1f, true)
-                drawText(canvas, String.format(tr, "%.0f°", high - (high - low) * tick / 3f), left - 7f, yy + 4f, MUTED, 17f, Paint.Align.RIGHT)
-            }
-            val colors = listOf(0xFFB88DE5.toInt(), 0xFFEAC48A.toInt(), 0xFF7DD3D7.toInt(), 0xFF89BCE8.toInt())
-            validRuns.forEachIndexed { index, run ->
-                val points = run.points.filter { it.timeMillis in now..end && it.temperatureC != null }.sortedBy { it.timeMillis }
-                if (points.size >= 2) {
-                    val path = Path()
-                    points.forEachIndexed { i, point ->
-                        if (i == 0) path.moveTo(x(point.timeMillis), y(point.temperatureC!!))
-                        else path.lineTo(x(point.timeMillis), y(point.temperatureC!!))
-                    }
-                    drawLine(canvas, path, colors[index], if (index == validRuns.lastIndex) 3f else 2.2f)
-                }
-                val legendX = 44f + index * 112f
-                drawLine(canvas, legendX, 14f, legendX + 20f, 14f, colors[index], 4f)
-                drawText(canvas, run.label, legendX + 28f, 19f, TEXT, 16f)
-            }
-            for (i in 0..5) {
-                val time = now + i * 24 * 3_600_000L
-                drawText(canvas, if (i == 0) "Şimdi" else "+$i gün", x(time), 214f, MUTED, 16f, Paint.Align.CENTER)
-            }
-        }
-
     private fun newBitmap(width: Int, height: Int, draw: (Canvas) -> Unit): Bitmap {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         draw(Canvas(bitmap))
