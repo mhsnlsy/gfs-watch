@@ -1,5 +1,7 @@
 package com.muhsin.istanbulhavasi.widget
 
+import com.muhsin.istanbulhavasi.R
+
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.widget.RemoteViews
