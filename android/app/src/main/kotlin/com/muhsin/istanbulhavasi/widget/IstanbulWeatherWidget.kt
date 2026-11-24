@@ -95,9 +95,9 @@ class IstanbulWeatherWidget : GlanceAppWidget() {
                 }
                 Spacer(GlanceModifier.height(7.dp))
                 Row(modifier = GlanceModifier.fillMaxWidth()) {
-                    Metric("YAĞIŞ", rain, "Son 1 saat")
-                    Metric("RÜZGÂR", wind, direction)
-                    Metric("NEM", humidity, "Bağıl nem")
+                    Metric(GlanceModifier.defaultWeight(), "YAĞIŞ", rain, "Son 1 saat")
+                    Metric(GlanceModifier.defaultWeight(), "RÜZGÂR", wind, direction)
+                    Metric(GlanceModifier.defaultWeight(), "NEM", humidity, "Bağıl nem")
                 }
 
                 if (expanded) {
@@ -168,9 +168,9 @@ class IstanbulWeatherWidget : GlanceAppWidget() {
 }
 
 @Composable
-private fun Metric(label: String, value: String, detail: String) {
+private fun Metric(modifier: GlanceModifier, label: String, value: String, detail: String) {
     Column(
-        modifier = GlanceModifier.defaultWeight().padding(end = 4.dp),
+        modifier = modifier.padding(end = 4.dp),
         horizontalAlignment = Alignment.Start
     ) {
         Text(label, style = TextStyle(color = ColorProvider(Color(0xFF8FA8BA)), fontSize = 9.sp))
