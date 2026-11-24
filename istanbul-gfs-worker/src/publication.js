@@ -476,17 +476,44 @@ function briefingTemperatureSummary(points, stationObservation) {
     const vals=points.filter(p=>briefingDayKey(p._ts)===key).map(p=>numeric(p.temperature_2m_c)).filter(v=>v!==null);
     return vals.length ? vals.reduce((a,b)=>a+b,0)/vals.length : null;
   });
-  let firstDrop=-1, dropAmount=null;
-  for(let i=1;i<means.length;i++){
-    if(means[i]!==null&&means[i-1]!==null){
-      const delta=means[i]-means[i-1];
-      if(delta<=-0.5){ firstDrop=i; dropAmount=Math.abs(delta); break; }
-    }
-  }
+
+  // Describe the complete five-day evolution, not only the first cooling step.
+  // The previous version started the narrative at the first fall and therefore
+  // hid a clear warming phase that was already visible in the temperature chart.
+  const changes=means.map((mean,index)=>{
+    if(index===0 || mean===null || means[index-1]===null) return null;
+    const delta=mean-means[index-1];
+    return {index,delta};
+  }).filter(Boolean);
+  const rises=changes.filter(item=>item.delta>=0.5);
+  const falls=changes.filter(item=>item.delta<=-0.5);
+  const firstRise=rises[0]||null;
+  const firstFall=falls[0]||null;
+
   let text;
-  if(firstDrop>0){
-    text="Hava "+firstDrop+" gün sonra ("+briefingDayTitle(keys[firstDrop])+") soğumaya başlıyor; günlük ortalama yaklaşık "+formatNumber(dropAmount)+"°C düşüyor.";
-    if(means.slice(firstDrop+1).every((v,i)=>v===null || means[firstDrop+i+1]===null || v<=means[firstDrop+i]+0.49)){
+  if(firstRise && firstFall && firstRise.index<firstFall.index){
+    const riseDays=[];
+    for(let i=firstRise.index;i<firstFall.index;i++){
+      if(means[i]!==null&&means[i+1]!==null&&means[i+1]-means[i]>=0.5) riseDays.push(i+1);
+    }
+    const riseAmount=means[firstFall.index-1]-means[firstRise.index-1];
+    text="Önce "+briefingDayTitle(keys[firstRise.index])+" gününe kadar ısınma var; günlük ortalama yaklaşık "+formatNumber(Math.abs(riseAmount))+"°C yükseliyor. ";
+    text+="Ardından "+briefingDayTitle(keys[firstFall.index])+" günü soğumaya başlıyor; günlük ortalama yaklaşık "+formatNumber(Math.abs(firstFall.delta))+"°C düşüyor.";
+    const laterFalls=falls.filter(item=>item.index>firstFall.index);
+    const laterRises=rises.filter(item=>item.index>firstFall.index);
+    if(laterRises.length){
+      text+=" Daha sonra "+briefingDayTitle(keys[laterRises[0].index])+" günü yeniden ısınma görülüyor.";
+    } else if(laterFalls.length){
+      text+=" Sonraki günlerde düşüş devam ediyor.";
+    } else {
+      text+=" Sonraki günlerde sıcaklık daha stabil seyrediyor.";
+    }
+  } else if(firstRise){
+    const riseAmount=means[means.length-1]-means[firstRise.index-1];
+    text="Belirgin ısınma "+briefingDayTitle(keys[firstRise.index])+" günü başlıyor; günlük ortalama yaklaşık "+formatNumber(Math.abs(riseAmount))+"°C yükseliyor.";
+  } else if(firstFall){
+    text="Hava "+firstFall.index+" gün sonra ("+briefingDayTitle(keys[firstFall.index])+") soğumaya başlıyor; günlük ortalama yaklaşık "+formatNumber(Math.abs(firstFall.delta))+"°C düşüyor.";
+    if(!rises.some(item=>item.index>firstFall.index)){
       text+=" Beş günlük tahmin aralığında yeniden ısınma görünmüyor.";
     }
   } else {
