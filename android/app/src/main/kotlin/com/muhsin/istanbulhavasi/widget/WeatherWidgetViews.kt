@@ -45,7 +45,6 @@ object WeatherWidgetViews {
             views.setTextViewText(R.id.widget_station, snapshot.stationName + " · İstanbul")
             views.setTextViewText(R.id.widget_temperature, snapshot.temperature)
             views.setTextViewText(R.id.widget_feels, "Hissedilen " + snapshot.feelsLike)
-            views.setTextViewText(R.id.widget_feels_grid, snapshot.feelsLike)
             views.setTextViewText(R.id.widget_rain, snapshot.rain)
             views.setTextViewText(R.id.widget_wind, snapshot.wind)
             views.setTextViewText(R.id.widget_wind_direction, snapshot.windDirection)
