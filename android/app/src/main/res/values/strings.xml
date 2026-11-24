@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">İstanbul Havası</string>
-    <string name="widget_description">Ekran kilidi açıldığında veya dokunulduğunda yenilenen İstanbul hava durumu paneli</string>
+    <string name="widget_description">İstanbul Havası web anasayfasıyla aynı canlı istasyon paneli, 24 saat grafikleri, yağış saatleri ve 5 günlük sıcaklık özeti</string>
 </resources>

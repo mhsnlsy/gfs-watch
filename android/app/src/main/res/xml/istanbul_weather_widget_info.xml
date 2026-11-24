@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:minWidth="250dp"
-    android:minHeight="280dp"
-    android:minResizeWidth="220dp"
-    android:minResizeHeight="240dp"
+    android:minWidth="280dp"
+    android:minHeight="480dp"
+    android:minResizeWidth="250dp"
+    android:minResizeHeight="420dp"
     android:initialLayout="@layout/widget_dashboard"
     android:description="@string/widget_description"
     android:updatePeriodMillis="0"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
     android:targetCellWidth="4"
-    android:targetCellHeight="3" />
+    android:targetCellHeight="7" />
