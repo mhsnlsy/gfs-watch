@@ -44,7 +44,7 @@ object WeatherWidgetScheduler {
             .addTag(IMMEDIATE_WORK)
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(
-            IMMEDIATE_WORK, ExistingWorkPolicy.KEEP, request
+            IMMEDIATE_WORK, ExistingWorkPolicy.REPLACE, request
         )
     }
 
