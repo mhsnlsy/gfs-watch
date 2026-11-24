@@ -17,9 +17,9 @@
     </LinearLayout>
 
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="7dp" android:padding="3dp" android:orientation="horizontal" android:background="@drawable/widget_panel_bg">
-      <TextView android:id="@+id/widget_station_enka" android:layout_width="0dp" android:layout_height="31dp" android:layout_weight="1" android:gravity="center" android:text="ENKA Balmumcu" android:textColor="#96B2C0" android:textSize="8sp" android:background="@drawable/widget_station_bg"/>
-      <TextView android:id="@+id/widget_station_eyupsultan" android:layout_width="0dp" android:layout_height="31dp" android:layout_weight="1" android:layout_marginLeft="3dp" android:layout_marginRight="3dp" android:gravity="center" android:text="Eyüpsultan" android:textColor="#E0F6F6" android:textSize="9sp" android:textStyle="bold" android:background="@drawable/widget_station_selected_bg"/>
-      <TextView android:id="@+id/widget_station_sisli" android:layout_width="0dp" android:layout_height="31dp" android:layout_weight="1" android:gravity="center" android:text="Şişli" android:textColor="#96B2C0" android:textSize="8sp" android:background="@drawable/widget_station_bg"/>
+      <TextView android:id="@+id/widget_tab_enka" android:layout_width="0dp" android:layout_height="31dp" android:layout_weight="1" android:gravity="center" android:text="ENKA Balmumcu" android:textColor="#96B2C0" android:textSize="8sp" android:background="@drawable/widget_station_bg"/>
+      <TextView android:id="@+id/widget_tab_eyupsultan" android:layout_width="0dp" android:layout_height="31dp" android:layout_weight="1" android:layout_marginLeft="3dp" android:layout_marginRight="3dp" android:gravity="center" android:text="Eyüpsultan" android:textColor="#E0F6F6" android:textSize="9sp" android:textStyle="bold" android:background="@drawable/widget_station_selected_bg"/>
+      <TextView android:id="@+id/widget_tab_sisli" android:layout_width="0dp" android:layout_height="31dp" android:layout_weight="1" android:gravity="center" android:text="Şişli" android:textColor="#96B2C0" android:textSize="8sp" android:background="@drawable/widget_station_bg"/>
     </LinearLayout>
 
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:gravity="center_vertical">
@@ -41,7 +41,7 @@
     <TextView android:id="@+id/widget_feels_range" android:layout_width="wrap_content" android:layout_height="wrap_content" android:visibility="gone" android:text=""/>
 
     <TextView android:id="@+id/widget_current_brief" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:padding="7dp" android:text="Yağış yok · Rüzgâr bekleniyor" android:textColor="#A8D9E4" android:textSize="8sp" android:background="@drawable/widget_chip_bg"/>
-    <TextView android:id="@+id/widget_forecast_rain_brief" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:padding="7dp" android:text="MeteoPT GFS yağış tahmini bekleniyor." android:textColor="#A8D9E4" android:textSize="8sp" android:background="@drawable/widget_chip_bg"/>
+    <TextView android:id="@+id/widget_forecast_headline" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:padding="7dp" android:text="MeteoPT GFS yağış tahmini bekleniyor." android:textColor="#A8D9E4" android:textSize="8sp" android:background="@drawable/widget_chip_bg"/>
 
     <TextView android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="9dp" android:layout_marginBottom="4dp" android:background="#3A5968" android:text=""/>
     
@@ -98,7 +98,7 @@
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Sıcaklık" android:textColor="#E8F2F6" android:textSize="11sp" android:textStyle="bold"/>
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="°C · 30 dk ortalama, min–maks" android:textColor="#9BB1BF" android:textSize="7sp"/>
         <ImageView android:id="@+id/widget_temp_history_chart" android:layout_width="match_parent" android:layout_height="92dp" android:layout_marginTop="2dp" android:scaleType="fitCenter" android:contentDescription="Son 24 saat sıcaklık grafiği"/>
-        <TextView android:id="@+id/widget_temp_range_badge" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:padding="4dp" android:text="24 saatte min — °C · max — °C" android:textColor="#9BD5D5" android:textSize="7sp" android:background="@drawable/widget_chip_bg"/>
+        <TextView android:id="@+id/widget_temp_minmax" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:padding="4dp" android:text="24 saatte min — °C · max — °C" android:textColor="#9BD5D5" android:textSize="7sp" android:background="@drawable/widget_chip_bg"/>
         <TextView android:id="@+id/widget_temp_history_meta" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:text="Eyüpsultan ölçüm arşivi" android:textColor="#8CA5B3" android:textSize="6sp"/>
       </LinearLayout>
       <TextView android:layout_width="1dp" android:layout_height="153dp" android:background="#345160" android:text=""/>
@@ -106,7 +106,7 @@
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Yağış" android:textColor="#E8F2F6" android:textSize="11sp" android:textStyle="bold"/>
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="mm · kayan 1 saatlik toplam" android:textColor="#9BB1BF" android:textSize="7sp"/>
         <ImageView android:id="@+id/widget_rain_history_chart" android:layout_width="match_parent" android:layout_height="92dp" android:layout_marginTop="2dp" android:scaleType="fitCenter" android:contentDescription="Son 24 saat yağış grafiği"/>
-        <TextView android:id="@+id/widget_rain_range_badge" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:padding="4dp" android:text="24 saatte yağış aralığı" android:textColor="#9BD5D5" android:textSize="7sp" android:background="@drawable/widget_chip_bg"/>
+        <TextView android:id="@+id/widget_rain_minmax" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:padding="4dp" android:text="24 saatte yağış aralığı" android:textColor="#9BD5D5" android:textSize="7sp" android:background="@drawable/widget_chip_bg"/>
         <TextView android:id="@+id/widget_rain_history_meta" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:text="MGM · saatlik adım" android:textColor="#8CA5B3" android:textSize="6sp"/>
       </LinearLayout>
     </LinearLayout>
@@ -115,7 +115,7 @@
 
   <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:padding="9dp" android:orientation="horizontal" android:background="@drawable/widget_panel_bg">
     <TextView android:layout_width="88dp" android:layout_height="wrap_content" android:text="YAĞIŞ SAATLERİ" android:textColor="#8DD0CC" android:textSize="8sp" android:textStyle="bold"/>
-    <TextView android:id="@+id/widget_rain_lines" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Salı · yağış yok&#10;Çarşamba · yağış yok" android:textColor="#E4EDF3" android:textSize="9sp" android:lineSpacingExtra="2dp" android:maxLines="5"/>
+    <TextView android:id="@+id/widget_rain_brief" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Salı · yağış yok&#10;Çarşamba · yağış yok" android:textColor="#E4EDF3" android:textSize="9sp" android:lineSpacingExtra="2dp" android:maxLines="5"/>
   </LinearLayout>
 
   <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:padding="9dp" android:orientation="horizontal" android:background="@drawable/widget_panel_bg">
