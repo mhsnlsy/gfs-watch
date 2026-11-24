@@ -87,9 +87,9 @@ class MainActivity : ComponentActivity() {
             setBackgroundColor(Color.rgb(7, 21, 33))
             visibility = View.GONE
             setOnClickListener {
-                visibility = View.GONE
-                progress.visibility = View.VISIBLE
-                webView.loadUrl(HOME_URL)
+                this@MainActivity.errorView.visibility = View.GONE
+                this@MainActivity.progress.visibility = View.VISIBLE
+                this@MainActivity.webView.loadUrl(HOME_URL)
             }
         }
         root.addView(webView, FrameLayout.LayoutParams(
