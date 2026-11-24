@@ -2,7 +2,7 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="250dp"
     android:minHeight="180dp"
-    android:initialLayout="@layout/widget_loading"
+    android:initialLayout="@layout/widget_weather"
     android:description="@string/widget_description"
     android:updatePeriodMillis="0"
     android:resizeMode="horizontal|vertical"
