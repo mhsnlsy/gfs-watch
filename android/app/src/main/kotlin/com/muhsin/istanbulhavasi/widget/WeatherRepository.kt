@@ -7,9 +7,12 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
-import java.net.HttpURLConnection
 import java.net.UnknownHostException
-import java.net.URL
+import java.net.InetAddress
+import okhttp3.Dns
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.util.concurrent.TimeUnit
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -84,13 +87,33 @@ data class WeatherSnapshot(
 object WeatherRepository {
     // The native widget uses the same Cloudflare gateway as the live site.
     // Custom-domain hosts remain fallbacks, not the sole dependency.
+    private const val SITE_HOST = "istanbulunhavasi.com"
     private val apiBases = listOf(
-        "https://gfs-watch-web.muhsin-ulusoy.workers.dev",
         "https://istanbulunhavasi.com",
         "https://www.istanbulunhavasi.com"
     )
-    private const val CONNECT_TIMEOUT_MS = 5_000
-    private const val READ_TIMEOUT_MS = 8_000
+    private val cloudflareBootstrapIps by lazy {
+        listOf(InetAddress.getByName("104.21.11.161"), InetAddress.getByName("172.67.166.106"))
+    }
+    private val httpClient by lazy {
+        OkHttpClient.Builder()
+            .dns(object : Dns {
+                override fun lookup(hostname: String): List<InetAddress> {
+                    val system = runCatching { Dns.SYSTEM.lookup(hostname) }.getOrDefault(emptyList())
+                    if (hostname.equals(SITE_HOST, true) || hostname.equals("www.$SITE_HOST", true)) {
+                        val candidates = (system + cloudflareBootstrapIps).distinct()
+                        if (candidates.isNotEmpty()) return candidates
+                    }
+                    if (system.isNotEmpty()) return system
+                    throw UnknownHostException("DNS $hostname")
+                }
+            })
+            .connectTimeout(6, TimeUnit.SECONDS)
+            .readTimeout(9, TimeUnit.SECONDS)
+            .callTimeout(22, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
+            .build()
+    }
     private val tr = Locale("tr", "TR")
     private val istanbul = ZoneId.of("Europe/Istanbul")
     private val stampFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm", tr)
@@ -109,8 +132,11 @@ object WeatherRepository {
                 val rainKey = if (safeKey == "enka") "sisli" else safeKey
 
                 val stationTask = async {
-                    getJsonWithFallback("/api/stations/$safeKey?cb=$cacheKey")
-                        .optJSONObject("station")
+                    val document = getJsonWithFallback("/api/stations/$safeKey?cb=$cacheKey")
+                    if (!document.optBoolean("ok")) {
+                        throw IOException(document.optString("error").ifBlank { "İstasyon API yanıtı başarısız: $safeKey" })
+                    }
+                    document.optJSONObject("station")
                         ?: throw IOException("$safeKey istasyon verisi JSON içinde bulunamadı")
                 }
                 val comparisonTask = async {
@@ -311,9 +337,12 @@ object WeatherRepository {
                 return getJson(base + path)
             } catch (error: Exception) {
                 val host = runCatching { URL(base).host }.getOrDefault(base)
-                val message = when (error) {
-                    is UnknownHostException -> "DNS $host"
-                    else -> "$host: ${error.message ?: error.javaClass.simpleName}"
+                val dnsCause = generateSequence(error as Throwable) { it.cause }
+                    .firstOrNull { it is UnknownHostException }
+                val message = if (dnsCause != null) {
+                    "DNS $host"
+                } else {
+                    "$host: ${error.message ?: error.javaClass.simpleName}"
                 }
                 failures += message
             }
@@ -322,24 +351,22 @@ object WeatherRepository {
     }
 
     private fun getJson(address: String): JSONObject {
-        val connection = URL(address).openConnection() as HttpURLConnection
-        connection.requestMethod = "GET"
-        connection.connectTimeout = CONNECT_TIMEOUT_MS
-        connection.readTimeout = READ_TIMEOUT_MS
-        connection.useCaches = false
-        connection.instanceFollowRedirects = true
-        connection.setRequestProperty("Accept", "application/json")
-        connection.setRequestProperty("Cache-Control", "no-cache, no-store, max-age=0")
-        connection.setRequestProperty("Pragma", "no-cache")
-        connection.setRequestProperty("User-Agent", "IstanbulHavasiAndroid/2.1")
-        try {
-            val status = connection.responseCode
-            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-            if (status !in 200..299) throw IOException("HTTP $status · ${body.take(130)}")
-            return JSONObject(body)
-        } finally {
-            connection.disconnect()
+        val request = Request.Builder()
+            .url(address)
+            .get()
+            .header("Accept", "application/json")
+            .header("Cache-Control", "no-cache, no-store, max-age=0")
+            .header("Pragma", "no-cache")
+            .header("User-Agent", "IstanbulHavasiAndroid/2.2")
+            .build()
+        httpClient.newCall(request).execute().use { response ->
+            val body = response.body?.string().orEmpty()
+            if (!response.isSuccessful) throw IOException("HTTP ${response.code} · ${body.take(130)}")
+            return try {
+                JSONObject(body)
+            } catch (error: Exception) {
+                throw IOException("JSON okunamadı: ${response.request.url.host}", error)
+            }
         }
     }
 

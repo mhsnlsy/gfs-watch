@@ -116,7 +116,7 @@ object WeatherWidgetViews {
 
     private fun setTabState(views: RemoteViews, selected: String) {
         views.setInt(R.id.widget_tab_enka, "setBackgroundResource",
-            if (selected == "enka") R.drawable.widget_tab_selected_bg else R.drawable.widget_tab_bg)
+            if (selected == "enka") R.drawable.widget_station_selected_bg else R.drawable.widget_station_bg)
         views.setInt(R.id.widget_tab_eyupsultan, "setBackgroundResource",
             if (selected == "eyupsultan") R.drawable.widget_tab_selected_bg else R.drawable.widget_tab_bg)
         views.setInt(R.id.widget_tab_sisli, "setBackgroundResource",

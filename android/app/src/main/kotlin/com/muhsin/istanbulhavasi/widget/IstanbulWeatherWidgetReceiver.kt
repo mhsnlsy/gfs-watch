@@ -20,8 +20,8 @@ class IstanbulWeatherWidgetReceiver : AppWidgetProvider() {
             WeatherWidgetScheduler.SELECT_STATION_ACTION -> {
                 val selected = intent.getStringExtra(WeatherWidgetScheduler.EXTRA_STATION_KEY)
                 if (selected in setOf("enka", "eyupsultan", "sisli")) {
-                    context.getSharedPreferences("istanbul-havasi-widget", Context.MODE_PRIVATE)
-                        .edit().putString("station-key", selected).apply()
+                    context.getSharedPreferences("istanbul_weather_widget", Context.MODE_PRIVATE)
+                        .edit().putString("selected_station", selected).apply()
                     refreshIfPresent(context)
                 }
             }
