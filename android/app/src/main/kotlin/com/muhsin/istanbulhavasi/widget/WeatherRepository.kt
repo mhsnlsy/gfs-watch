@@ -63,8 +63,8 @@ object WeatherRepository {
             feelsLike = if (fresh && feelsValue != null) format(feelsValue, 1) + "°" else "—°",
             rain = rainValue?.let { format(it, 1) + " mm" } ?: "— mm",
             wind = if (fresh && windValue != null) format(windValue, 1) + " km/sa" else "— km/sa",
-            windDirection = station.optString("wind_direction_tr")
-                .ifBlank { station.optString("wind_direction_cardinal") }.ifBlank { "Yön —" },
+            windDirection = if (fresh) station.optString("wind_direction_tr")
+                .ifBlank { station.optString("wind_direction_cardinal") }.ifBlank { "Yön —" } else "Yön —",
             humidity = if (fresh && humidityValue != null) "%" + format(humidityValue, 0) else "—%",
             station = station.optString("station_name").ifBlank { "Eyüpsultan" },
             freshness = if (fresh) "CANLI ÖLÇÜM" else "ÖLÇÜM GECİKMİŞ",
