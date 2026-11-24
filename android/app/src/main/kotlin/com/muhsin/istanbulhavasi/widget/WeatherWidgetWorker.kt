@@ -18,26 +18,24 @@ class WeatherWidgetWorker(appContext: Context, params: WorkerParameters) :
         )
         if (ids.isEmpty()) return@withContext Result.success()
 
+        val stationKey = applicationContext
+            .getSharedPreferences("istanbul_weather_widget", Context.MODE_PRIVATE)
+            .getString("selected_station", "eyupsultan") ?: "eyupsultan"
+
         try {
-            val snapshot = WeatherRepository.fetch(applicationContext)
+            val snapshot = WeatherRepository.fetch(stationKey)
             WeatherWidgetViews.refresh(applicationContext, manager, ids, snapshot)
             android.util.Log.i(
                 TAG,
-                "Homepage-style widget refreshed; station=${snapshot.stationKey}; " +
-                    "ageMinutes=${snapshot.ageMinutes}; history=${snapshot.history.size}; " +
-                    "rainHistory=${snapshot.rainHistory.size}"
+                "Homepage-style dashboard refreshed; station=$stationKey; " +
+                    "ageMinutes=${snapshot.ageMinutes}; history=${snapshot.historyCount}; " +
+                    "rainHistory=${snapshot.rainHistoryCount}"
             )
             Result.success()
         } catch (error: Throwable) {
             android.util.Log.e(TAG, "Widget refresh failed", error)
-            val message = when (error) {
-                is java.net.UnknownHostException -> error.message ?: "DNS çözümlenemedi"
-                is java.net.SocketTimeoutException -> "Sunucu zaman aşımı"
-                is javax.net.ssl.SSLException -> "Güvenli bağlantı hatası"
-                else -> (error.message ?: error.javaClass.simpleName).take(110)
-            }
-            WeatherWidgetViews.showRefreshFailure(applicationContext, manager, ids, message)
-            // The next refresh is only on screen unlock or explicit tap.
+            val message = error.message ?: error.javaClass.simpleName
+            WeatherWidgetViews.showRefreshFailure(applicationContext, manager, ids, message.take(140))
             Result.failure()
         }
     }
