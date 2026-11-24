@@ -8,9 +8,9 @@
     "resolveServiceWorkerRequests": false
   },
   "server": {
-    "url": "https://mhsnlsy.github.io/gfs-watch/",
+    "url": "https://istanbulunhavasi.com/",
     "allowNavigation": [
-      "mhsnlsy.github.io"
+      "istanbulunhavasi.com"
     ],
     "errorPath": "offline.html"
   }

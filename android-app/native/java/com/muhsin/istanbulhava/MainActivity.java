@@ -11,7 +11,7 @@ import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
     private static final int NOTIFICATION_PERMISSION_REQUEST = 7104;
-    private static final String LIVE_PAGES_URL = "https://mhsnlsy.github.io/gfs-watch/";
+    private static final String LIVE_PAGES_URL = "https://istanbulunhavasi.com/";
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -39,7 +39,7 @@ public class MainActivity extends BridgeActivity {
             WebView webView = bridge.getWebView();
             if (webView == null) return;
             String current = webView.getUrl();
-            if (current == null || !current.startsWith("https://mhsnlsy.github.io/gfs-watch/")) {
+            if (current == null || !current.startsWith("https://istanbulunhavasi.com/")) {
                 webView.loadUrl(LIVE_PAGES_URL);
             }
         });
