@@ -44,6 +44,8 @@ object WeatherWidgetViews {
             views.setTextViewText(R.id.widget_temperature, snapshot.temperature)
             views.setTextViewText(R.id.widget_weather_icon, snapshot.weatherIcon)
             views.setTextViewText(R.id.widget_feels, snapshot.feelsLike)
+            views.setTextViewText(R.id.widget_feels_stat, snapshot.feelsLike)
+            views.setTextViewText(R.id.widget_feels_stat_range, snapshot.feelsLikeRange)
             views.setTextViewText(R.id.widget_feels_range, snapshot.feelsLikeRange)
             views.setTextViewText(R.id.widget_rain, snapshot.rain)
             views.setTextViewText(R.id.widget_wind, snapshot.wind)
