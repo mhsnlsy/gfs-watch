@@ -64,7 +64,7 @@ class WeatherWidgetWorker(appContext: Context, params: WorkerParameters) :
         }
     }
 
-    private fun friendlyError(error: Exception): String {
+    private fun friendlyError(error: Throwable): String {
         val cause = generateSequence(error) { it.cause }.last()
         return when (cause) {
             is UnknownHostException -> "DNS: hava sunucusuna ulaşılamadı"
