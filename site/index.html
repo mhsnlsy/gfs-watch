@@ -1081,7 +1081,7 @@
         if (!match) return originalFetch(resource, options);
 
         const cacheKey = "data/" + match[1];
-        const remoteUrl = new URL(cacheKey, "https://mhsnlsy.github.io/gfs-watch/");
+        const remoteUrl = new URL(cacheKey, "https://istanbulunhavasi.com/");
         remoteUrl.search = parsedUrl.search;
         try {
           const response = await originalFetch(remoteUrl.toString(), { ...options, cache: "no-store" });

@@ -15,7 +15,13 @@ import java.util.Date;
 import java.util.Locale;
 
 public final class WeatherData {
-    private static final String BASE_URL = "https://mhsnlsy.github.io/gfs-watch/";
+    // The homepage (istanbulunhavasi.com, Cloudflare Workers Static Assets) is the
+    // one production backend: same-origin "/gfs/*" routes to the GFS forecast
+    // worker and "/api/stations/*" routes to the station D1 worker. The
+    // mhsnlsy.github.io/gfs-watch Pages deployment this used to point at is only
+    // a manually-triggered emergency fallback shell with no live station data
+    // and a differently-named forecast file, so it never populated anything.
+    private static final String BASE_URL = "https://istanbulunhavasi.com/";
     private static final String PREFS = "istanbul_weather_widget";
     private static final long SIX_HOURS_MS = 6L * 60L * 60L * 1000L;
     private static final double OBSERVED_RAIN_THRESHOLD_MM = 0.5;
@@ -24,33 +30,39 @@ public final class WeatherData {
 
     public static void refresh(Context context) throws Exception {
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        JSONObject latest;
+        JSONObject latest = null;
         boolean forecastStale = false;
         long successfulFetch = prefs.getLong("last_successful_fetch_at", 0L);
-        try {
-            String body = download("data/latest.json");
-            latest = new JSONObject(body);
-            if (!"gfs-watch.forecast.v1".equals(latest.optString("schema"))) throw new IllegalStateException("Unexpected GFS schema");
-            CacheFiles.save(context, "data/latest.json", body);
-            successfulFetch = System.currentTimeMillis();
-        } catch (Exception networkError) {
+        Exception forecastError = null;
+        // The continuously-refreshed 72h run is enough for the live widget and
+        // matches what the homepage tries first; F180 is only for long-range
+        // report publication, so it is just the fallback here too.
+        for (String path : new String[]{"gfs/f72", "gfs/latest"}) {
+            try {
+                String body = download(path);
+                JSONObject candidate = new JSONObject(body);
+                if (!isForecastSchema(candidate)) throw new IllegalStateException("Unexpected GFS schema at " + path);
+                latest = candidate;
+                CacheFiles.save(context, "data/latest.json", body);
+                successfulFetch = System.currentTimeMillis();
+                break;
+            } catch (Exception error) { forecastError = error; }
+        }
+        if (latest == null) {
             String cached = CacheFiles.read(context, "data/latest.json");
-            if (cached == null) throw networkError;
+            if (cached == null) throw forecastError != null ? forecastError : new IllegalStateException("GFS forecast unavailable");
             latest = new JSONObject(cached);
             forecastStale = true;
         }
-        if (!"gfs-watch.forecast.v1".equals(latest.optString("schema"))) throw new IllegalStateException("Unexpected GFS schema");
+        if (!isForecastSchema(latest)) throw new IllegalStateException("Unexpected GFS schema");
         JSONArray points = latest.optJSONArray("forecast_6_hourly");
         if (points == null || points.length() == 0) throw new IllegalStateException("GFS forecast timeline is empty");
 
-        JSONObject eyupsultanDoc = fetchOptional(context, "data/eyupsultan-station-observation.json");
-        JSONObject enkaDoc = fetchOptional(context, "data/station-observation.json");
-        JSONObject enkaCameraDoc = fetchOptional(context, "data/station-camera-backup.json");
+        JSONObject eyupsultanDoc = fetchOptional(context, "api/stations/eyupsultan");
+        JSONObject enkaDoc = fetchOptional(context, "api/stations/enka");
         JSONObject enkaForComparison = freshStation(enkaDoc, false);
-        fetchOptional(context, "data/eyupsultan-station-temperature-history.json");
         JSONObject station = freshStation(eyupsultanDoc, true);
         if (station == null) station = freshStation(enkaDoc, false);
-        if (station == null) station = freshStation(enkaCameraDoc, false);
         boolean live = station != null;
 
         JSONObject conditions = latest.optJSONObject("current_conditions");
@@ -145,9 +157,14 @@ public final class WeatherData {
         } finally { if (connection != null) connection.disconnect(); }
     }
 
+    private static boolean isForecastSchema(JSONObject document) {
+        String schema = document.optString("schema");
+        return "gfs-watch.forecast.v1".equals(schema) || "gfs-watch.forecast.v2".equals(schema);
+    }
+
     private static JSONObject freshStation(JSONObject document, boolean mgm) {
-        if (document == null || !"gfs-watch.station-observation.v1".equals(document.optString("schema"))) return null;
-        JSONObject station = document.optJSONObject("station_observation");
+        if (document == null || !document.optBoolean("ok", false)) return null;
+        JSONObject station = document.optJSONObject("station");
         if (station == null || station.optBoolean("is_stale", false)) return null;
         long observed = parseDate(station.optString("observed_at_utc", ""));
         if (observed <= 0) return null;
