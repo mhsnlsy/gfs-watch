@@ -1590,28 +1590,25 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
     function renderTemperatureTrend(){
       const holder=$("brief-temperature-trend");
       if(!holder)return;
-      // Canonical briefing generated server-side; this is the exact text used by Telegram.
-      const canonical=forecastData&&forecastData.briefing;
-      if(canonical&&typeof canonical.temperature_text==="string"&&canonical.temperature_text.trim()){
-        holder.textContent=canonical.temperature_text;
-        return;
-      }
+
+      // Derive the sentence from the same five-day forecast series used by the
+      // temperature chart. Do not reuse a cached/server sentence that may
+      // describe an older run.
       const station=eyupsultanStationObservation;
       if(!stationObservationIsFresh(station)){
         holder.textContent="Eyüpsultan istasyonunun güncel ölçümü bekleniyor; eski ölçümle sıcaklık eğilimi üretilmiyor.";
         appendTemperatureSwings(holder);
         return;
       }
+
       const now=Date.now();
       const windows=briefingDayMeans(briefingForecastPoints(),now).map(item=>({
         day:item.day,
         stamp:Date.parse(item.key+"T12:00:00Z"),
         mean:item.mean
       }));
-      const valid=briefingWindowPoints(briefingForecastPoints(),now)
-        .map(point=>({stamp:point.stamp,temp:point.temp}))
-        .sort((a,b)=>a.stamp-b.stamp);
       const current=Number(station.temperature_2m_c);
+
       if(windows.length<3){
         const horizon=forecastSeriesHorizon(window.__METEOPT_F180_DOCUMENT);
         holder.textContent=horizon>0&&horizon<120
@@ -1620,40 +1617,27 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         appendTemperatureSwings(holder);
         return;
       }
-      const nearTerm=valid.filter(point=>point.stamp<=now+12*3600000).map(point=>point.temp);
-      const nearMean=nearTerm.length?nearTerm.reduce((sum,value)=>sum+value,0)/nearTerm.length:current;
-      const baseline=(current+nearMean)/2;
+
       const dayLabel=stamp=>{
         const name=new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",weekday:"long"}).format(new Date(stamp));
         return name.charAt(0).toLocaleUpperCase("tr-TR")+name.slice(1);
       };
       const magnitude=value=>fmt(Math.abs(value),1)+"°C";
-      const currentText="Eyüpsultan şu an "+fmt(current,1)+"°C.";
       const series=windows.map((item,index)=>({
         ...item,
-        delta:item.mean-(index===0?baseline:windows[index-1].mean),
+        delta:index===0?null:item.mean-windows[index-1].mean,
         trend:"stable"
       }));
       series.forEach(item=>{
-        if(item.delta<=-1.0)item.trend="fall";
-        else if(item.delta>=1.0)item.trend="rise";
+        if(item.delta!==null){
+          if(item.delta<=-1.0)item.trend="fall";
+          else if(item.delta>=1.0)item.trend="rise";
+        }
       });
+
       const dayPhrase=items=>{
         const names=items.map(item=>dayLabel(item.stamp));
         return names.length===1?names[0]+" günü":names[0]+"–"+names[names.length-1]+" günleri";
-      };
-      const lodosDays=series=>{
-        const days=new Map();
-        for(const item of series){
-          if(!Number.isFinite(item.wind)||!Number.isFinite(item.windDir)||item.wind<10)continue;
-          const deg=((item.windDir%360)+360)%360;
-          if(deg<157.5||deg>247.5)continue;
-          const key=istanbulCivilDayKeys(now,BRIEFING_DAY_COUNT).find(dayKey=>tableForecastDayKey(item.stamp)===dayKey);
-          if(!key)continue;
-          const previous=days.get(key);
-          if(!previous||item.wind>previous.wind)days.set(key,{stamp:item.stamp,wind:item.wind});
-        }
-        return Array.from(days.entries()).map(([key,value])=>({key,stamp:value.stamp,wind:value.wind})).sort((a,b)=>a.stamp-b.stamp);
       };
       const groups=[];
       for(const item of series){
@@ -1661,71 +1645,47 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         if(last&&last.trend===item.trend)last.items.push(item);
         else groups.push({trend:item.trend,items:[item]});
       }
+
+      const firstRise=groups.findIndex(group=>group.trend==="rise");
       const firstFall=groups.findIndex(group=>group.trend==="fall");
       let summary="";
-      if(firstFall>=0){
-        const fallGroup=groups[firstFall];
-        const first=fallGroup.items[0];
-        const when=first.day===0?"bugün":first.day===1?"yarın":first.day+" gün sonra";
-        summary="Hava "+when+" ("+dayLabel(first.stamp)+") soğumaya başlıyor; günlük ortalama yaklaşık "+magnitude(first.delta)+" düşüyor.";
-        const later=groups.slice(firstFall+1);
-        for(const group of later){
-          if(group.trend==="fall"){
-            summary+=" "+dayPhrase(group.items)+" düşüş devam ediyor.";
-          }else if(group.trend==="stable"){
-            summary+=" "+dayPhrase(group.items)+" sıcaklık stabil seyrediyor.";
-          }else{
-            summary+=" Yeniden ısınma "+dayLabel(group.items[0].stamp)+" günü başlıyor.";
-          }
+
+      if(firstRise>=0 && firstFall>=0 && firstRise<firstFall){
+        const riseItems=groups[firstRise].items;
+        const fallItems=groups[firstFall].items;
+        const riseAmount=riseItems[riseItems.length-1].mean-riseItems[0].mean;
+        const fallStart=fallItems[0];
+
+        summary="Sıcaklık önce "+dayPhrase(riseItems)+" yükseliyor; günlük ortalama yaklaşık "+magnitude(riseAmount)+" artıyor. ";
+        summary+="Ardından "+dayLabel(fallStart.stamp)+" günü soğuma başlıyor; günlük ortalama yaklaşık "+magnitude(fallStart.delta)+" düşüyor.";
+
+        for(const group of groups.slice(firstFall+1)){
+          if(group.trend==="fall")summary+=" "+dayPhrase(group.items)+" düşüş devam ediyor.";
+          else if(group.trend==="rise")summary+=" "+dayPhrase(group.items)+" yeniden ısınma görülüyor.";
+          else summary+=" "+dayPhrase(group.items)+" sıcaklık daha stabil seyrediyor.";
         }
-        if(!later.some(group=>group.trend==="rise")){
-          summary+=" Beş günlük tahmin aralığında yeniden ısınma görünmüyor.";
+      }else if(firstRise>=0){
+        const riseItems=groups[firstRise].items;
+        const riseAmount=riseItems[riseItems.length-1].mean-riseItems[0].mean;
+        summary="Sıcaklık "+dayPhrase(riseItems)+" yükseliyor; günlük ortalama yaklaşık "+magnitude(riseAmount)+" artıyor.";
+        for(const group of groups.slice(firstRise+1)){
+          if(group.trend==="rise")summary+=" "+dayPhrase(group.items)+" ısınma sürüyor.";
+          else if(group.trend==="fall")summary+=" "+dayPhrase(group.items)+" sıcaklık yeniden düşüyor.";
+          else summary+=" "+dayPhrase(group.items)+" sıcaklık daha stabil seyrediyor.";
+        }
+      }else if(firstFall>=0){
+        const fallStart=groups[firstFall].items[0];
+        summary="Hava "+fallStart.day+" gün sonra ("+dayLabel(fallStart.stamp)+") soğumaya başlıyor; günlük ortalama yaklaşık "+magnitude(fallStart.delta)+" düşüyor.";
+        for(const group of groups.slice(firstFall+1)){
+          if(group.trend==="fall")summary+=" "+dayPhrase(group.items)+" düşüş devam ediyor.";
+          else if(group.trend==="rise")summary+=" "+dayPhrase(group.items)+" yeniden ısınma görülüyor.";
+          else summary+=" "+dayPhrase(group.items)+" sıcaklık daha stabil seyrediyor.";
         }
       }else{
-        const firstRise=groups.find(group=>group.trend==="rise");
-        if(firstRise){
-          const first=firstRise.items[0];
-          const when=first.day===0?"bugün":first.day===1?"yarın":first.day+" gün sonra";
-          summary="Belirgin ısınma "+when+" ("+dayLabel(first.stamp)+") başlıyor; günlük ortalama yaklaşık "+magnitude(first.delta)+" yükseliyor.";
-          for(const group of groups.slice(groups.indexOf(firstRise)+1)){
-            if(group.trend==="rise")summary+=" "+dayPhrase(group.items)+" ısınma sürüyor.";
-            else if(group.trend==="stable")summary+=" "+dayPhrase(group.items)+" sıcaklık stabil seyrediyor.";
-            else summary+=" "+dayPhrase(group.items)+" sıcaklık yeniden düşüyor.";
-          }
-        }else{
-          summary="Önümüzdeki beş gün boyunca sıcaklık belirgin değişim göstermeden stabil seyrediyor.";
-        }
+        summary="Önümüzdeki beş gün boyunca sıcaklık belirgin değişim göstermeden stabil seyrediyor.";
       }
-      const lodos=lodosDays(briefingWindowPoints(briefingForecastPoints(),now));
-      if(lodos.length){
-        const periods=[];
-        for(const item of lodos){
-          const previous=periods[periods.length-1];
-          const consecutive=previous&&(
-            Date.parse(item.key+"T00:00:00Z")-Date.parse(previous.lastKey+"T00:00:00Z")===86400000
-          );
-          if(consecutive){
-            previous.lastKey=item.key;
-            previous.days.push(item);
-          }else{
-            periods.push({first:item,lastKey:item.key,days:[item]});
-          }
-        }
-        const lodosText=periods.map(period=>{
-          const duration=period.days.length;
-          let sentence=dayLabel(period.first.stamp)+" günü Lodos geliyor";
-          if(duration>1)sentence+=" ve "+duration+" gün sürecek";
-          sentence+=".";
-          const strongDays=period.days.filter(item=>item.wind>20);
-          if(strongDays.length){
-            const peak=strongDays.reduce((best,item)=>item.wind>best.wind?item:best,strongDays[0]);
-            sentence+=" Rüzgâr "+dayLabel(peak.stamp)+" günü "+Math.round(peak.wind)+" km/sa hıza çıkacak.";
-          }
-          return sentence;
-        }).join(" ");
-        summary+=" "+lodosText;
-      }
-      summary+=" "+currentText;
+
+      summary+=" Eyüpsultan şu an "+fmt(current,1)+"°C.";
       holder.replaceChildren();
       const textNode=document.createElement("span");
       textNode.textContent=summary;
