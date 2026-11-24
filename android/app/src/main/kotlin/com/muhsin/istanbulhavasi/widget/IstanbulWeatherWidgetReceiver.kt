@@ -14,11 +14,12 @@ class IstanbulWeatherWidgetReceiver : AppWidgetProvider() {
     }
 
     override fun onReceive(context: Context, intent: Intent) {
-        super.onReceive(context, intent)
-        when (intent.action) {
-            WeatherWidgetScheduler.MANUAL_REFRESH_ACTION -> refreshIfPresent(context)
-
+        // Process custom refresh taps before AppWidgetProvider standard actions.
+        if (intent.action == WeatherWidgetScheduler.MANUAL_REFRESH_ACTION) {
+            refreshIfPresent(context)
+            return
         }
+        super.onReceive(context, intent)
     }
 
     override fun onEnabled(context: Context) {
@@ -36,6 +37,8 @@ class IstanbulWeatherWidgetReceiver : AppWidgetProvider() {
         val ids = manager.getAppWidgetIds(
             ComponentName(context, IstanbulWeatherWidgetReceiver::class.java)
         )
-        if (ids.isNotEmpty()) WeatherWidgetScheduler.refreshNow(context)
+        if (ids.isEmpty()) return
+        WeatherWidgetViews.showRefreshing(context, manager, ids)
+        WeatherWidgetScheduler.refreshNow(context)
     }
 }

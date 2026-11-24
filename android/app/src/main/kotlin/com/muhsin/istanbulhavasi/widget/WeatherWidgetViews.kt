@@ -108,6 +108,14 @@ object WeatherWidgetViews {
         }
     }
 
+    fun showRefreshing(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        ids.forEach { id ->
+            val views = RemoteViews(context.packageName, R.layout.widget_dashboard)
+            views.setTextViewText(R.id.widget_status, "YENİLENİYOR")
+            manager.partiallyUpdateAppWidget(id, views)
+        }
+    }
+
     fun showRefreshFailure(context: Context, manager: AppWidgetManager, ids: IntArray, message: String) {
         ids.forEach { id ->
             val views = RemoteViews(context.packageName, R.layout.widget_dashboard)
@@ -122,13 +130,13 @@ object WeatherWidgetViews {
     private fun attachActions(context: Context, views: RemoteViews, id: Int) {
         val refreshIntent = Intent(context, IstanbulWeatherWidgetReceiver::class.java).apply {
             action = WeatherWidgetScheduler.MANUAL_REFRESH_ACTION
+            setPackage(context.packageName)
         }
         val refreshPending = PendingIntent.getBroadcast(
             context, 51_000 + id, refreshIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         views.setOnClickPendingIntent(R.id.widget_refresh, refreshPending)
-        // The only station control is the fixed MGM Eyüpsultan selector.
         views.setOnClickPendingIntent(R.id.widget_tab_eyupsultan, refreshPending)
 
         val openPending = PendingIntent.getActivity(
