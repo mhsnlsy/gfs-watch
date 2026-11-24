@@ -8,6 +8,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 import java.net.UnknownHostException
+import java.net.URL
 import java.net.InetAddress
 import okhttp3.Dns
 import okhttp3.OkHttpClient

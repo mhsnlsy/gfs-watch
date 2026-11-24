@@ -41,6 +41,12 @@ object WeatherWidgetViews {
             val views = RemoteViews(context.packageName, R.layout.widget_dashboard)
             views.setTextViewText(R.id.widget_status, snapshot.freshness)
             views.setTextViewText(R.id.widget_station, snapshot.stationName + " · İstanbul")
+            val historyStationLabel = when (snapshot.stationKey) {
+                "enka" -> "ENKA BALMUMCU"
+                "sisli" -> "ŞİŞLİ"
+                else -> "EYÜPSULTAN"
+            }
+            views.setTextViewText(R.id.widget_history_station_source, "$historyStationLabel · GERÇEK ÖLÇÜMLER")
             views.setTextViewText(R.id.widget_temperature, snapshot.temperature)
             views.setTextViewText(R.id.widget_weather_icon, snapshot.weatherIcon)
             views.setTextViewText(R.id.widget_feels, snapshot.feelsLike)
