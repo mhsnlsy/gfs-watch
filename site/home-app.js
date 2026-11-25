@@ -309,9 +309,12 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       if(lows.length){
         const strongest=lows[0];
         const region=pressureRegionName(strongest.latitude,strongest.longitude);
-        parts.push(lows.length+" alçak basınç merkezi de tespit ediliyor. En belirgin merkez "+Number(strongest.pressure_hpa).toFixed(1)+" hPa ile "+region+" üzerinde.");
+        const areaCount=lows.filter(c=>c.classification==="low_pressure_area").length;
+        const kind=strongest.classification==="low_pressure_area"?"alçak basınç alanı":"alçak basınç merkezi";
+        const boundaryNote=strongest.touches_search_boundary?" Tarama çemberinin sınırına dayandığı için gerçek merkez 1250 km dışında kalıyor olabilir.":"";
+        parts.push(lows.length+" alçak basınç sistemi tespit ediliyor ("+areaCount+" geniş alan). En belirgin sistem "+Number(strongest.pressure_hpa).toFixed(1)+" hPa ile "+region+" üzerinde; "+kind+" olarak sınıflandırıldı."+boundaryNote);
       }else{
-        parts.push("Bu analiz alanında 1013 hPa ve altına inen belirgin bir alçak basınç merkezi yok.");
+        parts.push("Bu analiz alanında 1013 hPa ve altına inen belirgin bir alçak basınç merkezi veya geniş AB alanı yok.");
       }
       const dirs=centers.map(c=>String(c.direction||"")).filter(Boolean);
       const east=dirs.filter(d=>["D","DGD","DKD"].includes(d)).length;
@@ -328,10 +331,12 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       const comment=buildPressureComment(centers);
       list.innerHTML='<li class="pressure-comment">'+esc(comment)+'</li>'+centers.map(center=>{
         const isLow=center.type==="low";
-        const label=isLow?"Alçak basınç":"Yüksek basınç";
+        const isArea=center.classification==="low_pressure_area";
+        const label=isLow?(isArea?"Alçak basınç alanı":"Alçak basınç merkezi"):"Yüksek basınç";
         const icon=isLow?"↘":"↗";
         const region=pressureRegionName(center.latitude,center.longitude);
-        return '<li class="pressure-center-item"><span class="pressure-icon '+(isLow?"low":"high")+'">'+icon+'</span><span><strong>'+label+' · '+esc(region)+'</strong><br><span class="pressure-location-meta" style="display:block;margin:3px 0;color:#9fb5c1;font-size:10px;line-height:1.5">'+esc(pressureLocationDetails(center))+'</span><span class="pressure-center-value">'+Number(center.pressure_hpa).toFixed(1)+' hPa</span></span></li>';
+        const boundaryNote=isArea&&center.touches_search_boundary?'<span class="pressure-location-meta" style="display:block;margin:3px 0;color:#e5c27a;font-size:10px;line-height:1.5">Tarama çemberinin sınırında; gerçek merkez alan dışında kalıyor olabilir</span>':"";
+        return '<li class="pressure-center-item"><span class="pressure-icon '+(isLow?"low":"high")+'">'+icon+'</span><span><strong>'+label+' · '+esc(region)+'</strong><br><span class="pressure-location-meta" style="display:block;margin:3px 0;color:#9fb5c1;font-size:10px;line-height:1.5">'+esc(pressureLocationDetails(center))+'</span>'+boundaryNote+'<span class="pressure-center-value">'+Number(center.pressure_hpa).toFixed(1)+' hPa</span></span></li>';
       }).join("");
     }
     function pressureForecastDateLabel(value){
