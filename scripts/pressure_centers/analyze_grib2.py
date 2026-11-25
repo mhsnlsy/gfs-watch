@@ -56,9 +56,33 @@ def read_mslp(path):
 
     raise RuntimeError("MSLP/prmsl field not found in GRIB2")
 
+def inspect_target_grid(values, lats, lons, target_lat=48.370, target_lon=40.125, radius=1):
+    # Print the raw GFS MSLP values around the Windy comparison point.
+    # This is diagnostic only and does not alter center detection.
+    lat_idx = int(np.argmin(np.abs(lats - target_lat)))
+    lon_idx = int(np.argmin(np.abs(((lons - target_lon + 180) % 360) - 180)))
+    rows = []
+    for i in range(max(0, lat_idx-radius), min(len(lats), lat_idx+radius+1)):
+        for j in range(max(0, lon_idx-radius), min(len(lons), lon_idx+radius+1)):
+            rows.append({
+                "lat": round(float(lats[i]), 3),
+                "lon": round(float(lons[j]), 3),
+                "mslp_hpa": round(float(values[i, j]), 2),
+            })
+    return {
+        "target": {"lat": target_lat, "lon": target_lon},
+        "nearest_grid": {
+            "lat": round(float(lats[lat_idx]), 3),
+            "lon": round(float(lons[lon_idx]), 3),
+            "mslp_hpa": round(float(values[lat_idx, lon_idx]), 2),
+        },
+        "neighbors": rows,
+    }
+
 def analyze_file(path):
     values, lats, lons, grid = read_mslp(path)
     centers = detect_centers(values, lats, lons)
+    diagnostic = inspect_target_grid(values, lats, lons)
     return {
         "status": "ok",
         "source": "NOAA GFS 0.25° GRIB2",
@@ -71,6 +95,7 @@ def analyze_file(path):
             "centers": centers,
         },
         "grid": grid,
+        "diagnostic_windy_target": diagnostic,
     }
 
 if __name__ == "__main__":
