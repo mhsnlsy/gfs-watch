@@ -9,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from analyze_grib2 import analyze_file
+from detector import DETECTOR_VERSION
 
 BASE = "https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_0p25.pl"
 LEFT_LON, RIGHT_LON = 12, 48
@@ -80,6 +81,9 @@ def analyze_cycle(cycle):
                 "forecast_hour": forecast_hour,
                 "valid_time_utc": valid_time.strftime("%Y-%m-%dT%H:%M:%SZ"),
                 "centers": result["analysis"]["centers"],
+                "diagnostic_windy_target": result["diagnostic_windy_target"],
+                "regional_audit": result["regional_audit"],
+                "grid": result["grid"],
                 "download_bytes": size,
             })
             total_bytes += size
@@ -94,6 +98,7 @@ def analyze_cycle(cycle):
     return {
         "status": "ok",
         "source": "NOAA GFS 0.25° GRIB2 · NOMADS",
+        "detector_version": DETECTOR_VERSION,
         "analysis": {
             "center_latitude": 41.014,
             "center_longitude": 28.950,
@@ -102,6 +107,9 @@ def analyze_cycle(cycle):
             "thresholds": {"low_hpa": 1013, "high_hpa": 1023},
             "centers": first["centers"],
         },
+        "grid": first["grid"],
+        "diagnostic_windy_target": first["diagnostic_windy_target"],
+        "regional_audit": first["regional_audit"],
         "forecast_steps": steps,
         "cycle_utc": cycle.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "forecast_hour": 0,
@@ -277,7 +285,7 @@ def main():
     if state_path.exists():
         try:
             existing = json.loads(state_path.read_text(encoding="utf-8"))
-            if existing.get("status") == "ok" and existing.get("cycle_utc") == current_cycle.strftime("%Y-%m-%dT%H:%M:%SZ") and len(existing.get("forecast_steps", [])) == len(FORECAST_HOURS) and all("lifecycle" in point for track in existing.get("tracks", []) for point in track.get("points", [])):
+            if existing.get("status") == "ok" and existing.get("detector_version") == DETECTOR_VERSION and existing.get("cycle_utc") == current_cycle.strftime("%Y-%m-%dT%H:%M:%SZ") and len(existing.get("forecast_steps", [])) == len(FORECAST_HOURS) and "diagnostic_windy_target" in existing and "regional_audit" in existing and all("lifecycle" in point for track in existing.get("tracks", []) for point in track.get("points", [])):
                 print(json.dumps(existing, ensure_ascii=False, indent=2))
                 return
         except Exception:
