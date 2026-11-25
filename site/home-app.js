@@ -348,7 +348,6 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       const lows=$("pressure-cyclone-forecast"), highs=$("pressure-high-forecast");
       const steps=payload&&Array.isArray(payload.forecast_steps)?payload.forecast_steps:[];
       const tracks=payload&&Array.isArray(payload.tracks)?payload.tracks:[];
-      const checkpointEl=$("pressure-milestones");
       if(!steps.length){
         if(lows)lows.innerHTML='<li>120 saatlik GFS merkez tahmini bekleniyor.</li>';
         if(highs)highs.innerHTML='<li>120 saatlik GFS yüksek basınç tahmini bekleniyor.</li>';
@@ -425,19 +424,6 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       });
       if(lows)lows.innerHTML=lowRows.length?lowRows.join(""):"<li>Belirgin siklon merkezi bulunamadı.</li>";
       if(highs)highs.innerHTML=highRows.length?highRows.join(""):"<li>Belirgin yüksek basınç merkezi bulunamadı.</li>";
-
-      if(checkpointEl){
-        const items=[0,12,24,48,72,96,120].map(hour=>{
-          const step=futureSteps.find(s=>Number(s.forecast_hour)===hour);
-          if(!step)return "";
-          const low=bestAt(step,"low"), high=bestAt(step,"high");
-          const bits=[];
-          if(low)bits.push("🔴 "+esc(region(low))+" "+Number(low.pressure_hpa).toFixed(0)+" hPa<br><span style="+"\"display:block;padding-left:18px;color:#9fb5c1;font-size:10px;line-height:1.5\""+">"+esc(pressureLocationDetails(low))+"</span>");
-          if(high)bits.push("🔵 "+esc(region(high))+" "+Number(high.pressure_hpa).toFixed(0)+" hPa<br><span style="+"\"display:block;padding-left:18px;color:#9fb5c1;font-size:10px;line-height:1.5\""+">"+esc(pressureLocationDetails(high))+"</span>");
-          return "<li><span style='display:block;flex:1;min-width:0'><strong>"+validDayLabel(step)+"</strong> · "+(bits.length?bits.join(" · "):"Belirgin merkez yok")+"</span></li>";
-        }).filter(Boolean);
-        checkpointEl.innerHTML='<div class="pressure-summary-title">⏱️ GFS sinoptik gelişim</div><ul class="pressure-list">'+items.join("")+"</ul>";
-      }
 
       const trend=document.getElementById("pressure-trend");
       if(trend){
