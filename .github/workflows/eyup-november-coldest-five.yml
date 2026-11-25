@@ -1,4 +1,4 @@
-name: Eyupsultan November Coldest Five
+name: Eyupsultan November Coldest Ten
 
 on:
   push:
@@ -36,7 +36,7 @@ jobs:
       - name: Upload source-ranked records
         uses: actions/upload-artifact@v4
         with:
-          name: eyup-november-coldest-five
-          path: eyup-november-coldest-five.json
+          name: eyup-november-coldest-ten
+          path: eyup-november-coldest-ten.json
           if-no-files-found: error
           retention-days: 30
