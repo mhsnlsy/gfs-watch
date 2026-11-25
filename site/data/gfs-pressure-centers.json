@@ -2,6 +2,7 @@
   "status": "ok",
   "source": "NOAA GFS 0.25° GRIB2 · NOMADS",
   "detector_version": "2026-11-25-v7",
+  "tracking_version": "2026-11-25-track-v2",
   "analysis": {
     "center_latitude": 41.014,
     "center_longitude": 28.95,
@@ -10487,7 +10488,7 @@
           "pressure_hpa": 1044.3,
           "latitude": 47.5,
           "longitude": 25.5,
-          "lifecycle": "sabit"
+          "lifecycle": "güçleniyor"
         },
         {
           "forecast_hour": 114,
@@ -10699,7 +10700,7 @@
           "pressure_hpa": 1027.5,
           "latitude": 39.75,
           "longitude": 40.25,
-          "lifecycle": "sabit"
+          "lifecycle": "güçleniyor"
         },
         {
           "forecast_hour": 96,
@@ -10893,7 +10894,7 @@
           "pressure_hpa": 999.4,
           "latitude": 53.25,
           "longitude": 44.25,
-          "lifecycle": null
+          "lifecycle": "zayıflıyor"
         },
         {
           "forecast_hour": 30,
@@ -10901,7 +10902,7 @@
           "pressure_hpa": 999.2,
           "latitude": 54.0,
           "longitude": 47.5,
-          "lifecycle": null
+          "lifecycle": "sabit"
         }
       ],
       "movement_km": 505.5,
@@ -11011,7 +11012,7 @@
           "pressure_hpa": 1008.1,
           "latitude": 37.5,
           "longitude": 21.25,
-          "lifecycle": null
+          "lifecycle": "sabit"
         },
         {
           "forecast_hour": 108,
@@ -11019,7 +11020,7 @@
           "pressure_hpa": 1007.6,
           "latitude": 36.25,
           "longitude": 23.0,
-          "lifecycle": null
+          "lifecycle": "sabit"
         },
         {
           "forecast_hour": 114,
@@ -11089,7 +11090,7 @@
           "pressure_hpa": 1036.6,
           "latitude": 40.25,
           "longitude": 39.75,
-          "lifecycle": "sabit"
+          "lifecycle": "güçleniyor"
         },
         {
           "forecast_hour": 48,
@@ -11223,7 +11224,7 @@
           "pressure_hpa": 1030.4,
           "latitude": 42.25,
           "longitude": 45.75,
-          "lifecycle": "sabit"
+          "lifecycle": "zayıflıyor"
         },
         {
           "forecast_hour": 72,
@@ -11315,7 +11316,7 @@
           "pressure_hpa": 1007.2,
           "latitude": 44.25,
           "longitude": 17.25,
-          "lifecycle": null
+          "lifecycle": "güçleniyor"
         },
         {
           "forecast_hour": 42,
@@ -11353,7 +11354,7 @@
           "pressure_hpa": 1012.5,
           "latitude": 41.5,
           "longitude": 20.0,
-          "lifecycle": null
+          "lifecycle": "sabit"
         },
         {
           "forecast_hour": 54,
@@ -11361,7 +11362,7 @@
           "pressure_hpa": 1011.9,
           "latitude": 41.0,
           "longitude": 20.75,
-          "lifecycle": null
+          "lifecycle": "sabit"
         }
       ],
       "movement_km": 83.8,
