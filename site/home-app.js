@@ -252,6 +252,15 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         if(distance<nearestKm){nearest=place;nearestKm=distance;}
       });
       if(nearest&&nearestKm<=125)return nearest.name+" çevresi · "+nearest.area;
+      // Use local geographic regions for western Mediterranean grid points;
+      // broad longitude-only fallbacks mislabelled these as the Balkans.
+      if(lat>=41&&lat<=45&&lon>=8.5&&lon<12.5)return "Kuzey Tiren Denizi · İtalya'nın batı kıyıları";
+      if(lat>=42.5&&lat<=46&&lon>=5.5&&lon<9.5)return "Ligurya Denizi ve Batı Alpler · Fransa/İtalya";
+      if(lat>=40&&lat<42&&lon>=8&&lon<12)return "Tiren Denizi ve Sardinya çevresi · İtalya";
+      if(lat>=41&&lat<=44.5&&lon>=2.5&&lon<6.5)return "Aslan Körfezi · Güney Fransa kıyıları";
+      if(lat>=38&&lat<=41.5&&lon>=18&&lon<23.5)return "İyon Denizi · Arnavutluk ve Yunanistan kıyıları";
+      if(lat>=39&&lat<=44&&lon>=13&&lon<20)return "Adriyatik Denizi · İtalya ve Balkan kıyıları";
+      if(lat>=35&&lat<41.5&&lon>=23&&lon<30)return "Ege Denizi · Yunanistan ve Türkiye kıyıları";
       // Yerleşim merkezinden uzaktaki grid noktalarında deniz/ana coğrafya adı kullan.
       if(lat>=40&&lat<=47&&lon>=13&&lon<20)return "Adriyatik Denizi ve Batı Balkan kıyıları";
       if(lat>=39&&lat<=47&&lon>=20&&lon<28)return "Balkan Yarımadası · Bulgaristan/Yunanistan/Sırbistan";
@@ -372,10 +381,26 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         return null;
       }
       const bestAt=(step,type)=>{
-        const cs=(step&&step.centers||[]).filter(c=>c.type===type);
-        if(!cs.length)return null;
-        cs.sort((a,b)=>type==="low"?Number(a.pressure_hpa)-Number(b.pressure_hpa):Number(b.pressure_hpa)-Number(a.pressure_hpa));
-        return cs[0];
+        if(!step)return null;
+        const hour=Number(step.forecast_hour);
+        const matches=[];
+        tracks.filter(track=>track.type===type&&Array.isArray(track.points)).forEach(track=>{
+          const point=track.points.find(item=>Number(item.forecast_hour)===hour);
+          if(!point)return;
+          // Match the displayed centre to the exact tracked point at this
+          // forecast hour. Never borrow lifecycle from a nearby different low.
+          const center=(step.centers||[]).find(item=>
+            item.type===type
+            &&Math.abs(Number(item.latitude)-Number(point.latitude))<0.01
+            &&Math.abs(Number(item.longitude)-Number(point.longitude))<0.01
+          );
+          if(center)matches.push({center,point,track});
+        });
+        if(!matches.length)return null;
+        matches.sort((a,b)=>type==="low"
+          ?Number(a.point.pressure_hpa)-Number(b.point.pressure_hpa)
+          :Number(b.point.pressure_hpa)-Number(a.point.pressure_hpa));
+        return matches[0];
       };
       const validDayLabel=(step)=>{
         if(!step||!step.valid_time_utc)return "—";
@@ -390,27 +415,12 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         if(!c)return "—";
         return pressureForecastRegion(c);
       };
-      const lifecycleFor=(step,center)=>{
-        if(!center||!tracks.length)return null;
-        let best=null,bestDistance=Infinity;
-        tracks.filter(t=>t.type===center.type&&Array.isArray(t.points)).forEach(track=>{
-          track.points.forEach(point=>{
-            if(Number(point.forecast_hour)!==Number(step.forecast_hour))return;
-            const dlat=Number(point.latitude)-Number(center.latitude);
-            const dlon=Number(point.longitude)-Number(center.longitude);
-            const distance=Math.hypot(dlat,dlon);
-            if(distance<bestDistance){bestDistance=distance;best=point;}
-          });
-        });
-        // Lifecycle belongs to this exact valid time. Do not fall back to the
-        // track-level lifecycle, because that would label every forecast time
-        // with the same overall track state.
-        return best&&best.lifecycle ? (best.lifecycle === "aktif" ? "sabit" : best.lifecycle) : null;
-      };
-      const lifecycleBadge=(step,center)=>{
-        const value=lifecycleFor(step,center);
-        if(!value)return "";
-        return '<span class="pressure-lifecycle pressure-lifecycle-'+value+'">'+esc(value)+'</span>';
+      const lifecycleBadge=(selection)=>{
+        const value=selection&&selection.point&&selection.point.lifecycle;
+        if(!value)return '<span class="pressure-lifecycle pressure-lifecycle-unknown">eğilim verisi yok</span>';
+        if(value==="veri yetersiz")return '<span class="pressure-lifecycle pressure-lifecycle-unknown">takip verisi yetersiz</span>';
+        const label=value==="aktif"?"sabit":value;
+        return '<span class="pressure-lifecycle pressure-lifecycle-'+label+'">'+esc(label)+'</span>';
       };
       // The pressure forecast is based on the latest GFS cycle's full 120-hour
       // window, but the UI must never show a calendar date that is already past
@@ -442,8 +452,14 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         const isCurrent=Number(step.forecast_hour)===currentHour;
         const dateLabel=(isCurrent?"GÜNCEL · ":"")+validDayLabel(step)+" · "+validClockLabel(step);
         const low=bestAt(step,"low"), high=bestAt(step,"high");
-        if(low)lowRows.push("<li><span style='display:block;flex:1;min-width:0'><strong>"+dateLabel+"</strong> · <strong>"+esc(region(low))+"</strong><br><span style='display:block;margin:3px 0;color:#9fb5c1;font-size:10px;line-height:1.5'>"+esc(pressureLocationDetails(low))+"</span><span>~"+Number(low.pressure_hpa).toFixed(0)+" hPa "+lifecycleBadge(step,low)+"</span></span></li>");
-        if(high)highRows.push("<li><span style='display:block;flex:1;min-width:0'><strong>"+dateLabel+"</strong> · <strong>"+esc(region(high))+"</strong><br><span style='display:block;margin:3px 0;color:#9fb5c1;font-size:10px;line-height:1.5'>"+esc(pressureLocationDetails(high))+"</span><span>~"+Number(high.pressure_hpa).toFixed(0)+" hPa "+lifecycleBadge(step,high)+"</span></span></li>");
+        if(low){
+          const systemNumber=String(low.track.id||"").replace(/^low-/,"");
+          lowRows.push("<li><span style='display:block;flex:1;min-width:0'><strong>"+dateLabel+" · Siklon "+esc(systemNumber)+"</strong> · <strong>"+esc(region(low.center))+"</strong><br><span style='display:block;margin:3px 0;color:#9fb5c1;font-size:10px;line-height:1.5'>"+esc(pressureLocationDetails(low.center))+"</span><span>~"+Number(low.point.pressure_hpa).toFixed(0)+" hPa "+lifecycleBadge(low)+"</span></span></li>");
+        }
+        if(high){
+          const systemNumber=String(high.track.id||"").replace(/^high-/,"");
+          highRows.push("<li><span style='display:block;flex:1;min-width:0'><strong>"+dateLabel+" · Yüksek basınç "+esc(systemNumber)+"</strong> · <strong>"+esc(region(high.center))+"</strong><br><span style='display:block;margin:3px 0;color:#9fb5c1;font-size:10px;line-height:1.5'>"+esc(pressureLocationDetails(high.center))+"</span><span>~"+Number(high.point.pressure_hpa).toFixed(0)+" hPa "+lifecycleBadge(high)+"</span></span></li>");
+        }
       });
       if(lows)lows.innerHTML=lowRows.length?lowRows.join(""):"<li>Belirgin siklon merkezi bulunamadı.</li>";
       if(highs)highs.innerHTML=highRows.length?highRows.join(""):"<li>Belirgin yüksek basınç merkezi bulunamadı.</li>";
