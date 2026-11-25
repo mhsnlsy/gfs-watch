@@ -420,8 +420,8 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         const step=futureSteps.find(s=>Number(s.forecast_hour)===hour);
         if(!step)return;
         const low=bestAt(step,"low"), high=bestAt(step,"high");
-        if(low)lowRows.push("<li><strong>"+validDayLabel(step)+"</strong> · <strong>"+esc(region(low))+"</strong><br><span style="+"\"display:block;margin:3px 0;color:#9fb5c1;font-size:10px;line-height:1.5\""+">"+esc(pressureLocationDetails(low))+"</span>~"+Number(low.pressure_hpa).toFixed(0)+" hPa "+lifecycleBadge(step,low)+"</li>");
-        if(high)highRows.push("<li><strong>"+validDayLabel(step)+"</strong> · <strong>"+esc(region(high))+"</strong><br><span style="+"\"display:block;margin:3px 0;color:#9fb5c1;font-size:10px;line-height:1.5\""+">"+esc(pressureLocationDetails(high))+"</span>~"+Number(high.pressure_hpa).toFixed(0)+" hPa "+lifecycleBadge(step,high)+"</li>");
+        if(low)lowRows.push("<li><span style='display:block;flex:1;min-width:0'><strong>"+validDayLabel(step)+"</strong> · <strong>"+esc(region(low))+"</strong><br><span style='display:block;margin:3px 0;color:#9fb5c1;font-size:10px;line-height:1.5'>"+esc(pressureLocationDetails(low))+"</span><span>~"+Number(low.pressure_hpa).toFixed(0)+" hPa "+lifecycleBadge(step,low)+"</span></span></li>");
+        if(high)highRows.push("<li><span style='display:block;flex:1;min-width:0'><strong>"+validDayLabel(step)+"</strong> · <strong>"+esc(region(high))+"</strong><br><span style='display:block;margin:3px 0;color:#9fb5c1;font-size:10px;line-height:1.5'>"+esc(pressureLocationDetails(high))+"</span><span>~"+Number(high.pressure_hpa).toFixed(0)+" hPa "+lifecycleBadge(step,high)+"</span></span></li>");
       });
       if(lows)lows.innerHTML=lowRows.length?lowRows.join(""):"<li>Belirgin siklon merkezi bulunamadı.</li>";
       if(highs)highs.innerHTML=highRows.length?highRows.join(""):"<li>Belirgin yüksek basınç merkezi bulunamadı.</li>";
@@ -434,7 +434,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
           const bits=[];
           if(low)bits.push("🔴 "+esc(region(low))+" "+Number(low.pressure_hpa).toFixed(0)+" hPa<br><span style="+"\"display:block;padding-left:18px;color:#9fb5c1;font-size:10px;line-height:1.5\""+">"+esc(pressureLocationDetails(low))+"</span>");
           if(high)bits.push("🔵 "+esc(region(high))+" "+Number(high.pressure_hpa).toFixed(0)+" hPa<br><span style="+"\"display:block;padding-left:18px;color:#9fb5c1;font-size:10px;line-height:1.5\""+">"+esc(pressureLocationDetails(high))+"</span>");
-          return "<li><strong>"+validDayLabel(step)+"</strong> · "+(bits.length?bits.join(" · "):"Belirgin merkez yok")+"</li>";
+          return "<li><span style='display:block;flex:1;min-width:0'><strong>"+validDayLabel(step)+"</strong> · "+(bits.length?bits.join(" · "):"Belirgin merkez yok")+"</span></li>";
         }).filter(Boolean);
         checkpointEl.innerHTML='<div class="pressure-summary-title">⏱️ GFS sinoptik gelişim</div><ul class="pressure-list">'+items.join("")+"</ul>";
       }
