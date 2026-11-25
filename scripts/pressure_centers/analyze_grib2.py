@@ -10,7 +10,7 @@ from eccodes import (
     codes_release,
 )
 
-from detector import DETECTOR_VERSION, RADIUS_KM, ISTANBUL_LAT, ISTANBUL_LON, detect_centers, detect_low_pressure_areas, haversine_km
+from detector import DETECTOR_VERSION, RADIUS_KM, CENTER_SCAN_RADIUS_KM, ISTANBUL_LAT, ISTANBUL_LON, detect_centers, detect_low_pressure_areas, haversine_km
 
 
 def read_mslp(path):
@@ -120,6 +120,13 @@ def regional_audit(values, lats, lons):
     if not np.isfinite(regional).any():
         raise RuntimeError(f"No valid MSLP grid points inside the {RADIUS_KM:.0f} km search radius")
 
+    scan_inside = (distances <= CENTER_SCAN_RADIUS_KM) & np.isfinite(values)
+    scan_values = np.where(scan_inside, values, np.nan)
+    if not np.isfinite(scan_values).any():
+        raise RuntimeError(f"No valid MSLP grid points inside the {CENTER_SCAN_RADIUS_KM:.0f} km buffered scan")
+    scan_min_flat = int(np.nanargmin(scan_values))
+    scan_min_i, scan_min_j = np.unravel_index(scan_min_flat, scan_values.shape)
+
     min_flat = int(np.nanargmin(regional))
     min_i, min_j = np.unravel_index(min_flat, regional.shape)
     # Audit all genuinely deep lows, not just the arbitrary 995 hPa cutoff.
@@ -139,6 +146,13 @@ def regional_audit(values, lats, lons):
             })
     return {
         "search_radius_km": RADIUS_KM,
+        "scan_radius_km": CENTER_SCAN_RADIUS_KM,
+        "extended_scan_minimum": {
+            "pressure_hpa": round(float(values[scan_min_i, scan_min_j]), 2),
+            "latitude": round(float(lats[scan_min_i]), 3),
+            "longitude": round(float(lons[scan_min_j]), 3),
+            "distance_km": round(float(distances[scan_min_i, scan_min_j]), 1),
+        },
         "regional_minimum": {
             "pressure_hpa": round(float(values[min_i, min_j]), 2),
             "latitude": round(float(lats[min_i]), 3),
@@ -164,16 +178,26 @@ def analyze_file(path):
     # inside the 1500 km circle. Add it only when it is not already represented
     # by a conventional low centre.
     for area in low_areas:
-        duplicate = any(
-            center.get("type") == "low"
+        duplicate_index = next((
+            index for index, center in enumerate(centers)
+            if center.get("type") == "low"
             and haversine_km(
                 float(center["latitude"]), float(center["longitude"]),
                 float(area["latitude"]), float(area["longitude"])
             ) < 350.0
-            for center in centers
-        )
-        if not duplicate:
+        ), None)
+        if duplicate_index is None:
             centers.append(area)
+            continue
+
+        # The circle-edge candidate may be only the clipped edge of a deeper
+        # cyclone. Prefer the full-basin centre found in the outer buffer.
+        previous = centers[duplicate_index]
+        if (
+            area.get("center_within_search_radius") is False
+            and float(area["pressure_hpa"]) <= float(previous["pressure_hpa"]) - 0.5
+        ):
+            centers[duplicate_index] = area
 
     audit = regional_audit(values, lats, lons)
     audit["synoptic_low_areas"] = low_areas
