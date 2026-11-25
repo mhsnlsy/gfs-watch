@@ -2,6 +2,8 @@ import unittest
 
 import numpy as np
 
+from fetch_pressure_centers import build_tracks
+
 from detector import (
     CENTER_SCAN_RADIUS_KM,
     RADIUS_KM,
@@ -48,6 +50,92 @@ class BufferedCycloneDetectionTests(unittest.TestCase):
         values = 1018.0 - 28.0 * np.exp(-0.5 * normalized)
 
         self.assertFalse(detect_low_pressure_areas(values, lats, lons))
+
+
+
+class PressureCenterTrackTests(unittest.TestCase):
+    @staticmethod
+    def low(pressure, latitude, longitude):
+        return {
+            "type": "low",
+            "pressure_hpa": pressure,
+            "latitude": latitude,
+            "longitude": longitude,
+        }
+
+    @staticmethod
+    def step(hour, centers):
+        return {
+            "forecast_hour": hour,
+            "valid_time_utc": f"2026-11-25T{hour:02d}:00:00Z",
+            "centers": centers,
+        }
+
+    def test_two_cyclones_keep_separate_one_to_one_identities(self):
+        steps = [
+            self.step(0, [
+                self.low(990.0, 54.0, 40.0),
+                self.low(1004.0, 43.0, 10.0),
+            ]),
+            # Reverse candidate order: assignment must follow systems, not
+            # the order in which the detector happened to return centres.
+            self.step(6, [
+                self.low(1003.0, 43.2, 10.1),
+                self.low(991.0, 54.2, 40.2),
+            ]),
+            self.step(12, [
+                self.low(992.0, 54.4, 40.4),
+                self.low(1002.0, 43.4, 10.2),
+            ]),
+        ]
+
+        tracks = build_tracks(steps)
+        self.assertEqual(len(tracks), 2)
+        self.assertEqual(len({track["id"] for track in tracks}), 2)
+        self.assertTrue(all(len(track["points"]) == 3 for track in tracks))
+
+        northern_track = next(
+            track for track in tracks if track["points"][0]["longitude"] > 30
+        )
+        western_track = next(
+            track for track in tracks if track["points"][0]["longitude"] < 20
+        )
+        self.assertTrue(all(point["longitude"] > 30 for point in northern_track["points"]))
+        self.assertTrue(all(point["longitude"] < 20 for point in western_track["points"]))
+
+    def test_missing_forecast_step_ends_track_and_prevents_later_reconnection(self):
+        steps = [
+            self.step(0, [self.low(990.0, 54.0, 40.0)]),
+            self.step(6, []),
+            self.step(12, [self.low(995.0, 53.5, 40.5)]),
+        ]
+
+        tracks = build_tracks(steps)
+        self.assertEqual(len(tracks), 2)
+        self.assertNotEqual(tracks[0]["id"], tracks[1]["id"])
+        self.assertEqual([len(track["points"]) for track in tracks], [1, 1])
+        self.assertTrue(all(track["lifecycle"] == "veri yetersiz" for track in tracks))
+
+    def test_unphysical_six_hour_jump_starts_a_new_track(self):
+        steps = [
+            self.step(0, [self.low(990.0, 54.0, 40.0)]),
+            self.step(6, [self.low(995.0, 42.0, 10.0)]),
+        ]
+
+        tracks = build_tracks(steps)
+        self.assertEqual(len(tracks), 2)
+        self.assertTrue(all(len(track["points"]) == 1 for track in tracks))
+
+    def test_subthreshold_pressure_wobble_preserves_weakening_label(self):
+        steps = [
+            self.step(0, [self.low(997.6, 54.0, 40.0)]),
+            self.step(6, [self.low(999.4, 54.1, 40.1)]),
+            self.step(12, [self.low(999.2, 54.2, 40.2)]),
+        ]
+
+        tracks = build_tracks(steps)
+        middle = tracks[0]["points"][1]
+        self.assertEqual(middle["lifecycle"], "zayıflıyor")
 
 
 if __name__ == "__main__":
