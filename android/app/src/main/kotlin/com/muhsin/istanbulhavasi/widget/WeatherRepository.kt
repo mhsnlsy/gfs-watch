@@ -479,11 +479,12 @@ object WeatherRepository {
         return (0 until array.length()).mapNotNull { index ->
             val row = array.optJSONObject(index) ?: return@mapNotNull null
             val time = parseInstant(
-                row.optString("observed_at_utc")
-                    .ifBlank { row.optString("fetched_at_utc") }
+                row.optString("fetched_at_utc")
+                    .ifBlank { row.optString("observed_at_utc") }
                     .ifBlank { row.optString("logged_at_utc") }
                     .ifBlank { row.optString("bucket_utc") }
             ) ?: return@mapNotNull null
+            if (row.optBoolean("is_stale", false)) return@mapNotNull null
             HistorySample(
                 timeMillis = time,
                 temperatureC = number(row, "temperature_c", "temperature_2m_c"),

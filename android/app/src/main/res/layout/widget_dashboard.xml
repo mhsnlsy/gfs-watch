@@ -103,8 +103,8 @@
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:orientation="horizontal">
       <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:paddingRight="4dp" android:orientation="vertical">
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Sıcaklık" android:textColor="#E8F2F6" android:textSize="11sp" android:textStyle="bold"/>
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="°C · 30 dk ortalama, min–maks" android:textColor="#9BB1BF" android:textSize="7sp"/>
-        <ImageView android:id="@+id/widget_temp_history_chart" android:layout_width="match_parent" android:layout_height="92dp" android:layout_marginTop="2dp" android:scaleType="fitCenter" android:contentDescription="Son 24 saat sıcaklık grafiği"/>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="°C · 10 dk ortalama, min–maks" android:textColor="#9BB1BF" android:textSize="7sp"/>
+        <ImageView android:id="@+id/widget_temp_history_chart" android:layout_width="match_parent" android:layout_height="92dp" android:layout_marginTop="2dp" android:scaleType="fitCenter" android:contentDescription="Son 24 saat sıcaklık grafiği · 10 dakikalık adımlar"/>
         <TextView android:id="@+id/widget_temp_minmax" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:padding="4dp" android:text="24 saatte min — °C · max — °C" android:textColor="#9BD5D5" android:textSize="7sp" android:background="@drawable/widget_chip_bg"/>
         <TextView android:id="@+id/widget_temp_history_meta" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:text="Eyüpsultan ölçüm arşivi" android:textColor="#8CA5B3" android:textSize="6sp"/>
       </LinearLayout>

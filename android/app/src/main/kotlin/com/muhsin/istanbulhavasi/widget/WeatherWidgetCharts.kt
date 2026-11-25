@@ -44,34 +44,38 @@ object WeatherWidgetCharts {
                 drawLine(canvas, left, yy, 700f - right, yy, GRID, 1.2f, true)
                 drawText(canvas, String.format(tr, "%.0f°", high - (high - low) * tick / 3f), left - 8f, yy + 4f, MUTED, 18f, Paint.Align.RIGHT)
             }
-            val bins = valid.groupBy { (it.timeMillis - start) / 1_800_000L }.toSortedMap()
+            val bucketMillis = 10L * 60_000L
+            val bins = valid.groupBy { (it.timeMillis - start) / bucketMillis }.toSortedMap()
                 .mapNotNull { (index, rows) ->
                     val values = rows.mapNotNull { it.temperatureC }
                     if (values.isEmpty()) null else Triple(index, values.average(), rows)
                 }
             val path = Path()
             bins.forEachIndexed { index, bin ->
-                val time = start + bin.first * 1_800_000L + 900_000L
+                val time = start + bin.first * bucketMillis + bucketMillis / 2
                 if (index == 0) path.moveTo(x(time), y(bin.second)) else path.lineTo(x(time), y(bin.second))
             }
             val last = bins.last()
-            val lastTime = start + last.first * 1_800_000L + 900_000L
+            val lastTime = start + last.first * bucketMillis + bucketMillis / 2
             val area = Path(path)
             area.lineTo(x(lastTime), 210f - bottom)
-            area.lineTo(x(start + bins.first().first * 1_800_000L + 900_000L), 210f - bottom)
+            area.lineTo(x(start + bins.first().first * bucketMillis + bucketMillis / 2), 210f - bottom)
             area.close()
             canvas.drawPath(area, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x338EDBD2 })
             bins.forEach { bin ->
-                val time = start + bin.first * 1_800_000L + 900_000L
+                val time = start + bin.first * bucketMillis + bucketMillis / 2
                 val values = bin.third.mapNotNull { it.temperatureC }
                 drawLine(canvas, x(time), y(values.max()), x(time), y(values.min()), 0xAA8EDBD2.toInt(), 2f)
             }
             drawLine(canvas, path, CYAN, 3f)
             drawCircle(canvas, x(lastTime), y(last.second), 5f, TEXT)
-            for (i in 0..4) {
-                val time = start + i * (now - start) / 4
-                val label = Instant.ofEpochMilli(time).atZone(zone).format(DateTimeFormatter.ofPattern("HH:mm", tr))
-                drawText(canvas, label, x(time), 204f, MUTED, 17f, Paint.Align.CENTER)
+            val labelStepMillis = 2L * 3_600_000L
+            var tickTime = ((start / labelStepMillis) + 1) * labelStepMillis
+            while (tickTime <= now) {
+                val label = Instant.ofEpochMilli(tickTime).atZone(zone)
+                    .format(DateTimeFormatter.ofPattern("HH:mm", tr))
+                drawText(canvas, label, x(tickTime), 204f, MUTED, 17f, Paint.Align.CENTER)
+                tickTime += labelStepMillis
             }
         }
 
