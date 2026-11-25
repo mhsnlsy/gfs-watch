@@ -11,12 +11,12 @@ LOW_HPA = 1013.0
 HIGH_HPA = 1023.0
 
 # Bump this whenever the detection logic or its output contract changes.
-DETECTOR_VERSION = "2026-11-25-v3"
+DETECTOR_VERSION = "2026-11-25-v4"
 
 NEIGHBORHOOD_SCALES = (2, 4, 8)  # 5x5, 9x9 and 17x17 grid cells
-MIN_PROMINENCE_HPA = 0.7
-MIN_SEPARATION_KM = 200.0
-MAX_CENTERS_PER_TYPE = 12
+MIN_PROMINENCE_HPA = 2.0
+MIN_SEPARATION_KM = 350.0
+MAX_CENTERS_PER_TYPE = 6
 
 
 def haversine_km(lat1, lon1, lat2, lon2):
@@ -111,6 +111,18 @@ def detect_centers(values, lats, lons):
                     "prominence_hpa": round(prominence, 2),
                     "detection_scale_cells": n,
                 })
+
+    # Remove weak synoptic noise before de-duplication. A real synoptic
+    # low must be materially lower than its surrounding pressure field.
+    # This deliberately rejects the 1011–1013 hPa "micro-lows" that were
+    # flooding the UI while preserving a deep 993 hPa cyclone.
+    candidates = [
+        c for c in candidates
+        if c["type"] != "low" or (
+            c["pressure_hpa"] <= LOW_HPA and
+            c["prominence_hpa"] >= MIN_PROMINENCE_HPA
+        )
+    ]
 
     kept = []
     # Strongest pressure extrema first; use prominence as a tie-breaker.
