@@ -475,15 +475,21 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         const response=await fetch("./data/gfs-pressure-centers.json?v="+Date.now(),{cache:"no-store",credentials:"same-origin"});
         if(!response.ok)throw new Error("HTTP "+response.status);
         const payload=await response.json();
-        renderPressureForecast(payload);
+        const currentStep=renderPressureForecast(payload);
         const analysis=payload&&payload.analysis;
-        const centers=analysis&&Array.isArray(analysis.centers)?analysis.centers:[];
+        const centers=currentStep&&Array.isArray(currentStep.centers)?currentStep.centers:(analysis&&Array.isArray(analysis.centers)?analysis.centers:[]);
         renderPressureText(centers);
+        const currentHour=Number(currentStep&&currentStep.forecast_hour||0);
+        const currentValid=currentStep&&currentStep.valid_time_utc?new Date(currentStep.valid_time_utc):null;
+        const currentClock=currentValid?new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",day:"2-digit",month:"long",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(currentValid)+" TSİ":"—";
+        const currentHeading=document.querySelector(".pressure-current .pressure-summary-title");
+        if(currentHeading)currentHeading.textContent="📍 Güncel GFS merkezleri · f"+String(currentHour).padStart(3,"0")+" · "+currentClock;
         if(centers.length){
           const cycle=payload.cycle_utc?new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(payload.cycle_utc)):"—";
-          const diameter=Number(analysis.diameter_km)||3000;
+          const validLabel=currentValid?new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(currentValid)+" TSİ":"—";
+          const diameter=Number(analysis&&analysis.diameter_km)||3000;
           const detector=String(payload.detector_version||"—");
-          list.innerHTML += '<li class="pressure-source-note">GitHub Actions · GFS 0.25° GRIB2 · f000 · '+esc(cycle)+' TSİ · '+diameter.toLocaleString("tr-TR")+' km çap · dedektör '+esc(detector)+' · 120 saat tahmini aktif</li>';
+          list.innerHTML += '<li class="pressure-source-note">NOAA GFS 0.25° GRIB2 · '+esc(cycle)+' döngüsü · f'+String(currentHour).padStart(3,"0")+' · geçerlilik '+esc(validLabel)+' · '+diameter.toLocaleString("tr-TR")+' km ana çap + 500 km merkez tamponu · dedektör '+esc(detector)+'</li>';
         }
       }catch(error){
         console.warn("GitHub GFS pressure centers unavailable:",error);
