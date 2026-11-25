@@ -2225,6 +2225,72 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
     const stationCardShareButton=$("station-card-share-button");
     if(stationCardShareButton)stationCardShareButton.addEventListener("click",()=>{void shareStationCard();});
 
+    async function buildClimateShareImage(){
+      const section=document.getElementById("istanbul-climate");
+      if(!section)return null;
+      const panel=section.querySelector(".koy-climate-panel")||section;
+      const button=$("climate-share-button");
+      const previousDisplay=button?button.style.display:"";
+      if(button)button.style.display="none";
+      try{
+        await ensureStationCardCapture();
+        const scale=Math.min(2,Math.max(1,window.devicePixelRatio||1));
+        const canvas=await window.html2canvas(panel,{
+          backgroundColor:"#081827",
+          scale:scale,
+          useCORS:true,
+          logging:false,
+          scrollX:0,
+          scrollY:-window.scrollY,
+          width:panel.offsetWidth,
+          height:panel.offsetHeight,
+          onclone:doc=>{
+            const cloneButton=doc.getElementById("climate-share-button");
+            if(cloneButton)cloneButton.style.display="none";
+          }
+        });
+        const png=await new Promise(resolve=>canvas.toBlob(resolve,"image/png",0.95));
+        if(!png)return null;
+        return new File([png],"istanbul-havasi-bu-ay-uzun-donem.png",{type:"image/png"});
+      }catch(error){
+        console.warn("[CLIMATE SHARE IMAGE]",error);
+        return null;
+      }finally{
+        if(button)button.style.display=previousDisplay;
+      }
+    }
+    async function shareClimate(){
+      const imageFile=await buildClimateShareImage();
+      const shareTitle="İstanbul Havası · Bu Ay & Uzun Dönem";
+      const shareText="İstanbul · Klimatoloji";
+      try{
+        if(navigator.share){
+          if(imageFile&&navigator.canShare&&navigator.canShare({files:[imageFile]})){
+            await navigator.share({title:shareTitle,text:shareText,files:[imageFile]});
+          }else{
+            await navigator.share({title:shareTitle,text:shareText,url:window.location.href});
+          }
+          return;
+        }
+      }catch(error){
+        if(error&&error.name==="AbortError")return;
+      }
+      try{
+        const url=window.location.href;
+        await navigator.clipboard.writeText(url);
+        const button=$("climate-share-button");
+        if(button){
+          const old=button.textContent;
+          button.textContent="✓";
+          setTimeout(()=>{button.textContent=old;},1800);
+        }
+      }catch(_){
+        window.prompt("Paylaşım linki",window.location.href);
+      }
+    }
+    const climateShareButton=$("climate-share-button");
+    if(climateShareButton)climateShareButton.addEventListener("click",()=>{void shareClimate();});
+
     const briefingShareButton=$("briefing-share-button");
     if(briefingShareButton)briefingShareButton.addEventListener("click",()=>{void shareBriefingSummary();});
 

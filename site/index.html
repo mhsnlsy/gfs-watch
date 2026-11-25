@@ -144,6 +144,7 @@ document.addEventListener("DOMContentLoaded", () => {
 .koy-climate-head h2{margin:7px 0 4px}
 .koy-climate-sub{font-size:11px;line-height:1.65;color:#8198a7;letter-spacing:.01em;white-space:pre-line}
 .koy-climate-status{font-size:9px;color:#8198a7;text-align:right;padding-top:4px}
+.koy-climate-share-stack{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:0 0 auto;position:relative;z-index:3}
 .climate-tabs{display:flex;gap:6px;margin:16px 0 18px}
 .climate-tab{appearance:none;border:0;background:rgba(255,255,255,.025);color:#778b9b;padding:9px 14px;border-radius:12px;font:600 12px "DM Sans",sans-serif;cursor:pointer}
 .climate-tab.active{background:rgba(255,255,255,.06);color:#e8eef2;box-shadow:inset 0 -2px 0 rgba(125,211,215,.22)}
@@ -178,7 +179,8 @@ document.addEventListener("DOMContentLoaded", () => {
 @media(max-width:560px){
   .koy-climate-panel{padding:16px;border-radius:19px}
   .koy-climate-head{display:block}
-  .koy-climate-status{text-align:left;margin-top:7px}
+  .koy-climate-share-stack{flex-direction:row-reverse;align-items:flex-start;justify-content:space-between;margin-top:10px;gap:10px;width:100%}
+  .koy-climate-status{text-align:left;margin-top:0;flex:1}
   .climate-tabs{overflow-x:auto;scrollbar-width:none}
   .climate-tabs::-webkit-scrollbar{display:none}
   .climate-tab{flex:0 0 auto}
@@ -387,7 +389,10 @@ document.addEventListener("DOMContentLoaded", () => {
         <div class="koy-climate-sub" id="climate-period">MGM Eyüpsultan ölçümleri yükleniyor…<br>41.090884°N, 28.943407°E</div>
         <div class="koy-climate-source" id="climate-source-note">Bu ay: MGM Eyüpsultan 18101 gerçek ölçümleri · Long term: seçili yeniden analiz modeli</div>
       </div>
-      <div class="koy-climate-status" id="climate-status">Veri yükleniyor…</div>
+      <div class="koy-climate-share-stack">
+        <button type="button" id="climate-share-button" class="briefing-share-button" aria-label="Bu ay ve uzun dönem klimatoloji görselini paylaş" title="Bu ay ve uzun dönem klimatoloji paylaş">↗ Paylaş</button>
+        <div class="koy-climate-status" id="climate-status">Veri yükleniyor…</div>
+      </div>
     </div>
 
     <div class="climate-grid">
@@ -479,7 +484,7 @@ document.addEventListener("DOMContentLoaded", () => {
   <script src="./gfs-api-config.js?v=20261107-cloudflare-edge-2&app=1.6.1" defer></script>
   <script src="./gfs-comparison-tooltip.js?v=20261114-gfs-share-3&app=1.6.1" defer></script>
     <script type="module" src="./istanbul-sky.js?v=20261111-station-weather-icons-1"></script>
-    <script src="./home-app.js?v=20261125-station-card-share-2&app=1.6.1" defer></script>
+    <script src="./home-app.js?v=20261125-climate-share-1&app=1.6.1" defer></script>
     <script src="./koy-climate.js?v=20261122-dual-location-1&app=1.6.1" defer></script>
     <script src="./home-observation-history.js?v=20261123-home-history-1&app=1.6.1" defer></script>
   
