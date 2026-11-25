@@ -15,7 +15,9 @@ BASE = "https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_0p25.pl"
 LEFT_LON, RIGHT_LON = 0, 60
 BOTTOM_LAT, TOP_LAT = 20, 66
 FORECAST_HOURS = list(range(0, 121, 6))
-TRACKING_VERSION = "2026-11-25-track-v2"
+TRACKING_VERSION = "2026-11-25-track-v3"
+MAX_TRACK_SPEED_KMH = 85.0
+MAX_TRACK_STEP_DISTANCE_KM = 500.0
 
 
 def candidate_cycles(now):
@@ -147,140 +149,253 @@ def direction(deg):
 
 
 def build_tracks(steps):
+    """
+    Track each pressure centre only across consecutive six-hour GFS steps.
+
+    Associations are one-to-one and globally distance-ranked for each step.
+    A missing step ends a track; it is never reconnected to a later, possibly
+    unrelated cyclone. The conservative movement gate intentionally prefers
+    starting a new track over merging two different systems.
+    """
     tracks = []
-    next_id = 1
+    next_id_by_type = {}
+    previous_step_hour = None
+
     for step in steps:
+        current_hour = int(step["forecast_hour"])
         candidates = list(step.get("centers", []))
-        used = set()
-        for track in tracks:
-            if not track["points"]:
-                continue
-            last = track["points"][-1]
-            same = [
-                (haversine_km(last["latitude"], last["longitude"], c["latitude"], c["longitude"]), idx, c)
-                for idx, c in enumerate(candidates)
-                if idx not in used and c.get("type") == track["type"]
-            ]
-            if same:
-                distance, idx, c = min(same, key=lambda x: x[0])
-                if distance <= 700:
-                    used.add(idx)
-                    track["points"].append({
-                        "forecast_hour": step["forecast_hour"],
-                        "valid_time_utc": step["valid_time_utc"],
-                        "pressure_hpa": c["pressure_hpa"],
-                        "latitude": c["latitude"],
-                        "longitude": c["longitude"],
-                    })
-        for idx, c in enumerate(candidates):
-            if idx in used:
-                continue
-            tracks.append({
-                "id": f"{c.get('type', 'center')}-{next_id}",
-                "type": c.get("type"),
-                "points": [{
-                    "forecast_hour": step["forecast_hour"],
+        matched_track_indexes = set()
+        matched_candidate_indexes = set()
+
+        interval_hours = (
+            current_hour - previous_step_hour
+            if previous_step_hour is not None
+            else None
+        )
+
+        # Never bridge a missing forecast step. The input is expected to be
+        # six-hourly; an unexpected interval also starts fresh identities.
+        if interval_hours == 6:
+            max_distance_km = min(
+                MAX_TRACK_STEP_DISTANCE_KM,
+                MAX_TRACK_SPEED_KMH * interval_hours,
+            )
+            possible_matches = []
+
+            for track_index, track in enumerate(tracks):
+                if not track["points"] or track["type"] is None:
+                    continue
+                last = track["points"][-1]
+                if int(last["forecast_hour"]) != previous_step_hour:
+                    continue
+
+                for candidate_index, candidate in enumerate(candidates):
+                    if candidate.get("type") != track["type"]:
+                        continue
+                    distance = haversine_km(
+                        float(last["latitude"]),
+                        float(last["longitude"]),
+                        float(candidate["latitude"]),
+                        float(candidate["longitude"]),
+                    )
+                    if distance > max_distance_km:
+                        continue
+
+                    pressure_delta = abs(
+                        float(last["pressure_hpa"]) - float(candidate["pressure_hpa"])
+                    )
+                    # Distance remains the primary signal. Pressure continuity
+                    # only breaks close spatial ties between possible systems.
+                    cost = distance + min(pressure_delta, 15.0) * 4.0
+                    possible_matches.append(
+                        (cost, distance, pressure_delta, track_index, candidate_index)
+                    )
+
+            # Global one-to-one assignment prevents an early track in list order
+            # from stealing the best candidate from a better-matching track.
+            possible_matches.sort()
+            for _, _, _, track_index, candidate_index in possible_matches:
+                if track_index in matched_track_indexes or candidate_index in matched_candidate_indexes:
+                    continue
+
+                track = tracks[track_index]
+                candidate = candidates[candidate_index]
+                matched_track_indexes.add(track_index)
+                matched_candidate_indexes.add(candidate_index)
+                track["points"].append({
+                    "forecast_hour": current_hour,
                     "valid_time_utc": step["valid_time_utc"],
-                    "pressure_hpa": c["pressure_hpa"],
-                    "latitude": c["latitude"],
-                    "longitude": c["longitude"],
+                    "pressure_hpa": float(candidate["pressure_hpa"]),
+                    "latitude": float(candidate["latitude"]),
+                    "longitude": float(candidate["longitude"]),
+                    "classification": candidate.get("classification"),
+                })
+
+        # Every unmatched centre starts a new independent system identity.
+        for candidate_index, candidate in enumerate(candidates):
+            if candidate_index in matched_candidate_indexes:
+                continue
+            kind = str(candidate.get("type") or "center")
+            next_id_by_type[kind] = next_id_by_type.get(kind, 0) + 1
+            tracks.append({
+                "id": f"{kind}-{next_id_by_type[kind]}",
+                "type": candidate.get("type"),
+                "points": [{
+                    "forecast_hour": current_hour,
+                    "valid_time_utc": step["valid_time_utc"],
+                    "pressure_hpa": float(candidate["pressure_hpa"]),
+                    "latitude": float(candidate["latitude"]),
+                    "longitude": float(candidate["longitude"]),
+                    "classification": candidate.get("classification"),
                 }],
             })
-            next_id += 1
+
+        previous_step_hour = current_hour
+
     enriched = []
+    tendency_threshold_hpa = 1.0
+
     for track in tracks:
         points = track["points"]
-        if len(points) < 2:
-            continue
 
-        # Lifecycle is a property of each valid time, not of the whole track.
-        # For a low: falling pressure = strengthening, rising pressure = weakening.
-        # For a high: rising pressure = strengthening, falling pressure = weakening.
-        # "olgunlaşıyor" marks the local pressure minimum/maximum where the
-        # tendency changes sign. A 1 hPa / 6 h threshold avoids reacting to
-        # insignificant model noise.
-        tendency_threshold_hpa = 1.0
-        for i, point in enumerate(points):
+        # Each valid time gets its own state. Sub-threshold fluctuations do not
+        # erase a meaningful adjacent trend; a single isolated point is marked
+        # as insufficient data rather than falsely called stable.
+        for index, point in enumerate(points):
+            if len(points) == 1:
+                point["lifecycle"] = "veri yetersiz"
+                continue
+
             current = float(point["pressure_hpa"])
-            previous = float(points[i - 1]["pressure_hpa"]) if i > 0 else None
-            following = float(points[i + 1]["pressure_hpa"]) if i + 1 < len(points) else None
+            previous = (
+                float(points[index - 1]["pressure_hpa"]) if index > 0 else None
+            )
+            following = (
+                float(points[index + 1]["pressure_hpa"])
+                if index + 1 < len(points)
+                else None
+            )
             prev_delta = current - previous if previous is not None else None
             next_delta = following - current if following is not None else None
 
             if track["type"] == "low":
-                if prev_delta is not None and next_delta is not None and prev_delta <= -tendency_threshold_hpa and next_delta >= tendency_threshold_hpa:
+                # A pressure minimum marks a mature cyclone; otherwise pressure
+                # falling/rising means strengthening/weakening respectively.
+                if (
+                    prev_delta is not None
+                    and next_delta is not None
+                    and prev_delta <= -tendency_threshold_hpa
+                    and next_delta >= tendency_threshold_hpa
+                ):
                     lifecycle = "olgunlaşıyor"
                 elif next_delta is not None and next_delta <= -tendency_threshold_hpa:
                     lifecycle = "güçleniyor"
-                elif prev_delta is not None and prev_delta >= tendency_threshold_hpa and (next_delta is None or next_delta > -tendency_threshold_hpa):
-                    # Keep the established weakening tendency when the next
-                    # six-hour change is only a sub-threshold fluctuation.
+                elif prev_delta is not None and prev_delta >= tendency_threshold_hpa:
                     lifecycle = "zayıflıyor"
-                elif prev_delta is not None and prev_delta <= -tendency_threshold_hpa and (next_delta is None or next_delta < tendency_threshold_hpa):
-                    lifecycle = "güçleniyor"
                 elif next_delta is not None and next_delta >= tendency_threshold_hpa:
                     lifecycle = "zayıflıyor"
+                elif prev_delta is not None and prev_delta <= -tendency_threshold_hpa:
+                    lifecycle = "güçleniyor"
                 else:
                     lifecycle = "sabit"
             else:
-                if prev_delta is not None and next_delta is not None and prev_delta >= tendency_threshold_hpa and next_delta <= -tendency_threshold_hpa:
+                if (
+                    prev_delta is not None
+                    and next_delta is not None
+                    and prev_delta >= tendency_threshold_hpa
+                    and next_delta <= -tendency_threshold_hpa
+                ):
                     lifecycle = "olgunlaşıyor"
                 elif next_delta is not None and next_delta >= tendency_threshold_hpa:
                     lifecycle = "güçleniyor"
-                elif prev_delta is not None and prev_delta <= -tendency_threshold_hpa and (next_delta is None or next_delta < tendency_threshold_hpa):
+                elif prev_delta is not None and prev_delta <= -tendency_threshold_hpa:
                     lifecycle = "zayıflıyor"
-                elif prev_delta is not None and prev_delta >= tendency_threshold_hpa and (next_delta is None or next_delta > -tendency_threshold_hpa):
-                    lifecycle = "güçleniyor"
                 elif next_delta is not None and next_delta <= -tendency_threshold_hpa:
                     lifecycle = "zayıflıyor"
+                elif prev_delta is not None and prev_delta >= tendency_threshold_hpa:
+                    lifecycle = "güçleniyor"
                 else:
                     lifecycle = "sabit"
 
             point["lifecycle"] = lifecycle
-        a, b = points[0], points[-1]
-        move = haversine_km(a["latitude"], a["longitude"], b["latitude"], b["longitude"])
-        bearing = bearing_deg(a["latitude"], a["longitude"], b["latitude"], b["longitude"])
-        pressures = [float(p["pressure_hpa"]) for p in points]
-        min_index = min(range(len(points)), key=lambda i: float(points[i]["pressure_hpa"])) if track["type"] == "low" else max(range(len(points)), key=lambda i: float(points[i]["pressure_hpa"]))
-        min_point = points[min_index]
-        start_pressure = float(a["pressure_hpa"])
-        end_pressure = float(b["pressure_hpa"])
-        peak_pressure = float(min_point["pressure_hpa"])
-        if track["type"] == "low":
-            if min_index == 0:
-                lifecycle = "zayıflıyor" if end_pressure >= start_pressure + 2 else "aktif"
-            elif min_index == len(points) - 1 and peak_pressure <= start_pressure - 2:
-                lifecycle = "derinleşiyor"
-            elif min_index > 0 and min_index < len(points) - 1:
-                before = float(points[min_index - 1]["pressure_hpa"])
-                after = float(points[min_index + 1]["pressure_hpa"])
-                lifecycle = "olgunlaşıyor" if after > peak_pressure + 1 and before > peak_pressure + 1 else "aktif"
-            else:
-                lifecycle = "sabit"
+
+        first, last = points[0], points[-1]
+        move = haversine_km(
+            first["latitude"], first["longitude"],
+            last["latitude"], last["longitude"],
+        )
+        bearing = bearing_deg(
+            first["latitude"], first["longitude"],
+            last["latitude"], last["longitude"],
+        )
+        pressures = [float(point["pressure_hpa"]) for point in points]
+
+        if len(points) == 1:
+            track_lifecycle = "veri yetersiz"
+            peak_point = first
         else:
-            if min_index == 0:
-                lifecycle = "zayıflıyor" if end_pressure <= start_pressure - 2 else "aktif"
-            elif min_index == len(points) - 1 and peak_pressure >= start_pressure + 2:
-                lifecycle = "güçleniyor"
-            elif min_index > 0 and min_index < len(points) - 1:
-                before = float(points[min_index - 1]["pressure_hpa"])
-                after = float(points[min_index + 1]["pressure_hpa"])
-                lifecycle = "olgunlaşıyor" if after < peak_pressure - 1 and before < peak_pressure - 1 else "aktif"
+            peak_index = (
+                min(range(len(points)), key=lambda i: pressures[i])
+                if track["type"] == "low"
+                else max(range(len(points)), key=lambda i: pressures[i])
+            )
+            peak_point = points[peak_index]
+            start_pressure = pressures[0]
+            end_pressure = pressures[-1]
+            peak_pressure = pressures[peak_index]
+
+            if track["type"] == "low":
+                if peak_index == 0:
+                    track_lifecycle = (
+                        "zayıflıyor"
+                        if end_pressure >= start_pressure + 2
+                        else "aktif"
+                    )
+                elif peak_index == len(points) - 1 and peak_pressure <= start_pressure - 2:
+                    track_lifecycle = "derinleşiyor"
+                elif 0 < peak_index < len(points) - 1:
+                    before = pressures[peak_index - 1]
+                    after = pressures[peak_index + 1]
+                    track_lifecycle = (
+                        "olgunlaşıyor"
+                        if after > peak_pressure + 1 and before > peak_pressure + 1
+                        else "aktif"
+                    )
+                else:
+                    track_lifecycle = "sabit"
             else:
-                lifecycle = "sabit"
+                if peak_index == 0:
+                    track_lifecycle = (
+                        "zayıflıyor"
+                        if end_pressure <= start_pressure - 2
+                        else "aktif"
+                    )
+                elif peak_index == len(points) - 1 and peak_pressure >= start_pressure + 2:
+                    track_lifecycle = "güçleniyor"
+                elif 0 < peak_index < len(points) - 1:
+                    before = pressures[peak_index - 1]
+                    after = pressures[peak_index + 1]
+                    track_lifecycle = (
+                        "olgunlaşıyor"
+                        if after < peak_pressure - 1 and before < peak_pressure - 1
+                        else "aktif"
+                    )
+                else:
+                    track_lifecycle = "sabit"
+
         track.update({
             "movement_km": round(move, 1),
             "movement_bearing_deg": round(bearing, 0),
             "movement_direction": direction(bearing),
-            "pressure_change_hpa": round(end_pressure - start_pressure, 1),
+            "pressure_change_hpa": round(pressures[-1] - pressures[0], 1),
             "min_pressure_hpa": round(min(pressures), 1),
             "max_pressure_hpa": round(max(pressures), 1),
-            "lifecycle": lifecycle,
-            "peak_forecast_hour": int(min_point["forecast_hour"]),
+            "lifecycle": track_lifecycle,
+            "peak_forecast_hour": int(peak_point["forecast_hour"]),
         })
         enriched.append(track)
-    return enriched
 
+    return enriched
 
 def main():
     errors = []
