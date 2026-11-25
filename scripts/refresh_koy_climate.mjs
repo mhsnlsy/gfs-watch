@@ -24,16 +24,30 @@ async function main() {
   const periodDate = dateKey(parts);
   console.log("Multi-location climate refresh: " + periodDate);
   const payloads = [];
+  const novemberColdRecords = [];
 
   for (const [locationKey, location] of Object.entries(LOCATIONS)) {
     for (const model of Object.keys(MODELS)) {
       const downloaded = await downloadHistoricalMonth(model, parts.month, parts.year, location);
       const payload = buildPayload(model, parts, downloaded, "github-actions", location);
       payloads.push({ locationKey, payload });
-      const novemberMinimum = locationKey === "istanbul" && parts.month === 11
-        ? downloaded.rows
-            .filter(row => row.month === 11 && Number.isFinite(row.min))
-            .reduce((best, row) => !best || row.min < best.min ? row : best, null)
+      const novemberRows = locationKey === "istanbul" && parts.month === 11
+        ? downloaded.rows.filter(row => row.month === 11 && Number.isFinite(row.min))
+        : [];
+      novemberColdRecords.push(...novemberRows.map(row => ({
+        model,
+        source: MODELS[model].label,
+        date: row.date,
+        year: row.year,
+        month: row.month,
+        day: row.day,
+        min_c: row.min,
+        resolution: MODELS[model].resolution,
+        latitude: location.latitude,
+        longitude: location.longitude,
+      })));
+      const novemberMinimum = novemberRows.length
+        ? novemberRows.reduce((best, row) => !best || row.min < best.min ? row : best, null)
         : null;
       console.log(JSON.stringify({
         location_key: locationKey,
@@ -58,6 +72,19 @@ async function main() {
       }));
     }
   }
+
+  const coldestFive = novemberColdRecords
+    .sort((a, b) => a.min_c - b.min_c || a.date.localeCompare(b.date))
+    .slice(0, 5);
+  console.log(JSON.stringify({
+    report: "istanbul-eyupsultan-november-coldest-five",
+    metric: "daily minimum 2 m air temperature",
+    location: "İstanbul / Eyüpsultan",
+    coordinates: [LOCATIONS.istanbul.latitude, LOCATIONS.istanbul.longitude],
+    sorted_across_models: true,
+    record_count: novemberColdRecords.length,
+    coldest_five: coldestFive,
+  }));
 
   const expectedCount = Object.keys(LOCATIONS).length * Object.keys(MODELS).length;
   const keys = payloads.map(item => cacheKey(item.locationKey, item.payload.model, periodDate));
