@@ -193,7 +193,7 @@ assert.match(node("station-temperature-trend").innerHTML, /Eyüpsultan son 24 sa
 assert.match(node("station-rain-trend").innerHTML, /Eyüpsultan son 24 saatteki saatlik kayan yağış toplamı/);
 assert.match(node("station-rain-trend").innerHTML, /0,6 mm \/ 1 saat/);
 assert.match(node("station-rain-meta").textContent, /0,6 mm \/ 1 saat/);
-assert.match(node("station-trend-meta").textContent, /30 dk ortalama/);
+assert.match(node("station-trend-meta").textContent, /10 dk ortalama/);
 assert.match(node("station-rain-meta").textContent, /son tamamlanan saat/);
 assert.match(node("history-source-note").textContent, /MGM Eyüpsultan ölçümleri/);
 assert.doesNotMatch(node("station-trend-meta").textContent, /ENKA/);
@@ -218,7 +218,7 @@ assert.match(node("history-source-note").textContent, /Yağış: MGM Şişli öl
 
 assert.match(appJs, /function attachStationHistoryTooltip/);
 assert.match(appJs, /station-history-tooltip-value/);
-assert.match(appJs, /bucketMs=1800000/);
+assert.match(appJs, /bucketMs=600000/);
 assert.match(appJs, /const STATION_HISTORY_API=key=>STATIONS_API\+"\/history\/"\+encodeURIComponent\(key\)\+"\?hours=72"/);
 assert.match(appJs, /historyKeys=stationKey==="enka"\?\["enka","sisli"\]:\[stationKey\]/);
 assert.match(appJs, /fetchStationsApi\("\/history\/".*encodeURIComponent\(key\).*hours=72/);
