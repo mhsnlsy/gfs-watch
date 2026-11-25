@@ -264,6 +264,10 @@ document.addEventListener("DOMContentLoaded", () => {
     </section>
     </article>
 
+    <div class="station-card-share-row" style="display:flex;justify-content:flex-end;align-items:center;margin:0 2px 2px">
+      <button type="button" id="station-card-share-button" class="briefing-share-button" aria-label="Canlı ölçüm kutusunun görselini paylaş" title="Sadece bu kutuyu paylaş">↗ Paylaş</button>
+    </div>
+
     <section class="dashboard-briefing station-briefing-inline" aria-label="Kısa tahmin özeti">
       <div class="briefing" id="briefing" aria-live="polite"><div class="briefing-share-head"><span>5 günlük özet</span><button type="button" id="briefing-share-button" class="briefing-share-button" aria-label="Yağış saatleri ve 5 günlük sıcaklık özetini paylaş" title="Yağış saatleri ve 5 günlük sıcaklık özetini paylaş">↗ Paylaş</button></div>
         <div class="briefing-row" id="brief-rain">
@@ -474,7 +478,7 @@ document.addEventListener("DOMContentLoaded", () => {
   <script src="./gfs-api-config.js?v=20261107-cloudflare-edge-2&app=1.6.1" defer></script>
   <script src="./gfs-comparison-tooltip.js?v=20261114-gfs-share-3&app=1.6.1" defer></script>
     <script type="module" src="./istanbul-sky.js?v=20261111-station-weather-icons-1"></script>
-    <script src="./home-app.js?v=20261116-stale-90&app=1.6.1" defer></script>
+    <script src="./home-app.js?v=20261125-station-card-share-1&app=1.6.1" defer></script>
     <script src="./koy-climate.js?v=20261122-dual-location-1&app=1.6.1" defer></script>
     <script src="./home-observation-history.js?v=20261123-home-history-1&app=1.6.1" defer></script>
   
