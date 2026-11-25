@@ -77,6 +77,7 @@ async function main() {
     .sort((a, b) => a.min_c - b.min_c || a.date.localeCompare(b.date))
     .slice(0, 5);
   console.log(JSON.stringify({
+    schema: "november-coldest-five.v1",
     report: "istanbul-eyupsultan-november-coldest-five",
     metric: "daily minimum 2 m air temperature",
     location: "İstanbul / Eyüpsultan",
