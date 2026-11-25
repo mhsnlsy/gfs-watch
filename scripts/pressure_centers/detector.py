@@ -25,7 +25,7 @@ def direction(deg):
     names = ["K","KKD","KD","DKD","D","DGD","GD","GGB","G","GBG","BGB","B","BKB","KB","KKB","K"]
     return names[int((deg + 11.25) // 22.5) % 16]
 
-def detect_centers(values, lats, lons, neighborhood=4, min_separation_km=250, prominence_hpa=0.8, max_centers_per_type=6:
+def detect_centers(values, lats, lons, neighborhood=4, min_separation_km=250, prominence_hpa=0.8, max_centers_per_type=6):
     import numpy as np
     v = np.asarray(values, dtype=float)
     la = np.asarray(lats, dtype=float)
