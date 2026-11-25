@@ -280,12 +280,12 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       const distance=6371*2*Math.asin(Math.sqrt(Math.max(0,Math.min(1,h))));
       const bearing=(Math.atan2(Math.sin(dLon)*Math.cos(lat2),Math.cos(lat1)*Math.sin(lat2)-Math.sin(lat1)*Math.cos(lat2)*Math.cos(dLon))*180/Math.PI+360)%360;
       const directions=["kuzey","kuzeydoğu","doğu","güneydoğu","güney","güneybatı","batı","kuzeybatı"];
-      return distance<50?"İstanbul'un 50 km yakın çevresinde":"İstanbul'a yaklaşık "+Math.round(distance).toLocaleString("tr-TR")+" km "+directions[Math.floor((bearing+22.5)/45)%8]+" yönünde";
+      return distance<50?"İstanbul'un 50 km yakın çevresinde":"İstanbul'a kuş uçuşu yaklaşık "+Math.round(distance).toLocaleString("tr-TR")+" km "+directions[Math.floor((bearing+22.5)/45)%8]+" yönünde";
     }
     function pressureCoordinateLabel(latitude,longitude){
       const lat=Number(latitude),lon=Number(longitude);
       if(!Number.isFinite(lat)||!Number.isFinite(lon))return "Koordinat yok";
-      return Math.abs(lat).toFixed(2).replace(".",",")+"°"+(lat>=0?"K":"G")+", "+Math.abs(lon).toFixed(2).replace(".",",")+"°"+(lon>=0?"D":"B");
+      return Math.abs(lat).toFixed(2).replace(".",",")+"° "+(lat>=0?"kuzey":"güney")+" enlemi, "+Math.abs(lon).toFixed(2).replace(".",",")+"° "+(lon>=0?"doğu":"batı")+" boylamı";
     }
     function pressureLocationDetails(center){
       return pressureCoordinateLabel(center&&center.latitude,center&&center.longitude)+" · "+pressureRelativeToIstanbul(center&&center.latitude,center&&center.longitude);
