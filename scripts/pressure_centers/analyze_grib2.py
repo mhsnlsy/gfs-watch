@@ -10,7 +10,7 @@ from eccodes import (
     codes_release,
 )
 
-from detector import DETECTOR_VERSION, RADIUS_KM, ISTANBUL_LAT, ISTANBUL_LON, detect_centers, haversine_km
+from detector import DETECTOR_VERSION, RADIUS_KM, ISTANBUL_LAT, ISTANBUL_LON, detect_centers, detect_low_pressure_areas, haversine_km
 
 
 def read_mslp(path):
@@ -158,6 +158,25 @@ def regional_audit(values, lats, lons):
 def analyze_file(path):
     values, lats, lons, grid = read_mslp(path)
     centers = detect_centers(values, lats, lons)
+    low_areas = detect_low_pressure_areas(values, lats, lons)
+
+    # A connected low-pressure basin may not contain a closed local minimum
+    # inside the 1250 km circle. Add it only when it is not already represented
+    # by a conventional low centre.
+    for area in low_areas:
+        duplicate = any(
+            center.get("type") == "low"
+            and haversine_km(
+                float(center["latitude"]), float(center["longitude"]),
+                float(area["latitude"]), float(area["longitude"])
+            ) < 350.0
+            for center in centers
+        )
+        if not duplicate:
+            centers.append(area)
+
+    audit = regional_audit(values, lats, lons)
+    audit["synoptic_low_areas"] = low_areas
     return {
         "status": "ok",
         "detector_version": DETECTOR_VERSION,
@@ -172,7 +191,7 @@ def analyze_file(path):
         },
         "grid": grid,
         "diagnostic_windy_target": inspect_target_grid(values, lats, lons),
-        "regional_audit": regional_audit(values, lats, lons),
+        "regional_audit": audit,
     }
 
 
