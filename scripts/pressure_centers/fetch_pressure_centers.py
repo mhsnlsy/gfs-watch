@@ -210,22 +210,24 @@ def build_tracks(steps):
                     lifecycle = "olgunlaşıyor"
                 elif next_delta is not None and next_delta <= -tendency_threshold_hpa:
                     lifecycle = "güçleniyor"
-                elif prev_delta is not None and prev_delta >= tendency_threshold_hpa and (next_delta is None or next_delta >= 0):
+                elif prev_delta is not None and prev_delta >= tendency_threshold_hpa and (next_delta is None or next_delta > -tendency_threshold_hpa):
+                    # Keep the established weakening tendency when the next
+                    # six-hour change is only a sub-threshold fluctuation.
                     lifecycle = "zayıflıyor"
-                elif prev_delta is not None and prev_delta <= -tendency_threshold_hpa and (next_delta is None or next_delta <= 0):
+                elif prev_delta is not None and prev_delta <= -tendency_threshold_hpa and (next_delta is None or next_delta < tendency_threshold_hpa):
                     lifecycle = "güçleniyor"
                 elif next_delta is not None and next_delta >= tendency_threshold_hpa:
                     lifecycle = "zayıflıyor"
                 else:
-                    lifecycle = None
+                    lifecycle = "sabit"
             else:
                 if prev_delta is not None and next_delta is not None and prev_delta >= tendency_threshold_hpa and next_delta <= -tendency_threshold_hpa:
                     lifecycle = "olgunlaşıyor"
                 elif next_delta is not None and next_delta >= tendency_threshold_hpa:
                     lifecycle = "güçleniyor"
-                elif prev_delta is not None and prev_delta <= -tendency_threshold_hpa and (next_delta is None or next_delta <= 0):
+                elif prev_delta is not None and prev_delta <= -tendency_threshold_hpa and (next_delta is None or next_delta < tendency_threshold_hpa):
                     lifecycle = "zayıflıyor"
-                elif prev_delta is not None and prev_delta >= tendency_threshold_hpa and (next_delta is None or next_delta >= 0):
+                elif prev_delta is not None and prev_delta >= tendency_threshold_hpa and (next_delta is None or next_delta > -tendency_threshold_hpa):
                     lifecycle = "güçleniyor"
                 elif next_delta is not None and next_delta <= -tendency_threshold_hpa:
                     lifecycle = "zayıflıyor"
