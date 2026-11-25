@@ -2,7 +2,7 @@
   "status": "ok",
   "source": "NOAA GFS 0.25° GRIB2 · NOMADS",
   "detector_version": "2026-11-25-v7",
-  "tracking_version": "2026-11-25-track-v2",
+  "tracking_version": "2026-11-25-track-v3",
   "analysis": {
     "center_latitude": 41.014,
     "center_longitude": 28.95,
@@ -10410,6 +10410,7 @@
           "pressure_hpa": 1007.8,
           "latitude": 40.75,
           "longitude": 43.25,
+          "classification": null,
           "lifecycle": "zayıflıyor"
         },
         {
@@ -10418,6 +10419,7 @@
           "pressure_hpa": 1009.5,
           "latitude": 40.25,
           "longitude": 45.5,
+          "classification": null,
           "lifecycle": "güçleniyor"
         },
         {
@@ -10426,28 +10428,21 @@
           "pressure_hpa": 1006.8,
           "latitude": 38.5,
           "longitude": 47.5,
-          "lifecycle": "olgunlaşıyor"
-        },
-        {
-          "forecast_hour": 120,
-          "valid_time_utc": "2026-11-30T00:00:00Z",
-          "pressure_hpa": 1013.0,
-          "latitude": 40.0,
-          "longitude": 45.75,
-          "lifecycle": "zayıflıyor"
+          "classification": "low_pressure_area",
+          "lifecycle": "güçleniyor"
         }
       ],
-      "movement_km": 227.6,
-      "movement_bearing_deg": 111.0,
+      "movement_km": 441.6,
+      "movement_bearing_deg": 123.0,
       "movement_direction": "DGD",
-      "pressure_change_hpa": 5.2,
+      "pressure_change_hpa": -1.0,
       "min_pressure_hpa": 1006.8,
-      "max_pressure_hpa": 1013.0,
-      "lifecycle": "olgunlaşıyor",
+      "max_pressure_hpa": 1009.5,
+      "lifecycle": "sabit",
       "peak_forecast_hour": 12
     },
     {
-      "id": "high-2",
+      "id": "high-1",
       "type": "high",
       "points": [
         {
@@ -10456,6 +10451,7 @@
           "pressure_hpa": 1031.8,
           "latitude": 42.25,
           "longitude": 23.25,
+          "classification": null,
           "lifecycle": "sabit"
         },
         {
@@ -10464,60 +10460,21 @@
           "pressure_hpa": 1031.1,
           "latitude": 42.0,
           "longitude": 23.75,
-          "lifecycle": "zayıflıyor"
-        },
-        {
-          "forecast_hour": 18,
-          "valid_time_utc": "2026-11-25T18:00:00Z",
-          "pressure_hpa": 1027.6,
-          "latitude": 41.75,
-          "longitude": 23.75,
-          "lifecycle": "zayıflıyor"
-        },
-        {
-          "forecast_hour": 24,
-          "valid_time_utc": "2026-11-26T00:00:00Z",
-          "pressure_hpa": 1025.9,
-          "latitude": 41.75,
-          "longitude": 23.75,
-          "lifecycle": "güçleniyor"
-        },
-        {
-          "forecast_hour": 102,
-          "valid_time_utc": "2026-11-29T06:00:00Z",
-          "pressure_hpa": 1044.3,
-          "latitude": 47.5,
-          "longitude": 25.5,
-          "lifecycle": "güçleniyor"
-        },
-        {
-          "forecast_hour": 114,
-          "valid_time_utc": "2026-11-29T18:00:00Z",
-          "pressure_hpa": 1043.8,
-          "latitude": 47.5,
-          "longitude": 25.5,
-          "lifecycle": "sabit"
-        },
-        {
-          "forecast_hour": 120,
-          "valid_time_utc": "2026-11-30T00:00:00Z",
-          "pressure_hpa": 1043.2,
-          "latitude": 47.5,
-          "longitude": 25.5,
+          "classification": null,
           "lifecycle": "sabit"
         }
       ],
-      "movement_km": 610.0,
-      "movement_bearing_deg": 16.0,
-      "movement_direction": "KKD",
-      "pressure_change_hpa": 11.4,
-      "min_pressure_hpa": 1025.9,
-      "max_pressure_hpa": 1044.3,
+      "movement_km": 49.7,
+      "movement_bearing_deg": 124.0,
+      "movement_direction": "GD",
+      "pressure_change_hpa": -0.7,
+      "min_pressure_hpa": 1031.1,
+      "max_pressure_hpa": 1031.8,
       "lifecycle": "aktif",
-      "peak_forecast_hour": 102
+      "peak_forecast_hour": 0
     },
     {
-      "id": "high-3",
+      "id": "high-2",
       "type": "high",
       "points": [
         {
@@ -10526,6 +10483,7 @@
           "pressure_hpa": 1030.1,
           "latitude": 45.5,
           "longitude": 23.75,
+          "classification": null,
           "lifecycle": "sabit"
         },
         {
@@ -10534,44 +10492,21 @@
           "pressure_hpa": 1030.3,
           "latitude": 45.75,
           "longitude": 26.25,
-          "lifecycle": "zayıflıyor"
-        },
-        {
-          "forecast_hour": 18,
-          "valid_time_utc": "2026-11-25T18:00:00Z",
-          "pressure_hpa": 1027.5,
-          "latitude": 47.75,
-          "longitude": 25.0,
-          "lifecycle": "güçleniyor"
-        },
-        {
-          "forecast_hour": 96,
-          "valid_time_utc": "2026-11-29T00:00:00Z",
-          "pressure_hpa": 1043.6,
-          "latitude": 48.0,
-          "longitude": 25.25,
-          "lifecycle": "olgunlaşıyor"
-        },
-        {
-          "forecast_hour": 120,
-          "valid_time_utc": "2026-11-30T00:00:00Z",
-          "pressure_hpa": 1037.8,
-          "latitude": 49.0,
-          "longitude": 20.5,
-          "lifecycle": "zayıflıyor"
+          "classification": null,
+          "lifecycle": "sabit"
         }
       ],
-      "movement_km": 459.9,
-      "movement_bearing_deg": 329.0,
-      "movement_direction": "KKB",
-      "pressure_change_hpa": 7.7,
-      "min_pressure_hpa": 1027.5,
-      "max_pressure_hpa": 1043.6,
-      "lifecycle": "olgunlaşıyor",
-      "peak_forecast_hour": 96
+      "movement_km": 196.4,
+      "movement_bearing_deg": 81.0,
+      "movement_direction": "D",
+      "pressure_change_hpa": 0.2,
+      "min_pressure_hpa": 1030.1,
+      "max_pressure_hpa": 1030.3,
+      "lifecycle": "sabit",
+      "peak_forecast_hour": 6
     },
     {
-      "id": "high-4",
+      "id": "high-3",
       "type": "high",
       "points": [
         {
@@ -10580,164 +10515,21 @@
           "pressure_hpa": 1030.0,
           "latitude": 40.0,
           "longitude": 29.25,
-          "lifecycle": "zayıflıyor"
-        },
-        {
-          "forecast_hour": 6,
-          "valid_time_utc": "2026-11-25T06:00:00Z",
-          "pressure_hpa": 1028.5,
-          "latitude": 38.75,
-          "longitude": 36.5,
-          "lifecycle": "güçleniyor"
-        },
-        {
-          "forecast_hour": 12,
-          "valid_time_utc": "2026-11-25T12:00:00Z",
-          "pressure_hpa": 1029.5,
-          "latitude": 38.75,
-          "longitude": 36.75,
-          "lifecycle": "güçleniyor"
-        },
-        {
-          "forecast_hour": 18,
-          "valid_time_utc": "2026-11-25T18:00:00Z",
-          "pressure_hpa": 1037.8,
-          "latitude": 40.5,
-          "longitude": 40.25,
-          "lifecycle": "güçleniyor"
-        },
-        {
-          "forecast_hour": 24,
-          "valid_time_utc": "2026-11-26T00:00:00Z",
-          "pressure_hpa": 1038.4,
-          "latitude": 40.25,
-          "longitude": 40.5,
-          "lifecycle": "sabit"
-        },
-        {
-          "forecast_hour": 30,
-          "valid_time_utc": "2026-11-26T06:00:00Z",
-          "pressure_hpa": 1037.9,
-          "latitude": 41.25,
-          "longitude": 42.75,
-          "lifecycle": "zayıflıyor"
-        },
-        {
-          "forecast_hour": 36,
-          "valid_time_utc": "2026-11-26T12:00:00Z",
-          "pressure_hpa": 1030.8,
-          "latitude": 41.5,
-          "longitude": 43.75,
-          "lifecycle": "güçleniyor"
-        },
-        {
-          "forecast_hour": 42,
-          "valid_time_utc": "2026-11-26T18:00:00Z",
-          "pressure_hpa": 1038.8,
-          "latitude": 42.25,
-          "longitude": 45.75,
-          "lifecycle": "olgunlaşıyor"
-        },
-        {
-          "forecast_hour": 48,
-          "valid_time_utc": "2026-11-27T00:00:00Z",
-          "pressure_hpa": 1037.3,
-          "latitude": 42.25,
-          "longitude": 45.75,
-          "lifecycle": "zayıflıyor"
-        },
-        {
-          "forecast_hour": 54,
-          "valid_time_utc": "2026-11-27T06:00:00Z",
-          "pressure_hpa": 1029.7,
-          "latitude": 40.5,
-          "longitude": 44.5,
-          "lifecycle": "zayıflıyor"
-        },
-        {
-          "forecast_hour": 60,
-          "valid_time_utc": "2026-11-27T12:00:00Z",
-          "pressure_hpa": 1023.3,
-          "latitude": 43.0,
-          "longitude": 42.0,
-          "lifecycle": "güçleniyor"
-        },
-        {
-          "forecast_hour": 66,
-          "valid_time_utc": "2026-11-27T18:00:00Z",
-          "pressure_hpa": 1027.6,
-          "latitude": 43.5,
-          "longitude": 40.75,
-          "lifecycle": "olgunlaşıyor"
-        },
-        {
-          "forecast_hour": 72,
-          "valid_time_utc": "2026-11-28T00:00:00Z",
-          "pressure_hpa": 1025.8,
-          "latitude": 43.5,
-          "longitude": 40.75,
-          "lifecycle": "zayıflıyor"
-        },
-        {
-          "forecast_hour": 78,
-          "valid_time_utc": "2026-11-28T06:00:00Z",
-          "pressure_hpa": 1024.0,
-          "latitude": 43.5,
-          "longitude": 40.75,
-          "lifecycle": "güçleniyor"
-        },
-        {
-          "forecast_hour": 84,
-          "valid_time_utc": "2026-11-28T12:00:00Z",
-          "pressure_hpa": 1025.6,
-          "latitude": 39.75,
-          "longitude": 40.25,
-          "lifecycle": "güçleniyor"
-        },
-        {
-          "forecast_hour": 90,
-          "valid_time_utc": "2026-11-28T18:00:00Z",
-          "pressure_hpa": 1027.5,
-          "latitude": 39.75,
-          "longitude": 40.25,
-          "lifecycle": "güçleniyor"
-        },
-        {
-          "forecast_hour": 96,
-          "valid_time_utc": "2026-11-29T00:00:00Z",
-          "pressure_hpa": 1027.2,
-          "latitude": 39.75,
-          "longitude": 40.25,
-          "lifecycle": "zayıflıyor"
-        },
-        {
-          "forecast_hour": 102,
-          "valid_time_utc": "2026-11-29T06:00:00Z",
-          "pressure_hpa": 1025.1,
-          "latitude": 39.75,
-          "longitude": 40.25,
-          "lifecycle": "zayıflıyor"
-        },
-        {
-          "forecast_hour": 108,
-          "valid_time_utc": "2026-11-29T12:00:00Z",
-          "pressure_hpa": 1023.2,
-          "latitude": 41.75,
-          "longitude": 46.5,
-          "lifecycle": "zayıflıyor"
+          "classification": null,
+          "lifecycle": "veri yetersiz"
         }
       ],
-      "movement_km": 1460.8,
-      "movement_bearing_deg": 77.0,
-      "movement_direction": "DKD",
-      "pressure_change_hpa": -6.8,
-      "min_pressure_hpa": 1023.2,
-      "max_pressure_hpa": 1038.8,
-      "lifecycle": "olgunlaşıyor",
-      "peak_forecast_hour": 42
+      "movement_km": 0.0,
+      "movement_bearing_deg": 0.0,
+      "movement_direction": "K",
+      "pressure_change_hpa": 0.0,
+      "min_pressure_hpa": 1030.0,
+      "max_pressure_hpa": 1030.0,
+      "lifecycle": "veri yetersiz",
+      "peak_forecast_hour": 0
     },
     {
-      "id": "high-5",
+      "id": "high-4",
       "type": "high",
       "points": [
         {
@@ -10746,76 +10538,21 @@
           "pressure_hpa": 1026.8,
           "latitude": 47.25,
           "longitude": 14.0,
-          "lifecycle": "güçleniyor"
-        },
-        {
-          "forecast_hour": 72,
-          "valid_time_utc": "2026-11-28T00:00:00Z",
-          "pressure_hpa": 1029.3,
-          "latitude": 47.0,
-          "longitude": 13.75,
-          "lifecycle": "güçleniyor"
-        },
-        {
-          "forecast_hour": 78,
-          "valid_time_utc": "2026-11-28T06:00:00Z",
-          "pressure_hpa": 1033.3,
-          "latitude": 47.5,
-          "longitude": 13.5,
-          "lifecycle": "güçleniyor"
-        },
-        {
-          "forecast_hour": 90,
-          "valid_time_utc": "2026-11-28T18:00:00Z",
-          "pressure_hpa": 1033.3,
-          "latitude": 46.75,
-          "longitude": 12.5,
-          "lifecycle": "sabit"
-        },
-        {
-          "forecast_hour": 96,
-          "valid_time_utc": "2026-11-29T00:00:00Z",
-          "pressure_hpa": 1034.0,
-          "latitude": 46.75,
-          "longitude": 12.5,
-          "lifecycle": "sabit"
-        },
-        {
-          "forecast_hour": 102,
-          "valid_time_utc": "2026-11-29T06:00:00Z",
-          "pressure_hpa": 1034.1,
-          "latitude": 46.75,
-          "longitude": 12.75,
-          "lifecycle": "zayıflıyor"
-        },
-        {
-          "forecast_hour": 114,
-          "valid_time_utc": "2026-11-29T18:00:00Z",
-          "pressure_hpa": 1032.3,
-          "latitude": 46.75,
-          "longitude": 12.5,
-          "lifecycle": "güçleniyor"
-        },
-        {
-          "forecast_hour": 120,
-          "valid_time_utc": "2026-11-30T00:00:00Z",
-          "pressure_hpa": 1034.6,
-          "latitude": 46.5,
-          "longitude": 15.25,
-          "lifecycle": "güçleniyor"
+          "classification": null,
+          "lifecycle": "veri yetersiz"
         }
       ],
-      "movement_km": 126.4,
-      "movement_bearing_deg": 131.0,
-      "movement_direction": "GD",
-      "pressure_change_hpa": 7.8,
+      "movement_km": 0.0,
+      "movement_bearing_deg": 0.0,
+      "movement_direction": "K",
+      "pressure_change_hpa": 0.0,
       "min_pressure_hpa": 1026.8,
-      "max_pressure_hpa": 1034.6,
-      "lifecycle": "güçleniyor",
-      "peak_forecast_hour": 120
+      "max_pressure_hpa": 1026.8,
+      "lifecycle": "veri yetersiz",
+      "peak_forecast_hour": 0
     },
     {
-      "id": "high-6",
+      "id": "high-5",
       "type": "high",
       "points": [
         {
@@ -10824,36 +10561,21 @@
           "pressure_hpa": 1025.6,
           "latitude": 37.75,
           "longitude": 15.0,
-          "lifecycle": "sabit"
-        },
-        {
-          "forecast_hour": 114,
-          "valid_time_utc": "2026-11-29T18:00:00Z",
-          "pressure_hpa": 1025.4,
-          "latitude": 40.0,
-          "longitude": 22.5,
-          "lifecycle": "sabit"
-        },
-        {
-          "forecast_hour": 120,
-          "valid_time_utc": "2026-11-30T00:00:00Z",
-          "pressure_hpa": 1025.2,
-          "latitude": 39.25,
-          "longitude": 21.75,
-          "lifecycle": "sabit"
+          "classification": null,
+          "lifecycle": "veri yetersiz"
         }
       ],
-      "movement_km": 610.4,
-      "movement_bearing_deg": 72.0,
-      "movement_direction": "DKD",
-      "pressure_change_hpa": -0.4,
-      "min_pressure_hpa": 1025.2,
+      "movement_km": 0.0,
+      "movement_bearing_deg": 0.0,
+      "movement_direction": "K",
+      "pressure_change_hpa": 0.0,
+      "min_pressure_hpa": 1025.6,
       "max_pressure_hpa": 1025.6,
-      "lifecycle": "aktif",
+      "lifecycle": "veri yetersiz",
       "peak_forecast_hour": 0
     },
     {
-      "id": "low-7",
+      "id": "low-2",
       "type": "low",
       "points": [
         {
@@ -10862,6 +10584,7 @@
           "pressure_hpa": 988.9,
           "latitude": 54.25,
           "longitude": 39.75,
+          "classification": "low_pressure_area",
           "lifecycle": "zayıflıyor"
         },
         {
@@ -10870,6 +10593,7 @@
           "pressure_hpa": 991.8,
           "latitude": 54.75,
           "longitude": 40.5,
+          "classification": "low_pressure_area",
           "lifecycle": "zayıflıyor"
         },
         {
@@ -10878,6 +10602,7 @@
           "pressure_hpa": 995.1,
           "latitude": 54.5,
           "longitude": 40.5,
+          "classification": "low_pressure_area",
           "lifecycle": "zayıflıyor"
         },
         {
@@ -10886,6 +10611,7 @@
           "pressure_hpa": 997.6,
           "latitude": 53.5,
           "longitude": 41.0,
+          "classification": "low_pressure_area",
           "lifecycle": "zayıflıyor"
         },
         {
@@ -10894,6 +10620,7 @@
           "pressure_hpa": 999.4,
           "latitude": 53.25,
           "longitude": 44.25,
+          "classification": "low_pressure_area",
           "lifecycle": "zayıflıyor"
         },
         {
@@ -10902,6 +10629,7 @@
           "pressure_hpa": 999.2,
           "latitude": 54.0,
           "longitude": 47.5,
+          "classification": "low_pressure_area",
           "lifecycle": "sabit"
         }
       ],
@@ -10915,7 +10643,57 @@
       "peak_forecast_hour": 0
     },
     {
-      "id": "low-8",
+      "id": "high-6",
+      "type": "high",
+      "points": [
+        {
+          "forecast_hour": 6,
+          "valid_time_utc": "2026-11-25T06:00:00Z",
+          "pressure_hpa": 1028.5,
+          "latitude": 38.75,
+          "longitude": 36.5,
+          "classification": null,
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 12,
+          "valid_time_utc": "2026-11-25T12:00:00Z",
+          "pressure_hpa": 1029.5,
+          "latitude": 38.75,
+          "longitude": 36.75,
+          "classification": null,
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 18,
+          "valid_time_utc": "2026-11-25T18:00:00Z",
+          "pressure_hpa": 1031.7,
+          "latitude": 41.5,
+          "longitude": 33.0,
+          "classification": null,
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 24,
+          "valid_time_utc": "2026-11-26T00:00:00Z",
+          "pressure_hpa": 1031.1,
+          "latitude": 41.5,
+          "longitude": 33.0,
+          "classification": null,
+          "lifecycle": "sabit"
+        }
+      ],
+      "movement_km": 426.6,
+      "movement_bearing_deg": 317.0,
+      "movement_direction": "KB",
+      "pressure_change_hpa": 2.6,
+      "min_pressure_hpa": 1028.5,
+      "max_pressure_hpa": 1031.7,
+      "lifecycle": "aktif",
+      "peak_forecast_hour": 18
+    },
+    {
+      "id": "low-3",
       "type": "low",
       "points": [
         {
@@ -10924,132 +10702,21 @@
           "pressure_hpa": 1010.0,
           "latitude": 47.5,
           "longitude": 12.5,
-          "lifecycle": "güçleniyor"
-        },
-        {
-          "forecast_hour": 24,
-          "valid_time_utc": "2026-11-26T00:00:00Z",
-          "pressure_hpa": 1000.1,
-          "latitude": 43.75,
-          "longitude": 9.75,
-          "lifecycle": "olgunlaşıyor"
-        },
-        {
-          "forecast_hour": 30,
-          "valid_time_utc": "2026-11-26T06:00:00Z",
-          "pressure_hpa": 1001.4,
-          "latitude": 45.25,
-          "longitude": 12.25,
-          "lifecycle": "zayıflıyor"
-        },
-        {
-          "forecast_hour": 36,
-          "valid_time_utc": "2026-11-26T12:00:00Z",
-          "pressure_hpa": 1004.7,
-          "latitude": 45.75,
-          "longitude": 7.75,
-          "lifecycle": "zayıflıyor"
-        },
-        {
-          "forecast_hour": 42,
-          "valid_time_utc": "2026-11-26T18:00:00Z",
-          "pressure_hpa": 1007.3,
-          "latitude": 43.0,
-          "longitude": 7.75,
-          "lifecycle": "zayıflıyor"
-        },
-        {
-          "forecast_hour": 48,
-          "valid_time_utc": "2026-11-27T00:00:00Z",
-          "pressure_hpa": 1009.2,
-          "latitude": 42.0,
-          "longitude": 10.0,
-          "lifecycle": "zayıflıyor"
-        },
-        {
-          "forecast_hour": 54,
-          "valid_time_utc": "2026-11-27T06:00:00Z",
-          "pressure_hpa": 1010.1,
-          "latitude": 43.25,
-          "longitude": 16.25,
-          "lifecycle": "zayıflıyor"
-        },
-        {
-          "forecast_hour": 60,
-          "valid_time_utc": "2026-11-27T12:00:00Z",
-          "pressure_hpa": 1012.5,
-          "latitude": 40.0,
-          "longitude": 21.25,
-          "lifecycle": "güçleniyor"
-        },
-        {
-          "forecast_hour": 72,
-          "valid_time_utc": "2026-11-28T00:00:00Z",
-          "pressure_hpa": 1011.1,
-          "latitude": 40.0,
-          "longitude": 20.5,
-          "lifecycle": "güçleniyor"
-        },
-        {
-          "forecast_hour": 84,
-          "valid_time_utc": "2026-11-28T12:00:00Z",
-          "pressure_hpa": 1009.9,
-          "latitude": 39.5,
-          "longitude": 19.5,
-          "lifecycle": "güçleniyor"
-        },
-        {
-          "forecast_hour": 96,
-          "valid_time_utc": "2026-11-29T00:00:00Z",
-          "pressure_hpa": 1008.3,
-          "latitude": 38.25,
-          "longitude": 21.0,
-          "lifecycle": "güçleniyor"
-        },
-        {
-          "forecast_hour": 102,
-          "valid_time_utc": "2026-11-29T06:00:00Z",
-          "pressure_hpa": 1008.1,
-          "latitude": 37.5,
-          "longitude": 21.25,
-          "lifecycle": "sabit"
-        },
-        {
-          "forecast_hour": 108,
-          "valid_time_utc": "2026-11-29T12:00:00Z",
-          "pressure_hpa": 1007.6,
-          "latitude": 36.25,
-          "longitude": 23.0,
-          "lifecycle": "sabit"
-        },
-        {
-          "forecast_hour": 114,
-          "valid_time_utc": "2026-11-29T18:00:00Z",
-          "pressure_hpa": 1008.4,
-          "latitude": 35.75,
-          "longitude": 25.0,
-          "lifecycle": "güçleniyor"
-        },
-        {
-          "forecast_hour": 120,
-          "valid_time_utc": "2026-11-30T00:00:00Z",
-          "pressure_hpa": 1006.2,
-          "latitude": 36.5,
-          "longitude": 24.75,
-          "lifecycle": "güçleniyor"
+          "classification": null,
+          "lifecycle": "veri yetersiz"
         }
       ],
-      "movement_km": 1583.7,
-      "movement_bearing_deg": 136.0,
-      "movement_direction": "GD",
-      "pressure_change_hpa": -3.8,
-      "min_pressure_hpa": 1000.1,
-      "max_pressure_hpa": 1012.5,
-      "lifecycle": "olgunlaşıyor",
-      "peak_forecast_hour": 24
+      "movement_km": 0.0,
+      "movement_bearing_deg": 0.0,
+      "movement_direction": "K",
+      "pressure_change_hpa": 0.0,
+      "min_pressure_hpa": 1010.0,
+      "max_pressure_hpa": 1010.0,
+      "lifecycle": "veri yetersiz",
+      "peak_forecast_hour": 12
     },
     {
-      "id": "high-9",
+      "id": "high-7",
       "type": "high",
       "points": [
         {
@@ -11058,14 +10725,48 @@
           "pressure_hpa": 1030.8,
           "latitude": 41.0,
           "longitude": 40.75,
-          "lifecycle": "sabit"
+          "classification": null,
+          "lifecycle": "güçleniyor"
         },
+        {
+          "forecast_hour": 18,
+          "valid_time_utc": "2026-11-25T18:00:00Z",
+          "pressure_hpa": 1037.8,
+          "latitude": 40.5,
+          "longitude": 40.25,
+          "classification": null,
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 24,
+          "valid_time_utc": "2026-11-26T00:00:00Z",
+          "pressure_hpa": 1038.4,
+          "latitude": 40.25,
+          "longitude": 40.5,
+          "classification": null,
+          "lifecycle": "sabit"
+        }
+      ],
+      "movement_km": 86.0,
+      "movement_bearing_deg": 194.0,
+      "movement_direction": "GGB",
+      "pressure_change_hpa": 7.6,
+      "min_pressure_hpa": 1030.8,
+      "max_pressure_hpa": 1038.4,
+      "lifecycle": "güçleniyor",
+      "peak_forecast_hour": 24
+    },
+    {
+      "id": "high-8",
+      "type": "high",
+      "points": [
         {
           "forecast_hour": 18,
           "valid_time_utc": "2026-11-25T18:00:00Z",
           "pressure_hpa": 1030.6,
           "latitude": 42.5,
           "longitude": 44.75,
+          "classification": null,
           "lifecycle": "güçleniyor"
         },
         {
@@ -11074,105 +10775,86 @@
           "pressure_hpa": 1034.6,
           "latitude": 43.0,
           "longitude": 42.75,
+          "classification": null,
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 30,
+          "valid_time_utc": "2026-11-26T06:00:00Z",
+          "pressure_hpa": 1037.9,
+          "latitude": 41.25,
+          "longitude": 42.75,
+          "classification": null,
           "lifecycle": "olgunlaşıyor"
         },
         {
           "forecast_hour": 36,
           "valid_time_utc": "2026-11-26T12:00:00Z",
-          "pressure_hpa": 1031.9,
-          "latitude": 39.75,
-          "longitude": 40.25,
+          "pressure_hpa": 1030.8,
+          "latitude": 41.5,
+          "longitude": 43.75,
+          "classification": null,
           "lifecycle": "güçleniyor"
         },
         {
           "forecast_hour": 42,
           "valid_time_utc": "2026-11-26T18:00:00Z",
-          "pressure_hpa": 1036.6,
-          "latitude": 40.25,
-          "longitude": 39.75,
-          "lifecycle": "güçleniyor"
+          "pressure_hpa": 1038.8,
+          "latitude": 42.25,
+          "longitude": 45.75,
+          "classification": null,
+          "lifecycle": "olgunlaşıyor"
         },
         {
           "forecast_hour": 48,
           "valid_time_utc": "2026-11-27T00:00:00Z",
-          "pressure_hpa": 1036.1,
-          "latitude": 40.25,
-          "longitude": 40.0,
+          "pressure_hpa": 1037.3,
+          "latitude": 42.25,
+          "longitude": 45.75,
+          "classification": null,
           "lifecycle": "zayıflıyor"
-        },
-        {
-          "forecast_hour": 54,
-          "valid_time_utc": "2026-11-27T06:00:00Z",
-          "pressure_hpa": 1034.9,
-          "latitude": 40.25,
-          "longitude": 40.0,
-          "lifecycle": "zayıflıyor"
-        },
-        {
-          "forecast_hour": 60,
-          "valid_time_utc": "2026-11-27T12:00:00Z",
-          "pressure_hpa": 1030.1,
-          "latitude": 39.75,
-          "longitude": 40.25,
-          "lifecycle": "güçleniyor"
-        },
-        {
-          "forecast_hour": 66,
-          "valid_time_utc": "2026-11-27T18:00:00Z",
-          "pressure_hpa": 1032.0,
-          "latitude": 39.75,
-          "longitude": 40.25,
-          "lifecycle": "güçleniyor"
-        },
-        {
-          "forecast_hour": 72,
-          "valid_time_utc": "2026-11-28T00:00:00Z",
-          "pressure_hpa": 1032.1,
-          "latitude": 39.75,
-          "longitude": 40.25,
-          "lifecycle": "sabit"
-        },
-        {
-          "forecast_hour": 78,
-          "valid_time_utc": "2026-11-28T06:00:00Z",
-          "pressure_hpa": 1031.2,
-          "latitude": 39.75,
-          "longitude": 40.25,
-          "lifecycle": "zayıflıyor"
-        },
-        {
-          "forecast_hour": 90,
-          "valid_time_utc": "2026-11-28T18:00:00Z",
-          "pressure_hpa": 1023.7,
-          "latitude": 37.75,
-          "longitude": 43.75,
-          "lifecycle": "güçleniyor"
-        },
-        {
-          "forecast_hour": 96,
-          "valid_time_utc": "2026-11-29T00:00:00Z",
-          "pressure_hpa": 1025.2,
-          "latitude": 40.0,
-          "longitude": 45.25,
-          "lifecycle": "güçleniyor"
-        },
-        {
-          "forecast_hour": 102,
-          "valid_time_utc": "2026-11-29T06:00:00Z",
-          "pressure_hpa": 1026.2,
-          "latitude": 41.5,
-          "longitude": 45.0,
-          "lifecycle": "güçleniyor"
         }
       ],
-      "movement_km": 359.6,
-      "movement_bearing_deg": 80.0,
-      "movement_direction": "D",
-      "pressure_change_hpa": -4.6,
-      "min_pressure_hpa": 1023.7,
-      "max_pressure_hpa": 1036.6,
-      "lifecycle": "aktif",
+      "movement_km": 86.7,
+      "movement_bearing_deg": 108.0,
+      "movement_direction": "DGD",
+      "pressure_change_hpa": 6.7,
+      "min_pressure_hpa": 1030.6,
+      "max_pressure_hpa": 1038.8,
+      "lifecycle": "olgunlaşıyor",
       "peak_forecast_hour": 42
+    },
+    {
+      "id": "high-9",
+      "type": "high",
+      "points": [
+        {
+          "forecast_hour": 18,
+          "valid_time_utc": "2026-11-25T18:00:00Z",
+          "pressure_hpa": 1027.6,
+          "latitude": 41.75,
+          "longitude": 23.75,
+          "classification": null,
+          "lifecycle": "zayıflıyor"
+        },
+        {
+          "forecast_hour": 24,
+          "valid_time_utc": "2026-11-26T00:00:00Z",
+          "pressure_hpa": 1025.9,
+          "latitude": 41.75,
+          "longitude": 23.75,
+          "classification": null,
+          "lifecycle": "zayıflıyor"
+        }
+      ],
+      "movement_km": 0.0,
+      "movement_bearing_deg": 0.0,
+      "movement_direction": "K",
+      "pressure_change_hpa": -1.7,
+      "min_pressure_hpa": 1025.9,
+      "max_pressure_hpa": 1027.6,
+      "lifecycle": "aktif",
+      "peak_forecast_hour": 18
     },
     {
       "id": "high-10",
@@ -11181,87 +10863,92 @@
         {
           "forecast_hour": 18,
           "valid_time_utc": "2026-11-25T18:00:00Z",
-          "pressure_hpa": 1031.7,
-          "latitude": 41.5,
-          "longitude": 33.0,
-          "lifecycle": "sabit"
+          "pressure_hpa": 1027.5,
+          "latitude": 47.75,
+          "longitude": 25.0,
+          "classification": null,
+          "lifecycle": "veri yetersiz"
+        }
+      ],
+      "movement_km": 0.0,
+      "movement_bearing_deg": 0.0,
+      "movement_direction": "K",
+      "pressure_change_hpa": 0.0,
+      "min_pressure_hpa": 1027.5,
+      "max_pressure_hpa": 1027.5,
+      "lifecycle": "veri yetersiz",
+      "peak_forecast_hour": 18
+    },
+    {
+      "id": "low-4",
+      "type": "low",
+      "points": [
+        {
+          "forecast_hour": 18,
+          "valid_time_utc": "2026-11-25T18:00:00Z",
+          "pressure_hpa": 1002.5,
+          "latitude": 41.75,
+          "longitude": 5.0,
+          "classification": "low_pressure_area",
+          "lifecycle": "güçleniyor"
         },
         {
           "forecast_hour": 24,
           "valid_time_utc": "2026-11-26T00:00:00Z",
-          "pressure_hpa": 1031.1,
-          "latitude": 41.5,
-          "longitude": 33.0,
+          "pressure_hpa": 1000.1,
+          "latitude": 43.75,
+          "longitude": 9.75,
+          "classification": "low_pressure_area",
+          "lifecycle": "olgunlaşıyor"
+        },
+        {
+          "forecast_hour": 30,
+          "valid_time_utc": "2026-11-26T06:00:00Z",
+          "pressure_hpa": 1001.4,
+          "latitude": 45.25,
+          "longitude": 12.25,
+          "classification": null,
           "lifecycle": "zayıflıyor"
         },
         {
           "forecast_hour": 36,
           "valid_time_utc": "2026-11-26T12:00:00Z",
-          "pressure_hpa": 1026.6,
-          "latitude": 40.5,
-          "longitude": 33.75,
-          "lifecycle": "güçleniyor"
+          "pressure_hpa": 1004.7,
+          "latitude": 45.75,
+          "longitude": 7.75,
+          "classification": "low_pressure_area",
+          "lifecycle": "zayıflıyor"
         },
         {
           "forecast_hour": 42,
           "valid_time_utc": "2026-11-26T18:00:00Z",
-          "pressure_hpa": 1036.3,
-          "latitude": 43.5,
-          "longitude": 40.75,
-          "lifecycle": "olgunlaşıyor"
+          "pressure_hpa": 1007.3,
+          "latitude": 43.0,
+          "longitude": 7.75,
+          "classification": "low_pressure_area",
+          "lifecycle": "zayıflıyor"
         },
         {
           "forecast_hour": 48,
           "valid_time_utc": "2026-11-27T00:00:00Z",
-          "pressure_hpa": 1032.2,
-          "latitude": 43.5,
-          "longitude": 40.75,
-          "lifecycle": "zayıflıyor"
-        },
-        {
-          "forecast_hour": 66,
-          "valid_time_utc": "2026-11-27T18:00:00Z",
-          "pressure_hpa": 1030.4,
-          "latitude": 42.25,
-          "longitude": 45.75,
-          "lifecycle": "zayıflıyor"
-        },
-        {
-          "forecast_hour": 72,
-          "valid_time_utc": "2026-11-28T00:00:00Z",
-          "pressure_hpa": 1030.5,
-          "latitude": 42.25,
-          "longitude": 45.75,
-          "lifecycle": "zayıflıyor"
-        },
-        {
-          "forecast_hour": 78,
-          "valid_time_utc": "2026-11-28T06:00:00Z",
-          "pressure_hpa": 1026.6,
-          "latitude": 40.5,
-          "longitude": 44.5,
-          "lifecycle": "zayıflıyor"
-        },
-        {
-          "forecast_hour": 90,
-          "valid_time_utc": "2026-11-28T18:00:00Z",
-          "pressure_hpa": 1023.7,
-          "latitude": 43.0,
-          "longitude": 42.0,
+          "pressure_hpa": 1009.2,
+          "latitude": 42.0,
+          "longitude": 10.0,
+          "classification": "low_pressure_area",
           "lifecycle": "zayıflıyor"
         }
       ],
-      "movement_km": 758.9,
-      "movement_bearing_deg": 74.0,
-      "movement_direction": "DKD",
-      "pressure_change_hpa": -8.0,
-      "min_pressure_hpa": 1023.7,
-      "max_pressure_hpa": 1036.3,
+      "movement_km": 414.9,
+      "movement_bearing_deg": 84.0,
+      "movement_direction": "D",
+      "pressure_change_hpa": 6.7,
+      "min_pressure_hpa": 1000.1,
+      "max_pressure_hpa": 1009.2,
       "lifecycle": "olgunlaşıyor",
-      "peak_forecast_hour": 42
+      "peak_forecast_hour": 24
     },
     {
-      "id": "high-12",
+      "id": "high-11",
       "type": "high",
       "points": [
         {
@@ -11270,36 +10957,21 @@
           "pressure_hpa": 1034.2,
           "latitude": 40.0,
           "longitude": 45.25,
-          "lifecycle": "sabit"
-        },
-        {
-          "forecast_hour": 42,
-          "valid_time_utc": "2026-11-26T18:00:00Z",
-          "pressure_hpa": 1033.6,
-          "latitude": 39.25,
-          "longitude": 44.0,
-          "lifecycle": "zayıflıyor"
-        },
-        {
-          "forecast_hour": 48,
-          "valid_time_utc": "2026-11-27T00:00:00Z",
-          "pressure_hpa": 1031.6,
-          "latitude": 39.25,
-          "longitude": 44.0,
-          "lifecycle": "zayıflıyor"
+          "classification": null,
+          "lifecycle": "veri yetersiz"
         }
       ],
-      "movement_km": 135.7,
-      "movement_bearing_deg": 232.0,
-      "movement_direction": "GB",
-      "pressure_change_hpa": -2.6,
-      "min_pressure_hpa": 1031.6,
+      "movement_km": 0.0,
+      "movement_bearing_deg": 0.0,
+      "movement_direction": "K",
+      "pressure_change_hpa": 0.0,
+      "min_pressure_hpa": 1034.2,
       "max_pressure_hpa": 1034.2,
-      "lifecycle": "zayıflıyor",
+      "lifecycle": "veri yetersiz",
       "peak_forecast_hour": 24
     },
     {
-      "id": "low-13",
+      "id": "low-5",
       "type": "low",
       "points": [
         {
@@ -11308,6 +10980,7 @@
           "pressure_hpa": 1009.7,
           "latitude": 43.25,
           "longitude": 19.25,
+          "classification": null,
           "lifecycle": "güçleniyor"
         },
         {
@@ -11316,6 +10989,7 @@
           "pressure_hpa": 1007.2,
           "latitude": 44.25,
           "longitude": 17.25,
+          "classification": null,
           "lifecycle": "güçleniyor"
         },
         {
@@ -11324,6 +10998,175 @@
           "pressure_hpa": 1008.1,
           "latitude": 42.5,
           "longitude": 15.0,
+          "classification": null,
+          "lifecycle": "sabit"
+        }
+      ],
+      "movement_km": 356.2,
+      "movement_bearing_deg": 258.0,
+      "movement_direction": "BGB",
+      "pressure_change_hpa": -1.6,
+      "min_pressure_hpa": 1007.2,
+      "max_pressure_hpa": 1009.7,
+      "lifecycle": "aktif",
+      "peak_forecast_hour": 36
+    },
+    {
+      "id": "high-12",
+      "type": "high",
+      "points": [
+        {
+          "forecast_hour": 36,
+          "valid_time_utc": "2026-11-26T12:00:00Z",
+          "pressure_hpa": 1031.9,
+          "latitude": 39.75,
+          "longitude": 40.25,
+          "classification": null,
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 42,
+          "valid_time_utc": "2026-11-26T18:00:00Z",
+          "pressure_hpa": 1036.6,
+          "latitude": 40.25,
+          "longitude": 39.75,
+          "classification": null,
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 48,
+          "valid_time_utc": "2026-11-27T00:00:00Z",
+          "pressure_hpa": 1036.1,
+          "latitude": 40.25,
+          "longitude": 40.0,
+          "classification": null,
+          "lifecycle": "zayıflıyor"
+        },
+        {
+          "forecast_hour": 54,
+          "valid_time_utc": "2026-11-27T06:00:00Z",
+          "pressure_hpa": 1034.9,
+          "latitude": 40.25,
+          "longitude": 40.0,
+          "classification": null,
+          "lifecycle": "zayıflıyor"
+        },
+        {
+          "forecast_hour": 60,
+          "valid_time_utc": "2026-11-27T12:00:00Z",
+          "pressure_hpa": 1030.1,
+          "latitude": 39.75,
+          "longitude": 40.25,
+          "classification": null,
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 66,
+          "valid_time_utc": "2026-11-27T18:00:00Z",
+          "pressure_hpa": 1032.0,
+          "latitude": 39.75,
+          "longitude": 40.25,
+          "classification": null,
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 72,
+          "valid_time_utc": "2026-11-28T00:00:00Z",
+          "pressure_hpa": 1032.1,
+          "latitude": 39.75,
+          "longitude": 40.25,
+          "classification": null,
+          "lifecycle": "sabit"
+        },
+        {
+          "forecast_hour": 78,
+          "valid_time_utc": "2026-11-28T06:00:00Z",
+          "pressure_hpa": 1031.2,
+          "latitude": 39.75,
+          "longitude": 40.25,
+          "classification": null,
+          "lifecycle": "zayıflıyor"
+        },
+        {
+          "forecast_hour": 84,
+          "valid_time_utc": "2026-11-28T12:00:00Z",
+          "pressure_hpa": 1025.6,
+          "latitude": 39.75,
+          "longitude": 40.25,
+          "classification": null,
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 90,
+          "valid_time_utc": "2026-11-28T18:00:00Z",
+          "pressure_hpa": 1027.5,
+          "latitude": 39.75,
+          "longitude": 40.25,
+          "classification": null,
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 96,
+          "valid_time_utc": "2026-11-29T00:00:00Z",
+          "pressure_hpa": 1027.2,
+          "latitude": 39.75,
+          "longitude": 40.25,
+          "classification": null,
+          "lifecycle": "zayıflıyor"
+        },
+        {
+          "forecast_hour": 102,
+          "valid_time_utc": "2026-11-29T06:00:00Z",
+          "pressure_hpa": 1025.1,
+          "latitude": 39.75,
+          "longitude": 40.25,
+          "classification": null,
+          "lifecycle": "zayıflıyor"
+        }
+      ],
+      "movement_km": 0.0,
+      "movement_bearing_deg": 0.0,
+      "movement_direction": "K",
+      "pressure_change_hpa": -6.8,
+      "min_pressure_hpa": 1025.1,
+      "max_pressure_hpa": 1036.6,
+      "lifecycle": "aktif",
+      "peak_forecast_hour": 42
+    },
+    {
+      "id": "high-13",
+      "type": "high",
+      "points": [
+        {
+          "forecast_hour": 36,
+          "valid_time_utc": "2026-11-26T12:00:00Z",
+          "pressure_hpa": 1026.6,
+          "latitude": 40.5,
+          "longitude": 33.75,
+          "classification": null,
+          "lifecycle": "veri yetersiz"
+        }
+      ],
+      "movement_km": 0.0,
+      "movement_bearing_deg": 0.0,
+      "movement_direction": "K",
+      "pressure_change_hpa": 0.0,
+      "min_pressure_hpa": 1026.6,
+      "max_pressure_hpa": 1026.6,
+      "lifecycle": "veri yetersiz",
+      "peak_forecast_hour": 36
+    },
+    {
+      "id": "low-6",
+      "type": "low",
+      "points": [
+        {
+          "forecast_hour": 42,
+          "valid_time_utc": "2026-11-26T18:00:00Z",
+          "pressure_hpa": 1007.9,
+          "latitude": 45.25,
+          "longitude": 12.75,
+          "classification": null,
           "lifecycle": "zayıflıyor"
         },
         {
@@ -11332,20 +11175,30 @@
           "pressure_hpa": 1009.8,
           "latitude": 45.25,
           "longitude": 13.25,
+          "classification": null,
           "lifecycle": "zayıflıyor"
+        },
+        {
+          "forecast_hour": 54,
+          "valid_time_utc": "2026-11-27T06:00:00Z",
+          "pressure_hpa": 1010.1,
+          "latitude": 43.25,
+          "longitude": 16.25,
+          "classification": null,
+          "lifecycle": "sabit"
         }
       ],
-      "movement_km": 526.9,
-      "movement_bearing_deg": 297.0,
-      "movement_direction": "BKB",
-      "pressure_change_hpa": 0.1,
-      "min_pressure_hpa": 1007.2,
-      "max_pressure_hpa": 1009.8,
-      "lifecycle": "aktif",
-      "peak_forecast_hour": 36
+      "movement_km": 356.6,
+      "movement_bearing_deg": 127.0,
+      "movement_direction": "GD",
+      "pressure_change_hpa": 2.2,
+      "min_pressure_hpa": 1007.9,
+      "max_pressure_hpa": 1010.1,
+      "lifecycle": "zayıflıyor",
+      "peak_forecast_hour": 42
     },
     {
-      "id": "low-15",
+      "id": "low-7",
       "type": "low",
       "points": [
         {
@@ -11354,28 +11207,486 @@
           "pressure_hpa": 1012.5,
           "latitude": 41.5,
           "longitude": 20.0,
-          "lifecycle": "sabit"
+          "classification": null,
+          "lifecycle": "veri yetersiz"
+        }
+      ],
+      "movement_km": 0.0,
+      "movement_bearing_deg": 0.0,
+      "movement_direction": "K",
+      "pressure_change_hpa": 0.0,
+      "min_pressure_hpa": 1012.5,
+      "max_pressure_hpa": 1012.5,
+      "lifecycle": "veri yetersiz",
+      "peak_forecast_hour": 42
+    },
+    {
+      "id": "high-14",
+      "type": "high",
+      "points": [
+        {
+          "forecast_hour": 42,
+          "valid_time_utc": "2026-11-26T18:00:00Z",
+          "pressure_hpa": 1036.3,
+          "latitude": 43.5,
+          "longitude": 40.75,
+          "classification": null,
+          "lifecycle": "zayıflıyor"
         },
+        {
+          "forecast_hour": 48,
+          "valid_time_utc": "2026-11-27T00:00:00Z",
+          "pressure_hpa": 1032.2,
+          "latitude": 43.5,
+          "longitude": 40.75,
+          "classification": null,
+          "lifecycle": "zayıflıyor"
+        }
+      ],
+      "movement_km": 0.0,
+      "movement_bearing_deg": 0.0,
+      "movement_direction": "K",
+      "pressure_change_hpa": -4.1,
+      "min_pressure_hpa": 1032.2,
+      "max_pressure_hpa": 1036.3,
+      "lifecycle": "zayıflıyor",
+      "peak_forecast_hour": 42
+    },
+    {
+      "id": "high-15",
+      "type": "high",
+      "points": [
+        {
+          "forecast_hour": 42,
+          "valid_time_utc": "2026-11-26T18:00:00Z",
+          "pressure_hpa": 1033.6,
+          "latitude": 39.25,
+          "longitude": 44.0,
+          "classification": null,
+          "lifecycle": "zayıflıyor"
+        },
+        {
+          "forecast_hour": 48,
+          "valid_time_utc": "2026-11-27T00:00:00Z",
+          "pressure_hpa": 1031.6,
+          "latitude": 39.25,
+          "longitude": 44.0,
+          "classification": null,
+          "lifecycle": "zayıflıyor"
+        },
+        {
+          "forecast_hour": 54,
+          "valid_time_utc": "2026-11-27T06:00:00Z",
+          "pressure_hpa": 1029.7,
+          "latitude": 40.5,
+          "longitude": 44.5,
+          "classification": null,
+          "lifecycle": "zayıflıyor"
+        },
+        {
+          "forecast_hour": 60,
+          "valid_time_utc": "2026-11-27T12:00:00Z",
+          "pressure_hpa": 1023.3,
+          "latitude": 43.0,
+          "longitude": 42.0,
+          "classification": null,
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 66,
+          "valid_time_utc": "2026-11-27T18:00:00Z",
+          "pressure_hpa": 1027.6,
+          "latitude": 43.5,
+          "longitude": 40.75,
+          "classification": null,
+          "lifecycle": "olgunlaşıyor"
+        },
+        {
+          "forecast_hour": 72,
+          "valid_time_utc": "2026-11-28T00:00:00Z",
+          "pressure_hpa": 1025.8,
+          "latitude": 43.5,
+          "longitude": 40.75,
+          "classification": null,
+          "lifecycle": "zayıflıyor"
+        },
+        {
+          "forecast_hour": 78,
+          "valid_time_utc": "2026-11-28T06:00:00Z",
+          "pressure_hpa": 1024.0,
+          "latitude": 43.5,
+          "longitude": 40.75,
+          "classification": null,
+          "lifecycle": "zayıflıyor"
+        }
+      ],
+      "movement_km": 544.7,
+      "movement_bearing_deg": 331.0,
+      "movement_direction": "KKB",
+      "pressure_change_hpa": -9.6,
+      "min_pressure_hpa": 1023.3,
+      "max_pressure_hpa": 1033.6,
+      "lifecycle": "zayıflıyor",
+      "peak_forecast_hour": 42
+    },
+    {
+      "id": "low-8",
+      "type": "low",
+      "points": [
         {
           "forecast_hour": 54,
           "valid_time_utc": "2026-11-27T06:00:00Z",
           "pressure_hpa": 1011.9,
           "latitude": 41.0,
           "longitude": 20.75,
+          "classification": null,
+          "lifecycle": "sabit"
+        },
+        {
+          "forecast_hour": 60,
+          "valid_time_utc": "2026-11-27T12:00:00Z",
+          "pressure_hpa": 1012.5,
+          "latitude": 40.0,
+          "longitude": 21.25,
+          "classification": null,
           "lifecycle": "sabit"
         }
       ],
-      "movement_km": 83.8,
-      "movement_bearing_deg": 131.0,
-      "movement_direction": "GD",
-      "pressure_change_hpa": -0.6,
+      "movement_km": 119.0,
+      "movement_bearing_deg": 159.0,
+      "movement_direction": "GGD",
+      "pressure_change_hpa": 0.6,
       "min_pressure_hpa": 1011.9,
       "max_pressure_hpa": 1012.5,
-      "lifecycle": "sabit",
+      "lifecycle": "aktif",
       "peak_forecast_hour": 54
     },
     {
-      "id": "low-16",
+      "id": "high-16",
+      "type": "high",
+      "points": [
+        {
+          "forecast_hour": 66,
+          "valid_time_utc": "2026-11-27T18:00:00Z",
+          "pressure_hpa": 1030.4,
+          "latitude": 42.25,
+          "longitude": 45.75,
+          "classification": null,
+          "lifecycle": "sabit"
+        },
+        {
+          "forecast_hour": 72,
+          "valid_time_utc": "2026-11-28T00:00:00Z",
+          "pressure_hpa": 1030.5,
+          "latitude": 42.25,
+          "longitude": 45.75,
+          "classification": null,
+          "lifecycle": "zayıflıyor"
+        },
+        {
+          "forecast_hour": 78,
+          "valid_time_utc": "2026-11-28T06:00:00Z",
+          "pressure_hpa": 1026.6,
+          "latitude": 40.5,
+          "longitude": 44.5,
+          "classification": null,
+          "lifecycle": "zayıflıyor"
+        }
+      ],
+      "movement_km": 220.8,
+      "movement_bearing_deg": 209.0,
+      "movement_direction": "GGB",
+      "pressure_change_hpa": -3.8,
+      "min_pressure_hpa": 1026.6,
+      "max_pressure_hpa": 1030.5,
+      "lifecycle": "aktif",
+      "peak_forecast_hour": 72
+    },
+    {
+      "id": "low-9",
+      "type": "low",
+      "points": [
+        {
+          "forecast_hour": 72,
+          "valid_time_utc": "2026-11-28T00:00:00Z",
+          "pressure_hpa": 1011.1,
+          "latitude": 40.0,
+          "longitude": 20.5,
+          "classification": null,
+          "lifecycle": "veri yetersiz"
+        }
+      ],
+      "movement_km": 0.0,
+      "movement_bearing_deg": 0.0,
+      "movement_direction": "K",
+      "pressure_change_hpa": 0.0,
+      "min_pressure_hpa": 1011.1,
+      "max_pressure_hpa": 1011.1,
+      "lifecycle": "veri yetersiz",
+      "peak_forecast_hour": 72
+    },
+    {
+      "id": "high-17",
+      "type": "high",
+      "points": [
+        {
+          "forecast_hour": 72,
+          "valid_time_utc": "2026-11-28T00:00:00Z",
+          "pressure_hpa": 1029.3,
+          "latitude": 47.0,
+          "longitude": 13.75,
+          "classification": null,
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 78,
+          "valid_time_utc": "2026-11-28T06:00:00Z",
+          "pressure_hpa": 1033.3,
+          "latitude": 47.5,
+          "longitude": 13.5,
+          "classification": null,
+          "lifecycle": "güçleniyor"
+        }
+      ],
+      "movement_km": 58.7,
+      "movement_bearing_deg": 341.0,
+      "movement_direction": "KKB",
+      "pressure_change_hpa": 4.0,
+      "min_pressure_hpa": 1029.3,
+      "max_pressure_hpa": 1033.3,
+      "lifecycle": "güçleniyor",
+      "peak_forecast_hour": 78
+    },
+    {
+      "id": "low-10",
+      "type": "low",
+      "points": [
+        {
+          "forecast_hour": 84,
+          "valid_time_utc": "2026-11-28T12:00:00Z",
+          "pressure_hpa": 1009.9,
+          "latitude": 39.5,
+          "longitude": 19.5,
+          "classification": null,
+          "lifecycle": "veri yetersiz"
+        }
+      ],
+      "movement_km": 0.0,
+      "movement_bearing_deg": 0.0,
+      "movement_direction": "K",
+      "pressure_change_hpa": 0.0,
+      "min_pressure_hpa": 1009.9,
+      "max_pressure_hpa": 1009.9,
+      "lifecycle": "veri yetersiz",
+      "peak_forecast_hour": 84
+    },
+    {
+      "id": "high-18",
+      "type": "high",
+      "points": [
+        {
+          "forecast_hour": 90,
+          "valid_time_utc": "2026-11-28T18:00:00Z",
+          "pressure_hpa": 1033.3,
+          "latitude": 46.75,
+          "longitude": 12.5,
+          "classification": null,
+          "lifecycle": "sabit"
+        },
+        {
+          "forecast_hour": 96,
+          "valid_time_utc": "2026-11-29T00:00:00Z",
+          "pressure_hpa": 1034.0,
+          "latitude": 46.75,
+          "longitude": 12.5,
+          "classification": null,
+          "lifecycle": "sabit"
+        },
+        {
+          "forecast_hour": 102,
+          "valid_time_utc": "2026-11-29T06:00:00Z",
+          "pressure_hpa": 1034.1,
+          "latitude": 46.75,
+          "longitude": 12.75,
+          "classification": null,
+          "lifecycle": "sabit"
+        }
+      ],
+      "movement_km": 19.0,
+      "movement_bearing_deg": 90.0,
+      "movement_direction": "D",
+      "pressure_change_hpa": 0.8,
+      "min_pressure_hpa": 1033.3,
+      "max_pressure_hpa": 1034.1,
+      "lifecycle": "sabit",
+      "peak_forecast_hour": 102
+    },
+    {
+      "id": "high-19",
+      "type": "high",
+      "points": [
+        {
+          "forecast_hour": 90,
+          "valid_time_utc": "2026-11-28T18:00:00Z",
+          "pressure_hpa": 1023.7,
+          "latitude": 37.75,
+          "longitude": 43.75,
+          "classification": null,
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 96,
+          "valid_time_utc": "2026-11-29T00:00:00Z",
+          "pressure_hpa": 1025.2,
+          "latitude": 40.0,
+          "longitude": 45.25,
+          "classification": null,
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 102,
+          "valid_time_utc": "2026-11-29T06:00:00Z",
+          "pressure_hpa": 1026.2,
+          "latitude": 41.5,
+          "longitude": 45.0,
+          "classification": null,
+          "lifecycle": "olgunlaşıyor"
+        },
+        {
+          "forecast_hour": 108,
+          "valid_time_utc": "2026-11-29T12:00:00Z",
+          "pressure_hpa": 1023.2,
+          "latitude": 41.75,
+          "longitude": 46.5,
+          "classification": null,
+          "lifecycle": "zayıflıyor"
+        }
+      ],
+      "movement_km": 503.0,
+      "movement_bearing_deg": 27.0,
+      "movement_direction": "KKD",
+      "pressure_change_hpa": -0.5,
+      "min_pressure_hpa": 1023.2,
+      "max_pressure_hpa": 1026.2,
+      "lifecycle": "aktif",
+      "peak_forecast_hour": 102
+    },
+    {
+      "id": "high-20",
+      "type": "high",
+      "points": [
+        {
+          "forecast_hour": 90,
+          "valid_time_utc": "2026-11-28T18:00:00Z",
+          "pressure_hpa": 1023.7,
+          "latitude": 43.0,
+          "longitude": 42.0,
+          "classification": null,
+          "lifecycle": "veri yetersiz"
+        }
+      ],
+      "movement_km": 0.0,
+      "movement_bearing_deg": 0.0,
+      "movement_direction": "K",
+      "pressure_change_hpa": 0.0,
+      "min_pressure_hpa": 1023.7,
+      "max_pressure_hpa": 1023.7,
+      "lifecycle": "veri yetersiz",
+      "peak_forecast_hour": 90
+    },
+    {
+      "id": "low-11",
+      "type": "low",
+      "points": [
+        {
+          "forecast_hour": 96,
+          "valid_time_utc": "2026-11-29T00:00:00Z",
+          "pressure_hpa": 1008.3,
+          "latitude": 38.25,
+          "longitude": 21.0,
+          "classification": null,
+          "lifecycle": "sabit"
+        },
+        {
+          "forecast_hour": 102,
+          "valid_time_utc": "2026-11-29T06:00:00Z",
+          "pressure_hpa": 1008.1,
+          "latitude": 37.5,
+          "longitude": 21.25,
+          "classification": null,
+          "lifecycle": "sabit"
+        },
+        {
+          "forecast_hour": 108,
+          "valid_time_utc": "2026-11-29T12:00:00Z",
+          "pressure_hpa": 1007.6,
+          "latitude": 36.25,
+          "longitude": 23.0,
+          "classification": "low_pressure_area",
+          "lifecycle": "sabit"
+        },
+        {
+          "forecast_hour": 114,
+          "valid_time_utc": "2026-11-29T18:00:00Z",
+          "pressure_hpa": 1008.4,
+          "latitude": 35.75,
+          "longitude": 25.0,
+          "classification": "low_pressure_area",
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 120,
+          "valid_time_utc": "2026-11-30T00:00:00Z",
+          "pressure_hpa": 1006.2,
+          "latitude": 36.5,
+          "longitude": 24.75,
+          "classification": null,
+          "lifecycle": "güçleniyor"
+        }
+      ],
+      "movement_km": 384.2,
+      "movement_bearing_deg": 119.0,
+      "movement_direction": "DGD",
+      "pressure_change_hpa": -2.1,
+      "min_pressure_hpa": 1006.2,
+      "max_pressure_hpa": 1008.4,
+      "lifecycle": "derinleşiyor",
+      "peak_forecast_hour": 120
+    },
+    {
+      "id": "high-21",
+      "type": "high",
+      "points": [
+        {
+          "forecast_hour": 96,
+          "valid_time_utc": "2026-11-29T00:00:00Z",
+          "pressure_hpa": 1043.6,
+          "latitude": 48.0,
+          "longitude": 25.25,
+          "classification": null,
+          "lifecycle": "sabit"
+        },
+        {
+          "forecast_hour": 102,
+          "valid_time_utc": "2026-11-29T06:00:00Z",
+          "pressure_hpa": 1044.3,
+          "latitude": 47.5,
+          "longitude": 25.5,
+          "classification": null,
+          "lifecycle": "sabit"
+        }
+      ],
+      "movement_km": 58.7,
+      "movement_bearing_deg": 161.0,
+      "movement_direction": "GGD",
+      "pressure_change_hpa": 0.7,
+      "min_pressure_hpa": 1043.6,
+      "max_pressure_hpa": 1044.3,
+      "lifecycle": "sabit",
+      "peak_forecast_hour": 102
+    },
+    {
+      "id": "low-12",
       "type": "low",
       "points": [
         {
@@ -11384,25 +11695,183 @@
           "pressure_hpa": 1012.5,
           "latitude": 34.75,
           "longitude": 39.25,
-          "lifecycle": "güçleniyor"
-        },
+          "classification": null,
+          "lifecycle": "veri yetersiz"
+        }
+      ],
+      "movement_km": 0.0,
+      "movement_bearing_deg": 0.0,
+      "movement_direction": "K",
+      "pressure_change_hpa": 0.0,
+      "min_pressure_hpa": 1012.5,
+      "max_pressure_hpa": 1012.5,
+      "lifecycle": "veri yetersiz",
+      "peak_forecast_hour": 102
+    },
+    {
+      "id": "low-13",
+      "type": "low",
+      "points": [
         {
           "forecast_hour": 108,
           "valid_time_utc": "2026-11-29T12:00:00Z",
           "pressure_hpa": 1011.5,
           "latitude": 38.25,
           "longitude": 35.25,
+          "classification": null,
+          "lifecycle": "veri yetersiz"
+        }
+      ],
+      "movement_km": 0.0,
+      "movement_bearing_deg": 0.0,
+      "movement_direction": "K",
+      "pressure_change_hpa": 0.0,
+      "min_pressure_hpa": 1011.5,
+      "max_pressure_hpa": 1011.5,
+      "lifecycle": "veri yetersiz",
+      "peak_forecast_hour": 108
+    },
+    {
+      "id": "high-22",
+      "type": "high",
+      "points": [
+        {
+          "forecast_hour": 114,
+          "valid_time_utc": "2026-11-29T18:00:00Z",
+          "pressure_hpa": 1043.8,
+          "latitude": 47.5,
+          "longitude": 25.5,
+          "classification": null,
+          "lifecycle": "sabit"
+        },
+        {
+          "forecast_hour": 120,
+          "valid_time_utc": "2026-11-30T00:00:00Z",
+          "pressure_hpa": 1043.2,
+          "latitude": 47.5,
+          "longitude": 25.5,
+          "classification": null,
+          "lifecycle": "sabit"
+        }
+      ],
+      "movement_km": 0.0,
+      "movement_bearing_deg": 0.0,
+      "movement_direction": "K",
+      "pressure_change_hpa": -0.6,
+      "min_pressure_hpa": 1043.2,
+      "max_pressure_hpa": 1043.8,
+      "lifecycle": "aktif",
+      "peak_forecast_hour": 114
+    },
+    {
+      "id": "high-23",
+      "type": "high",
+      "points": [
+        {
+          "forecast_hour": 114,
+          "valid_time_utc": "2026-11-29T18:00:00Z",
+          "pressure_hpa": 1032.3,
+          "latitude": 46.75,
+          "longitude": 12.5,
+          "classification": null,
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 120,
+          "valid_time_utc": "2026-11-30T00:00:00Z",
+          "pressure_hpa": 1034.6,
+          "latitude": 46.5,
+          "longitude": 15.25,
+          "classification": null,
           "lifecycle": "güçleniyor"
         }
       ],
-      "movement_km": 528.4,
-      "movement_bearing_deg": 319.0,
-      "movement_direction": "KB",
-      "pressure_change_hpa": -1.0,
-      "min_pressure_hpa": 1011.5,
-      "max_pressure_hpa": 1012.5,
-      "lifecycle": "sabit",
-      "peak_forecast_hour": 108
+      "movement_km": 211.8,
+      "movement_bearing_deg": 97.0,
+      "movement_direction": "D",
+      "pressure_change_hpa": 2.3,
+      "min_pressure_hpa": 1032.3,
+      "max_pressure_hpa": 1034.6,
+      "lifecycle": "güçleniyor",
+      "peak_forecast_hour": 120
+    },
+    {
+      "id": "high-24",
+      "type": "high",
+      "points": [
+        {
+          "forecast_hour": 114,
+          "valid_time_utc": "2026-11-29T18:00:00Z",
+          "pressure_hpa": 1025.4,
+          "latitude": 40.0,
+          "longitude": 22.5,
+          "classification": null,
+          "lifecycle": "sabit"
+        },
+        {
+          "forecast_hour": 120,
+          "valid_time_utc": "2026-11-30T00:00:00Z",
+          "pressure_hpa": 1025.2,
+          "latitude": 39.25,
+          "longitude": 21.75,
+          "classification": null,
+          "lifecycle": "sabit"
+        }
+      ],
+      "movement_km": 105.3,
+      "movement_bearing_deg": 218.0,
+      "movement_direction": "GB",
+      "pressure_change_hpa": -0.2,
+      "min_pressure_hpa": 1025.2,
+      "max_pressure_hpa": 1025.4,
+      "lifecycle": "aktif",
+      "peak_forecast_hour": 114
+    },
+    {
+      "id": "low-14",
+      "type": "low",
+      "points": [
+        {
+          "forecast_hour": 120,
+          "valid_time_utc": "2026-11-30T00:00:00Z",
+          "pressure_hpa": 1013.0,
+          "latitude": 40.0,
+          "longitude": 45.75,
+          "classification": null,
+          "lifecycle": "veri yetersiz"
+        }
+      ],
+      "movement_km": 0.0,
+      "movement_bearing_deg": 0.0,
+      "movement_direction": "K",
+      "pressure_change_hpa": 0.0,
+      "min_pressure_hpa": 1013.0,
+      "max_pressure_hpa": 1013.0,
+      "lifecycle": "veri yetersiz",
+      "peak_forecast_hour": 120
+    },
+    {
+      "id": "high-25",
+      "type": "high",
+      "points": [
+        {
+          "forecast_hour": 120,
+          "valid_time_utc": "2026-11-30T00:00:00Z",
+          "pressure_hpa": 1037.8,
+          "latitude": 49.0,
+          "longitude": 20.5,
+          "classification": null,
+          "lifecycle": "veri yetersiz"
+        }
+      ],
+      "movement_km": 0.0,
+      "movement_bearing_deg": 0.0,
+      "movement_direction": "K",
+      "pressure_change_hpa": 0.0,
+      "min_pressure_hpa": 1037.8,
+      "max_pressure_hpa": 1037.8,
+      "lifecycle": "veri yetersiz",
+      "peak_forecast_hour": 120
     }
   ],
   "checkpoint_hours": [
