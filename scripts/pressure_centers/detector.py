@@ -2,7 +2,7 @@ import math
 
 ISTANBUL_LAT = 41.014
 ISTANBUL_LON = 28.950
-RADIUS_KM = 1250.0
+RADIUS_KM = 1000.0
 LOW_HPA = 1013.0
 HIGH_HPA = 1023.0
 
@@ -25,7 +25,7 @@ def direction(deg):
     names = ["K","KKD","KD","DKD","D","DGD","GD","GGB","G","GBG","BGB","B","BKB","KB","KKB","K"]
     return names[int((deg + 11.25) // 22.5) % 16]
 
-def detect_centers(values, lats, lons, neighborhood=2, min_separation_km=300, prominence_hpa=1.5, max_centers_per_type=6):
+def detect_centers(values, lats, lons, neighborhood=4, min_separation_km=250, prominence_hpa=0.8, max_centers_per_type=6:
     import numpy as np
     v = np.asarray(values, dtype=float)
     la = np.asarray(lats, dtype=float)
@@ -35,6 +35,10 @@ def detect_centers(values, lats, lons, neighborhood=2, min_separation_km=300, pr
 
     candidates = []
     n = neighborhood
+    # The scan is deliberately centered on Istanbul and limited to a
+    # 2000 km diameter (1000 km radius). The local-minimum test is kept
+    # tolerant enough for the 0.25° GFS grid: a real synoptic low can
+    # have a shallow grid-point minimum, especially during cyclogenesis.
     for iy in range(n, len(la) - n):
         for ix in range(n, len(lo) - n):
             p = float(v[iy, ix])
