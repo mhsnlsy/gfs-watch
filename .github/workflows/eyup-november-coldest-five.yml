@@ -1,0 +1,42 @@
+name: Eyupsultan November Coldest Five
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/eyup-november-coldest-five.yml"
+      - "scripts/report_eyup_november_coldest_five.mjs"
+      - "shared/koy-climate-core.js"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eyup-november-coldest-five
+  cancel-in-progress: false
+
+jobs:
+  report:
+    name: Rank November daily minimum records
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      - name: Download and rank all historical November records
+        run: node scripts/report_eyup_november_coldest_five.mjs
+
+      - name: Upload source-ranked records
+        uses: actions/upload-artifact@v4
+        with:
+          name: eyup-november-coldest-five
+          path: eyup-november-coldest-five.json
+          if-no-files-found: error
+          retention-days: 30
