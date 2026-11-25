@@ -15,6 +15,7 @@ BASE = "https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_0p25.pl"
 LEFT_LON, RIGHT_LON = 0, 60
 BOTTOM_LAT, TOP_LAT = 20, 66
 FORECAST_HOURS = list(range(0, 121, 6))
+TRACKING_VERSION = "2026-11-25-track-v2"
 
 
 def candidate_cycles(now):
@@ -99,6 +100,7 @@ def analyze_cycle(cycle):
         "status": "ok",
         "source": "NOAA GFS 0.25° GRIB2 · NOMADS",
         "detector_version": DETECTOR_VERSION,
+        "tracking_version": TRACKING_VERSION,
         "analysis": {
             "center_latitude": 41.014,
             "center_longitude": 28.950,
@@ -287,7 +289,7 @@ def main():
     if state_path.exists():
         try:
             existing = json.loads(state_path.read_text(encoding="utf-8"))
-            if existing.get("status") == "ok" and existing.get("detector_version") == DETECTOR_VERSION and existing.get("cycle_utc") == current_cycle.strftime("%Y-%m-%dT%H:%M:%SZ") and len(existing.get("forecast_steps", [])) == len(FORECAST_HOURS) and "diagnostic_windy_target" in existing and "regional_audit" in existing and all("lifecycle" in point for track in existing.get("tracks", []) for point in track.get("points", [])):
+            if existing.get("status") == "ok" and existing.get("detector_version") == DETECTOR_VERSION and existing.get("cycle_utc") == current_cycle.strftime("%Y-%m-%dT%H:%M:%SZ") and len(existing.get("forecast_steps", [])) == len(FORECAST_HOURS) and "diagnostic_windy_target" in existing and "regional_audit" in existing and existing.get("tracking_version") == TRACKING_VERSION and all(point.get("lifecycle") is not None for track in existing.get("tracks", []) for point in track.get("points", [])):
                 print(json.dumps(existing, ensure_ascii=False, indent=2))
                 return
         except Exception:
