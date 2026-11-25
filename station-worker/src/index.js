@@ -656,8 +656,11 @@ async function getCurrentMonthClimate(env, stationKey) {
   const monthStartUtc = new Date(Date.UTC(year, month - 1, 1) - 3 * 3600000).toISOString();
   const nowUtc = new Date().toISOString();
 
-  // Use fetched_at_utc converted to Europe/Istanbul local date. This captures
-  // the actual two-minute MGM polling history, not a forecast-grid substitute.
+  // Use the append-only station_poll_history, not station_history.
+  // station_history is keyed by source observed_at_utc and therefore collapses
+  // repeated MGM polls when MGM keeps the same observation timestamp. The
+  // climate card must use every successful poll so today's running average
+  // changes as new measurements arrive.
   const result = await env.STATIONS_DB.prepare(
     "SELECT date(fetched_at_utc, '+3 hours') AS local_date, " +
     "COUNT(*) AS sample_count, COUNT(temperature_c) AS temperature_samples, " +
@@ -665,8 +668,8 @@ async function getCurrentMonthClimate(env, stationKey) {
     "MAX(temperature_c) AS max_temperature_c, AVG(wind_speed_kmh) AS mean_wind_kmh, " +
     "MAX(wind_speed_kmh) AS max_wind_kmh, MAX(rain_00_now_mm) AS precipitation_mm, " +
     "COUNT(rain_00_now_mm) AS precipitation_samples, MAX(fetched_at_utc) AS last_sample_at_utc " +
-    "FROM station_history WHERE station_key = ? AND fetched_at_utc >= ? AND fetched_at_utc <= ? " +
-    "AND COALESCE(json_extract(payload_json, '$.is_stale'), 0) = 0 " +
+    "FROM station_poll_history WHERE station_key = ? AND fetched_at_utc >= ? AND fetched_at_utc <= ? " +
+    "AND COALESCE(is_stale, 0) = 0 " +
     "GROUP BY date(fetched_at_utc, '+3 hours') ORDER BY local_date"
   ).bind(stationKey, monthStartUtc, nowUtc).all();
 
