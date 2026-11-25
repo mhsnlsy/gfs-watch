@@ -894,15 +894,15 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
     }
     function renderStationTemperatureTrend(samples,stationName){
       stationName=stationName||"İstasyon";const holder=$("station-temperature-trend"),meta=$("station-trend-meta");if(!holder)return;
-      const now=Date.now(),windowMs=86400000,bucketMs=1800000;
+      const now=Date.now(),windowMs=86400000,bucketMs=600000;
       // Standardize the station time axis: exact hour boundaries, shared by temperature and rain.
       const chartEnd=Math.floor(now/3600000)*3600000,start=chartEnd-windowMs;
-      const valid=(Array.isArray(samples)?samples:[]).map(s=>({time:Date.parse(s.observed_at_utc||s.logged_at_utc||""),temperature:Number(s.temperature_2m_c)})).filter(s=>Number.isFinite(s.time)&&Number.isFinite(s.temperature)&&s.time>=start&&s.time<=now).sort((x,y)=>x.time-y.time);
+      const valid=(Array.isArray(samples)?samples:[]).map(s=>({time:Date.parse(s.fetched_at_utc||s.observed_at_utc||s.logged_at_utc||""),temperature:Number(s.temperature_2m_c)})).filter(s=>Number.isFinite(s.time)&&Number.isFinite(s.temperature)&&s.time>=start&&s.time<=now).sort((x,y)=>x.time-y.time);
       const bins=[];for(let t=start;t<now;t+=bucketMs)bins.push({start:t,values:[]});
       valid.forEach(s=>{const i=Math.floor((s.time-start)/bucketMs);if(i>=0&&i<bins.length)bins[i].values.push(s.temperature);});
       const data=bins.map((bin,index)=>({index,start:bin.start,count:bin.values.length,min:bin.values.length?Math.min(...bin.values):null,max:bin.values.length?Math.max(...bin.values):null,mean:bin.values.length?bin.values.reduce((a,v)=>a+v,0)/bin.values.length:null})).filter(x=>x.count);
       const coverage=valid.length?Math.min(24,Math.max(0,(now-valid[0].time)/3600000)):0;
-      if(meta)meta.textContent=stationName+" · "+valid.length+" kayıt · "+(coverage>=23.9?"24 saat arşiv kapsamı":"arşiv kapsamı "+fmt(coverage,1)+" saat")+" · 30 dk ortalama / min–maks";
+      if(meta)meta.textContent=stationName+" · "+valid.length+" kayıt · "+(coverage>=23.9?"24 saat arşiv kapsamı":"arşiv kapsamı "+fmt(coverage,1)+" saat")+" · 10 dk ortalama / min–maks";
       if(!data.length){
         ["station-temp-range-badge","station-rain-range-badge"].forEach(id=>{const el=$(id);if(el){el.hidden=true;el.textContent="";}});
         holder.innerHTML='<div class="station-trend-empty">İlk sıcaklık kaydı bekleniyor. '+esc(stationName)+' ölçümleri geldikçe grafik dolacak.</div>';return;
@@ -916,7 +916,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       const xt=t=>left+(t-start)/windowMs*pw,yv=v=>top+(high-v)/(high-low)*ph,xb=p=>xt(p.start+bucketMs/2);
       const ticks=[];for(let v=Math.ceil(low);v<=Math.floor(high);v++)ticks.push(v);
       const grid=ticks.map(v=>'<line x1="'+left+'" y1="'+yv(v)+'" x2="'+(width-right)+'" y2="'+yv(v)+'" stroke="rgba(190,218,228,.17)" stroke-dasharray="3 5"/><text x="'+(left-9)+'" y="'+(yv(v)+3.5)+'" fill="#a8bfca" font-size="10" text-anchor="end">'+esc(fmt(v,1))+'</text>').join("");
-      const vgrid=bins.map((p,i)=>i%4? "":'<line x1="'+xt(p.start)+'" y1="'+top+'" x2="'+xt(p.start)+'" y2="'+(height-bottom)+'" stroke="rgba(190,218,228,.13)" stroke-dasharray="2 5"/>').join("");
+      const vgrid=bins.map((p,i)=>i%12? "":'<line x1="'+xt(p.start)+'" y1="'+top+'" x2="'+xt(p.start)+'" y2="'+(height-bottom)+'" stroke="rgba(190,218,228,.13)" stroke-dasharray="2 5"/>').join("");
       const groups=[];data.forEach(p=>{const g=groups[groups.length-1];if(!g||p.index!==g[g.length-1].index+1)groups.push([p]);else g.push(p);});
       const line=groups.map(g=>g.map((p,i)=>(i?"L":"M")+xb(p).toFixed(1)+" "+yv(p.mean).toFixed(1)).join(" ")).join(" ");
       const area=groups.filter(g=>g.length>1).map(g=>g.map((p,i)=>(i?"L":"M")+xb(p).toFixed(1)+" "+yv(p.mean).toFixed(1)).join(" ")+" L "+xb(g[g.length-1])+" "+(height-bottom)+" L "+xb(g[0])+" "+(height-bottom)+" Z").join(" ");
@@ -928,9 +928,9 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         return '<text x="'+xt(t)+'" y="'+(height-8)+'" fill="#a8bfca" font-size="10" text-anchor="middle">'+label+'</text>';
       }).join("");
       const last=data[data.length-1],lx=xb(last),ly=yv(last.mean);
-      holder.innerHTML='<svg viewBox="0 0 '+width+' '+height+'" role="img" aria-label="'+esc(stationName)+' son 24 saat sıcaklık geçmişi; 30 dakikalık ortalama, minimum ve maksimum"><defs><linearGradient id="station-trend-area" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#8edbd2" stop-opacity=".22"/><stop offset="100%" stop-color="#8edbd2" stop-opacity=".015"/></linearGradient></defs>'+vgrid+grid+'<path d="'+area+'" fill="url(#station-trend-area)"/>'+ranges+'<path d="'+line+'" fill="none" stroke="#8edbd2" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="'+lx+'" cy="'+ly+'" r="6" fill="#f1fff9" stroke="#a4e7d5" stroke-width="1.5"/>'+labels+'</svg>';
+      holder.innerHTML='<svg viewBox="0 0 '+width+' '+height+'" role="img" aria-label="'+esc(stationName)+' son 24 saat sıcaklık geçmişi; 10 dakikalık ortalama, minimum ve maksimum"><defs><linearGradient id="station-trend-area" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#8edbd2" stop-opacity=".22"/><stop offset="100%" stop-color="#8edbd2" stop-opacity=".015"/></linearGradient></defs>'+vgrid+grid+'<path d="'+area+'" fill="url(#station-trend-area)"/>'+ranges+'<path d="'+line+'" fill="none" stroke="#8edbd2" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="'+lx+'" cy="'+ly+'" r="6" fill="#f1fff9" stroke="#a4e7d5" stroke-width="1.5"/>'+labels+'</svg>';
       if(meta)meta.textContent=stationName+" · "+valid.length+" kayıt · son ölçüm "+fmt(valid[valid.length-1].temperature,1)+" °C · 30 dk ortalama / min–maks";
-      if(typeof document!=="undefined"){const svg=holder.querySelector("svg");attachStationHistoryTooltip(holder,svg,data.map(p=>({x:xb(p),y:yv(p.mean),time:p.start+bucketMs/2,valueLabel:fmt(p.mean,1)+" °C ortalama",detail:"Min "+fmt(p.min,1)+" °C · Maks "+fmt(p.max,1)+" °C · "+p.count+" kayıt"})),width,height,top,bottom,"#7dd3d7");}
+      if(typeof document!=="undefined"){const svg=holder.querySelector("svg");attachStationHistoryTooltip(holder,svg,data.map(p=>({x:xb(p),y:yv(p.mean),time:p.start+bucketMs/2,valueLabel:fmt(p.mean,1)+" °C ortalama",detail:"10 dk · Min "+fmt(p.min,1)+" °C · Maks "+fmt(p.max,1)+" °C · "+p.count+" kontrol"})),width,height,top,bottom,"#7dd3d7");}
     }
     function renderStationPressureTrend(samples,stationName){
       stationName=stationName||"ENKA Balmumcu";
