@@ -37,7 +37,8 @@ INSERT INTO station_poll_history (
   feels_like_c, is_stale
 )
 SELECT
-  station_key, station_id, station_name, observed_at_utc, fetched_at_utc,
+  station_key, COALESCE(station_id, station_key), COALESCE(station_name, station_key),
+  observed_at_utc, fetched_at_utc,
   temperature_c, humidity_percent, pressure_hpa, wind_speed_kmh, wind_direction,
   rain_1h_mm, rain_10m_mm, rain_6h_mm, rain_12h_mm, rain_24h_mm, rain_00_now_mm,
   feels_like_c,
