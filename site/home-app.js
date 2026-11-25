@@ -329,8 +329,12 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         list.innerHTML='<li class="pressure-empty">'+buildPressureComment([])+'</li>';
         return;
       }
-      const comment=buildPressureComment(centers);
-      list.innerHTML='<li class="pressure-comment">'+esc(comment)+'</li>'+centers.map(center=>{
+      const ordered=[...centers].sort((a,b)=>{
+        if(a.type!==b.type)return a.type==="low"?-1:1;
+        return a.type==="low"?Number(a.pressure_hpa)-Number(b.pressure_hpa):Number(b.pressure_hpa)-Number(a.pressure_hpa);
+      });
+      const comment=buildPressureComment(ordered);
+      list.innerHTML='<li class="pressure-comment">'+esc(comment)+'</li>'+ordered.map(center=>{
         const isLow=center.type==="low";
         const isArea=center.classification==="low_pressure_area";
         const label=isLow?(isArea?"Siklon":"Alçak basınç merkezi"):"Yüksek basınç";
