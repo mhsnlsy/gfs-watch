@@ -211,7 +211,7 @@ assert.match(node("station-temperature-trend").innerHTML, /ENKA Balmumcu son 24 
 assert.match(node("station-rain-trend").innerHTML, /ENKA Balmumcu son 24 saatteki saatlik kayan yağış toplamı/);
 assert.match(node("station-rain-trend").innerHTML, /0,4 mm \/ 1 saat/);
 assert.match(node("station-rain-meta").textContent, /0,4 mm \/ 1 saat/);
-assert.match(node("station-trend-meta").textContent, /30 dk ortalama/);
+assert.match(node("station-trend-meta").textContent, /10 dk ortalama/);
 assert.match(node("station-rain-meta").textContent, /son tamamlanan saat/);
 assert.doesNotMatch(node("station-trend-meta").textContent, /Eyüpsultan/);
 assert.match(node("history-source-note").textContent, /Yağış: MGM Şişli ölçümleri/);
