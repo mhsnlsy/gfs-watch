@@ -11,7 +11,7 @@ LOW_HPA = 1013.0
 HIGH_HPA = 1023.0
 
 # Bump this whenever the detection logic or its output contract changes.
-DETECTOR_VERSION = "2026-11-25-v4"
+DETECTOR_VERSION = "2026-11-25-v5"
 
 NEIGHBORHOOD_SCALES = (2, 4, 8)  # 5x5, 9x9 and 17x17 grid cells
 MIN_PROMINENCE_HPA = 2.0
@@ -57,6 +57,111 @@ def _is_local_extreme(window, n, value, kind):
         local_extreme = value >= float(np.nanmax(window)) - 0.05
         prominence = float(value - np.nanmean(finite_ring))
     return local_extreme and prominence >= MIN_PROMINENCE_HPA, prominence
+
+
+
+def detect_low_pressure_areas(values, lats, lons, threshold_hpa=1009.5, min_gridpoints=8):
+    """
+    Detect coherent low-pressure basins that enter the Istanbul search circle.
+
+    Local-extrema detection intentionally requires a closed low. A broad low
+    whose centre lies just beyond the 1250 km boundary can therefore be
+    absent even when a substantial part of its pressure field is inside the
+    search area. This second pass groups connected <= threshold grid points.
+    Boundary-touching components are reported as low-pressure areas, not as
+    confirmed cyclone centres.
+    """
+    v = np.asarray(values, dtype=float)
+    la = np.asarray(lats, dtype=float)
+    lo = np.asarray(lons, dtype=float)
+    lat_grid = np.broadcast_to(la[:, None], v.shape)
+    lon_grid = np.broadcast_to(lo[None, :], v.shape)
+
+    lat1 = math.radians(ISTANBUL_LAT)
+    lat2 = np.radians(lat_grid)
+    dlat = lat2 - lat1
+    dlon = np.radians(lon_grid - ISTANBUL_LON)
+    a = np.sin(dlat / 2) ** 2 + np.cos(lat1) * np.cos(lat2) * np.sin(dlon / 2) ** 2
+    distances = 2 * 6371.0088 * np.arcsin(np.sqrt(np.clip(a, 0, 1)))
+
+    inside = (distances <= RADIUS_KM) & np.isfinite(v)
+    mask = inside & (v <= float(threshold_hpa))
+    visited = np.zeros(v.shape, dtype=bool)
+    rows, cols = v.shape
+    basins = []
+
+    for start_i, start_j in np.argwhere(mask):
+        if visited[start_i, start_j]:
+            continue
+        stack = [(int(start_i), int(start_j))]
+        visited[start_i, start_j] = True
+        component = []
+        while stack:
+            i, j = stack.pop()
+            component.append((i, j))
+            for di in (-1, 0, 1):
+                for dj in (-1, 0, 1):
+                    if di == 0 and dj == 0:
+                        continue
+                    ni, nj = i + di, j + dj
+                    if 0 <= ni < rows and 0 <= nj < cols and mask[ni, nj] and not visited[ni, nj]:
+                        visited[ni, nj] = True
+                        stack.append((ni, nj))
+
+        if len(component) < min_gridpoints:
+            continue
+
+        min_i, min_j = min(component, key=lambda ij: float(v[ij[0], ij[1]]))
+        minimum = float(v[min_i, min_j])
+        component_set = set(component)
+
+        # Estimate the pressure rise around the basin from the first two
+        # grid rings outside the connected component.
+        ring_values = []
+        for i, j in component:
+            for di in range(-2, 3):
+                for dj in range(-2, 3):
+                    if max(abs(di), abs(dj)) < 2:
+                        continue
+                    ni, nj = i + di, j + dj
+                    if 0 <= ni < rows and 0 <= nj < cols and (ni, nj) not in component_set:
+                        p = float(v[ni, nj])
+                        if math.isfinite(p):
+                            ring_values.append(p)
+        prominence = float(np.median(ring_values) - minimum) if ring_values else 0.0
+
+        # Within about 35 km of the search-circle edge means the basin may be
+        # clipped by the requested radius. Keep it, but explicitly mark it as
+        # an area whose true centre may sit beyond the circle.
+        touches_boundary = any(
+            float(distances[i, j]) >= RADIUS_KM - 35.0 for i, j in component
+        )
+        if not touches_boundary and prominence < 2.0:
+            continue
+
+        lat = float(la[min_i])
+        lon = float(lo[min_j])
+        bearing = bearing_deg(ISTANBUL_LAT, ISTANBUL_LON, lat, lon)
+        basins.append({
+            "type": "low",
+            "classification": "low_pressure_area",
+            "detection_method": "connected_pressure_basin",
+            "pressure_hpa": round(minimum, 1),
+            "latitude": round(lat, 3),
+            "longitude": round(lon, 3),
+            "distance_km": round(float(distances[min_i, min_j]), 1),
+            "prominence_hpa": round(prominence, 2),
+            "gridpoint_count": len(component),
+            "touches_search_boundary": bool(touches_boundary),
+            "center_confirmation": "possible_outside_search_radius" if touches_boundary else "regional_basin",
+            "bearing_deg": round(bearing),
+            "direction": direction(bearing),
+        })
+
+    # Strongest and largest basins first; never return a long list of small
+    # disconnected depressions.
+    basins.sort(key=lambda item: (item["pressure_hpa"], -item["gridpoint_count"]))
+    return basins[:3]
 
 
 def detect_centers(values, lats, lons):
