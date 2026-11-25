@@ -95,7 +95,7 @@ object WeatherWidgetViews {
             val coverageTemp = if (snapshot.historyCoverageHours >= 23.9) "24 saat" else "${format(snapshot.historyCoverageHours)} saat"
             views.setTextViewText(
                 R.id.widget_temp_history_meta,
-                "${snapshot.stationName} · ${snapshot.historyCount} kayıt · 30 dk ortalama / min–maks · $coverageTemp arşiv"
+                "${snapshot.stationName} · ${snapshot.historyCount} kontrol · 2 dk ölçüm / 10 dk grafik · $coverageTemp arşiv"
             )
             val coverageRain = if (snapshot.rainHistoryCoverageHours >= 23.9) "24 saat" else "${format(snapshot.rainHistoryCoverageHours)} saat"
             views.setTextViewText(

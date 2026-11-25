@@ -522,6 +522,33 @@ async function storeObservation(env, stationKey, observation, triggerSource, dur
     ));
   }
 
+  // A separate append-only row preserves every successful two-minute poll,
+  // even while MGM repeats the same source observation timestamp.
+  if (options.archiveHistory !== false) {
+    statements.push(env.STATIONS_DB.prepare(
+      "INSERT INTO station_poll_history (station_key, station_id, station_name, observed_at_utc, fetched_at_utc, temperature_c, humidity_percent, pressure_hpa, wind_speed_kmh, wind_direction, rain_1h_mm, rain_10m_mm, rain_6h_mm, rain_12h_mm, rain_24h_mm, rain_00_now_mm, feels_like_c, is_stale) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    ).bind(
+      stationKey,
+      observation.station_id || "",
+      observation.station_name || stationKey,
+      observation.observed_at_utc || null,
+      observation.fetched_at_utc || nowIso,
+      observation.temperature_2m_c,
+      observation.humidity_percent,
+      observation.station_pressure_hpa,
+      observation.wind_speed_10m_kmh,
+      observation.wind_direction_degrees,
+      observation.precipitation_1h_mm,
+      observation.precipitation_10m_mm,
+      observation.precipitation_6h_mm,
+      observation.precipitation_12h_mm,
+      observation.precipitation_24h_mm,
+      observation.precipitation_daily_mm,
+      observation.feels_like_c,
+      observation.is_stale || observation.status === "stale" ? 1 : 0
+    ));
+  }
+
   statements.push(env.STATIONS_DB.prepare(
     "INSERT INTO station_collection_diagnostics (station_key, last_attempt_utc, last_success_utc, last_error, last_trigger_source, collection_duration_ms) VALUES (?, ?, ?, NULL, ?, ?) " +
     "ON CONFLICT(station_key) DO UPDATE SET last_attempt_utc=excluded.last_attempt_utc, last_success_utc=excluded.last_success_utc, last_error=NULL, last_trigger_source=excluded.last_trigger_source, collection_duration_ms=excluded.collection_duration_ms"
@@ -585,14 +612,10 @@ async function collectOne(env, stationKey, triggerSource, options = {}) {
 }
 
 async function collectAll(env, triggerSource = "unknown") {
-  // Every live station, including Köy, retains the existing two-minute
-  // current-value refresh. Every station, Çanakçı included, is archived on every
-  // cron tick: station_history is unique on (station_key, observed_at_utc), so a
-  // tick that sees the same MGM observation again only refreshes that row and
-  // each real observation is stored exactly once. GitHub Actions' "*/10"
-  // schedule is heavily throttled (often 1 run per 4-8 h), so it must never be
-  // the writer of the archive that feeds the Köy 24-hour charts; it stays as an
-  // extra, best-effort collector.
+  // Every live station is polled every two minutes. station_history remains the
+  // de-duplicated source-observation archive for existing graph consumers;
+  // station_poll_history is append-only and records every successful poll so
+  // min/max calculations retain the true two-minute checking cadence.
   const collected = await Promise.all(
     Object.keys(STATION_DEFS).map(async key => ({
       key,
@@ -834,7 +857,7 @@ async function getHistoryGraph(env, stationKey, hours, bucketMinutes) {
 async function getHistory(env, stationKey, hours) {
   const since = new Date(Date.now() - hours * 3600000).toISOString();
   const { results } = await env.STATIONS_DB.prepare(
-    "SELECT station_id, observed_at_utc, observed_at_utc AS source_observed_at_utc, fetched_at_utc, temperature_c, humidity_percent, pressure_hpa, wind_speed_kmh, wind_direction, rain_1h_mm, rain_10m_mm, rain_6h_mm, rain_12h_mm, rain_24h_mm, rain_00_now_mm, feels_like_c FROM station_history WHERE station_key = ? AND fetched_at_utc >= ? ORDER BY fetched_at_utc ASC LIMIT 20000"
+    "SELECT station_id, station_name, observed_at_utc, observed_at_utc AS source_observed_at_utc, fetched_at_utc, temperature_c, humidity_percent, pressure_hpa, wind_speed_kmh, wind_direction, rain_1h_mm, rain_10m_mm, rain_6h_mm, rain_12h_mm, rain_24h_mm, rain_00_now_mm, feels_like_c, is_stale FROM station_poll_history WHERE station_key = ? AND fetched_at_utc >= ? AND is_stale = 0 ORDER BY fetched_at_utc ASC LIMIT 20000"
   ).bind(stationKey, since).all();
   return results || [];
 }

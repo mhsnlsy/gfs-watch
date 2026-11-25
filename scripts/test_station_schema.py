@@ -19,6 +19,13 @@ HISTORY_COLUMNS = {
     "feels_like_c", "payload_json", "precipitation_1h_mm", "precipitation_daily_mm",
 }
 
+POLL_HISTORY_COLUMNS = {
+    "id", "station_key", "station_id", "station_name", "observed_at_utc", "fetched_at_utc",
+    "temperature_c", "humidity_percent", "pressure_hpa", "wind_speed_kmh", "wind_direction",
+    "rain_1h_mm", "rain_10m_mm", "rain_6h_mm", "rain_12h_mm", "rain_24h_mm", "rain_00_now_mm",
+    "feels_like_c", "is_stale",
+}
+
 def extract_insert_columns(sql: str, table: str) -> set[str]:
     pattern = re.compile(
         rf"INSERT\s+(?:OR\s+\w+\s+)?INTO\s+{table}\s*\(([^)]+)\)",
@@ -47,6 +54,20 @@ def main() -> int:
         migration_sql = diagnostics_migration.read_text(encoding="utf-8")
         if "station_collection_diagnostics" not in migration_sql:
             errors.append("migration 0006 does not create station_collection_diagnostics")
+    poll_migration = MIGRATIONS / "0007_station_poll_history.sql"
+    if not poll_migration.exists():
+        errors.append("missing append-only two-minute station poll history migration 0007")
+    else:
+        migration_sql = poll_migration.read_text(encoding="utf-8")
+        if "CREATE TABLE IF NOT EXISTS station_poll_history" not in migration_sql:
+            errors.append("migration 0007 does not create station_poll_history")
+        if "INSERT INTO station_poll_history" not in migration_sql:
+            errors.append("migration 0007 does not backfill preserved station observations")
+    if "INSERT INTO station_poll_history" not in sql:
+        errors.append("every successful station poll must be appended to station_poll_history")
+    if "FROM station_poll_history" not in sql:
+        errors.append("history API must read the append-only two-minute poll archive")
+
     if "Promise.all(" not in sql or "Object.keys(STATION_DEFS).map" not in sql:
         errors.append("station collection must fetch independent stations concurrently")
     if "recordCollectionFailure" not in sql or "collection_status" not in sql:
@@ -56,7 +77,11 @@ def main() -> int:
     if 'collectAll(env, "cron")' not in sql or 'collectAll(env, "manual")' not in sql:
         errors.append("cron and bootstrap collection sources must be tracked separately")
 
-    for table, allowed in (("station_current", CURRENT_COLUMNS), ("station_history", HISTORY_COLUMNS)):
+    for table, allowed in (
+        ("station_current", CURRENT_COLUMNS),
+        ("station_history", HISTORY_COLUMNS),
+        ("station_poll_history", POLL_HISTORY_COLUMNS),
+    ):
         used = extract_insert_columns(sql, table)
         bad = used - allowed
         if bad:
