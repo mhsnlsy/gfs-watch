@@ -41,6 +41,10 @@ jobs:
           python -m pip install "eccodes>=2.43" numpy
           python -m eccodes selfcheck
 
+      - name: Test pressure-center detector
+        working-directory: scripts/pressure_centers
+        run: python -m unittest -v test_detector.py
+
       - name: Sync main before generating data
         run: |
           git fetch origin main
