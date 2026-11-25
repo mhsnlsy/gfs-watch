@@ -16,6 +16,11 @@ on:
       - "!gfs/notifications/telegram-sent/**"
       - "mgm/**"
   workflow_dispatch:
+  # GFS pressure-center data is committed with GITHUB_TOKEN, which intentionally
+  # does not emit a downstream push event. Deploy after that workflow instead.
+  workflow_run:
+    workflows: ["GFS Pressure Centers"]
+    types: [completed]
 
 permissions:
   contents: read
@@ -26,6 +31,15 @@ concurrency:
 
 jobs:
   deploy:
+    if: >-
+      ${{
+        github.event_name != 'workflow_run' ||
+        (
+          github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.head_branch == 'main' &&
+          github.event.workflow_run.head_sha != github.sha
+        )
+      }}
     name: Deploy Cloudflare website + Static Assets
     runs-on: ubuntu-latest
     timeout-minutes: 12
