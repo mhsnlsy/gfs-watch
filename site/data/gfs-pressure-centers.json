@@ -1,7 +1,7 @@
 {
   "status": "ok",
   "source": "NOAA GFS 0.25° GRIB2 · NOMADS",
-  "detector_version": "2026-11-25-v6",
+  "detector_version": "2026-11-25-v7",
   "analysis": {
     "center_latitude": 41.014,
     "center_longitude": 28.95,
@@ -81,16 +81,19 @@
       {
         "type": "low",
         "classification": "low_pressure_area",
-        "detection_method": "connected_pressure_basin",
-        "pressure_hpa": 999.6,
-        "latitude": 53.0,
-        "longitude": 38.0,
-        "distance_km": 1496.3,
-        "prominence_hpa": 9.96,
-        "gridpoint_count": 397,
+        "detection_method": "connected_pressure_basin_with_outer_buffer",
+        "pressure_hpa": 988.9,
+        "latitude": 54.25,
+        "longitude": 39.75,
+        "distance_km": 1675.3,
+        "prominence_hpa": 20.75,
+        "gridpoint_count": 1565,
+        "center_within_search_radius": false,
+        "intersects_search_radius": true,
+        "scan_radius_km": 2000.0,
         "touches_search_boundary": true,
-        "center_confirmation": "possible_outside_search_radius",
-        "bearing_deg": 24,
+        "center_confirmation": "possible_outside_scan_buffer",
+        "bearing_deg": 25,
         "direction": "KKD"
       }
     ]
@@ -100,12 +103,12 @@
     "name": "Pressure reduced to MSL",
     "units_in_grib": "Pa",
     "units_output": "hPa",
-    "Ni": 173,
-    "Nj": 121,
-    "lat_min": 26.0,
-    "lat_max": 56.0,
-    "lon_min": 8.0,
-    "lon_max": 51.0
+    "Ni": 241,
+    "Nj": 185,
+    "lat_min": 20.0,
+    "lat_max": 66.0,
+    "lon_min": 0.0,
+    "lon_max": 60.0
   },
   "diagnostic_windy_target": {
     "target": {
@@ -248,6 +251,13 @@
   },
   "regional_audit": {
     "search_radius_km": 1500.0,
+    "scan_radius_km": 2000.0,
+    "extended_scan_minimum": {
+      "pressure_hpa": 988.93,
+      "latitude": 54.25,
+      "longitude": 39.75,
+      "distance_km": 1675.3
+    },
     "regional_minimum": {
       "pressure_hpa": 999.59,
       "latitude": 53.0,
@@ -566,30 +576,36 @@
       {
         "type": "low",
         "classification": "low_pressure_area",
-        "detection_method": "connected_pressure_basin",
-        "pressure_hpa": 999.6,
-        "latitude": 53.0,
-        "longitude": 38.0,
-        "distance_km": 1496.3,
-        "prominence_hpa": 9.96,
-        "gridpoint_count": 397,
+        "detection_method": "connected_pressure_basin_with_outer_buffer",
+        "pressure_hpa": 988.9,
+        "latitude": 54.25,
+        "longitude": 39.75,
+        "distance_km": 1675.3,
+        "prominence_hpa": 20.75,
+        "gridpoint_count": 1565,
+        "center_within_search_radius": false,
+        "intersects_search_radius": true,
+        "scan_radius_km": 2000.0,
         "touches_search_boundary": true,
-        "center_confirmation": "possible_outside_search_radius",
-        "bearing_deg": 24,
+        "center_confirmation": "possible_outside_scan_buffer",
+        "bearing_deg": 25,
         "direction": "KKD"
       },
       {
         "type": "low",
         "classification": "low_pressure_area",
-        "detection_method": "connected_pressure_basin",
+        "detection_method": "connected_pressure_basin_with_outer_buffer",
         "pressure_hpa": 1007.8,
         "latitude": 40.75,
         "longitude": 43.25,
         "distance_km": 1201.2,
         "prominence_hpa": 3.68,
         "gridpoint_count": 18,
+        "center_within_search_radius": true,
+        "intersects_search_radius": true,
+        "scan_radius_km": 2000.0,
         "touches_search_boundary": false,
-        "center_confirmation": "regional_basin",
+        "center_confirmation": "confirmed_inside_search_radius",
         "bearing_deg": 87,
         "direction": "D"
       }
@@ -669,16 +685,19 @@
         {
           "type": "low",
           "classification": "low_pressure_area",
-          "detection_method": "connected_pressure_basin",
-          "pressure_hpa": 999.6,
-          "latitude": 53.0,
-          "longitude": 38.0,
-          "distance_km": 1496.3,
-          "prominence_hpa": 9.96,
-          "gridpoint_count": 397,
+          "detection_method": "connected_pressure_basin_with_outer_buffer",
+          "pressure_hpa": 988.9,
+          "latitude": 54.25,
+          "longitude": 39.75,
+          "distance_km": 1675.3,
+          "prominence_hpa": 20.75,
+          "gridpoint_count": 1565,
+          "center_within_search_radius": false,
+          "intersects_search_radius": true,
+          "scan_radius_km": 2000.0,
           "touches_search_boundary": true,
-          "center_confirmation": "possible_outside_search_radius",
-          "bearing_deg": 24,
+          "center_confirmation": "possible_outside_scan_buffer",
+          "bearing_deg": 25,
           "direction": "KKD"
         }
       ],
@@ -823,6 +842,13 @@
       },
       "regional_audit": {
         "search_radius_km": 1500.0,
+        "scan_radius_km": 2000.0,
+        "extended_scan_minimum": {
+          "pressure_hpa": 988.93,
+          "latitude": 54.25,
+          "longitude": 39.75,
+          "distance_km": 1675.3
+        },
         "regional_minimum": {
           "pressure_hpa": 999.59,
           "latitude": 53.0,
@@ -1141,30 +1167,36 @@
           {
             "type": "low",
             "classification": "low_pressure_area",
-            "detection_method": "connected_pressure_basin",
-            "pressure_hpa": 999.6,
-            "latitude": 53.0,
-            "longitude": 38.0,
-            "distance_km": 1496.3,
-            "prominence_hpa": 9.96,
-            "gridpoint_count": 397,
+            "detection_method": "connected_pressure_basin_with_outer_buffer",
+            "pressure_hpa": 988.9,
+            "latitude": 54.25,
+            "longitude": 39.75,
+            "distance_km": 1675.3,
+            "prominence_hpa": 20.75,
+            "gridpoint_count": 1565,
+            "center_within_search_radius": false,
+            "intersects_search_radius": true,
+            "scan_radius_km": 2000.0,
             "touches_search_boundary": true,
-            "center_confirmation": "possible_outside_search_radius",
-            "bearing_deg": 24,
+            "center_confirmation": "possible_outside_scan_buffer",
+            "bearing_deg": 25,
             "direction": "KKD"
           },
           {
             "type": "low",
             "classification": "low_pressure_area",
-            "detection_method": "connected_pressure_basin",
+            "detection_method": "connected_pressure_basin_with_outer_buffer",
             "pressure_hpa": 1007.8,
             "latitude": 40.75,
             "longitude": 43.25,
             "distance_km": 1201.2,
             "prominence_hpa": 3.68,
             "gridpoint_count": 18,
+            "center_within_search_radius": true,
+            "intersects_search_radius": true,
+            "scan_radius_km": 2000.0,
             "touches_search_boundary": false,
-            "center_confirmation": "regional_basin",
+            "center_confirmation": "confirmed_inside_search_radius",
             "bearing_deg": 87,
             "direction": "D"
           }
@@ -1175,14 +1207,14 @@
         "name": "Pressure reduced to MSL",
         "units_in_grib": "Pa",
         "units_output": "hPa",
-        "Ni": 173,
-        "Nj": 121,
-        "lat_min": 26.0,
-        "lat_max": 56.0,
-        "lon_min": 8.0,
-        "lon_max": 51.0
+        "Ni": 241,
+        "Nj": 185,
+        "lat_min": 20.0,
+        "lat_max": 66.0,
+        "lon_min": 0.0,
+        "lon_max": 60.0
       },
-      "download_bytes": 36812
+      "download_bytes": 78203
     },
     {
       "forecast_hour": 6,
@@ -1235,16 +1267,19 @@
         {
           "type": "low",
           "classification": "low_pressure_area",
-          "detection_method": "connected_pressure_basin",
-          "pressure_hpa": 1000.8,
-          "latitude": 53.0,
-          "longitude": 38.0,
-          "distance_km": 1496.3,
-          "prominence_hpa": 8.79,
-          "gridpoint_count": 335,
+          "detection_method": "connected_pressure_basin_with_outer_buffer",
+          "pressure_hpa": 991.8,
+          "latitude": 54.75,
+          "longitude": 40.5,
+          "distance_km": 1748.4,
+          "prominence_hpa": 17.94,
+          "gridpoint_count": 1408,
+          "center_within_search_radius": false,
+          "intersects_search_radius": true,
+          "scan_radius_km": 2000.0,
           "touches_search_boundary": true,
-          "center_confirmation": "possible_outside_search_radius",
-          "bearing_deg": 24,
+          "center_confirmation": "possible_outside_scan_buffer",
+          "bearing_deg": 25,
           "direction": "KKD"
         }
       ],
@@ -1389,6 +1424,13 @@
       },
       "regional_audit": {
         "search_radius_km": 1500.0,
+        "scan_radius_km": 2000.0,
+        "extended_scan_minimum": {
+          "pressure_hpa": 991.8,
+          "latitude": 54.75,
+          "longitude": 40.5,
+          "distance_km": 1748.4
+        },
         "regional_minimum": {
           "pressure_hpa": 1000.75,
           "latitude": 53.0,
@@ -1707,16 +1749,19 @@
           {
             "type": "low",
             "classification": "low_pressure_area",
-            "detection_method": "connected_pressure_basin",
-            "pressure_hpa": 1000.8,
-            "latitude": 53.0,
-            "longitude": 38.0,
-            "distance_km": 1496.3,
-            "prominence_hpa": 8.79,
-            "gridpoint_count": 335,
+            "detection_method": "connected_pressure_basin_with_outer_buffer",
+            "pressure_hpa": 991.8,
+            "latitude": 54.75,
+            "longitude": 40.5,
+            "distance_km": 1748.4,
+            "prominence_hpa": 17.94,
+            "gridpoint_count": 1408,
+            "center_within_search_radius": false,
+            "intersects_search_radius": true,
+            "scan_radius_km": 2000.0,
             "touches_search_boundary": true,
-            "center_confirmation": "possible_outside_search_radius",
-            "bearing_deg": 24,
+            "center_confirmation": "possible_outside_scan_buffer",
+            "bearing_deg": 25,
             "direction": "KKD"
           }
         ]
@@ -1726,14 +1771,14 @@
         "name": "Pressure reduced to MSL",
         "units_in_grib": "Pa",
         "units_output": "hPa",
-        "Ni": 173,
-        "Nj": 121,
-        "lat_min": 26.0,
-        "lat_max": 56.0,
-        "lon_min": 8.0,
-        "lon_max": 51.0
+        "Ni": 241,
+        "Nj": 185,
+        "lat_min": 20.0,
+        "lat_max": 66.0,
+        "lon_min": 0.0,
+        "lon_max": 60.0
       },
-      "download_bytes": 39429
+      "download_bytes": 83776
     },
     {
       "forecast_hour": 12,
@@ -1741,13 +1786,20 @@
       "centers": [
         {
           "type": "low",
-          "pressure_hpa": 1008.3,
+          "classification": "low_pressure_area",
+          "detection_method": "connected_pressure_basin_with_outer_buffer",
+          "pressure_hpa": 1006.8,
           "latitude": 38.5,
-          "longitude": 45.5,
-          "distance_km": 1439.8,
-          "prominence_hpa": 3.11,
-          "detection_scale_cells": 4,
-          "bearing_deg": 96,
+          "longitude": 47.5,
+          "distance_km": 1607.0,
+          "prominence_hpa": 4.9,
+          "gridpoint_count": 29,
+          "center_within_search_radius": false,
+          "intersects_search_radius": true,
+          "scan_radius_km": 2000.0,
+          "touches_search_boundary": true,
+          "center_confirmation": "center_outside_radius_pressure_area_intersects",
+          "bearing_deg": 94,
           "direction": "D"
         },
         {
@@ -1786,15 +1838,18 @@
         {
           "type": "low",
           "classification": "low_pressure_area",
-          "detection_method": "connected_pressure_basin",
-          "pressure_hpa": 1001.7,
-          "latitude": 52.75,
-          "longitude": 38.75,
-          "distance_km": 1499.5,
-          "prominence_hpa": 7.89,
-          "gridpoint_count": 270,
+          "detection_method": "connected_pressure_basin_with_outer_buffer",
+          "pressure_hpa": 995.1,
+          "latitude": 54.5,
+          "longitude": 40.5,
+          "distance_km": 1725.3,
+          "prominence_hpa": 14.65,
+          "gridpoint_count": 1355,
+          "center_within_search_radius": false,
+          "intersects_search_radius": true,
+          "scan_radius_km": 2000.0,
           "touches_search_boundary": true,
-          "center_confirmation": "possible_outside_search_radius",
+          "center_confirmation": "possible_outside_scan_buffer",
           "bearing_deg": 26,
           "direction": "KKD"
         }
@@ -1940,6 +1995,13 @@
       },
       "regional_audit": {
         "search_radius_km": 1500.0,
+        "scan_radius_km": 2000.0,
+        "extended_scan_minimum": {
+          "pressure_hpa": 995.07,
+          "latitude": 54.5,
+          "longitude": 40.5,
+          "distance_km": 1725.3
+        },
         "regional_minimum": {
           "pressure_hpa": 1001.68,
           "latitude": 52.75,
@@ -2258,31 +2320,37 @@
           {
             "type": "low",
             "classification": "low_pressure_area",
-            "detection_method": "connected_pressure_basin",
-            "pressure_hpa": 1001.7,
-            "latitude": 52.75,
-            "longitude": 38.75,
-            "distance_km": 1499.5,
-            "prominence_hpa": 7.89,
-            "gridpoint_count": 270,
+            "detection_method": "connected_pressure_basin_with_outer_buffer",
+            "pressure_hpa": 995.1,
+            "latitude": 54.5,
+            "longitude": 40.5,
+            "distance_km": 1725.3,
+            "prominence_hpa": 14.65,
+            "gridpoint_count": 1355,
+            "center_within_search_radius": false,
+            "intersects_search_radius": true,
+            "scan_radius_km": 2000.0,
             "touches_search_boundary": true,
-            "center_confirmation": "possible_outside_search_radius",
+            "center_confirmation": "possible_outside_scan_buffer",
             "bearing_deg": 26,
             "direction": "KKD"
           },
           {
             "type": "low",
             "classification": "low_pressure_area",
-            "detection_method": "connected_pressure_basin",
-            "pressure_hpa": 1008.3,
+            "detection_method": "connected_pressure_basin_with_outer_buffer",
+            "pressure_hpa": 1006.8,
             "latitude": 38.5,
-            "longitude": 45.5,
-            "distance_km": 1439.8,
-            "prominence_hpa": 2.6,
-            "gridpoint_count": 10,
+            "longitude": 47.5,
+            "distance_km": 1607.0,
+            "prominence_hpa": 4.9,
+            "gridpoint_count": 29,
+            "center_within_search_radius": false,
+            "intersects_search_radius": true,
+            "scan_radius_km": 2000.0,
             "touches_search_boundary": true,
-            "center_confirmation": "possible_outside_search_radius",
-            "bearing_deg": 96,
+            "center_confirmation": "center_outside_radius_pressure_area_intersects",
+            "bearing_deg": 94,
             "direction": "D"
           }
         ]
@@ -2292,14 +2360,14 @@
         "name": "Pressure reduced to MSL",
         "units_in_grib": "Pa",
         "units_output": "hPa",
-        "Ni": 173,
-        "Nj": 121,
-        "lat_min": 26.0,
-        "lat_max": 56.0,
-        "lon_min": 8.0,
-        "lon_max": 51.0
+        "Ni": 241,
+        "Nj": 185,
+        "lat_min": 20.0,
+        "lat_max": 66.0,
+        "lon_min": 0.0,
+        "lon_max": 60.0
       },
-      "download_bytes": 39429
+      "download_bytes": 83776
     },
     {
       "forecast_hour": 18,
@@ -2363,32 +2431,38 @@
         {
           "type": "low",
           "classification": "low_pressure_area",
-          "detection_method": "connected_pressure_basin",
-          "pressure_hpa": 1002.4,
-          "latitude": 52.25,
-          "longitude": 39.75,
-          "distance_km": 1493.5,
-          "prominence_hpa": 7.18,
-          "gridpoint_count": 215,
+          "detection_method": "connected_pressure_basin_with_outer_buffer",
+          "pressure_hpa": 997.6,
+          "latitude": 53.5,
+          "longitude": 41.0,
+          "distance_km": 1654.7,
+          "prominence_hpa": 12.06,
+          "gridpoint_count": 1328,
+          "center_within_search_radius": false,
+          "intersects_search_radius": true,
+          "scan_radius_km": 2000.0,
           "touches_search_boundary": true,
-          "center_confirmation": "possible_outside_search_radius",
-          "bearing_deg": 30,
+          "center_confirmation": "possible_outside_scan_buffer",
+          "bearing_deg": 29,
           "direction": "KKD"
         },
         {
           "type": "low",
           "classification": "low_pressure_area",
-          "detection_method": "connected_pressure_basin",
-          "pressure_hpa": 1008.1,
-          "latitude": 42.75,
-          "longitude": 11.0,
-          "distance_km": 1495.6,
-          "prominence_hpa": 1.51,
-          "gridpoint_count": 25,
+          "detection_method": "connected_pressure_basin_with_outer_buffer",
+          "pressure_hpa": 1002.5,
+          "latitude": 41.75,
+          "longitude": 5.0,
+          "distance_km": 1993.4,
+          "prominence_hpa": 7.31,
+          "gridpoint_count": 448,
+          "center_within_search_radius": false,
+          "intersects_search_radius": true,
+          "scan_radius_km": 2000.0,
           "touches_search_boundary": true,
-          "center_confirmation": "possible_outside_search_radius",
-          "bearing_deg": 283,
-          "direction": "BKB"
+          "center_confirmation": "possible_outside_scan_buffer",
+          "bearing_deg": 280,
+          "direction": "B"
         }
       ],
       "diagnostic_windy_target": {
@@ -2532,6 +2606,13 @@
       },
       "regional_audit": {
         "search_radius_km": 1500.0,
+        "scan_radius_km": 2000.0,
+        "extended_scan_minimum": {
+          "pressure_hpa": 997.56,
+          "latitude": 53.5,
+          "longitude": 41.0,
+          "distance_km": 1654.7
+        },
         "regional_minimum": {
           "pressure_hpa": 1002.37,
           "latitude": 52.25,
@@ -2850,32 +2931,38 @@
           {
             "type": "low",
             "classification": "low_pressure_area",
-            "detection_method": "connected_pressure_basin",
-            "pressure_hpa": 1002.4,
-            "latitude": 52.25,
-            "longitude": 39.75,
-            "distance_km": 1493.5,
-            "prominence_hpa": 7.18,
-            "gridpoint_count": 215,
+            "detection_method": "connected_pressure_basin_with_outer_buffer",
+            "pressure_hpa": 997.6,
+            "latitude": 53.5,
+            "longitude": 41.0,
+            "distance_km": 1654.7,
+            "prominence_hpa": 12.06,
+            "gridpoint_count": 1328,
+            "center_within_search_radius": false,
+            "intersects_search_radius": true,
+            "scan_radius_km": 2000.0,
             "touches_search_boundary": true,
-            "center_confirmation": "possible_outside_search_radius",
-            "bearing_deg": 30,
+            "center_confirmation": "possible_outside_scan_buffer",
+            "bearing_deg": 29,
             "direction": "KKD"
           },
           {
             "type": "low",
             "classification": "low_pressure_area",
-            "detection_method": "connected_pressure_basin",
-            "pressure_hpa": 1008.1,
-            "latitude": 42.75,
-            "longitude": 11.0,
-            "distance_km": 1495.6,
-            "prominence_hpa": 1.51,
-            "gridpoint_count": 25,
+            "detection_method": "connected_pressure_basin_with_outer_buffer",
+            "pressure_hpa": 1002.5,
+            "latitude": 41.75,
+            "longitude": 5.0,
+            "distance_km": 1993.4,
+            "prominence_hpa": 7.31,
+            "gridpoint_count": 448,
+            "center_within_search_radius": false,
+            "intersects_search_radius": true,
+            "scan_radius_km": 2000.0,
             "touches_search_boundary": true,
-            "center_confirmation": "possible_outside_search_radius",
-            "bearing_deg": 283,
-            "direction": "BKB"
+            "center_confirmation": "possible_outside_scan_buffer",
+            "bearing_deg": 280,
+            "direction": "B"
           }
         ]
       },
@@ -2884,14 +2971,14 @@
         "name": "Pressure reduced to MSL",
         "units_in_grib": "Pa",
         "units_output": "hPa",
-        "Ni": 173,
-        "Nj": 121,
-        "lat_min": 26.0,
-        "lat_max": 56.0,
-        "lon_min": 8.0,
-        "lon_max": 51.0
+        "Ni": 241,
+        "Nj": 185,
+        "lat_min": 20.0,
+        "lat_max": 66.0,
+        "lon_min": 0.0,
+        "lon_max": 60.0
       },
-      "download_bytes": 36812
+      "download_bytes": 78203
     },
     {
       "forecast_hour": 24,
@@ -2955,32 +3042,38 @@
         {
           "type": "low",
           "classification": "low_pressure_area",
-          "detection_method": "connected_pressure_basin",
-          "pressure_hpa": 1002.9,
-          "latitude": 43.5,
-          "longitude": 11.0,
-          "distance_km": 1499.8,
-          "prominence_hpa": 7.05,
-          "gridpoint_count": 322,
+          "detection_method": "connected_pressure_basin_with_outer_buffer",
+          "pressure_hpa": 999.4,
+          "latitude": 53.25,
+          "longitude": 44.25,
+          "distance_km": 1778.7,
+          "prominence_hpa": 10.18,
+          "gridpoint_count": 1307,
+          "center_within_search_radius": false,
+          "intersects_search_radius": true,
+          "scan_radius_km": 2000.0,
           "touches_search_boundary": true,
-          "center_confirmation": "possible_outside_search_radius",
-          "bearing_deg": 287,
-          "direction": "BKB"
+          "center_confirmation": "possible_outside_scan_buffer",
+          "bearing_deg": 35,
+          "direction": "KD"
         },
         {
           "type": "low",
           "classification": "low_pressure_area",
-          "detection_method": "connected_pressure_basin",
-          "pressure_hpa": 1004.6,
-          "latitude": 51.0,
-          "longitude": 42.0,
-          "distance_km": 1495.2,
-          "prominence_hpa": 4.96,
-          "gridpoint_count": 118,
+          "detection_method": "connected_pressure_basin_with_outer_buffer",
+          "pressure_hpa": 1000.1,
+          "latitude": 43.75,
+          "longitude": 9.75,
+          "distance_km": 1602.3,
+          "prominence_hpa": 10.09,
+          "gridpoint_count": 849,
+          "center_within_search_radius": false,
+          "intersects_search_radius": true,
+          "scan_radius_km": 2000.0,
           "touches_search_boundary": true,
-          "center_confirmation": "possible_outside_search_radius",
-          "bearing_deg": 38,
-          "direction": "KD"
+          "center_confirmation": "possible_outside_scan_buffer",
+          "bearing_deg": 287,
+          "direction": "BKB"
         }
       ],
       "diagnostic_windy_target": {
@@ -3124,6 +3217,13 @@
       },
       "regional_audit": {
         "search_radius_km": 1500.0,
+        "scan_radius_km": 2000.0,
+        "extended_scan_minimum": {
+          "pressure_hpa": 999.36,
+          "latitude": 53.25,
+          "longitude": 44.25,
+          "distance_km": 1778.7
+        },
         "regional_minimum": {
           "pressure_hpa": 1002.92,
           "latitude": 43.5,
@@ -3442,32 +3542,38 @@
           {
             "type": "low",
             "classification": "low_pressure_area",
-            "detection_method": "connected_pressure_basin",
-            "pressure_hpa": 1002.9,
-            "latitude": 43.5,
-            "longitude": 11.0,
-            "distance_km": 1499.8,
-            "prominence_hpa": 7.05,
-            "gridpoint_count": 322,
+            "detection_method": "connected_pressure_basin_with_outer_buffer",
+            "pressure_hpa": 999.4,
+            "latitude": 53.25,
+            "longitude": 44.25,
+            "distance_km": 1778.7,
+            "prominence_hpa": 10.18,
+            "gridpoint_count": 1307,
+            "center_within_search_radius": false,
+            "intersects_search_radius": true,
+            "scan_radius_km": 2000.0,
             "touches_search_boundary": true,
-            "center_confirmation": "possible_outside_search_radius",
-            "bearing_deg": 287,
-            "direction": "BKB"
+            "center_confirmation": "possible_outside_scan_buffer",
+            "bearing_deg": 35,
+            "direction": "KD"
           },
           {
             "type": "low",
             "classification": "low_pressure_area",
-            "detection_method": "connected_pressure_basin",
-            "pressure_hpa": 1004.6,
-            "latitude": 51.0,
-            "longitude": 42.0,
-            "distance_km": 1495.2,
-            "prominence_hpa": 4.96,
-            "gridpoint_count": 118,
+            "detection_method": "connected_pressure_basin_with_outer_buffer",
+            "pressure_hpa": 1000.1,
+            "latitude": 43.75,
+            "longitude": 9.75,
+            "distance_km": 1602.3,
+            "prominence_hpa": 10.09,
+            "gridpoint_count": 849,
+            "center_within_search_radius": false,
+            "intersects_search_radius": true,
+            "scan_radius_km": 2000.0,
             "touches_search_boundary": true,
-            "center_confirmation": "possible_outside_search_radius",
-            "bearing_deg": 38,
-            "direction": "KD"
+            "center_confirmation": "possible_outside_scan_buffer",
+            "bearing_deg": 287,
+            "direction": "BKB"
           }
         ]
       },
@@ -3476,14 +3582,14 @@
         "name": "Pressure reduced to MSL",
         "units_in_grib": "Pa",
         "units_output": "hPa",
-        "Ni": 173,
-        "Nj": 121,
-        "lat_min": 26.0,
-        "lat_max": 56.0,
-        "lon_min": 8.0,
-        "lon_max": 51.0
+        "Ni": 241,
+        "Nj": 185,
+        "lat_min": 20.0,
+        "lat_max": 66.0,
+        "lon_min": 0.0,
+        "lon_max": 60.0
       },
-      "download_bytes": 36812
+      "download_bytes": 78203
     },
     {
       "forecast_hour": 30,
@@ -3521,6 +3627,24 @@
           "detection_scale_cells": 8,
           "bearing_deg": 84,
           "direction": "D"
+        },
+        {
+          "type": "low",
+          "classification": "low_pressure_area",
+          "detection_method": "connected_pressure_basin_with_outer_buffer",
+          "pressure_hpa": 999.2,
+          "latitude": 54.0,
+          "longitude": 47.5,
+          "distance_km": 1994.8,
+          "prominence_hpa": 10.34,
+          "gridpoint_count": 1173,
+          "center_within_search_radius": false,
+          "intersects_search_radius": true,
+          "scan_radius_km": 2000.0,
+          "touches_search_boundary": true,
+          "center_confirmation": "possible_outside_scan_buffer",
+          "bearing_deg": 37,
+          "direction": "KD"
         }
       ],
       "diagnostic_windy_target": {
@@ -3664,6 +3788,13 @@
       },
       "regional_audit": {
         "search_radius_km": 1500.0,
+        "scan_radius_km": 2000.0,
+        "extended_scan_minimum": {
+          "pressure_hpa": 999.23,
+          "latitude": 54.0,
+          "longitude": 47.5,
+          "distance_km": 1994.8
+        },
         "regional_minimum": {
           "pressure_hpa": 1001.38,
           "latitude": 45.25,
@@ -3982,15 +4113,36 @@
           {
             "type": "low",
             "classification": "low_pressure_area",
-            "detection_method": "connected_pressure_basin",
+            "detection_method": "connected_pressure_basin_with_outer_buffer",
+            "pressure_hpa": 999.2,
+            "latitude": 54.0,
+            "longitude": 47.5,
+            "distance_km": 1994.8,
+            "prominence_hpa": 10.34,
+            "gridpoint_count": 1173,
+            "center_within_search_radius": false,
+            "intersects_search_radius": true,
+            "scan_radius_km": 2000.0,
+            "touches_search_boundary": true,
+            "center_confirmation": "possible_outside_scan_buffer",
+            "bearing_deg": 37,
+            "direction": "KD"
+          },
+          {
+            "type": "low",
+            "classification": "low_pressure_area",
+            "detection_method": "connected_pressure_basin_with_outer_buffer",
             "pressure_hpa": 1001.4,
             "latitude": 45.25,
             "longitude": 12.25,
             "distance_km": 1431.5,
-            "prominence_hpa": 8.5,
-            "gridpoint_count": 485,
+            "prominence_hpa": 8.7,
+            "gridpoint_count": 1026,
+            "center_within_search_radius": true,
+            "intersects_search_radius": true,
+            "scan_radius_km": 2000.0,
             "touches_search_boundary": true,
-            "center_confirmation": "possible_outside_search_radius",
+            "center_confirmation": "possible_outside_scan_buffer",
             "bearing_deg": 295,
             "direction": "BKB"
           }
@@ -4001,14 +4153,14 @@
         "name": "Pressure reduced to MSL",
         "units_in_grib": "Pa",
         "units_output": "hPa",
-        "Ni": 173,
-        "Nj": 121,
-        "lat_min": 26.0,
-        "lat_max": 56.0,
-        "lon_min": 8.0,
-        "lon_max": 51.0
+        "Ni": 241,
+        "Nj": 185,
+        "lat_min": 20.0,
+        "lat_max": 66.0,
+        "lon_min": 0.0,
+        "lon_max": 60.0
       },
-      "download_bytes": 39429
+      "download_bytes": 83776
     },
     {
       "forecast_hour": 36,
@@ -4061,16 +4213,19 @@
         {
           "type": "low",
           "classification": "low_pressure_area",
-          "detection_method": "connected_pressure_basin",
-          "pressure_hpa": 1005.1,
-          "latitude": 43.75,
-          "longitude": 12.5,
-          "distance_km": 1382.5,
-          "prominence_hpa": 4.8,
-          "gridpoint_count": 430,
+          "detection_method": "connected_pressure_basin_with_outer_buffer",
+          "pressure_hpa": 1004.7,
+          "latitude": 45.75,
+          "longitude": 7.75,
+          "distance_km": 1786.2,
+          "prominence_hpa": 5.48,
+          "gridpoint_count": 906,
+          "center_within_search_radius": false,
+          "intersects_search_radius": true,
+          "scan_radius_km": 2000.0,
           "touches_search_boundary": true,
-          "center_confirmation": "possible_outside_search_radius",
-          "bearing_deg": 288,
+          "center_confirmation": "possible_outside_scan_buffer",
+          "bearing_deg": 294,
           "direction": "BKB"
         }
       ],
@@ -4215,6 +4370,13 @@
       },
       "regional_audit": {
         "search_radius_km": 1500.0,
+        "scan_radius_km": 2000.0,
+        "extended_scan_minimum": {
+          "pressure_hpa": 999.11,
+          "latitude": 55.5,
+          "longitude": 45.0,
+          "distance_km": 1991.3
+        },
         "regional_minimum": {
           "pressure_hpa": 1005.15,
           "latitude": 43.75,
@@ -4533,16 +4695,19 @@
           {
             "type": "low",
             "classification": "low_pressure_area",
-            "detection_method": "connected_pressure_basin",
-            "pressure_hpa": 1005.1,
-            "latitude": 43.75,
-            "longitude": 12.5,
-            "distance_km": 1382.5,
-            "prominence_hpa": 4.8,
-            "gridpoint_count": 430,
+            "detection_method": "connected_pressure_basin_with_outer_buffer",
+            "pressure_hpa": 1004.7,
+            "latitude": 45.75,
+            "longitude": 7.75,
+            "distance_km": 1786.2,
+            "prominence_hpa": 5.48,
+            "gridpoint_count": 906,
+            "center_within_search_radius": false,
+            "intersects_search_radius": true,
+            "scan_radius_km": 2000.0,
             "touches_search_boundary": true,
-            "center_confirmation": "possible_outside_search_radius",
-            "bearing_deg": 288,
+            "center_confirmation": "possible_outside_scan_buffer",
+            "bearing_deg": 294,
             "direction": "BKB"
           }
         ]
@@ -4552,14 +4717,14 @@
         "name": "Pressure reduced to MSL",
         "units_in_grib": "Pa",
         "units_output": "hPa",
-        "Ni": 173,
-        "Nj": 121,
-        "lat_min": 26.0,
-        "lat_max": 56.0,
-        "lon_min": 8.0,
-        "lon_max": 51.0
+        "Ni": 241,
+        "Nj": 185,
+        "lat_min": 20.0,
+        "lat_max": 66.0,
+        "lon_min": 0.0,
+        "lon_max": 60.0
       },
-      "download_bytes": 39429
+      "download_bytes": 83776
     },
     {
       "forecast_hour": 42,
@@ -4641,6 +4806,24 @@
           "detection_scale_cells": 4,
           "bearing_deg": 94,
           "direction": "D"
+        },
+        {
+          "type": "low",
+          "classification": "low_pressure_area",
+          "detection_method": "connected_pressure_basin_with_outer_buffer",
+          "pressure_hpa": 1007.3,
+          "latitude": 43.0,
+          "longitude": 7.75,
+          "distance_km": 1760.7,
+          "prominence_hpa": 2.95,
+          "gridpoint_count": 512,
+          "center_within_search_radius": false,
+          "intersects_search_radius": true,
+          "scan_radius_km": 2000.0,
+          "touches_search_boundary": true,
+          "center_confirmation": "center_outside_radius_pressure_area_intersects",
+          "bearing_deg": 284,
+          "direction": "BKB"
         }
       ],
       "diagnostic_windy_target": {
@@ -4784,6 +4967,13 @@
       },
       "regional_audit": {
         "search_radius_km": 1500.0,
+        "scan_radius_km": 2000.0,
+        "extended_scan_minimum": {
+          "pressure_hpa": 1000.82,
+          "latitude": 53.75,
+          "longitude": 47.75,
+          "distance_km": 1990.4
+        },
         "regional_minimum": {
           "pressure_hpa": 1007.94,
           "latitude": 45.25,
@@ -5102,16 +5292,19 @@
           {
             "type": "low",
             "classification": "low_pressure_area",
-            "detection_method": "connected_pressure_basin",
-            "pressure_hpa": 1007.9,
-            "latitude": 45.25,
-            "longitude": 12.75,
-            "distance_km": 1393.5,
-            "prominence_hpa": 2.02,
-            "gridpoint_count": 247,
+            "detection_method": "connected_pressure_basin_with_outer_buffer",
+            "pressure_hpa": 1007.3,
+            "latitude": 43.0,
+            "longitude": 7.75,
+            "distance_km": 1760.7,
+            "prominence_hpa": 2.95,
+            "gridpoint_count": 512,
+            "center_within_search_radius": false,
+            "intersects_search_radius": true,
+            "scan_radius_km": 2000.0,
             "touches_search_boundary": true,
-            "center_confirmation": "possible_outside_search_radius",
-            "bearing_deg": 295,
+            "center_confirmation": "center_outside_radius_pressure_area_intersects",
+            "bearing_deg": 284,
             "direction": "BKB"
           }
         ]
@@ -5121,14 +5314,14 @@
         "name": "Pressure reduced to MSL",
         "units_in_grib": "Pa",
         "units_output": "hPa",
-        "Ni": 173,
-        "Nj": 121,
-        "lat_min": 26.0,
-        "lat_max": 56.0,
-        "lon_min": 8.0,
-        "lon_max": 51.0
+        "Ni": 241,
+        "Nj": 185,
+        "lat_min": 20.0,
+        "lat_max": 66.0,
+        "lon_min": 0.0,
+        "lon_max": 60.0
       },
-      "download_bytes": 36812
+      "download_bytes": 78203
     },
     {
       "forecast_hour": 48,
@@ -5184,10 +5377,28 @@
           "latitude": 39.25,
           "longitude": 44.0,
           "distance_km": 1292.8,
-          "prominence_hpa": 4.89,
+          "prominence_hpa": 4.88,
           "detection_scale_cells": 4,
           "bearing_deg": 94,
           "direction": "D"
+        },
+        {
+          "type": "low",
+          "classification": "low_pressure_area",
+          "detection_method": "connected_pressure_basin_with_outer_buffer",
+          "pressure_hpa": 1009.2,
+          "latitude": 42.0,
+          "longitude": 10.0,
+          "distance_km": 1578.6,
+          "prominence_hpa": 0.68,
+          "gridpoint_count": 25,
+          "center_within_search_radius": false,
+          "intersects_search_radius": true,
+          "scan_radius_km": 2000.0,
+          "touches_search_boundary": true,
+          "center_confirmation": "center_outside_radius_pressure_area_intersects",
+          "bearing_deg": 280,
+          "direction": "B"
         }
       ],
       "diagnostic_windy_target": {
@@ -5331,6 +5542,13 @@
       },
       "regional_audit": {
         "search_radius_km": 1500.0,
+        "scan_radius_km": 2000.0,
+        "extended_scan_minimum": {
+          "pressure_hpa": 1006.09,
+          "latitude": 54.75,
+          "longitude": 46.5,
+          "distance_km": 2000.0
+        },
         "regional_minimum": {
           "pressure_hpa": 1009.38,
           "latitude": 42.5,
@@ -5537,21 +5755,40 @@
             "distance_km": 1367.9
           }
         ],
-        "synoptic_low_areas": []
+        "synoptic_low_areas": [
+          {
+            "type": "low",
+            "classification": "low_pressure_area",
+            "detection_method": "connected_pressure_basin_with_outer_buffer",
+            "pressure_hpa": 1009.2,
+            "latitude": 42.0,
+            "longitude": 10.0,
+            "distance_km": 1578.6,
+            "prominence_hpa": 0.68,
+            "gridpoint_count": 25,
+            "center_within_search_radius": false,
+            "intersects_search_radius": true,
+            "scan_radius_km": 2000.0,
+            "touches_search_boundary": true,
+            "center_confirmation": "center_outside_radius_pressure_area_intersects",
+            "bearing_deg": 280,
+            "direction": "B"
+          }
+        ]
       },
       "grid": {
         "shortName": "prmsl",
         "name": "Pressure reduced to MSL",
         "units_in_grib": "Pa",
         "units_output": "hPa",
-        "Ni": 173,
-        "Nj": 121,
-        "lat_min": 26.0,
-        "lat_max": 56.0,
-        "lon_min": 8.0,
-        "lon_max": 51.0
+        "Ni": 241,
+        "Nj": 185,
+        "lat_min": 20.0,
+        "lat_max": 66.0,
+        "lon_min": 0.0,
+        "lon_max": 60.0
       },
-      "download_bytes": 36812
+      "download_bytes": 78203
     },
     {
       "forecast_hour": 54,
@@ -5743,6 +5980,13 @@
       },
       "regional_audit": {
         "search_radius_km": 1500.0,
+        "scan_radius_km": 2000.0,
+        "extended_scan_minimum": {
+          "pressure_hpa": 1009.64,
+          "latitude": 54.75,
+          "longitude": 46.5,
+          "distance_km": 2000.0
+        },
         "regional_minimum": {
           "pressure_hpa": 1010.08,
           "latitude": 43.0,
@@ -5763,14 +6007,14 @@
         "name": "Pressure reduced to MSL",
         "units_in_grib": "Pa",
         "units_output": "hPa",
-        "Ni": 173,
-        "Nj": 121,
-        "lat_min": 26.0,
-        "lat_max": 56.0,
-        "lon_min": 8.0,
-        "lon_max": 51.0
+        "Ni": 241,
+        "Nj": 185,
+        "lat_min": 20.0,
+        "lat_max": 66.0,
+        "lon_min": 0.0,
+        "lon_max": 60.0
       },
-      "download_bytes": 36812
+      "download_bytes": 83776
     },
     {
       "forecast_hour": 60,
@@ -5951,6 +6195,13 @@
       },
       "regional_audit": {
         "search_radius_km": 1500.0,
+        "scan_radius_km": 2000.0,
+        "extended_scan_minimum": {
+          "pressure_hpa": 1011.45,
+          "latitude": 29.75,
+          "longitude": 12.0,
+          "distance_km": 1976.1
+        },
         "regional_minimum": {
           "pressure_hpa": 1011.48,
           "latitude": 34.25,
@@ -5971,14 +6222,14 @@
         "name": "Pressure reduced to MSL",
         "units_in_grib": "Pa",
         "units_output": "hPa",
-        "Ni": 173,
-        "Nj": 121,
-        "lat_min": 26.0,
-        "lat_max": 56.0,
-        "lon_min": 8.0,
-        "lon_max": 51.0
+        "Ni": 241,
+        "Nj": 185,
+        "lat_min": 20.0,
+        "lat_max": 66.0,
+        "lon_min": 0.0,
+        "lon_max": 60.0
       },
-      "download_bytes": 36812
+      "download_bytes": 83776
     },
     {
       "forecast_hour": 66,
@@ -6159,6 +6410,13 @@
       },
       "regional_audit": {
         "search_radius_km": 1500.0,
+        "scan_radius_km": 2000.0,
+        "extended_scan_minimum": {
+          "pressure_hpa": 1011.58,
+          "latitude": 30.25,
+          "longitude": 11.75,
+          "distance_km": 1955.7
+        },
         "regional_minimum": {
           "pressure_hpa": 1012.04,
           "latitude": 34.75,
@@ -6179,14 +6437,14 @@
         "name": "Pressure reduced to MSL",
         "units_in_grib": "Pa",
         "units_output": "hPa",
-        "Ni": 173,
-        "Nj": 121,
-        "lat_min": 26.0,
-        "lat_max": 56.0,
-        "lon_min": 8.0,
-        "lon_max": 51.0
+        "Ni": 241,
+        "Nj": 185,
+        "lat_min": 20.0,
+        "lat_max": 66.0,
+        "lon_min": 0.0,
+        "lon_max": 60.0
       },
-      "download_bytes": 36812
+      "download_bytes": 83776
     },
     {
       "forecast_hour": 72,
@@ -6389,6 +6647,13 @@
       },
       "regional_audit": {
         "search_radius_km": 1500.0,
+        "scan_radius_km": 2000.0,
+        "extended_scan_minimum": {
+          "pressure_hpa": 1011.14,
+          "latitude": 40.0,
+          "longitude": 20.5,
+          "distance_km": 722.9
+        },
         "regional_minimum": {
           "pressure_hpa": 1011.14,
           "latitude": 40.0,
@@ -6409,14 +6674,14 @@
         "name": "Pressure reduced to MSL",
         "units_in_grib": "Pa",
         "units_output": "hPa",
-        "Ni": 173,
-        "Nj": 121,
-        "lat_min": 26.0,
-        "lat_max": 56.0,
-        "lon_min": 8.0,
-        "lon_max": 51.0
+        "Ni": 241,
+        "Nj": 185,
+        "lat_min": 20.0,
+        "lat_max": 66.0,
+        "lon_min": 0.0,
+        "lon_max": 60.0
       },
-      "download_bytes": 36812
+      "download_bytes": 83776
     },
     {
       "forecast_hour": 78,
@@ -6608,6 +6873,13 @@
       },
       "regional_audit": {
         "search_radius_km": 1500.0,
+        "scan_radius_km": 2000.0,
+        "extended_scan_minimum": {
+          "pressure_hpa": 1010.85,
+          "latitude": 39.25,
+          "longitude": 19.75,
+          "distance_km": 805.9
+        },
         "regional_minimum": {
           "pressure_hpa": 1010.85,
           "latitude": 39.25,
@@ -6628,14 +6900,14 @@
         "name": "Pressure reduced to MSL",
         "units_in_grib": "Pa",
         "units_output": "hPa",
-        "Ni": 173,
-        "Nj": 121,
-        "lat_min": 26.0,
-        "lat_max": 56.0,
-        "lon_min": 8.0,
-        "lon_max": 51.0
+        "Ni": 241,
+        "Nj": 185,
+        "lat_min": 20.0,
+        "lat_max": 66.0,
+        "lon_min": 0.0,
+        "lon_max": 60.0
       },
-      "download_bytes": 36812
+      "download_bytes": 83776
     },
     {
       "forecast_hour": 84,
@@ -6805,6 +7077,13 @@
       },
       "regional_audit": {
         "search_radius_km": 1500.0,
+        "scan_radius_km": 2000.0,
+        "extended_scan_minimum": {
+          "pressure_hpa": 1009.93,
+          "latitude": 39.5,
+          "longitude": 19.5,
+          "distance_km": 819.0
+        },
         "regional_minimum": {
           "pressure_hpa": 1009.93,
           "latitude": 39.5,
@@ -6838,14 +7117,14 @@
         "name": "Pressure reduced to MSL",
         "units_in_grib": "Pa",
         "units_output": "hPa",
-        "Ni": 173,
-        "Nj": 121,
-        "lat_min": 26.0,
-        "lat_max": 56.0,
-        "lon_min": 8.0,
-        "lon_max": 51.0
+        "Ni": 241,
+        "Nj": 185,
+        "lat_min": 20.0,
+        "lat_max": 66.0,
+        "lon_min": 0.0,
+        "lon_max": 60.0
       },
-      "download_bytes": 39429
+      "download_bytes": 83776
     },
     {
       "forecast_hour": 90,
@@ -7037,6 +7316,13 @@
       },
       "regional_audit": {
         "search_radius_km": 1500.0,
+        "scan_radius_km": 2000.0,
+        "extended_scan_minimum": {
+          "pressure_hpa": 1009.29,
+          "latitude": 38.0,
+          "longitude": 20.5,
+          "distance_km": 798.2
+        },
         "regional_minimum": {
           "pressure_hpa": 1009.29,
           "latitude": 38.0,
@@ -7310,14 +7596,14 @@
         "name": "Pressure reduced to MSL",
         "units_in_grib": "Pa",
         "units_output": "hPa",
-        "Ni": 173,
-        "Nj": 121,
-        "lat_min": 26.0,
-        "lat_max": 56.0,
-        "lon_min": 8.0,
-        "lon_max": 51.0
+        "Ni": 241,
+        "Nj": 185,
+        "lat_min": 20.0,
+        "lat_max": 66.0,
+        "lon_min": 0.0,
+        "lon_max": 60.0
       },
-      "download_bytes": 39429
+      "download_bytes": 83776
     },
     {
       "forecast_hour": 96,
@@ -7520,6 +7806,13 @@
       },
       "regional_audit": {
         "search_radius_km": 1500.0,
+        "scan_radius_km": 2000.0,
+        "extended_scan_minimum": {
+          "pressure_hpa": 1008.35,
+          "latitude": 38.25,
+          "longitude": 21.0,
+          "distance_km": 746.6
+        },
         "regional_minimum": {
           "pressure_hpa": 1008.35,
           "latitude": 38.25,
@@ -7834,21 +8127,40 @@
             "distance_km": 778.8
           }
         ],
-        "synoptic_low_areas": []
+        "synoptic_low_areas": [
+          {
+            "type": "low",
+            "classification": "low_pressure_area",
+            "detection_method": "connected_pressure_basin_with_outer_buffer",
+            "pressure_hpa": 1008.3,
+            "latitude": 38.25,
+            "longitude": 21.0,
+            "distance_km": 746.6,
+            "prominence_hpa": 1.53,
+            "gridpoint_count": 106,
+            "center_within_search_radius": true,
+            "intersects_search_radius": true,
+            "scan_radius_km": 2000.0,
+            "touches_search_boundary": false,
+            "center_confirmation": "confirmed_inside_search_radius",
+            "bearing_deg": 248,
+            "direction": "BGB"
+          }
+        ]
       },
       "grid": {
         "shortName": "prmsl",
         "name": "Pressure reduced to MSL",
         "units_in_grib": "Pa",
         "units_output": "hPa",
-        "Ni": 173,
-        "Nj": 121,
-        "lat_min": 26.0,
-        "lat_max": 56.0,
-        "lon_min": 8.0,
-        "lon_max": 51.0
+        "Ni": 241,
+        "Nj": 185,
+        "lat_min": 20.0,
+        "lat_max": 66.0,
+        "lon_min": 0.0,
+        "lon_max": 60.0
       },
-      "download_bytes": 39429
+      "download_bytes": 83776
     },
     {
       "forecast_hour": 102,
@@ -8062,6 +8374,13 @@
       },
       "regional_audit": {
         "search_radius_km": 1500.0,
+        "scan_radius_km": 2000.0,
+        "extended_scan_minimum": {
+          "pressure_hpa": 1008.1,
+          "latitude": 37.5,
+          "longitude": 21.25,
+          "distance_km": 769.1
+        },
         "regional_minimum": {
           "pressure_hpa": 1008.1,
           "latitude": 37.5,
@@ -8376,21 +8695,40 @@
             "distance_km": 661.3
           }
         ],
-        "synoptic_low_areas": []
+        "synoptic_low_areas": [
+          {
+            "type": "low",
+            "classification": "low_pressure_area",
+            "detection_method": "connected_pressure_basin_with_outer_buffer",
+            "pressure_hpa": 1008.1,
+            "latitude": 37.5,
+            "longitude": 21.25,
+            "distance_km": 769.1,
+            "prominence_hpa": 1.74,
+            "gridpoint_count": 139,
+            "center_within_search_radius": true,
+            "intersects_search_radius": true,
+            "scan_radius_km": 2000.0,
+            "touches_search_boundary": false,
+            "center_confirmation": "confirmed_inside_search_radius",
+            "bearing_deg": 242,
+            "direction": "BGB"
+          }
+        ]
       },
       "grid": {
         "shortName": "prmsl",
         "name": "Pressure reduced to MSL",
         "units_in_grib": "Pa",
         "units_output": "hPa",
-        "Ni": 173,
-        "Nj": 121,
-        "lat_min": 26.0,
-        "lat_max": 56.0,
-        "lon_min": 8.0,
-        "lon_max": 51.0
+        "Ni": 241,
+        "Nj": 185,
+        "lat_min": 20.0,
+        "lat_max": 66.0,
+        "lon_min": 0.0,
+        "lon_max": 60.0
       },
-      "download_bytes": 39429
+      "download_bytes": 83776
     },
     {
       "forecast_hour": 108,
@@ -8421,15 +8759,18 @@
         {
           "type": "low",
           "classification": "low_pressure_area",
-          "detection_method": "connected_pressure_basin",
+          "detection_method": "connected_pressure_basin_with_outer_buffer",
           "pressure_hpa": 1007.6,
           "latitude": 36.25,
           "longitude": 23.0,
           "distance_km": 739.7,
           "prominence_hpa": 2.13,
           "gridpoint_count": 275,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "scan_radius_km": 2000.0,
           "touches_search_boundary": false,
-          "center_confirmation": "regional_basin",
+          "center_confirmation": "confirmed_inside_search_radius",
           "bearing_deg": 226,
           "direction": "GB"
         }
@@ -8575,6 +8916,13 @@
       },
       "regional_audit": {
         "search_radius_km": 1500.0,
+        "scan_radius_km": 2000.0,
+        "extended_scan_minimum": {
+          "pressure_hpa": 1007.65,
+          "latitude": 36.25,
+          "longitude": 23.0,
+          "distance_km": 739.7
+        },
         "regional_minimum": {
           "pressure_hpa": 1007.65,
           "latitude": 36.25,
@@ -8893,15 +9241,18 @@
           {
             "type": "low",
             "classification": "low_pressure_area",
-            "detection_method": "connected_pressure_basin",
+            "detection_method": "connected_pressure_basin_with_outer_buffer",
             "pressure_hpa": 1007.6,
             "latitude": 36.25,
             "longitude": 23.0,
             "distance_km": 739.7,
             "prominence_hpa": 2.13,
             "gridpoint_count": 275,
+            "center_within_search_radius": true,
+            "intersects_search_radius": true,
+            "scan_radius_km": 2000.0,
             "touches_search_boundary": false,
-            "center_confirmation": "regional_basin",
+            "center_confirmation": "confirmed_inside_search_radius",
             "bearing_deg": 226,
             "direction": "GB"
           }
@@ -8912,14 +9263,14 @@
         "name": "Pressure reduced to MSL",
         "units_in_grib": "Pa",
         "units_output": "hPa",
-        "Ni": 173,
-        "Nj": 121,
-        "lat_min": 26.0,
-        "lat_max": 56.0,
-        "lon_min": 8.0,
-        "lon_max": 51.0
+        "Ni": 241,
+        "Nj": 185,
+        "lat_min": 20.0,
+        "lat_max": 66.0,
+        "lon_min": 0.0,
+        "lon_max": 60.0
       },
-      "download_bytes": 39429
+      "download_bytes": 83776
     },
     {
       "forecast_hour": 114,
@@ -8957,6 +9308,24 @@
           "detection_scale_cells": 2,
           "bearing_deg": 260,
           "direction": "B"
+        },
+        {
+          "type": "low",
+          "classification": "low_pressure_area",
+          "detection_method": "connected_pressure_basin_with_outer_buffer",
+          "pressure_hpa": 1008.4,
+          "latitude": 35.75,
+          "longitude": 25.0,
+          "distance_km": 678.9,
+          "prominence_hpa": 1.3,
+          "gridpoint_count": 126,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "scan_radius_km": 2000.0,
+          "touches_search_boundary": false,
+          "center_confirmation": "confirmed_inside_search_radius",
+          "bearing_deg": 212,
+          "direction": "GGB"
         }
       ],
       "diagnostic_windy_target": {
@@ -9100,6 +9469,13 @@
       },
       "regional_audit": {
         "search_radius_km": 1500.0,
+        "scan_radius_km": 2000.0,
+        "extended_scan_minimum": {
+          "pressure_hpa": 1008.43,
+          "latitude": 35.75,
+          "longitude": 25.0,
+          "distance_km": 678.9
+        },
         "regional_minimum": {
           "pressure_hpa": 1008.43,
           "latitude": 35.75,
@@ -9414,21 +9790,40 @@
             "distance_km": 664.9
           }
         ],
-        "synoptic_low_areas": []
+        "synoptic_low_areas": [
+          {
+            "type": "low",
+            "classification": "low_pressure_area",
+            "detection_method": "connected_pressure_basin_with_outer_buffer",
+            "pressure_hpa": 1008.4,
+            "latitude": 35.75,
+            "longitude": 25.0,
+            "distance_km": 678.9,
+            "prominence_hpa": 1.3,
+            "gridpoint_count": 126,
+            "center_within_search_radius": true,
+            "intersects_search_radius": true,
+            "scan_radius_km": 2000.0,
+            "touches_search_boundary": false,
+            "center_confirmation": "confirmed_inside_search_radius",
+            "bearing_deg": 212,
+            "direction": "GGB"
+          }
+        ]
       },
       "grid": {
         "shortName": "prmsl",
         "name": "Pressure reduced to MSL",
         "units_in_grib": "Pa",
         "units_output": "hPa",
-        "Ni": 173,
-        "Nj": 121,
-        "lat_min": 26.0,
-        "lat_max": 56.0,
-        "lon_min": 8.0,
-        "lon_max": 51.0
+        "Ni": 241,
+        "Nj": 185,
+        "lat_min": 20.0,
+        "lat_max": 66.0,
+        "lon_min": 0.0,
+        "lon_max": 60.0
       },
-      "download_bytes": 36812
+      "download_bytes": 78203
     },
     {
       "forecast_hour": 120,
@@ -9642,6 +10037,13 @@
       },
       "regional_audit": {
         "search_radius_km": 1500.0,
+        "scan_radius_km": 2000.0,
+        "extended_scan_minimum": {
+          "pressure_hpa": 1006.24,
+          "latitude": 36.5,
+          "longitude": 24.75,
+          "distance_km": 620.0
+        },
         "regional_minimum": {
           "pressure_hpa": 1006.24,
           "latitude": 36.5,
@@ -9960,15 +10362,18 @@
           {
             "type": "low",
             "classification": "low_pressure_area",
-            "detection_method": "connected_pressure_basin",
+            "detection_method": "connected_pressure_basin_with_outer_buffer",
             "pressure_hpa": 1006.2,
             "latitude": 36.5,
             "longitude": 24.75,
             "distance_km": 620.0,
             "prominence_hpa": 3.62,
             "gridpoint_count": 266,
+            "center_within_search_radius": true,
+            "intersects_search_radius": true,
+            "scan_radius_km": 2000.0,
             "touches_search_boundary": false,
-            "center_confirmation": "regional_basin",
+            "center_confirmation": "confirmed_inside_search_radius",
             "bearing_deg": 217,
             "direction": "GB"
           }
@@ -9979,14 +10384,14 @@
         "name": "Pressure reduced to MSL",
         "units_in_grib": "Pa",
         "units_output": "hPa",
-        "Ni": 173,
-        "Nj": 121,
-        "lat_min": 26.0,
-        "lat_max": 56.0,
-        "lon_min": 8.0,
-        "lon_max": 51.0
+        "Ni": 241,
+        "Nj": 185,
+        "lat_min": 20.0,
+        "lat_max": 66.0,
+        "lon_min": 0.0,
+        "lon_max": 60.0
       },
-      "download_bytes": 36812
+      "download_bytes": 78203
     }
   ],
   "cycle_utc": "2026-11-25T00:00:00Z",
@@ -10017,36 +10422,28 @@
         {
           "forecast_hour": 12,
           "valid_time_utc": "2026-11-25T12:00:00Z",
-          "pressure_hpa": 1008.3,
+          "pressure_hpa": 1006.8,
           "latitude": 38.5,
-          "longitude": 45.5,
+          "longitude": 47.5,
           "lifecycle": "olgunlaşıyor"
         },
         {
-          "forecast_hour": 102,
-          "valid_time_utc": "2026-11-29T06:00:00Z",
-          "pressure_hpa": 1012.5,
-          "latitude": 34.75,
-          "longitude": 39.25,
-          "lifecycle": "güçleniyor"
-        },
-        {
-          "forecast_hour": 108,
-          "valid_time_utc": "2026-11-29T12:00:00Z",
-          "pressure_hpa": 1011.5,
-          "latitude": 38.25,
-          "longitude": 35.25,
-          "lifecycle": "güçleniyor"
+          "forecast_hour": 120,
+          "valid_time_utc": "2026-11-30T00:00:00Z",
+          "pressure_hpa": 1013.0,
+          "latitude": 40.0,
+          "longitude": 45.75,
+          "lifecycle": "zayıflıyor"
         }
       ],
-      "movement_km": 740.2,
-      "movement_bearing_deg": 251.0,
-      "movement_direction": "BGB",
-      "pressure_change_hpa": 3.7,
-      "min_pressure_hpa": 1007.8,
-      "max_pressure_hpa": 1012.5,
-      "lifecycle": "zayıflıyor",
-      "peak_forecast_hour": 0
+      "movement_km": 227.6,
+      "movement_bearing_deg": 111.0,
+      "movement_direction": "DGD",
+      "pressure_change_hpa": 5.2,
+      "min_pressure_hpa": 1006.8,
+      "max_pressure_hpa": 1013.0,
+      "lifecycle": "olgunlaşıyor",
+      "peak_forecast_hour": 12
     },
     {
       "id": "high-2",
@@ -10461,50 +10858,58 @@
         {
           "forecast_hour": 0,
           "valid_time_utc": "2026-11-25T00:00:00Z",
-          "pressure_hpa": 999.6,
-          "latitude": 53.0,
-          "longitude": 38.0,
+          "pressure_hpa": 988.9,
+          "latitude": 54.25,
+          "longitude": 39.75,
           "lifecycle": "zayıflıyor"
         },
         {
           "forecast_hour": 6,
           "valid_time_utc": "2026-11-25T06:00:00Z",
-          "pressure_hpa": 1000.8,
-          "latitude": 53.0,
-          "longitude": 38.0,
+          "pressure_hpa": 991.8,
+          "latitude": 54.75,
+          "longitude": 40.5,
           "lifecycle": "zayıflıyor"
         },
         {
           "forecast_hour": 12,
           "valid_time_utc": "2026-11-25T12:00:00Z",
-          "pressure_hpa": 1001.7,
-          "latitude": 52.75,
-          "longitude": 38.75,
-          "lifecycle": null
+          "pressure_hpa": 995.1,
+          "latitude": 54.5,
+          "longitude": 40.5,
+          "lifecycle": "zayıflıyor"
         },
         {
           "forecast_hour": 18,
           "valid_time_utc": "2026-11-25T18:00:00Z",
-          "pressure_hpa": 1002.4,
-          "latitude": 52.25,
-          "longitude": 39.75,
+          "pressure_hpa": 997.6,
+          "latitude": 53.5,
+          "longitude": 41.0,
           "lifecycle": "zayıflıyor"
         },
         {
           "forecast_hour": 24,
           "valid_time_utc": "2026-11-26T00:00:00Z",
-          "pressure_hpa": 1004.6,
-          "latitude": 51.0,
-          "longitude": 42.0,
-          "lifecycle": "zayıflıyor"
+          "pressure_hpa": 999.4,
+          "latitude": 53.25,
+          "longitude": 44.25,
+          "lifecycle": null
+        },
+        {
+          "forecast_hour": 30,
+          "valid_time_utc": "2026-11-26T06:00:00Z",
+          "pressure_hpa": 999.2,
+          "latitude": 54.0,
+          "longitude": 47.5,
+          "lifecycle": null
         }
       ],
-      "movement_km": 352.7,
-      "movement_bearing_deg": 127.0,
-      "movement_direction": "GD",
-      "pressure_change_hpa": 5.0,
-      "min_pressure_hpa": 999.6,
-      "max_pressure_hpa": 1004.6,
+      "movement_km": 505.5,
+      "movement_bearing_deg": 90.0,
+      "movement_direction": "D",
+      "pressure_change_hpa": 10.3,
+      "min_pressure_hpa": 988.9,
+      "max_pressure_hpa": 999.4,
       "lifecycle": "zayıflıyor",
       "peak_forecast_hour": 0
     },
@@ -10521,20 +10926,12 @@
           "lifecycle": "güçleniyor"
         },
         {
-          "forecast_hour": 18,
-          "valid_time_utc": "2026-11-25T18:00:00Z",
-          "pressure_hpa": 1008.1,
-          "latitude": 42.75,
-          "longitude": 11.0,
-          "lifecycle": "güçleniyor"
-        },
-        {
           "forecast_hour": 24,
           "valid_time_utc": "2026-11-26T00:00:00Z",
-          "pressure_hpa": 1002.9,
-          "latitude": 43.5,
-          "longitude": 11.0,
-          "lifecycle": "güçleniyor"
+          "pressure_hpa": 1000.1,
+          "latitude": 43.75,
+          "longitude": 9.75,
+          "lifecycle": "olgunlaşıyor"
         },
         {
           "forecast_hour": 30,
@@ -10542,30 +10939,30 @@
           "pressure_hpa": 1001.4,
           "latitude": 45.25,
           "longitude": 12.25,
-          "lifecycle": "olgunlaşıyor"
+          "lifecycle": "zayıflıyor"
         },
         {
           "forecast_hour": 36,
           "valid_time_utc": "2026-11-26T12:00:00Z",
-          "pressure_hpa": 1005.1,
-          "latitude": 43.75,
-          "longitude": 12.5,
+          "pressure_hpa": 1004.7,
+          "latitude": 45.75,
+          "longitude": 7.75,
           "lifecycle": "zayıflıyor"
         },
         {
           "forecast_hour": 42,
           "valid_time_utc": "2026-11-26T18:00:00Z",
-          "pressure_hpa": 1007.9,
-          "latitude": 45.25,
-          "longitude": 12.75,
+          "pressure_hpa": 1007.3,
+          "latitude": 43.0,
+          "longitude": 7.75,
           "lifecycle": "zayıflıyor"
         },
         {
           "forecast_hour": 48,
           "valid_time_utc": "2026-11-27T00:00:00Z",
-          "pressure_hpa": 1009.8,
-          "latitude": 45.25,
-          "longitude": 13.25,
+          "pressure_hpa": 1009.2,
+          "latitude": 42.0,
+          "longitude": 10.0,
           "lifecycle": "zayıflıyor"
         },
         {
@@ -10622,6 +11019,14 @@
           "pressure_hpa": 1007.6,
           "latitude": 36.25,
           "longitude": 23.0,
+          "lifecycle": null
+        },
+        {
+          "forecast_hour": 114,
+          "valid_time_utc": "2026-11-29T18:00:00Z",
+          "pressure_hpa": 1008.4,
+          "latitude": 35.75,
+          "longitude": 25.0,
           "lifecycle": "güçleniyor"
         },
         {
@@ -10637,10 +11042,10 @@
       "movement_bearing_deg": 136.0,
       "movement_direction": "GD",
       "pressure_change_hpa": -3.8,
-      "min_pressure_hpa": 1001.4,
+      "min_pressure_hpa": 1000.1,
       "max_pressure_hpa": 1012.5,
       "lifecycle": "olgunlaşıyor",
-      "peak_forecast_hour": 30
+      "peak_forecast_hour": 24
     },
     {
       "id": "high-9",
@@ -10855,7 +11260,7 @@
       "peak_forecast_hour": 42
     },
     {
-      "id": "high-11",
+      "id": "high-12",
       "type": "high",
       "points": [
         {
@@ -10893,7 +11298,7 @@
       "peak_forecast_hour": 24
     },
     {
-      "id": "low-12",
+      "id": "low-13",
       "type": "low",
       "points": [
         {
@@ -10921,22 +11326,82 @@
           "lifecycle": "zayıflıyor"
         },
         {
+          "forecast_hour": 48,
+          "valid_time_utc": "2026-11-27T00:00:00Z",
+          "pressure_hpa": 1009.8,
+          "latitude": 45.25,
+          "longitude": 13.25,
+          "lifecycle": "zayıflıyor"
+        }
+      ],
+      "movement_km": 526.9,
+      "movement_bearing_deg": 297.0,
+      "movement_direction": "BKB",
+      "pressure_change_hpa": 0.1,
+      "min_pressure_hpa": 1007.2,
+      "max_pressure_hpa": 1009.8,
+      "lifecycle": "aktif",
+      "peak_forecast_hour": 36
+    },
+    {
+      "id": "low-15",
+      "type": "low",
+      "points": [
+        {
+          "forecast_hour": 42,
+          "valid_time_utc": "2026-11-26T18:00:00Z",
+          "pressure_hpa": 1012.5,
+          "latitude": 41.5,
+          "longitude": 20.0,
+          "lifecycle": null
+        },
+        {
           "forecast_hour": 54,
           "valid_time_utc": "2026-11-27T06:00:00Z",
           "pressure_hpa": 1011.9,
           "latitude": 41.0,
           "longitude": 20.75,
-          "lifecycle": "zayıflıyor"
+          "lifecycle": null
         }
       ],
-      "movement_km": 279.1,
-      "movement_bearing_deg": 153.0,
-      "movement_direction": "GGD",
-      "pressure_change_hpa": 2.2,
-      "min_pressure_hpa": 1007.2,
-      "max_pressure_hpa": 1011.9,
-      "lifecycle": "aktif",
-      "peak_forecast_hour": 36
+      "movement_km": 83.8,
+      "movement_bearing_deg": 131.0,
+      "movement_direction": "GD",
+      "pressure_change_hpa": -0.6,
+      "min_pressure_hpa": 1011.9,
+      "max_pressure_hpa": 1012.5,
+      "lifecycle": "sabit",
+      "peak_forecast_hour": 54
+    },
+    {
+      "id": "low-16",
+      "type": "low",
+      "points": [
+        {
+          "forecast_hour": 102,
+          "valid_time_utc": "2026-11-29T06:00:00Z",
+          "pressure_hpa": 1012.5,
+          "latitude": 34.75,
+          "longitude": 39.25,
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 108,
+          "valid_time_utc": "2026-11-29T12:00:00Z",
+          "pressure_hpa": 1011.5,
+          "latitude": 38.25,
+          "longitude": 35.25,
+          "lifecycle": "güçleniyor"
+        }
+      ],
+      "movement_km": 528.4,
+      "movement_bearing_deg": 319.0,
+      "movement_direction": "KB",
+      "pressure_change_hpa": -1.0,
+      "min_pressure_hpa": 1011.5,
+      "max_pressure_hpa": 1012.5,
+      "lifecycle": "sabit",
+      "peak_forecast_hour": 108
     }
   ],
   "checkpoint_hours": [
@@ -10948,6 +11413,6 @@
     96,
     120
   ],
-  "download_bytes": 796605,
-  "download_url": "https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_0p25.pl?file=gfs.t00z.pgrb2.0p25.f000&var_PRMSL=on&lev_mean_sea_level=on&subregion=&leftlon=8&rightlon=51&toplat=56&bottomlat=26&dir=%2Fgfs.20261125%2F00%2Fatmos"
+  "download_bytes": 1720285,
+  "download_url": "https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_0p25.pl?file=gfs.t00z.pgrb2.0p25.f000&var_PRMSL=on&lev_mean_sea_level=on&subregion=&leftlon=0&rightlon=60&toplat=66&bottomlat=20&dir=%2Fgfs.20261125%2F00%2Fatmos"
 }
