@@ -2,7 +2,7 @@ import math
 
 ISTANBUL_LAT = 41.014
 ISTANBUL_LON = 28.950
-RADIUS_KM = 1000.0
+RADIUS_KM = 1250.0
 LOW_HPA = 1013.0
 HIGH_HPA = 1023.0
 
@@ -36,7 +36,7 @@ def detect_centers(values, lats, lons, neighborhood=4, min_separation_km=250, pr
     candidates = []
     n = neighborhood
     # The scan is deliberately centered on Istanbul and limited to a
-    # 2000 km diameter (1000 km radius). The local-minimum test is kept
+    # 2500 km diameter (1250 km radius). The local-minimum test is kept
     # tolerant enough for the 0.25° GFS grid: a real synoptic low can
     # have a shallow grid-point minimum, especially during cyclogenesis.
     for iy in range(n, len(la) - n):
