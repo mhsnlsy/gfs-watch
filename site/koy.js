@@ -751,7 +751,7 @@ function renderStationHistory(doc,rainDoc){
  const stationLabel=isHome?"Köy Ev · 363 m":"Çanakçı · MGM";
  const tempTitle=isHome?"Köy Ev sıcaklık":"Çanakçı sıcaklık";
  const rainTitle=isHome?"Köy Ev yağış":"Çanakçı yağış";
- $("station-trend-meta").textContent=stationLabel+" · "+samples.length+" kayıt · 30 dk ortalama / min–maks";
+ $("station-trend-meta").textContent=stationLabel+" · "+samples.length+" kayıt · 10 dk ortalama / min–maks";
  $("station-rain-meta").textContent=stationLabel+" · "+rainSamples.length+" kayıt · 72 saatlik arşiv · saatlik kayan 1 saat toplam";
  $("history-source-note").textContent=isHome?"Sıcaklık ve yağış: Çanakçı MGM gerçek ölçümlerinden +217 m rakım düzeltmesiyle türetilmiş Köy Ev sanal istasyonu.":"Sıcaklık: MGM Çanakçı gözlem geçmişi. Yağış: bağımsız 72 saatlik MGM yağış arşivi.";
  $("station-temperature-trend").innerHTML=svgStationHistory(samples,"temperature_2m_c",tempTitle,"°C");
