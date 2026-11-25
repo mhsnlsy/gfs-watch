@@ -67,6 +67,18 @@ jobs:
           assert p["analysis"]["thresholds"]["low_hpa"] == 1013
           assert p["analysis"]["thresholds"]["high_hpa"] == 1023
           assert p.get("detector_version"), "Missing detector version; stale cache must not be published"
+          assert p.get("tracking_version") == "2026-11-25-track-v3", "Missing or stale cyclone-track version"
+          tracks=p.get("tracks", [])
+          seen_centres=set()
+          for track in tracks:
+              points=track.get("points", [])
+              hours=[int(point["forecast_hour"]) for point in points]
+              assert all(b-a == 6 for a,b in zip(hours, hours[1:])), f'Non-consecutive cyclone track: {track.get("id")}'
+              for point in points:
+                  assert point.get("lifecycle"), f'Missing lifecycle label: {track.get("id")} f{point.get("forecast_hour")}'
+                  key=(track.get("type"), int(point["forecast_hour"]), round(float(point["latitude"]), 2), round(float(point["longitude"]), 2))
+                  assert key not in seen_centres, f'Centre assigned to multiple tracks: {key}'
+                  seen_centres.add(key)
           assert p.get("diagnostic_windy_target", {}).get("nearest_grid"), "Missing raw GFS Windy-point diagnostic"
           assert p.get("regional_audit", {}).get("regional_minimum"), "Missing regional MSLP audit"
           assert len(p.get("forecast_steps", [])) == 21
