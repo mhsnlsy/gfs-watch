@@ -342,9 +342,9 @@ object WeatherRepository {
 
         val windBadge = windBadge(windCardinal, windKmh)
         val rainLabel = if (rain != null && rain >= 0.1) {
-            "Yağış var · ${format(rain, 1)} mm / 1 saat"
-        } else "Yağış yok"
-        val currentBrief = if (windBadge.isBlank()) rainLabel else "$rainLabel · $windBadge"
+            "Yağış var: ${format(rain, 1)} mm / 1 saat."
+        } else "Yağış beklenmiyor."
+        val currentBrief = if (windBadge.isBlank()) rainLabel else "${rainLabel.removeSuffix(".")} · $windBadge."
         val icon = when {
             rain != null && rain >= 0.2 -> "🌧"
             humidity != null && humidity >= 88.0 -> "☁️"
