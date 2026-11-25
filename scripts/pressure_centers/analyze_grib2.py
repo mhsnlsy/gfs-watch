@@ -122,10 +122,14 @@ def regional_audit(values, lats, lons):
 
     min_flat = int(np.nanargmin(regional))
     min_i, min_j = np.unravel_index(min_flat, regional.shape)
-    strong = np.argwhere(inside & (values <= 995.0))
+    # Audit all genuinely deep lows, not just the arbitrary 995 hPa cutoff.
+    # This makes a 993 hPa cyclone visible even if it is not the regional
+    # minimum, while also exposing whether the detector is receiving the
+    # pressure field we expect.
+    strong = np.argwhere(inside & (values <= 1010.0))
     strong_points = []
     if strong.size:
-        strong = sorted(strong.tolist(), key=lambda ij: float(values[ij[0], ij[1]]))[:20]
+        strong = sorted(strong.tolist(), key=lambda ij: float(values[ij[0], ij[1]]))[:50]
         for i, j in strong:
             strong_points.append({
                 "pressure_hpa": round(float(values[i, j]), 2),
@@ -143,6 +147,7 @@ def regional_audit(values, lats, lons):
         },
         "gridpoint_counts": {
             "at_or_below_995_hpa": int(np.count_nonzero(inside & (values <= 995.0))),
+            "at_or_below_1010_hpa": int(np.count_nonzero(inside & (values <= 1010.0))),
             "at_or_below_1000_hpa": int(np.count_nonzero(inside & (values <= 1000.0))),
             "at_or_below_1013_hpa": int(np.count_nonzero(inside & (values <= 1013.0))),
         },
