@@ -1994,68 +1994,8 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       renderTemperatureTrend();
       renderStationGap();
     }
-    async function buildStationCardShareImage(){
-      const card=document.querySelector(".weather-card.station-card");
-      if(!card)return null;
-      try{
-        if(!window.html2canvas){
-          await new Promise((resolve,reject)=>{
-            const s=document.createElement("script");
-            s.src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js";
-            s.onload=resolve;
-            s.onerror=reject;
-            document.head.appendChild(s);
-          });
-        }
-        const canvas=await window.html2canvas(card,{
-          backgroundColor:null,
-          scale:2,
-          useCORS:true,
-          logging:false,
-          windowWidth:card.scrollWidth,
-          windowHeight:card.scrollHeight
-        });
-        const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png",0.95));
-        if(!blob)return null;
-        return new File([blob],"istanbul-havasi-canli-olcum.png",{type:"image/png"});
-      }catch(error){
-        console.warn("[STATION CARD SHARE IMAGE]",error);
-        return null;
-      }
-    }
-    async function shareStationCard(){
-      const imageFile=await buildStationCardShareImage();
-      const shareTitle="İstanbul Havası · Canlı Ölçüm";
-      const shareText="MGM canlı istasyon ölçümü";
-      try{
-        if(navigator.share){
-          if(imageFile&&navigator.canShare&&navigator.canShare({files:[imageFile]})){
-            await navigator.share({title:shareTitle,text:shareText,files:[imageFile]});
-          }else{
-            await navigator.share({title:shareTitle,text:shareText,url:window.location.href});
-          }
-          return;
-        }
-      }catch(error){
-        if(error&&error.name==="AbortError")return;
-      }
-      try{
-        await navigator.clipboard.writeText(window.location.href);
-        const button=$("station-card-share-button");
-        if(button){
-          const old=button.textContent;
-          button.textContent="✓";
-          setTimeout(()=>{button.textContent=old;},1800);
-        }
-      }catch(_){
-        window.prompt("Paylaşım linki",window.location.href);
-      }
-    }
-
     const briefingShareButton=$("briefing-share-button");
     if(briefingShareButton)briefingShareButton.addEventListener("click",()=>{void shareBriefingSummary();});
-    const stationCardShareButton=$("station-card-share-button");
-    if(stationCardShareButton)stationCardShareButton.addEventListener("click",()=>{void shareStationCard();});
 
     window.addEventListener("meteopt-gfs-f72-updated",()=>{
       // The F180 table is the canonical rain timing source; refresh the
