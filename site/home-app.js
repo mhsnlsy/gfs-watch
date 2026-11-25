@@ -196,25 +196,81 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
     }
     function pressureRegionName(latitude,longitude){
       const lat=Number(latitude),lon=Number(longitude);
-      if(lat>=41.45&&lat<=42.05&&lon>=32.9&&lon<=34.2)return "Kastamonu · Küre/Azdavay çevresi";
-      if(lat>=39.2&&lat<=40.9&&lon>=40.2&&lon<=42.6)return "Erzurum · Tortum çevresi";
-      if(lat>=38.0&&lat<=39.3&&lon>=35.0&&lon<=36.6)return "Kayseri · Bünyan/Sarız çevresi";
-      if(lat>=41.0&&lat<=42.2&&lon>=32.0&&lon<=34.8)return "Batı Karadeniz · Kastamonu çevresi";
-      if(lat>=39.0&&lat<=41.2&&lon>=40.0&&lon<=43.5)return "Doğu Anadolu · Erzurum çevresi";
-      if(lat>=37.8&&lat<=39.5&&lon>=34.5&&lon<=37.5)return "İç Anadolu · Kayseri çevresi";
-      if(lat>=42.0&&lat<=44.5&&lon>=40.0&&lon<=45.0)return "Kafkaslar · Gürcistan–Rusya sınır bölgesi";
-      if(lat>=43.6&&lat<=48.3&&lon>=20.2&&lon<=29.7)return "Romanya";
-      if(lat>=44&&lat<=46.5&&lon>=32.2&&lon<=37)return "Kırım ve kuzey Karadeniz";
-      if(lat>=41.2&&lat<=44.2&&lon>=22.3&&lon<=28.2)return "Bulgaristan ve Balkanlar";
-      if(lat>=43&&lat<=49.2&&lon>=37&&lon<=48.5)return "Güney Rusya · Kuzey Kafkasya";
-      if(lat>=40.5&&lat<=47.5&&lon>=27&&lon<=42.5)return lon<33?"Batı Karadeniz":lon<37?"Orta Karadeniz":"Doğu Karadeniz";
-      if(lat>=40&&lat<=42.3&&lon>=26&&lon<=30.5)return "Marmara ve Trakya";
-      if(lat>=36.5&&lat<=40&&lon>=26&&lon<=30)return "Ege Bölgesi";
-      if(lat>=37&&lat<=40.8&&lon>=30&&lon<=36.5)return "İç Anadolu";
-      if(lat>=30&&lat<36.5&&lon>=27&&lon<=37.5)return "Doğu Akdeniz";
-      if(lat>=39&&lat<=46&&lon>=13&&lon<=20)return "Adriyatik ve Batı Balkanlar";
-      if(lat>=45&&lon<32)return "Doğu Avrupa · Romanya-Ukrayna";
-      return "Bölgesel analiz alanı";
+      if(!Number.isFinite(lat)||!Number.isFinite(lon))return "Konum belirlenemedi";
+      // GFS 0.25° grid noktalarını, yakınlarındaki bilinen şehir/il merkezleriyle
+      // eşleştir. "çevresi" ifadesi koordinatın şehir merkezinin tam üstünde
+      // olduğu izlenimini önler.
+      const places=[
+        {name:"Kars",area:"Kars ili, Doğu Anadolu Bölgesi, Türkiye",lat:40.60,lon:43.10},
+        {name:"Erzurum",area:"Erzurum ili, Doğu Anadolu Bölgesi, Türkiye",lat:39.90,lon:41.27},
+        {name:"Iğdır",area:"Iğdır ili, Doğu Anadolu Bölgesi, Türkiye",lat:39.92,lon:44.05},
+        {name:"Erzincan",area:"Erzincan ili, Doğu Anadolu Bölgesi, Türkiye",lat:39.75,lon:39.49},
+        {name:"Van",area:"Van ili, Doğu Anadolu Bölgesi, Türkiye",lat:38.49,lon:43.38},
+        {name:"Trabzon",area:"Trabzon ili, Karadeniz Bölgesi, Türkiye",lat:41.00,lon:39.72},
+        {name:"Samsun",area:"Samsun ili, Karadeniz Bölgesi, Türkiye",lat:41.29,lon:36.33},
+        {name:"Sinop",area:"Sinop ili, Karadeniz Bölgesi, Türkiye",lat:42.03,lon:35.15},
+        {name:"Kastamonu",area:"Kastamonu ili, Karadeniz Bölgesi, Türkiye",lat:41.38,lon:33.78},
+        {name:"Bolu",area:"Bolu ili, Karadeniz Bölgesi, Türkiye",lat:40.73,lon:31.61},
+        {name:"Ankara",area:"Ankara ili, İç Anadolu Bölgesi, Türkiye",lat:39.93,lon:32.86},
+        {name:"Kayseri",area:"Kayseri ili, İç Anadolu Bölgesi, Türkiye",lat:38.72,lon:35.49},
+        {name:"Sivas",area:"Sivas ili, İç Anadolu Bölgesi, Türkiye",lat:39.75,lon:37.02},
+        {name:"Edirne",area:"Edirne ili, Trakya, Türkiye",lat:41.68,lon:26.56},
+        {name:"Bursa",area:"Bursa ili, Marmara Bölgesi, Türkiye",lat:40.19,lon:29.06},
+        {name:"Sofya",area:"Sofya Bölgesi, Bulgaristan · Balkanlar",lat:42.70,lon:23.32},
+        {name:"Blagoevgrad",area:"Blagoevgrad ili, Bulgaristan · Balkanlar",lat:42.02,lon:23.10},
+        {name:"Selanik",area:"Orta Makedonya, Yunanistan · Balkanlar",lat:40.64,lon:22.94},
+        {name:"Üsküp",area:"Kuzey Makedonya · Balkanlar",lat:41.99,lon:21.43},
+        {name:"Tiran",area:"Arnavutluk · Batı Balkanlar",lat:41.33,lon:19.82},
+        {name:"Podgorica",area:"Karadağ · Batı Balkanlar",lat:42.43,lon:19.26},
+        {name:"Foča",area:"Foča Belediyesi, Bosna-Hersek · Batı Balkanlar",lat:43.51,lon:18.78},
+        {name:"Saraybosna",area:"Saraybosna Kantonu, Bosna-Hersek · Batı Balkanlar",lat:43.86,lon:18.41},
+        {name:"Jajce",area:"Orta Bosna Kantonu, Bosna-Hersek · Batı Balkanlar",lat:44.34,lon:17.27},
+        {name:"Livno",area:"Herzeg-Bosna Kantonu, Bosna-Hersek · Batı Balkanlar",lat:43.83,lon:17.01},
+        {name:"Banja Luka",area:"Sırp Cumhuriyeti, Bosna-Hersek · Batı Balkanlar",lat:44.77,lon:17.19},
+        {name:"Mostar",area:"Herzegovina-Neretva Kantonu, Bosna-Hersek · Batı Balkanlar",lat:43.34,lon:17.81},
+        {name:"Split",area:"Split-Dalmaçya ili, Hırvatistan · Adriyatik",lat:43.51,lon:16.44},
+        {name:"Dubrovnik",area:"Dubrovnik-Neretva ili, Hırvatistan · Adriyatik",lat:42.65,lon:18.09},
+        {name:"Belgrad",area:"Belgrad, Sırbistan · Batı Balkanlar",lat:44.81,lon:20.46},
+        {name:"Bükreş",area:"Bükreş, Romanya · Aşağı Tuna",lat:44.43,lon:26.10},
+        {name:"Köstence",area:"Köstence ili, Romanya · Karadeniz kıyısı",lat:44.18,lon:28.65},
+        {name:"Kişinev",area:"Kişinev, Moldova · Doğu Avrupa",lat:47.01,lon:28.86},
+        {name:"Zagreb",area:"Zagreb, Hırvatistan · Orta Avrupa",lat:45.82,lon:15.98},
+        {name:"Tiflis",area:"Tiflis, Gürcistan · Güney Kafkasya",lat:41.72,lon:44.78},
+        {name:"Gümrü",area:"Şirak ili, Ermenistan · Güney Kafkasya",lat:40.79,lon:43.85},
+        {name:"Erivan",area:"Erivan, Ermenistan · Güney Kafkasya",lat:40.18,lon:44.51},
+        {name:"Batum",area:"Acara, Gürcistan · Güney Kafkasya",lat:41.65,lon:41.64}
+      ];
+      const rad=value=>value*Math.PI/180;
+      const distanceKm=(aLat,aLon,bLat,bLon)=>{
+        const dLat=rad(bLat-aLat),dLon=rad(bLon-aLon);
+        const h=Math.sin(dLat/2)**2+Math.cos(rad(aLat))*Math.cos(rad(bLat))*Math.sin(dLon/2)**2;
+        return 6371*2*Math.asin(Math.sqrt(Math.max(0,Math.min(1,h))));
+      };
+      let nearest=null,nearestKm=Infinity;
+      places.forEach(place=>{
+        const distance=distanceKm(lat,lon,place.lat,place.lon);
+        if(distance<nearestKm){nearest=place;nearestKm=distance;}
+      });
+      if(nearest&&nearestKm<=125)return nearest.name+" çevresi · "+nearest.area;
+      // Yerleşim merkezinden uzaktaki grid noktalarında deniz/ana coğrafya adı kullan.
+      if(lat>=40&&lat<=47&&lon>=13&&lon<20)return "Adriyatik Denizi ve Batı Balkan kıyıları";
+      if(lat>=39&&lat<=47&&lon>=20&&lon<28)return "Balkan Yarımadası · Bulgaristan/Yunanistan/Sırbistan";
+      if(lat>=43.5&&lat<=49&&lon>=20&&lon<30)return "Aşağı Tuna ve Karpatlar · Romanya çevresi";
+      if(lat>=44&&lat<=47&&lon>=30&&lon<38)return "Kuzey Karadeniz · Ukrayna/Kırım";
+      if(lat>=39&&lat<=45&&lon>=39&&lon<=48)return "Güney Kafkasya · Türkiye/Gürcistan/Ermenistan";
+      if(lat>=38&&lat<41.5&&lon>=41.5&&lon<=45.5)return "Kars-Iğdır platosu · Doğu Anadolu, Türkiye";
+      if(lat>=39&&lat<=43&&lon>=26&&lon<31)return "Marmara ve Trakya · Türkiye";
+      if(lat>=37&&lat<41&&lon>=30&&lon<37)return "İç Anadolu · Türkiye";
+      if(lat>=40&&lat<=47&&lon>=30&&lon<42)return lon<36?"Batı ve Orta Karadeniz · Türkiye":"Doğu Karadeniz · Türkiye";
+      if(lat>=35&&lat<41&&lon>=23&&lon<30)return "Ege Denizi · Yunanistan ve Türkiye kıyıları";
+      if(lat>=30&&lat<39&&lon>=27&&lon<38)return "Doğu Akdeniz";
+      if(lat>=43&&lat<=50&&lon>=37&&lon<49)return "Güney Rusya ve Kuzey Kafkasya";
+      if(lat>=45&&lon<20)return "Orta Avrupa · Alplerin doğusu";
+      if(lon<20)return "Güneydoğu Avrupa · Adriyatik/Batı Balkanlar";
+      if(lon<30)return "Doğu Avrupa ve Balkanlar";
+      if(lon<39)return "Karadeniz havzası ve Anadolu";
+      if(lon<48)return "Kafkasya ve Hazar'ın batısı";
+      return "Hazar Havzası ve çevresi";
     }
     function pressureRelativeToIstanbul(latitude,longitude){
       const rad=value=>value*Math.PI/180;
@@ -224,7 +280,15 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       const distance=6371*2*Math.asin(Math.sqrt(Math.max(0,Math.min(1,h))));
       const bearing=(Math.atan2(Math.sin(dLon)*Math.cos(lat2),Math.cos(lat1)*Math.sin(lat2)-Math.sin(lat1)*Math.cos(lat2)*Math.cos(dLon))*180/Math.PI+360)%360;
       const directions=["kuzey","kuzeydoğu","doğu","güneydoğu","güney","güneybatı","batı","kuzeybatı"];
-      return distance<50?"İstanbul'un yakın çevresinde":"İstanbul'un yaklaşık "+Math.round(distance)+" km "+directions[Math.floor((bearing+22.5)/45)%8]+" yönünde";
+      return distance<50?"İstanbul'un 50 km yakın çevresinde":"İstanbul'a yaklaşık "+Math.round(distance).toLocaleString("tr-TR")+" km "+directions[Math.floor((bearing+22.5)/45)%8]+" yönünde";
+    }
+    function pressureCoordinateLabel(latitude,longitude){
+      const lat=Number(latitude),lon=Number(longitude);
+      if(!Number.isFinite(lat)||!Number.isFinite(lon))return "Koordinat yok";
+      return Math.abs(lat).toFixed(2).replace(".",",")+"°"+(lat>=0?"K":"G")+", "+Math.abs(lon).toFixed(2).replace(".",",")+"°"+(lon>=0?"D":"B");
+    }
+    function pressureLocationDetails(center){
+      return pressureCoordinateLabel(center&&center.latitude,center&&center.longitude)+" · "+pressureRelativeToIstanbul(center&&center.latitude,center&&center.longitude);
     }
     function renderFindings(findings,istanbulPressure,targetId="pressure-findings"){
       const list=$(targetId);
@@ -267,7 +331,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         const label=isLow?"Alçak basınç":"Yüksek basınç";
         const icon=isLow?"↘":"↗";
         const region=pressureRegionName(center.latitude,center.longitude);
-        return '<li class="pressure-center-item"><span class="pressure-icon '+(isLow?"low":"high")+'">'+icon+'</span><span><strong>'+label+' · '+esc(region)+'</strong><br><span class="pressure-center-value">'+Number(center.pressure_hpa).toFixed(1)+' hPa</span> · İstanbul\'a '+Number(center.distance_km).toFixed(0)+' km '+esc(String(center.direction||""))+' yönünde</span></li>';
+        return '<li class="pressure-center-item"><span class="pressure-icon '+(isLow?"low":"high")+'">'+icon+'</span><span><strong>'+label+' · '+esc(region)+'</strong><br><span class="pressure-location-meta" style="display:block;margin:3px 0;color:#9fb5c1;font-size:10px;line-height:1.5">'+esc(pressureLocationDetails(center))+'</span><span class="pressure-center-value">'+Number(center.pressure_hpa).toFixed(1)+' hPa</span></span></li>';
       }).join("");
     }
     function pressureForecastDateLabel(value){
@@ -356,8 +420,8 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         const step=futureSteps.find(s=>Number(s.forecast_hour)===hour);
         if(!step)return;
         const low=bestAt(step,"low"), high=bestAt(step,"high");
-        if(low)lowRows.push("<li><strong>"+validDayLabel(step)+"</strong> · "+esc(region(low))+" · ~"+Number(low.pressure_hpa).toFixed(0)+" hPa "+lifecycleBadge(step,low)+"</li>");
-        if(high)highRows.push("<li><strong>"+validDayLabel(step)+"</strong> · "+esc(region(high))+" · ~"+Number(high.pressure_hpa).toFixed(0)+" hPa "+lifecycleBadge(step,high)+"</li>");
+        if(low)lowRows.push("<li><strong>"+validDayLabel(step)+"</strong> · <strong>"+esc(region(low))+"</strong><br><span style="+"\"display:block;margin:3px 0;color:#9fb5c1;font-size:10px;line-height:1.5\""+">"+esc(pressureLocationDetails(low))+"</span>~"+Number(low.pressure_hpa).toFixed(0)+" hPa "+lifecycleBadge(step,low)+"</li>");
+        if(high)highRows.push("<li><strong>"+validDayLabel(step)+"</strong> · <strong>"+esc(region(high))+"</strong><br><span style="+"\"display:block;margin:3px 0;color:#9fb5c1;font-size:10px;line-height:1.5\""+">"+esc(pressureLocationDetails(high))+"</span>~"+Number(high.pressure_hpa).toFixed(0)+" hPa "+lifecycleBadge(step,high)+"</li>");
       });
       if(lows)lows.innerHTML=lowRows.length?lowRows.join(""):"<li>Belirgin siklon merkezi bulunamadı.</li>";
       if(highs)highs.innerHTML=highRows.length?highRows.join(""):"<li>Belirgin yüksek basınç merkezi bulunamadı.</li>";
@@ -368,8 +432,8 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
           if(!step)return "";
           const low=bestAt(step,"low"), high=bestAt(step,"high");
           const bits=[];
-          if(low)bits.push("🔴 "+esc(region(low))+" "+Number(low.pressure_hpa).toFixed(0)+" hPa");
-          if(high)bits.push("🔵 "+esc(region(high))+" "+Number(high.pressure_hpa).toFixed(0)+" hPa");
+          if(low)bits.push("🔴 "+esc(region(low))+" "+Number(low.pressure_hpa).toFixed(0)+" hPa<br><span style="+"\"display:block;padding-left:18px;color:#9fb5c1;font-size:10px;line-height:1.5\""+">"+esc(pressureLocationDetails(low))+"</span>");
+          if(high)bits.push("🔵 "+esc(region(high))+" "+Number(high.pressure_hpa).toFixed(0)+" hPa<br><span style="+"\"display:block;padding-left:18px;color:#9fb5c1;font-size:10px;line-height:1.5\""+">"+esc(pressureLocationDetails(high))+"</span>");
           return "<li><strong>"+validDayLabel(step)+"</strong> · "+(bits.length?bits.join(" · "):"Belirgin merkez yok")+"</li>";
         }).filter(Boolean);
         checkpointEl.innerHTML='<div class="pressure-summary-title">⏱️ GFS sinoptik gelişim</div><ul class="pressure-list">'+items.join("")+"</ul>";
