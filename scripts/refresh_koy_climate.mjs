@@ -30,6 +30,11 @@ async function main() {
       const downloaded = await downloadHistoricalMonth(model, parts.month, parts.year, location);
       const payload = buildPayload(model, parts, downloaded, "github-actions", location);
       payloads.push({ locationKey, payload });
+      const novemberMinimum = locationKey === "istanbul" && parts.month === 11
+        ? downloaded.rows
+            .filter(row => row.month === 11 && Number.isFinite(row.min))
+            .reduce((best, row) => !best || row.min < best.min ? row : best, null)
+        : null;
       console.log(JSON.stringify({
         location_key: locationKey,
         location: location.name,
@@ -44,6 +49,12 @@ async function main() {
         precipitation_supported: payload.supported.precipitation,
         wind_supported: payload.supported.wind,
         precipitation_normal_to_date_mm: payload.precipitation_normal_to_date.normal_mm,
+        ...(novemberMinimum ? {
+          november_absolute_minimum_2m_c: novemberMinimum.min,
+          november_absolute_minimum_date: novemberMinimum.date,
+          november_absolute_minimum_year: novemberMinimum.year,
+          november_minimum_daily_samples: downloaded.rows.filter(row => row.month === 11 && Number.isFinite(row.min)).length,
+        } : {}),
       }));
     }
   }
