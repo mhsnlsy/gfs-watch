@@ -68,6 +68,12 @@ jobs:
           print("Pressure-center JSON validation OK")
           print("Cycle:", p["cycle_utc"])
           print("Centers:", len(p["analysis"]["centers"]))
+          d=p.get("diagnostic_windy_target", {})
+          print("WINDY TARGET:", d.get("target"))
+          print("NEAREST GFS GRID:", d.get("nearest_grid"))
+          print("NEIGHBOR MSLP:")
+          for row in d.get("neighbors", []):
+              print(f'  {row["lat"]:.3f}N {row["lon"]:.3f}E -> {row["mslp_hpa"]:.2f} hPa')
           PY
 
       - name: Publish JSON to main
