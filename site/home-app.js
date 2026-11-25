@@ -1994,6 +1994,194 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       renderTemperatureTrend();
       renderStationGap();
     }
+    function stationShareLines(text,maxChars){
+      const words=String(text||"").replace(/\s+/g," ").trim().split(" ").filter(Boolean);
+      const lines=[];
+      let line="";
+      words.forEach(word=>{
+        const next=line?line+" "+word:word;
+        if(next.length>maxChars&&line){lines.push(line);line=word;}
+        else line=next;
+      });
+      if(line)lines.push(line);
+      return lines;
+    }
+    function stationShareText(id){
+      const node=$(id);
+      if(!node||node.hidden)return "";
+      return (node.textContent||"").replace(/\s+/g," ").trim();
+    }
+    async function svgMarkupToPngFile(svg,width,height,filename){
+      const blob=new Blob([svg],{type:"image/svg+xml;charset=utf-8"});
+      const url=URL.createObjectURL(blob);
+      try{
+        const image=new Image();
+        image.decoding="async";
+        image.src=url;
+        await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=reject;});
+        const canvas=document.createElement("canvas");
+        canvas.width=width;
+        canvas.height=height;
+        const ctx=canvas.getContext("2d");
+        if(!ctx)return null;
+        ctx.fillStyle="#081827";
+        ctx.fillRect(0,0,canvas.width,canvas.height);
+        ctx.drawImage(image,0,0,canvas.width,canvas.height);
+        const png=await new Promise(resolve=>canvas.toBlob(resolve,"image/png",.95));
+        if(!png)return null;
+        return new File([png],filename,{type:"image/png"});
+      }finally{URL.revokeObjectURL(url);}
+    }
+    async function buildStationCardShareImage(){
+      const card=document.querySelector(".weather-card.station-card");
+      if(!card)return null;
+      const escSvg=value=>String(value==null?"":value).replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+      const place=stationShareText("station-card-title")||"İstanbul";
+      const freshness=stationShareText("freshness");
+      const temperature=stationShareText("temperature")||"—°";
+      const symbol=stationShareText("weather-symbol");
+      const chips=[stationShareText("station-temp-compare"),stationShareText("station-24h-diff")].filter(Boolean);
+      const notes=[stationShareText("station-observation-meta"),stationShareText("station-sun-times")].filter(Boolean);
+      const rainNotes=["rain-brief-current","rain-brief-forecast","rain-brief-heavy"].map(stationShareText).filter(Boolean);
+      const stats=[...card.querySelectorAll(".weather-stats .stat")].map(stat=>{
+        const name=(stat.querySelector(".name")&&stat.querySelector(".name").textContent||"").replace(/\s+/g," ").trim();
+        const value=(stat.querySelector(".value")&&stat.querySelector(".value").textContent||"").replace(/\s+/g," ").trim();
+        let detail=(stat.querySelector(".detail")&&stat.querySelector(".detail").textContent||"").replace(/\s+/g," ").trim();
+        const extra=stat.querySelector(".feels-like-24h-badge");
+        if(extra&&!extra.hidden){
+          const extraText=(extra.textContent||"").replace(/\s+/g," ").trim();
+          if(extraText)detail=detail?detail+" · "+extraText:extraText;
+        }
+        return name||value?{name,value,detail}:null;
+      }).filter(Boolean);
+      const tempBadge=stationShareText("station-temp-range-badge");
+      const rainBadge=stationShareText("station-rain-range-badge");
+      const sourceNote=stationShareText("history-source-note");
+      const embedChart=(svg,x,y,w,h)=>{
+        if(!svg)return "";
+        const viewBox=svg.getAttribute("viewBox")||"0 0 560 200";
+        let inner=svg.innerHTML||"";
+        inner=inner.replace(/<\/?script\b[^>]*>/gi,"").replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi,"");
+        inner=inner.replace(/id="station-trend-area"/g,'id="share-station-trend-area"').replace(/url\(#station-trend-area\)/g,"url(#share-station-trend-area)");
+        return '<svg x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" viewBox="'+escSvg(viewBox)+'" overflow="hidden">'+inner+"</svg>";
+      };
+
+      const width=1080;
+      const pad=64;
+      const innerW=width-pad*2;
+      const parts=[];
+      let y=92;
+      const text=(x,yy,value,size,weight,fill,anchor)=>{
+        if(!value)return;
+        parts.push('<text x="'+x+'" y="'+yy+'" fill="'+fill+'" font-family="DM Sans, Arial, sans-serif" font-size="'+size+'" font-weight="'+weight+'"'+(anchor?' text-anchor="'+anchor+'"':"")+'>'+escSvg(value)+"</text>");
+      };
+      text(pad,y,"CANLI ÖLÇÜM",28,700,"#8FD0C8");
+      if(freshness)text(width-pad,y,freshness,26,700,"#BFE5D8","end");
+      y+=78;
+      text(pad,y,place,64,800,"#EDF5F8");
+      y+=92;
+      text(pad,y+28,temperature,120,800,"#F4FBFC");
+      if(symbol)text(pad+520,y+12,symbol,72,500,"#F4FBFC");
+      y+=150;
+      chips.forEach(line=>{
+        stationShareLines(line,42).forEach(row=>{text(pad,y,row,32,600,"#D5E7EE");y+=46;});
+        y+=8;
+      });
+      notes.forEach(line=>{
+        stationShareLines(line,48).forEach(row=>{text(pad,y,row,28,500,"#9BB1BF");y+=40;});
+      });
+      y+=12;
+      rainNotes.forEach(line=>{
+        const rows=stationShareLines(line,46);
+        const boxH=36+rows.length*42;
+        parts.push('<rect x="'+pad+'" y="'+(y-28)+'" width="'+innerW+'" height="'+boxH+'" rx="22" fill="#0D2433" stroke="#294654" stroke-width="2"/>');
+        rows.forEach((row,index)=>text(pad+28,y+index*42,row,30,600,"#E7F2F6"));
+        y+=boxH+18;
+      });
+      if(stats.length){
+        y+=10;
+        const colW=innerW/2;
+        const rowH=168;
+        const rows=Math.ceil(stats.length/2);
+        parts.push('<rect x="'+pad+'" y="'+y+'" width="'+innerW+'" height="'+(rows*rowH)+'" rx="28" fill="#0D2433" stroke="#294654" stroke-width="2"/>');
+        stats.forEach((stat,index)=>{
+          const col=index%2;
+          const row=Math.floor(index/2);
+          const x=pad+36+col*colW;
+          const sy=y+54+row*rowH;
+          text(x,sy,stat.name,24,700,"#8FD0C8");
+          text(x,sy+52,stat.value,42,800,"#F4FBFC");
+          if(stat.detail)text(x,sy+88,stat.detail,24,500,"#9BB1BF");
+        });
+        y+=rows*rowH+36;
+      }
+      const tempSvg=document.querySelector("#station-temperature-trend svg");
+      const rainSvg=document.querySelector("#station-rain-trend svg");
+      if(tempSvg||rainSvg){
+        text(pad,y,"SON 24 SAAT",28,700,"#8FD0C8");
+        y+=28;
+        const charts=[{svg:tempSvg,label:"Sıcaklık",badge:tempBadge},{svg:rainSvg,label:"Yağış",badge:rainBadge}];
+        charts.forEach(chart=>{
+          if(!chart.svg&&!chart.badge)return;
+          const chartH=chart.svg?300:0;
+          const badgeH=chart.badge?56:0;
+          const boxH=70+chartH+badgeH+24;
+          parts.push('<rect x="'+pad+'" y="'+y+'" width="'+innerW+'" height="'+boxH+'" rx="28" fill="#0D2433" stroke="#294654" stroke-width="2"/>');
+          text(pad+32,y+48,chart.label,30,700,"#EDF5F8");
+          if(chart.svg)parts.push(embedChart(chart.svg,pad+24,y+68,innerW-48,chartH-10));
+          if(chart.badge)text(pad+32,y+68+chartH+8,chart.badge,26,600,"#D5E7EE");
+          y+=boxH+22;
+        });
+      }
+      if(sourceNote){
+        stationShareLines(sourceNote,52).forEach(row=>{text(pad,y,row,24,500,"#6F8997");y+=34;});
+        y+=12;
+      }
+      text(pad,y+10,"istanbulunhavasi.com",26,500,"#6F8997");
+      const height=Math.max(y+72,1400);
+      const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+height+'" viewBox="0 0 '+width+' '+height+'">'+
+        '<rect width="'+width+'" height="'+height+'" fill="#081827"/>'+
+        parts.join("")+
+        "</svg>";
+      try{
+        return await svgMarkupToPngFile(svg,width,height,"istanbul-havasi-canli-olcum.png");
+      }catch(error){
+        console.warn("[STATION CARD SHARE IMAGE]",error);
+        return null;
+      }
+    }
+    async function shareStationCard(){
+      const imageFile=await buildStationCardShareImage();
+      const shareTitle="İstanbul Havası · Canlı ölçüm";
+      const shareText="Canlı istasyon ölçümü";
+      try{
+        if(navigator.share){
+          if(imageFile&&navigator.canShare&&navigator.canShare({files:[imageFile]})){
+            await navigator.share({title:shareTitle,text:shareText,files:[imageFile]});
+          }else{
+            await navigator.share({title:shareTitle,text:shareText,url:window.location.href});
+          }
+          return;
+        }
+      }catch(error){
+        if(error&&error.name==="AbortError")return;
+      }
+      try{
+        const url=window.location.href;
+        await navigator.clipboard.writeText(url);
+        const button=$("station-card-share-button");
+        if(button){
+          const old=button.textContent;
+          button.textContent="✓";
+          setTimeout(()=>{button.textContent=old;},1800);
+        }
+      }catch(_){
+        window.prompt("Paylaşım linki",window.location.href);
+      }
+    }
+    const stationCardShareButton=$("station-card-share-button");
+    if(stationCardShareButton)stationCardShareButton.addEventListener("click",()=>{void shareStationCard();});
+
     const briefingShareButton=$("briefing-share-button");
     if(briefingShareButton)briefingShareButton.addEventListener("click",()=>{void shareBriefingSummary();});
 
