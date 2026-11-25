@@ -10,7 +10,8 @@ from eccodes import (
     codes_release,
 )
 
-from detector import detect_centers
+from detector import DETECTOR_VERSION, RADIUS_KM, ISTANBUL_LAT, ISTANBUL_LON, detect_centers, haversine_km
+
 
 def read_mslp(path):
     with open(path, "rb") as handle:
@@ -27,23 +28,44 @@ def read_mslp(path):
                 values = np.asarray(codes_get_array(gid, "values"), dtype=float)
                 ni = int(codes_get(gid, "Ni"))
                 nj = int(codes_get(gid, "Nj"))
-
                 latitudes = np.asarray(codes_get_array(gid, "latitudes"), dtype=float).reshape(nj, ni)
                 longitudes = np.asarray(codes_get_array(gid, "longitudes"), dtype=float).reshape(nj, ni)
-                values = (values.reshape(nj, ni) / 100.0)
 
-                lats = latitudes[:, 0]
-                lons = longitudes[0, :]
+                # Confirm this is a regular lat/lon grid before reducing the
+                # 2-D coordinate arrays to their 1-D axes.
+                lats = latitudes[:, 0].copy()
+                lons = longitudes[0, :].copy()
+                if not np.allclose(latitudes, lats[:, None], atol=1e-4):
+                    raise RuntimeError("Unexpected GRIB latitude layout; refusing unsafe reshape")
+                if not np.allclose(longitudes, lons[None, :], atol=1e-4):
+                    raise RuntimeError("Unexpected GRIB longitude layout; refusing unsafe reshape")
 
-                if lats[0] > lats[-1]:
+                values = values.reshape(nj, ni)
+                units = str(codes_get(gid, "units"))
+                normalized_units = units.strip().lower()
+                if normalized_units in ("pa", "pascal", "pascals"):
+                    values = values / 100.0
+                elif normalized_units in ("hpa", "mb", "mbar", "millibar"):
                     pass
+                elif float(np.nanmedian(values)) > 2000:
+                    # GFS PRMSL is normally encoded in Pa. This fallback is
+                    # explicit and reported, rather than silently mis-scaling.
+                    values = values / 100.0
                 else:
+                    raise RuntimeError(f"Unrecognized MSLP units: {units}")
+
+                if lats[0] < lats[-1]:
                     values = values[::-1, :]
                     lats = lats[::-1]
+                if lons[0] > lons[-1]:
+                    values = values[:, ::-1]
+                    lons = lons[::-1]
 
                 return values, lats, lons, {
                     "shortName": short_name,
                     "name": name,
+                    "units_in_grib": units,
+                    "units_output": "hPa",
                     "Ni": ni,
                     "Nj": nj,
                     "lat_min": round(float(np.nanmin(lats)), 3),
@@ -56,14 +78,15 @@ def read_mslp(path):
 
     raise RuntimeError("MSLP/prmsl field not found in GRIB2")
 
-def inspect_target_grid(values, lats, lons, target_lat=48.370, target_lon=40.125, radius=1):
-    # Print the raw GFS MSLP values around the Windy comparison point.
-    # This is diagnostic only and does not alter center detection.
+
+def inspect_target_grid(values, lats, lons, target_lat=48.370, target_lon=40.125, radius=2):
+    # Exact nearest model grid point and surrounding raw values used for the
+    # Windy/GFS comparison. This diagnostic is carried through to the website.
     lat_idx = int(np.argmin(np.abs(lats - target_lat)))
     lon_idx = int(np.argmin(np.abs(((lons - target_lon + 180) % 360) - 180)))
     rows = []
-    for i in range(max(0, lat_idx-radius), min(len(lats), lat_idx+radius+1)):
-        for j in range(max(0, lon_idx-radius), min(len(lons), lon_idx+radius+1)):
+    for i in range(max(0, lat_idx - radius), min(len(lats), lat_idx + radius + 1)):
+        for j in range(max(0, lon_idx - radius), min(len(lons), lon_idx + radius + 1)):
             rows.append({
                 "lat": round(float(lats[i]), 3),
                 "lon": round(float(lons[j]), 3),
@@ -75,28 +98,78 @@ def inspect_target_grid(values, lats, lons, target_lat=48.370, target_lon=40.125
             "lat": round(float(lats[lat_idx]), 3),
             "lon": round(float(lons[lon_idx]), 3),
             "mslp_hpa": round(float(values[lat_idx, lon_idx]), 2),
+            "distance_to_target_km": round(haversine_km(
+                target_lat, target_lon, float(lats[lat_idx]), float(lons[lon_idx])
+            ), 2),
         },
         "neighbors": rows,
     }
 
+
+def regional_audit(values, lats, lons):
+    lat_grid = np.broadcast_to(lats[:, None], values.shape)
+    lon_grid = np.broadcast_to(lons[None, :], values.shape)
+    lat1 = np.radians(ISTANBUL_LAT)
+    lat2 = np.radians(lat_grid)
+    dlat = lat2 - lat1
+    dlon = np.radians(lon_grid - ISTANBUL_LON)
+    a = np.sin(dlat / 2) ** 2 + np.cos(lat1) * np.cos(lat2) * np.sin(dlon / 2) ** 2
+    distances = 2 * 6371.0088 * np.arcsin(np.sqrt(np.clip(a, 0, 1)))
+    inside = (distances <= RADIUS_KM) & np.isfinite(values)
+    regional = np.where(inside, values, np.nan)
+    if not np.isfinite(regional).any():
+        raise RuntimeError("No valid MSLP grid points inside the 1250 km search radius")
+
+    min_flat = int(np.nanargmin(regional))
+    min_i, min_j = np.unravel_index(min_flat, regional.shape)
+    strong = np.argwhere(inside & (values <= 995.0))
+    strong_points = []
+    if strong.size:
+        strong = sorted(strong.tolist(), key=lambda ij: float(values[ij[0], ij[1]]))[:20]
+        for i, j in strong:
+            strong_points.append({
+                "pressure_hpa": round(float(values[i, j]), 2),
+                "latitude": round(float(lats[i]), 3),
+                "longitude": round(float(lons[j]), 3),
+                "distance_km": round(float(distances[i, j]), 1),
+            })
+    return {
+        "search_radius_km": RADIUS_KM,
+        "regional_minimum": {
+            "pressure_hpa": round(float(values[min_i, min_j]), 2),
+            "latitude": round(float(lats[min_i]), 3),
+            "longitude": round(float(lons[min_j]), 3),
+            "distance_km": round(float(distances[min_i, min_j]), 1),
+        },
+        "gridpoint_counts": {
+            "at_or_below_995_hpa": int(np.count_nonzero(inside & (values <= 995.0))),
+            "at_or_below_1000_hpa": int(np.count_nonzero(inside & (values <= 1000.0))),
+            "at_or_below_1013_hpa": int(np.count_nonzero(inside & (values <= 1013.0))),
+        },
+        "strong_low_gridpoints": strong_points,
+    }
+
+
 def analyze_file(path):
     values, lats, lons, grid = read_mslp(path)
     centers = detect_centers(values, lats, lons)
-    diagnostic = inspect_target_grid(values, lats, lons)
     return {
         "status": "ok",
+        "detector_version": DETECTOR_VERSION,
         "source": "NOAA GFS 0.25° GRIB2",
         "analysis": {
-            "center_latitude": 41.014,
-            "center_longitude": 28.950,
+            "center_latitude": ISTANBUL_LAT,
+            "center_longitude": ISTANBUL_LON,
             "diameter_km": 2500,
-            "radius_km": 1250,
+            "radius_km": RADIUS_KM,
             "thresholds": {"low_hpa": 1013, "high_hpa": 1023},
             "centers": centers,
         },
         "grid": grid,
-        "diagnostic_windy_target": diagnostic,
+        "diagnostic_windy_target": inspect_target_grid(values, lats, lons),
+        "regional_audit": regional_audit(values, lats, lons),
     }
+
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
