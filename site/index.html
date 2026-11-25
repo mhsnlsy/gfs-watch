@@ -100,6 +100,8 @@
 .pressure-forecast-list em{font-style:normal;opacity:.65}
 .pressure-current .pressure-list{margin-top:4px}
 .pressure-trend{margin-top:12px;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.035);font-size:12px;line-height:1.45}.pressure-impact{margin-top:12px;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.045);font-size:12px;line-height:1.45}
+/* Isolated removal of the live center text boxes; keep the forecast cards and processing intact. */
+#basinc .pressure-current,#basinc .pressure-trend,#basinc .pressure-impact,#basinc .pressure-explainer{display:none!important}
 @media(max-width:760px){.pressure-summary{grid-template-columns:1fr}.pressure-center-dashboard{padding:14px}}
 @media(max-width:760px){
   .gfs-pressure-panel{margin-top:0}
