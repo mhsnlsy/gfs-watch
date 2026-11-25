@@ -297,21 +297,21 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       list.innerHTML=items.map(text=>'<li><span class="pressure-icon">◈</span><span>'+esc(text)+'</span></li>').join("");
     }
     function buildPressureComment(centers){
-      if(!Array.isArray(centers)||!centers.length)return "İstanbul merkezli 2500 km çapındaki alanda GFS deniz seviyesi basıncına göre belirlenen eşiklerde anlamlı bir basınç merkezi bulunmuyor.";
+      if(!Array.isArray(centers)||!centers.length)return "İstanbul merkezli 3000 km çapındaki alanda GFS deniz seviyesi basıncına göre belirlenen eşiklerde anlamlı bir basınç merkezi bulunmuyor.";
       const highs=centers.filter(c=>c.type==="high").sort((a,b)=>Number(b.pressure_hpa)-Number(a.pressure_hpa));
       const lows=centers.filter(c=>c.type==="low").sort((a,b)=>Number(a.pressure_hpa)-Number(b.pressure_hpa));
       const parts=[];
       if(highs.length){
         const strongest=highs[0];
         const region=pressureRegionName(strongest.latitude,strongest.longitude);
-        parts.push("İstanbul merkezli 2500 km çapındaki alanda "+highs.length+" yüksek basınç merkezi öne çıkıyor. En güçlü merkez "+Number(strongest.pressure_hpa).toFixed(1)+" hPa ile "+region+" üzerinde; İstanbul'un yaklaşık "+Number(strongest.distance_km).toFixed(0)+" km "+esc(String(strongest.direction||""))+" yönünde.");
+        parts.push("İstanbul merkezli 3000 km çapındaki alanda "+highs.length+" yüksek basınç merkezi öne çıkıyor. En güçlü merkez "+Number(strongest.pressure_hpa).toFixed(1)+" hPa ile "+region+" üzerinde; İstanbul'un yaklaşık "+Number(strongest.distance_km).toFixed(0)+" km "+esc(String(strongest.direction||""))+" yönünde.");
       }
       if(lows.length){
         const strongest=lows[0];
         const region=pressureRegionName(strongest.latitude,strongest.longitude);
         const areaCount=lows.filter(c=>c.classification==="low_pressure_area").length;
         const kind=strongest.classification==="low_pressure_area"?"alçak basınç alanı":"alçak basınç merkezi";
-        const boundaryNote=strongest.touches_search_boundary?" Tarama çemberinin sınırına dayandığı için gerçek merkez 1250 km dışında kalıyor olabilir.":"";
+        const boundaryNote=strongest.touches_search_boundary?" Tarama çemberinin sınırına dayandığı için gerçek merkez 1500 km dışında kalıyor olabilir.":"";
         parts.push(lows.length+" alçak basınç sistemi tespit ediliyor ("+areaCount+" geniş alan). En belirgin sistem "+Number(strongest.pressure_hpa).toFixed(1)+" hPa ile "+region+" üzerinde; "+kind+" olarak sınıflandırıldı."+boundaryNote);
       }else{
         parts.push("Bu analiz alanında 1013 hPa ve altına inen belirgin bir alçak basınç merkezi veya geniş AB alanı yok.");
@@ -466,7 +466,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         renderPressureText(centers);
         if(centers.length){
           const cycle=payload.cycle_utc?new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(payload.cycle_utc)):"—";
-          const diameter=Number(analysis.diameter_km)||2500;
+          const diameter=Number(analysis.diameter_km)||3000;
           const detector=String(payload.detector_version||"—");
           list.innerHTML += '<li class="pressure-source-note">GitHub Actions · GFS 0.25° GRIB2 · f000 · '+esc(cycle)+' TSİ · '+diameter.toLocaleString("tr-TR")+' km çap · dedektör '+esc(detector)+' · 120 saat tahmini aktif</li>';
         }
