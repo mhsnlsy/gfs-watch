@@ -12,8 +12,8 @@ from analyze_grib2 import analyze_file
 from detector import DETECTOR_VERSION, RADIUS_KM
 
 BASE = "https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_0p25.pl"
-LEFT_LON, RIGHT_LON = 8, 51
-BOTTOM_LAT, TOP_LAT = 26, 56
+LEFT_LON, RIGHT_LON = 0, 60
+BOTTOM_LAT, TOP_LAT = 20, 66
 FORECAST_HOURS = list(range(0, 121, 6))
 
 
