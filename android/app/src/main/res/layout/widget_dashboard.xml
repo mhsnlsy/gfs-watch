@@ -47,8 +47,8 @@
     <TextView android:id="@+id/widget_feels" android:layout_width="wrap_content" android:layout_height="wrap_content" android:visibility="gone" android:text="—°"/>
     <TextView android:id="@+id/widget_feels_range" android:layout_width="wrap_content" android:layout_height="wrap_content" android:visibility="gone" android:text=""/>
 
-    <TextView android:id="@+id/widget_current_brief" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:padding="7dp" android:text="Yağış yok · Rüzgâr bekleniyor" android:textColor="#A8D9E4" android:textSize="8sp" android:background="@drawable/widget_chip_bg"/>
-    <TextView android:id="@+id/widget_forecast_headline" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:padding="7dp" android:text="MeteoPT GFS yağış tahmini bekleniyor." android:textColor="#A8D9E4" android:textSize="8sp" android:background="@drawable/widget_chip_bg"/>
+    <TextView android:id="@+id/widget_current_brief" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="7dp" android:text="Yağış beklenmiyor." android:textColor="#A8D9E4" android:textSize="8sp"/>
+    <TextView android:id="@+id/widget_forecast_headline" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:text="MeteoPT GFS yağış tahmini bekleniyor." android:textColor="#A8D9E4" android:textSize="8sp"/>
 
     <TextView android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="9dp" android:layout_marginBottom="4dp" android:background="#3A5968" android:text=""/>
     
