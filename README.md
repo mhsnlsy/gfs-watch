@@ -116,7 +116,7 @@ Canlı GFS, ECMWF ve istasyon toplama Cloudflare Cron'dadır. Aşağıdaki işle
 | `deploy-radar-worker.yml` | `radar-worker/**`, kendi workflow dosyası. | Radar Worker ve D1. |
 | `deploy-gfs-guardian.yml` | `gfs-guardian/**`, kendi workflow dosyası. | Guardian Worker. |
 | `deploy-push-worker.yml` | `push-worker/**`, kendi workflow dosyası; `CLOUDFLARE_DEPLOY_ENABLED=true` şartı. | Push Worker. |
-| `gfs-pressure-centers.yml` | `20 23,5,11,17 * * *` ve elle. | MSLP basınç merkezlerini üretir, `site/data/gfs-pressure-centers.json` dosyasını `main`'e yazar. Yarıçap 1250 km. |
+| `gfs-pressure-centers.yml` | `20 23,5,11,17 * * *` ve elle. | MSLP basınç merkezlerini üretir, `site/data/gfs-pressure-centers.json` dosyasını `main`'e yazar. Yarıçap 1500 km, çap 3000 km. |
 | `live-site-visual-monitor.yml` | Platform veya İstanbul deploy'u bitince, `17 */6 * * *`, elle. | Canlı site görsel kontrolü. |
 | `live-visual-check.yml` | Platform deploy'u başarılı bitince veya elle. | Masaüstü ve mobil tarayıcı kontrolü. |
 | `rebuild-istanbul-gfs-images.yml` | Yalnızca elle. | Eski arşivden SVG/PNG yeniden kurup D1'e yükler. Günlük rapor üretimi Worker Cron'udur. |

@@ -5,13 +5,13 @@ import numpy as np
 ISTANBUL_LAT = 41.014
 ISTANBUL_LON = 28.950
 
-# Search circle: 2500 km diameter, not radius.
-RADIUS_KM = 1250.0
+# Search circle: 1500 km radius (3000 km diameter).
+RADIUS_KM = 1500.0
 LOW_HPA = 1013.0
 HIGH_HPA = 1023.0
 
 # Bump this whenever the detection logic or its output contract changes.
-DETECTOR_VERSION = "2026-11-25-v5"
+DETECTOR_VERSION = "2026-11-25-v6"
 
 NEIGHBORHOOD_SCALES = (2, 4, 8)  # 5x5, 9x9 and 17x17 grid cells
 MIN_PROMINENCE_HPA = 2.0
@@ -65,7 +65,7 @@ def detect_low_pressure_areas(values, lats, lons, threshold_hpa=1009.5, min_grid
     Detect coherent low-pressure basins that enter the Istanbul search circle.
 
     Local-extrema detection intentionally requires a closed low. A broad low
-    whose centre lies just beyond the 1250 km boundary can therefore be
+    whose centre lies just beyond the 1500 km boundary can therefore be
     absent even when a substantial part of its pressure field is inside the
     search area. This second pass groups connected <= threshold grid points.
     Boundary-touching components are reported as low-pressure areas, not as
@@ -170,7 +170,7 @@ def detect_centers(values, lats, lons):
 
     A multi-scale, plateau-tolerant search is used so that broad or slightly
     asymmetric synoptic lows are not discarded by one fixed neighbourhood.
-    All candidate centers must remain inside the 1250 km Istanbul search radius.
+    All candidate centers must remain inside the 1500 km Istanbul search radius.
     """
     v = np.asarray(values, dtype=float)
     la = np.asarray(lats, dtype=float)

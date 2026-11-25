@@ -118,7 +118,7 @@ def regional_audit(values, lats, lons):
     inside = (distances <= RADIUS_KM) & np.isfinite(values)
     regional = np.where(inside, values, np.nan)
     if not np.isfinite(regional).any():
-        raise RuntimeError("No valid MSLP grid points inside the 1250 km search radius")
+        raise RuntimeError(f"No valid MSLP grid points inside the {RADIUS_KM:.0f} km search radius")
 
     min_flat = int(np.nanargmin(regional))
     min_i, min_j = np.unravel_index(min_flat, regional.shape)
@@ -161,7 +161,7 @@ def analyze_file(path):
     low_areas = detect_low_pressure_areas(values, lats, lons)
 
     # A connected low-pressure basin may not contain a closed local minimum
-    # inside the 1250 km circle. Add it only when it is not already represented
+    # inside the 1500 km circle. Add it only when it is not already represented
     # by a conventional low centre.
     for area in low_areas:
         duplicate = any(
@@ -184,7 +184,7 @@ def analyze_file(path):
         "analysis": {
             "center_latitude": ISTANBUL_LAT,
             "center_longitude": ISTANBUL_LON,
-            "diameter_km": 2500,
+            "diameter_km": int(RADIUS_KM * 2),
             "radius_km": RADIUS_KM,
             "thresholds": {"low_hpa": 1013, "high_hpa": 1023},
             "centers": centers,

@@ -9,11 +9,11 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from analyze_grib2 import analyze_file
-from detector import DETECTOR_VERSION
+from detector import DETECTOR_VERSION, RADIUS_KM
 
 BASE = "https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_0p25.pl"
-LEFT_LON, RIGHT_LON = 12, 48
-BOTTOM_LAT, TOP_LAT = 29, 53
+LEFT_LON, RIGHT_LON = 8, 51
+BOTTOM_LAT, TOP_LAT = 26, 56
 FORECAST_HOURS = list(range(0, 121, 6))
 
 
@@ -102,8 +102,8 @@ def analyze_cycle(cycle):
         "analysis": {
             "center_latitude": 41.014,
             "center_longitude": 28.950,
-            "diameter_km": 2500,
-            "radius_km": 1250,
+            "diameter_km": int(RADIUS_KM * 2),
+            "radius_km": RADIUS_KM,
             "thresholds": {"low_hpa": 1013, "high_hpa": 1023},
             "centers": first["centers"],
         },

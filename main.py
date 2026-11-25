@@ -69,7 +69,7 @@ MODEL_NAME = "ncep_gfs_global"
 MIN_FORECAST_HOURS = 180
 RETENTION_DAYS = 10
 PUBLIC_DATA_DIR = os.getenv("PUBLIC_DATA_DIR", "public")
-REGIONAL_PRESSURE_DIAMETER_KM = 2500.0
+REGIONAL_PRESSURE_DIAMETER_KM = 3000.0
 REGIONAL_PRESSURE_RADIUS_KM = REGIONAL_PRESSURE_DIAMETER_KM / 2.0
 HIGH_PRESSURE_THRESHOLD_HPA = 1023.0
 LOW_PRESSURE_THRESHOLD_HPA = 1015.0
@@ -934,7 +934,7 @@ def analyse_regional_pressure_grid(pressure_grid):
         distance_km = 6371.0 * 2.0 * np.arcsin(np.sqrt(np.clip(haversine, 0.0, 1.0)))
         inside = (distance_km <= REGIONAL_PRESSURE_RADIUS_KM) & np.isfinite(pressure_values)
         if not np.any(inside):
-            raise ValueError("2.500 km çaplı alanın içinde geçerli basınç noktası bulunamadı.")
+            raise ValueError("3.000 km çaplı alanın içinde geçerli basınç noktası bulunamadı.")
 
         regional_hpa = pressure_values[inside] / 100.0
         regional_latitudes = pressure_latitudes[inside]
@@ -962,7 +962,7 @@ def analyse_regional_pressure_grid(pressure_grid):
             f"bölgesel basınç farkı: {maximum - minimum:.1f} hPa."
         )
         print(
-            f"[BASINÇ GRIB2] 2.500 km çaplı alanda {int(np.count_nonzero(inside))} grid noktası; "
+            f"[BASINÇ GRIB2] 3.000 km çaplı alanda {int(np.count_nonzero(inside))} grid noktası; "
             f"yüksek {maximum:.1f} hPa ({high_place}); alçak {minimum:.1f} hPa ({low_place}); "
             f"İstanbul {centre_pressure_hpa:.1f} hPa."
         )
@@ -3075,7 +3075,7 @@ def analyze_and_build_output(current_run_name, payload, previous_runs):
     if synoptic:
         text_report_lines.extend([
             "",
-            "🌀 BASINÇ DURUMU | İstanbul merkezli 2.500 km çaplı alan",
+            "🌀 BASINÇ DURUMU | İstanbul merkezli 3.000 km çaplı alan",
             (
                 f"Geçerlilik zamanı: {_format_tr_datetime(run_local)} TSİ "
                 "(model başlangıç saati)"
