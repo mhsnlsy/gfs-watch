@@ -2032,7 +2032,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         return new File([png],filename,{type:"image/png"});
       }finally{URL.revokeObjectURL(url);}
     }
-    async function buildStationCardShareImage(){
+    async function buildStationCardShareImageFallback(){
       const card=document.querySelector(".weather-card.station-card");
       if(!card)return null;
       const escSvg=value=>String(value==null?"":value).replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
@@ -2148,6 +2148,49 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       }catch(error){
         console.warn("[STATION CARD SHARE IMAGE]",error);
         return null;
+      }
+    }
+    async function ensureStationCardCapture(){
+      if(window.html2canvas)return;
+      await new Promise((resolve,reject)=>{
+        const script=document.createElement("script");
+        script.src="./html2canvas.min.js?v=1.4.1";
+        script.onload=()=>window.html2canvas?resolve():reject(new Error("html2canvas"));
+        script.onerror=()=>reject(new Error("html2canvas"));
+        document.head.appendChild(script);
+      });
+    }
+    async function buildStationCardShareImage(){
+      const card=document.querySelector(".weather-card.station-card");
+      if(!card)return null;
+      const button=$("station-card-share-button");
+      const previousDisplay=button?button.style.display:"";
+      if(button)button.style.display="none";
+      try{
+        await ensureStationCardCapture();
+        const scale=Math.min(2,Math.max(1,window.devicePixelRatio||1));
+        const canvas=await window.html2canvas(card,{
+          backgroundColor:null,
+          scale:scale,
+          useCORS:true,
+          logging:false,
+          scrollX:0,
+          scrollY:-window.scrollY,
+          width:card.offsetWidth,
+          height:card.offsetHeight,
+          onclone:doc=>{
+            const cloneButton=doc.getElementById("station-card-share-button");
+            if(cloneButton)cloneButton.style.display="none";
+          }
+        });
+        const png=await new Promise(resolve=>canvas.toBlob(resolve,"image/png",0.95));
+        if(!png)return await buildStationCardShareImageFallback();
+        return new File([png],"istanbul-havasi-canli-olcum.png",{type:"image/png"});
+      }catch(error){
+        console.warn("[STATION CARD SHARE IMAGE]",error);
+        try{return await buildStationCardShareImageFallback();}catch(_){return null;}
+      }finally{
+        if(button)button.style.display=previousDisplay;
       }
     }
     async function shareStationCard(){
