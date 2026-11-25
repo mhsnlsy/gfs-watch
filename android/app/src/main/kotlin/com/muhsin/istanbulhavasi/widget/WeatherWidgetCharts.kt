@@ -44,26 +44,29 @@ object WeatherWidgetCharts {
                 drawLine(canvas, left, yy, 700f - right, yy, GRID, 1.2f, true)
                 drawText(canvas, String.format(tr, "%.0f°", high - (high - low) * tick / 3f), left - 8f, yy + 4f, MUTED, 18f, Paint.Align.RIGHT)
             }
+            // Fixed 10-minute wall-clock buckets: 00, 10, 20, 30, 40, 50.
+            // The data source is checked every 2 minutes; each graph bucket keeps
+            // every check that falls inside it, then plots its mean and min/max.
             val bucketMillis = 10L * 60_000L
-            val bins = valid.groupBy { (it.timeMillis - start) / bucketMillis }.toSortedMap()
-                .mapNotNull { (index, rows) ->
+            val bins = valid.groupBy { it.timeMillis.floorDiv(bucketMillis) }.toSortedMap()
+                .mapNotNull { (bucketStart, rows) ->
                     val values = rows.mapNotNull { it.temperatureC }
-                    if (values.isEmpty()) null else Triple(index, values.average(), rows)
+                    if (values.isEmpty()) null else Triple(bucketStart, values.average(), rows)
                 }
             val path = Path()
             bins.forEachIndexed { index, bin ->
-                val time = start + bin.first * bucketMillis + bucketMillis / 2
+                val time = bin.first * bucketMillis + bucketMillis / 2
                 if (index == 0) path.moveTo(x(time), y(bin.second)) else path.lineTo(x(time), y(bin.second))
             }
             val last = bins.last()
-            val lastTime = start + last.first * bucketMillis + bucketMillis / 2
+            val lastTime = last.first * bucketMillis + bucketMillis / 2
             val area = Path(path)
             area.lineTo(x(lastTime), 210f - bottom)
-            area.lineTo(x(start + bins.first().first * bucketMillis + bucketMillis / 2), 210f - bottom)
+            area.lineTo(x(bins.first().first * bucketMillis + bucketMillis / 2), 210f - bottom)
             area.close()
             canvas.drawPath(area, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x338EDBD2 })
             bins.forEach { bin ->
-                val time = start + bin.first * bucketMillis + bucketMillis / 2
+                val time = bin.first * bucketMillis + bucketMillis / 2
                 val values = bin.third.mapNotNull { it.temperatureC }
                 drawLine(canvas, x(time), y(values.max()), x(time), y(values.min()), 0xAA8EDBD2.toInt(), 2f)
             }
