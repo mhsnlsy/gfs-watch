@@ -264,6 +264,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       if(lat>=40&&lat<=47&&lon>=30&&lon<42)return lon<36?"Batı ve Orta Karadeniz · Türkiye":"Doğu Karadeniz · Türkiye";
       if(lat>=35&&lat<41&&lon>=23&&lon<30)return "Ege Denizi · Yunanistan ve Türkiye kıyıları";
       if(lat>=30&&lat<39&&lon>=27&&lon<38)return "Doğu Akdeniz";
+      if(lat>=49&&lat<=64&&lon>=25&&lon<52)return "Batı Rusya · Doğu Avrupa";
       if(lat>=43&&lat<=50&&lon>=37&&lon<49)return "Güney Rusya ve Kuzey Kafkasya";
       if(lat>=45&&lon<20)return "Orta Avrupa · Alplerin doğusu";
       if(lon<20)return "Güneydoğu Avrupa · Adriyatik/Batı Balkanlar";
@@ -311,7 +312,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         const region=pressureRegionName(strongest.latitude,strongest.longitude);
         const areaCount=lows.filter(c=>c.classification==="low_pressure_area").length;
         const kind=strongest.classification==="low_pressure_area"?"alçak basınç alanı":"alçak basınç merkezi";
-        const boundaryNote=strongest.touches_search_boundary?" Tarama çemberinin sınırına dayandığı için gerçek merkez 1500 km dışında kalıyor olabilir.":"";
+        const boundaryNote=strongest.center_within_search_radius===false?" Siklon merkezi 1500 km ana çemberinin dışında; ancak basınç alanı bu kapsama alanına uzanıyor.":(strongest.touches_search_boundary?" Tarama sınırına yakın bir sistem.":"");
         parts.push(lows.length+" alçak basınç sistemi tespit ediliyor ("+areaCount+" geniş alan). En belirgin sistem "+Number(strongest.pressure_hpa).toFixed(1)+" hPa ile "+region+" üzerinde; "+kind+" olarak sınıflandırıldı."+boundaryNote);
       }else{
         parts.push("Bu analiz alanında 1013 hPa ve altına inen belirgin bir alçak basınç merkezi veya geniş AB alanı yok.");
@@ -332,10 +333,10 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       list.innerHTML='<li class="pressure-comment">'+esc(comment)+'</li>'+centers.map(center=>{
         const isLow=center.type==="low";
         const isArea=center.classification==="low_pressure_area";
-        const label=isLow?(isArea?"Alçak basınç alanı":"Alçak basınç merkezi"):"Yüksek basınç";
+        const label=isLow?(isArea?"Siklon":"Alçak basınç merkezi"):"Yüksek basınç";
         const icon=isLow?"↘":"↗";
         const region=pressureRegionName(center.latitude,center.longitude);
-        const boundaryNote=isArea&&center.touches_search_boundary?'<span class="pressure-location-meta" style="display:block;margin:3px 0;color:#e5c27a;font-size:10px;line-height:1.5">Tarama çemberinin sınırında; gerçek merkez alan dışında kalıyor olabilir</span>':"";
+        const boundaryNote=isArea&&center.center_within_search_radius===false?'<span class="pressure-location-meta" style="display:block;margin:3px 0;color:#e5c27a;font-size:10px;line-height:1.5">Merkez 1500 km ana çemberinin dışında; siklonun basınç alanı kapsama alanına giriyor</span>':(isArea&&center.touches_search_boundary?'<span class="pressure-location-meta" style="display:block;margin:3px 0;color:#e5c27a;font-size:10px;line-height:1.5">Geniş siklon alanı tarama sınırına uzanıyor</span>':"");
         return '<li class="pressure-center-item"><span class="pressure-icon '+(isLow?"low":"high")+'">'+icon+'</span><span><strong>'+label+' · '+esc(region)+'</strong><br><span class="pressure-location-meta" style="display:block;margin:3px 0;color:#9fb5c1;font-size:10px;line-height:1.5">'+esc(pressureLocationDetails(center))+'</span>'+boundaryNote+'<span class="pressure-center-value">'+Number(center.pressure_hpa).toFixed(1)+' hPa</span></span></li>';
       }).join("");
     }
