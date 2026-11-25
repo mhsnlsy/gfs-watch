@@ -350,14 +350,22 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
     function pressureForecastRegion(center){
       return pressureRegionName(center.latitude,center.longitude);
     }
+    function latestPressureStep(steps){
+      if(!Array.isArray(steps)||!steps.length)return null;
+      const now=Date.now();
+      const valid=steps.filter(step=>step&&step.valid_time_utc&&Number.isFinite(Date.parse(step.valid_time_utc))&&Date.parse(step.valid_time_utc)<=now+15*60*1000);
+      if(!valid.length)return steps[0];
+      return valid.reduce((latest,step)=>Date.parse(step.valid_time_utc)>Date.parse(latest.valid_time_utc)?step:latest);
+    }
     function renderPressureForecast(payload){
       const lows=$("pressure-cyclone-forecast"), highs=$("pressure-high-forecast");
       const steps=payload&&Array.isArray(payload.forecast_steps)?payload.forecast_steps:[];
       const tracks=payload&&Array.isArray(payload.tracks)?payload.tracks:[];
+      const currentStep=latestPressureStep(steps);
       if(!steps.length){
         if(lows)lows.innerHTML='<li>120 saatlik GFS merkez tahmini bekleniyor.</li>';
         if(highs)highs.innerHTML='<li>120 saatlik GFS yüksek basınç tahmini bekleniyor.</li>';
-        return;
+        return null;
       }
       const bestAt=(step,type)=>{
         const cs=(step&&step.centers||[]).filter(c=>c.type===type);
@@ -421,12 +429,17 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       const todayKey=todayIstanbulKey();
       const futureSteps=steps.filter(step=>step&&step.valid_time_utc&&istanbulDateKey(step.valid_time_utc)>=todayKey);
       const lowRows=[],highRows=[];
-      [0,12,24,48,72,96,120].forEach(hour=>{
-        const step=futureSteps.find(s=>Number(s.forecast_hour)===hour);
+      const currentHour=Number(currentStep&&currentStep.forecast_hour||0);
+      const displayHours=[currentHour,...[12,24,48,72,96,120].filter(hour=>hour>currentHour)];
+      const validClockLabel=step=>new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(step.valid_time_utc))+" TSİ";
+      displayHours.forEach(hour=>{
+        const step=Number(hour)===currentHour?currentStep:futureSteps.find(s=>Number(s.forecast_hour)===hour);
         if(!step)return;
+        const isCurrent=Number(step.forecast_hour)===currentHour;
+        const dateLabel=(isCurrent?"GÜNCEL · ":"")+validDayLabel(step)+" · "+validClockLabel(step);
         const low=bestAt(step,"low"), high=bestAt(step,"high");
-        if(low)lowRows.push("<li><span style='display:block;flex:1;min-width:0'><strong>"+validDayLabel(step)+"</strong> · <strong>"+esc(region(low))+"</strong><br><span style='display:block;margin:3px 0;color:#9fb5c1;font-size:10px;line-height:1.5'>"+esc(pressureLocationDetails(low))+"</span><span>~"+Number(low.pressure_hpa).toFixed(0)+" hPa "+lifecycleBadge(step,low)+"</span></span></li>");
-        if(high)highRows.push("<li><span style='display:block;flex:1;min-width:0'><strong>"+validDayLabel(step)+"</strong> · <strong>"+esc(region(high))+"</strong><br><span style='display:block;margin:3px 0;color:#9fb5c1;font-size:10px;line-height:1.5'>"+esc(pressureLocationDetails(high))+"</span><span>~"+Number(high.pressure_hpa).toFixed(0)+" hPa "+lifecycleBadge(step,high)+"</span></span></li>");
+        if(low)lowRows.push("<li><span style='display:block;flex:1;min-width:0'><strong>"+dateLabel+"</strong> · <strong>"+esc(region(low))+"</strong><br><span style='display:block;margin:3px 0;color:#9fb5c1;font-size:10px;line-height:1.5'>"+esc(pressureLocationDetails(low))+"</span><span>~"+Number(low.pressure_hpa).toFixed(0)+" hPa "+lifecycleBadge(step,low)+"</span></span></li>");
+        if(high)highRows.push("<li><span style='display:block;flex:1;min-width:0'><strong>"+dateLabel+"</strong> · <strong>"+esc(region(high))+"</strong><br><span style='display:block;margin:3px 0;color:#9fb5c1;font-size:10px;line-height:1.5'>"+esc(pressureLocationDetails(high))+"</span><span>~"+Number(high.pressure_hpa).toFixed(0)+" hPa "+lifecycleBadge(step,high)+"</span></span></li>");
       });
       if(lows)lows.innerHTML=lowRows.length?lowRows.join(""):"<li>Belirgin siklon merkezi bulunamadı.</li>";
       if(highs)highs.innerHTML=highRows.length?highRows.join(""):"<li>Belirgin yüksek basınç merkezi bulunamadı.</li>";
@@ -451,8 +464,9 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         const first=futureSteps.length?new Date(futureSteps[0].valid_time_utc):null;
         const last=futureSteps.length?new Date(futureSteps[futureSteps.length-1].valid_time_utc):null;
         const fmtDate=d=>d?new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",day:"2-digit",month:"2-digit"}).format(d):"—";
-        note.innerHTML="Anlık analiz + model tahmini<br>"+fmtDate(first)+"–"+fmtDate(last);
+        note.innerHTML="Güncel GFS adımı + 120 saat tahmin<br>"+fmtDate(first)+"–"+fmtDate(last);
       }
+      return currentStep;
     }
     async function loadGithubPressureCenters(){
       const list=$("pressure-findings");
