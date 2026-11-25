@@ -84,6 +84,11 @@
 
   <link rel="stylesheet" href="./home.css?v=20261119-chartpad-1&app=1.6.1">
 <link rel="stylesheet" href="./mobile-share.css?v=20261116-share-celsius-1&app=1.6.1">
+<style id="station-card-share-style">
+#station-card-share-button{position:static!important;font:700 11px/1 "DM Sans",system-ui,sans-serif!important;padding:6px 10px!important;min-height:28px!important;height:auto!important;min-width:0!important}
+.station-card-share-stack{position:relative;z-index:3}
+</style>
+
 <link rel="stylesheet" href="./header-common.css?v=20261110-shared-header-1&app=1.6.1">
 <!-- desktop-dashboard-width-cache --><!-- desktop-dashboard-width-600 --><style id="pressure-center-dashboard-style">
 .pressure-center-dashboard{padding:18px}
@@ -202,7 +207,7 @@ document.addEventListener("DOMContentLoaded", () => {
     <section class="dashboard-top" aria-label="İstanbul canlı gözlem ve GFS tahmini">
   <div class="dashboard-left">
     <article class="weather-card station-card" id="balmumcu" role="region" aria-labelledby="station-card-title">
-      <div class="weather-top"><div><div class="label">GERÇEK İSTASYON GÖZLEMİ</div><div class="place" id="station-card-title">Eyüpsultan · İstanbul</div></div><span class="model-state" id="freshness">Veri bekleniyor</span></div>
+      <div class="weather-top"><div><div class="label">GERÇEK İSTASYON GÖZLEMİ</div><div class="place" id="station-card-title">Eyüpsultan · İstanbul</div></div><div class="station-card-share-stack" style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:0 0 auto"><span class="model-state" id="freshness">Veri bekleniyor</span><button type="button" id="station-card-share-button" class="briefing-share-button" aria-label="Canlı ölçüm kutusunun görselini paylaş" title="Sadece bu kutuyu paylaş">↗ Paylaş</button></div></div>
       <div class="station-switch" role="group" aria-label="İstasyon seçimi">
         <button type="button" id="station-enka-button" data-station="enka">ENKA Balmumcu</button>
         <button type="button" id="station-eyupsultan-button" data-station="eyupsultan" class="active" aria-pressed="true">Eyüpsultan</button>
@@ -263,10 +268,6 @@ document.addEventListener("DOMContentLoaded", () => {
       <div class="history-source-note" id="history-source-note">Sıcaklık seçili istasyonun. Yağış iki istasyonda da MGM Eyüpsultan.</div>
     </section>
     </article>
-
-    <div class="station-card-share-row" style="display:flex;justify-content:flex-end;align-items:center;margin:0 2px 2px">
-      <button type="button" id="station-card-share-button" class="briefing-share-button" aria-label="Canlı ölçüm kutusunun görselini paylaş" title="Sadece bu kutuyu paylaş">↗ Paylaş</button>
-    </div>
 
     <section class="dashboard-briefing station-briefing-inline" aria-label="Kısa tahmin özeti">
       <div class="briefing" id="briefing" aria-live="polite"><div class="briefing-share-head"><span>5 günlük özet</span><button type="button" id="briefing-share-button" class="briefing-share-button" aria-label="Yağış saatleri ve 5 günlük sıcaklık özetini paylaş" title="Yağış saatleri ve 5 günlük sıcaklık özetini paylaş">↗ Paylaş</button></div>
