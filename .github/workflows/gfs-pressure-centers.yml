@@ -81,6 +81,11 @@ jobs:
           print("STRONG LOW GRIDPOINTS:")
           for row in p["regional_audit"].get("strong_low_gridpoints", []):
               print(f'  {row["pressure_hpa"]:.2f} hPa at {row["latitude"]:.3f}N {row["longitude"]:.3f}E; {row["distance_km"]:.1f} km')
+          print("SYNOPTIC LOW AREAS:")
+          for row in p["regional_audit"].get("synoptic_low_areas", []):
+              print(f'  {row["pressure_hpa"]:.2f} hPa at {row["latitude"]:.3f}N {row["longitude"]:.3f}E; '
+                    f'{row["gridpoint_count"]} gridpoints; prominence {row["prominence_hpa"]:.2f} hPa; '
+                    f'boundary={row["touches_search_boundary"]}')
           PY
 
       - name: Publish JSON to main
