@@ -65,8 +65,8 @@ def analyze_file(path):
         "analysis": {
             "center_latitude": 41.014,
             "center_longitude": 28.950,
-            "diameter_km": 2000,
-            "radius_km": 1000,
+            "diameter_km": 2500,
+            "radius_km": 1250,
             "thresholds": {"low_hpa": 1013, "high_hpa": 1023},
             "centers": centers,
         },
