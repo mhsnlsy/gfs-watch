@@ -475,7 +475,9 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         renderPressureText(centers);
         if(centers.length){
           const cycle=payload.cycle_utc?new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(payload.cycle_utc)):"—";
-          list.innerHTML += '<li class="pressure-source-note">GitHub Actions · GFS 0.25° GRIB2 · f000 · '+esc(cycle)+' TSİ · 120 saat tahmini aktif</li>';
+          const diameter=Number(analysis.diameter_km)||2500;
+          const detector=String(payload.detector_version||"—");
+          list.innerHTML += '<li class="pressure-source-note">GitHub Actions · GFS 0.25° GRIB2 · f000 · '+esc(cycle)+' TSİ · '+diameter.toLocaleString("tr-TR")+' km çap · dedektör '+esc(detector)+' · 120 saat tahmini aktif</li>';
         }
       }catch(error){
         console.warn("GitHub GFS pressure centers unavailable:",error);
