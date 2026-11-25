@@ -137,7 +137,6 @@ object WeatherWidgetViews {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         views.setOnClickPendingIntent(R.id.widget_refresh, refreshPending)
-        views.setOnClickPendingIntent(R.id.widget_tab_eyupsultan, refreshPending)
 
         val openPending = PendingIntent.getActivity(
             context, 52_000 + id, Intent(context, MainActivity::class.java),
