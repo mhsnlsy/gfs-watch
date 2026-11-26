@@ -47,7 +47,7 @@
   function renderTodayTemperature() {
     const todayMean = asNumber(monthlyData?.today?.mean_temp_c);
     setText("climate-today-mean",
-      todayMean === null ? "—°C" : fmt(todayMean) + "°C");
+      todayMean === null ? "— °C" : fmt(todayMean, 0) + " °C");
 
     const todaySampleCount = Number(monthlyData?.today?.sample_count);
     setText("climate-today-count",
@@ -65,7 +65,7 @@
     setText("climate-today-diff",
       delta === null ? "Aynı takvim gününün uzun dönem ortalaması yok" :
       (delta >= 0 ? "+" : "") + fmt(delta) +
-      "°C · aynı günün uzun dönem ortalamasına göre");
+      " °C · aynı günün uzun dönem ortalamasına göre");
   }
 
   function monthName(data) {
