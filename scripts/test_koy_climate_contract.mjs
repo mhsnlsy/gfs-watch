@@ -49,7 +49,17 @@ assert.ok(home.includes('data-station-key="eyupsultan" data-station-id="18101"')
 assert.ok(home.includes("41.090884°N, 28.943407°E"));
 assert.ok(home.indexOf('id="ecmwf-tahmin"') < home.indexOf('id="istanbul-climate"'));
 assert.ok(home.indexOf('id="istanbul-climate"') < home.indexOf('id="enka-kamera"'));
-assert.ok(home.includes('koy-climate.js?v=20261122-dual-location-1'));
+const climateScriptVersion = html => html.match(/koy-climate\\.js\\?v=([^"&]+)/)?.[1] || null;
+assert.ok(climateScriptVersion(home), "homepage climate script version is missing");
+assert.equal(climateScriptVersion(home), climateScriptVersion(koy),
+  "homepage and village page must load the same climate script version");
+assert.ok(home.includes('id="climate-today-count"'));
+assert.ok(home.includes('id="climate-today-updated"'));
+assert.ok(koy.includes('id="climate-today-count"'));
+assert.ok(koy.includes('id="climate-today-updated"'));
+assert.ok(climateUi.includes("setInterval(refreshWhenVisible, 60000)"));
+assert.ok(!climateUi.includes('"Cache-Control"'),
+  "browser climate fetch must not send a non-safelisted CORS request header");
 assert.ok(koy.includes('id="koy-climate" data-climate-panel data-location-key="koy"'));
 
 for (const text of ['["koy", "istanbul"]', "41.090884"]) {
