@@ -21,6 +21,9 @@
   };
   let activeRequest = 0;
   let monthlyData = null;
+  let sameDayAverageC = null;
+  let longTermComparisonReady = false;
+  let monthlyRefreshInFlight = false;
 
   const fmt = (value, digits = 1) => {
     if (value === null || value === undefined || value === "" || !Number.isFinite(Number(value))) return "—";
@@ -39,6 +42,24 @@
   function setText(id, value) {
     const element = $(id);
     if (element) element.textContent = value;
+  }
+
+  function renderTodayTemperature() {
+    const todayMean = asNumber(monthlyData?.today?.mean_temp_c);
+    setText("climate-today-mean",
+      todayMean === null ? "—°C" : fmt(todayMean) + "°C");
+
+    if (!longTermComparisonReady) {
+      setText("climate-today-diff", "Uzun dönem karşılaştırması yükleniyor…");
+      return;
+    }
+
+    const delta = todayMean !== null && sameDayAverageC !== null
+      ? todayMean - sameDayAverageC : null;
+    setText("climate-today-diff",
+      delta === null ? "Aynı takvim gününün uzun dönem ortalaması yok" :
+      (delta >= 0 ? "+" : "") + fmt(delta) +
+      "°C · aynı günün uzun dönem ortalamasına göre");
   }
 
   function monthName(data) {
@@ -115,6 +136,7 @@
         ", gelen " + (monthData.station?.station_id || "yok"));
     }
     monthlyData = monthData;
+    renderTodayTemperature();
     const month = monthData.month;
     const current = monthData.current || {};
     const coverage = monthData.coverage || {};
@@ -175,8 +197,9 @@
     const month = monthlyData?.month || {};
     const monthLabel = monthName(monthlyData);
     const currentTemperature = asNumber(current.temperature_c);
-    const todayMean = asNumber(today.mean_temp_c);
-    const sameDayAverage = asNumber(long.avg_c);
+    sameDayAverageC = asNumber(long.avg_c);
+    longTermComparisonReady = true;
+    renderTodayTemperature();
 
     setText("climate-long-title",
       "LONG TERM FOR " + String(data.period_date || "").slice(8, 10) +
@@ -208,15 +231,6 @@
     setText("climate-min-label", fmt(long.min_c) + "°C · " + (long.min_year ?? "—"));
     setText("climate-avg-label", "avg " + fmt(long.avg_c) + "°C");
     setText("climate-max-label", fmt(long.max_c) + "°C · " + (long.max_year ?? "—"));
-
-    setText("climate-today-mean",
-      todayMean === null ? "—°C" : fmt(todayMean) + "°C");
-    const delta = todayMean !== null && sameDayAverage !== null
-      ? todayMean - sameDayAverage : null;
-    setText("climate-today-diff",
-      delta === null ? "Aynı takvim gününün uzun dönem ortalaması yok" :
-      (delta >= 0 ? "+" : "") + fmt(delta) +
-      "°C · aynı günün uzun dönem ortalamasına göre");
 
     if (supported.precipitation) {
       setText("climate-record-precip",
@@ -283,8 +297,26 @@
     }
   }
 
+  async function refreshMonthlyData() {
+    if (monthlyRefreshInFlight) return;
+    monthlyRefreshInFlight = true;
+    try {
+      const monthData = await getJSON(
+        STATIONS_API + encodeURIComponent(STATION_KEY) + "?v=1&refresh=" + Date.now()
+      );
+      renderMonth(monthData);
+    } catch (error) {
+      // Keep the last valid reading visible if a transient refresh fails.
+      console.warn("MGM aylık istasyon verisi otomatik yenilenemedi:", error);
+    } finally {
+      monthlyRefreshInFlight = false;
+    }
+  }
+
   async function loadModel(model) {
     const requestId = ++activeRequest;
+    sameDayAverageC = null;
+    longTermComparisonReady = false;
     root.querySelectorAll(".climate-tab").forEach(tab => {
       const active = tab.dataset.model === model;
       tab.classList.toggle("active", active);
@@ -320,6 +352,8 @@
     if (climateResult.status !== "fulfilled") {
       console.error("Köy tarihsel klimatoloji:", climateResult.reason);
       setText("climate-long-title", MODEL_META[model].label + " · TARİHSEL VERİ YOK");
+      longTermComparisonReady = true;
+      renderTodayTemperature();
       return;
     }
 
@@ -327,6 +361,8 @@
     if (!response.ok || !response.data) {
       setText("climate-long-title", MODEL_META[model].label + " · TARİHSEL VERİ YOK");
       setText("climate-status", "Cloudflare D1 · " + MODEL_META[model].label + " verisi bulunamadı");
+      longTermComparisonReady = true;
+      renderTodayTemperature();
       return;
     }
 
@@ -335,6 +371,8 @@
     } catch (error) {
       console.error("Köy tarihsel klimatoloji:", error);
       setText("climate-long-title", MODEL_META[model].label + " · VERİ DOĞRULAMASI BAŞARISIZ");
+      longTermComparisonReady = true;
+      renderTodayTemperature();
     }
   }
 
@@ -343,4 +381,13 @@
   });
 
   loadModel("cerra");
+  // Station collection runs every two minutes; keep the card in step with it.
+  // Refresh immediately when the user returns to the tab and every two minutes
+  // while the page is visible, without clearing the last valid reading.
+  setInterval(() => {
+    if (document.visibilityState === "visible") refreshMonthlyData();
+  }, 120000);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") refreshMonthlyData();
+  });
 })();
