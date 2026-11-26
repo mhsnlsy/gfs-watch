@@ -49,6 +49,12 @@
     setText("climate-today-mean",
       todayMean === null ? "—°C" : fmt(todayMean) + "°C");
 
+    const todaySampleCount = Number(monthlyData?.today?.sample_count);
+    setText("climate-today-count",
+      Number.isFinite(todaySampleCount) && todaySampleCount > 0
+        ? todaySampleCount.toLocaleString("tr-TR") + " ölçüm · 2 dk aralıklarla"
+        : "— ölçüm");
+
     if (!longTermComparisonReady) {
       setText("climate-today-diff", "Uzun dönem karşılaştırması yükleniyor…");
       return;
