@@ -49,7 +49,7 @@ assert.ok(home.includes('data-station-key="eyupsultan" data-station-id="18101"')
 assert.ok(home.includes("41.090884°N, 28.943407°E"));
 assert.ok(home.indexOf('id="ecmwf-tahmin"') < home.indexOf('id="istanbul-climate"'));
 assert.ok(home.indexOf('id="istanbul-climate"') < home.indexOf('id="enka-kamera"'));
-const climateScriptVersion = html => html.match(/koy-climate\\.js\\?v=([^"&]+)/)?.[1] || null;
+const climateScriptVersion = html => html.match(/koy-climate\.js\?v=([^"&]+)/)?.[1] || null;
 assert.ok(climateScriptVersion(home), "homepage climate script version is missing");
 assert.equal(climateScriptVersion(home), climateScriptVersion(koy),
   "homepage and village page must load the same climate script version");
