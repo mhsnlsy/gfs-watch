@@ -57,6 +57,8 @@ assert.ok(home.includes('id="climate-today-count"'));
 assert.ok(home.includes('id="climate-today-updated"'));
 assert.ok(koy.includes('id="climate-today-count"'));
 assert.ok(koy.includes('id="climate-today-updated"'));
+assert.ok(climateUi.includes("fmt(todayMean, 2)"), "daily mean must display two decimal places");
+assert.ok(!climateUi.includes("fmt(todayMean, 0)"), "daily mean must not be rounded to whole degrees");
 assert.ok(climateUi.includes("setInterval(refreshWhenVisible, 60000)"));
 assert.ok(!climateUi.includes('"Cache-Control"'),
   "browser climate fetch must not send a non-safelisted CORS request header");
