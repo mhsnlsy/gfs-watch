@@ -47,7 +47,7 @@
   function renderTodayTemperature() {
     const todayMean = asNumber(monthlyData?.today?.mean_temp_c);
     setText("climate-today-mean",
-      todayMean === null ? "— °C" : fmt(todayMean, 0) + " °C");
+      todayMean === null ? "— °C" : fmt(todayMean, 2) + " °C");
 
     const todaySampleCount = Number(
       monthlyData?.today?.temperature_samples ?? monthlyData?.today?.sample_count
