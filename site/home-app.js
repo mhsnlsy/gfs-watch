@@ -1770,6 +1770,35 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         const names=items.map(item=>dayLabel(item.stamp));
         return names.length===1?names[0]+" günü":names[0]+"–"+names[names.length-1]+" günleri";
       };
+      const windSectorName=deg=>{
+        const d=((deg%360)+360)%360;
+        if(d>=157.5&&d<247.5)return "lodos";
+        if(d>=292.5&&d<337.5)return "karayel";
+        if(d>=22.5&&d<67.5)return "poyraz";
+        if(d>=337.5||d<22.5)return "kuzey";
+        return null;
+      };
+      const WIND_LABEL={lodos:"Lodos",karayel:"Karayel",poyraz:"Poyraz",kuzey:"Kuzey rüzgârı"};
+      // Per day: the named wind (lodos/karayel/poyraz/kuzey) with the most samples above 12 km/h.
+      const windDays=series=>{
+        const days=new Map();
+        for(const item of series){
+          if(!Number.isFinite(item.wind)||!Number.isFinite(item.windDir)||item.wind<=12)continue;
+          const sector=windSectorName(item.windDir);
+          if(!sector)continue;
+          const key=istanbulCivilDayKeys(now,BRIEFING_DAY_COUNT).find(dayKey=>tableForecastDayKey(item.stamp)===dayKey);
+          if(!key)continue;
+          const day=days.get(key)||{key,stamp:item.stamp,bySector:{}};
+          const entry=day.bySector[sector]||(day.bySector[sector]={count:0,wind:0,stamp:item.stamp});
+          entry.count++;
+          if(item.wind>entry.wind){entry.wind=item.wind;entry.stamp=item.stamp;}
+          days.set(key,day);
+        }
+        return Array.from(days.values()).map(day=>{
+          const [sector,entry]=Object.entries(day.bySector).sort((x,y)=>y[1].count-x[1].count||y[1].wind-x[1].wind)[0];
+          return {key:day.key,stamp:day.stamp,sector,wind:entry.wind,peakStamp:entry.stamp};
+        }).sort((x,y)=>x.stamp-y.stamp);
+      };
       const groups=[];
       for(const item of series){
         const last=groups[groups.length-1];
@@ -1822,7 +1851,32 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       }else{
         summary="Önümüzdeki beş gün boyunca sıcaklık belirgin değişim göstermeden stabil seyrediyor.";
       }
-
+      const winds=windDays(briefingWindowPoints(briefingForecastPoints(),now));
+      if(winds.length){
+        const periods=[];
+        for(const item of winds){
+          const previous=periods[periods.length-1];
+          if(previous&&previous.sector===item.sector&&
+            Date.parse(item.key+"T00:00:00Z")-Date.parse(previous.lastKey+"T00:00:00Z")===86400000){
+            previous.lastKey=item.key;
+            previous.days.push(item);
+          }else{
+            periods.push({sector:item.sector,first:item,lastKey:item.key,days:[item]});
+          }
+        }
+        const windText=periods.map(period=>{
+          let sentence=dayLabel(period.first.stamp)+" günü "+WIND_LABEL[period.sector]+" geliyor";
+          if(period.days.length>1)sentence+=" ve "+period.days.length+" gün sürecek";
+          sentence+=".";
+          const strongDays=period.days.filter(item=>item.wind>20);
+          if(strongDays.length){
+            const peak=strongDays.reduce((best,item)=>item.wind>best.wind?item:best,strongDays[0]);
+            sentence+=" Sıcaklık üzerinde etkili olacak; rüzgâr "+dayLabel(peak.peakStamp)+" günü "+Math.round(peak.wind)+" km/sa hıza çıkacak.";
+          }
+          return sentence;
+        }).join(" ");
+        summary+=" "+windText;
+      }
       summary+=" Eyüpsultan şu an "+fmt(current,1)+"°C.";
       holder.replaceChildren();
       const textNode=document.createElement("span");

@@ -519,26 +519,45 @@ function briefingTemperatureSummary(points, stationObservation) {
   } else {
     text="Önümüzdeki beş gün boyunca sıcaklık belirgin değişim göstermeden stabil seyrediyor.";
   }
-  const lodosDays=[];
+  const sectorOf=deg=>{
+    const d=((deg%360)+360)%360;
+    if(d>=157.5&&d<247.5) return "lodos";
+    if(d>=292.5&&d<337.5) return "karayel";
+    if(d>=22.5&&d<67.5) return "poyraz";
+    if(d>=337.5||d<22.5) return "kuzey";
+    return null;
+  };
+  const windLabel={lodos:"Lodos",karayel:"Karayel",poyraz:"Poyraz",kuzey:"Kuzey rüzgârı"};
+  const windDays=[];
   for(const key of keys){
-    const lodos=points.filter(p=>briefingDayKey(p._ts)===key).map(p=>{
+    const bySector={};
+    for(const p of points.filter(p=>briefingDayKey(p._ts)===key)){
       const speed=numeric(p.wind_speed_10m_kmh), dir=numeric(p.wind_direction_10m_deg);
-      const isLodos=dir!==null && (dir>=157.5 && dir<=247.5);
-      return isLodos && speed!==null ? speed : null;
-    }).filter(v=>v!==null);
-    if(lodos.length && lodos.some(v=>v>=15)) lodosDays.push({key,wind:Math.max(...lodos)});
-  }
-  if(lodosDays.length){
-    const start=lodosDays[0];
-    let count=1;
-    for(let i=1;i<lodosDays.length;i++){
-      if(Date.parse(lodosDays[i].key+"T00:00:00Z")-Date.parse(lodosDays[i-1].key+"T00:00:00Z")===86400000) count++; else break;
+      if(speed===null||dir===null||speed<=12) continue;
+      const sector=sectorOf(dir);
+      if(!sector) continue;
+      const e=bySector[sector]||(bySector[sector]={count:0,wind:0});
+      e.count++; e.wind=Math.max(e.wind,speed);
     }
-    text+=" "+briefingDayTitle(start.key)+" günü Lodos geliyor";
-    if(count>1) text+=" ve "+count+" gün sürecek";
+    const top=Object.entries(bySector).sort((x,y)=>y[1].count-x[1].count||y[1].wind-x[1].wind)[0];
+    if(top) windDays.push({key,sector:top[0],wind:top[1].wind});
+  }
+  const periods=[];
+  for(const item of windDays){
+    const last=periods[periods.length-1];
+    if(last&&last.sector===item.sector&&Date.parse(item.key+"T00:00:00Z")-Date.parse(last.lastKey+"T00:00:00Z")===86400000){
+      last.lastKey=item.key; last.days.push(item);
+    } else periods.push({sector:item.sector,lastKey:item.key,days:[item]});
+  }
+  for(const period of periods){
+    text+=" "+briefingDayTitle(period.days[0].key)+" günü "+windLabel[period.sector]+" geliyor";
+    if(period.days.length>1) text+=" ve "+period.days.length+" gün sürecek";
     text+=".";
-    const peak=lodosDays.reduce((a,b)=>b.wind>a.wind?b:a,lodosDays[0]);
-    if(peak.wind>=20) text+=" Rüzgâr "+briefingDayTitle(peak.key)+" günü "+Math.round(peak.wind)+" km/sa hıza çıkacak.";
+    const strong=period.days.filter(d=>d.wind>20);
+    if(strong.length){
+      const peak=strong.reduce((a,b)=>b.wind>a.wind?b:a,strong[0]);
+      text+=" Sıcaklık üzerinde etkili olacak; rüzgâr "+briefingDayTitle(peak.key)+" günü "+Math.round(peak.wind)+" km/sa hıza çıkacak.";
+    }
   }
   const current=numeric(stationObservation?.temperature_2m_c);
   if(current!==null) text+=" Eyüpsultan şu an "+formatNumber(current)+"°C.";
