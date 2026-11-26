@@ -826,7 +826,8 @@ async function getHistoryGraph(env, stationKey, hours, bucketMinutes) {
     "MAX(rain_12h_mm) AS rain_12h_mm, MAX(rain_24h_mm) AS rain_24h_mm, " +
     "MAX(rain_00_now_mm) AS rain_00_now_mm, AVG(feels_like_c) AS feels_like_c, " +
     "COUNT(*) AS sample_count, MAX(fetched_at_utc) AS latest_fetched_at_utc " +
-    "FROM station_history WHERE station_key = ? AND fetched_at_utc >= ? " +
+    // Use the append-only poll archive so 10-minute graph buckets retain every successful 2-minute poll.
+    "FROM station_poll_history WHERE station_key = ? AND fetched_at_utc >= ? " +
     "GROUP BY bucket_epoch ORDER BY bucket_epoch ASC LIMIT 20000"
   ).bind(bucketSeconds, bucketSeconds, stationKey, since).all();
 
