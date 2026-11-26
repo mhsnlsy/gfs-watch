@@ -49,11 +49,13 @@
     setText("climate-today-mean",
       todayMean === null ? "— °C" : fmt(todayMean, 0) + " °C");
 
-    const todaySampleCount = Number(monthlyData?.today?.sample_count);
+    const todaySampleCount = Number(
+      monthlyData?.today?.temperature_samples ?? monthlyData?.today?.sample_count
+    );
     setText("climate-today-count",
       Number.isFinite(todaySampleCount) && todaySampleCount > 0
         ? todaySampleCount.toLocaleString("tr-TR") + " ölçüm · 2 dk aralıklarla"
-        : "— ölçüm");
+        : "— ölçüm · 2 dk aralıklarla");
 
     if (!longTermComparisonReady) {
       setText("climate-today-diff", "Uzun dönem karşılaştırması yükleniyor…");
@@ -113,21 +115,31 @@
   }
 
   async function getJSON(url) {
-    const response = await fetch(url, {
-      cache: "no-store",
-      headers: { "Accept": "application/json" }
-    });
-    const text = await response.text();
-    let document;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 20000);
     try {
-      document = JSON.parse(text);
-    } catch (_) {
-      throw new Error("Sunucu geçerli JSON döndürmedi (HTTP " + response.status + ")");
+      const response = await fetch(url, {
+        cache: "no-store",
+        signal: controller.signal,
+        headers: {
+          "Accept": "application/json",
+          "Cache-Control": "no-cache, no-store, max-age=0"
+        }
+      });
+      const text = await response.text();
+      let document;
+      try {
+        document = JSON.parse(text);
+      } catch (_) {
+        throw new Error("Sunucu geçerli JSON döndürmedi (HTTP " + response.status + ")");
+      }
+      if (!response.ok) {
+        throw new Error(document.error || ("HTTP " + response.status));
+      }
+      return document;
+    } finally {
+      clearTimeout(timeout);
     }
-    if (!response.ok) {
-      throw new Error(document.error || ("HTTP " + response.status));
-    }
-    return document;
   }
 
   function renderMonth(monthData) {
@@ -143,6 +155,22 @@
     }
     monthlyData = monthData;
     renderTodayTemperature();
+
+    const formatClock = value => {
+      if (!value) return "—";
+      const date = new Date(value);
+      if (!Number.isFinite(date.getTime())) return "—";
+      return new Intl.DateTimeFormat("tr-TR", {
+        timeZone: TZ, hour: "2-digit", minute: "2-digit", second: "2-digit",
+        hourCycle: "h23"
+      }).format(date) + " TSİ";
+    };
+    const lastSampleAt = monthData.today?.last_sample_at_utc ||
+      monthData.coverage?.latest_sample_at_utc || null;
+    setText("climate-today-updated",
+      "Son ölçüm: " + formatClock(lastSampleAt) +
+      " · veri kontrolü: " + formatClock(monthData.updated_at_utc));
+
     const month = monthData.month;
     const current = monthData.current || {};
     const coverage = monthData.coverage || {};
@@ -312,7 +340,11 @@
       );
       renderMonth(monthData);
     } catch (error) {
-      // Keep the last valid reading visible if a transient refresh fails.
+      // Keep the last valid reading visible, but make stalled refreshes visible.
+      const reason = error?.name === "AbortError" ? "API zaman aşımı" :
+        String(error?.message || error);
+      setText("climate-today-updated",
+        "Yenileme başarısız: " + reason + " · son veri korunuyor");
       console.warn("MGM aylık istasyon verisi otomatik yenilenemedi:", error);
     } finally {
       monthlyRefreshInFlight = false;
@@ -335,7 +367,7 @@
     const results = await Promise.allSettled([
       getJSON(API + "?location=" + encodeURIComponent(LOCATION_KEY) +
         "&model=" + encodeURIComponent(model) + "&v=2"),
-      getJSON(STATIONS_API + encodeURIComponent(STATION_KEY) + "?v=1")
+      getJSON(STATIONS_API + encodeURIComponent(STATION_KEY) + "?v=1&refresh=" + Date.now())
     ]);
     if (requestId !== activeRequest) return;
 
@@ -390,10 +422,12 @@
   // Station collection runs every two minutes; keep the card in step with it.
   // Refresh immediately when the user returns to the tab and every two minutes
   // while the page is visible, without clearing the last valid reading.
-  setInterval(() => {
+  const refreshWhenVisible = () => {
     if (document.visibilityState === "visible") refreshMonthlyData();
-  }, 120000);
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") refreshMonthlyData();
-  });
+  };
+  // Poll the live D1 aggregate every minute; the station collector writes every two minutes.
+  // The 20-second request timeout ensures one stalled request cannot block all future refreshes.
+  setInterval(refreshWhenVisible, 60000);
+  document.addEventListener("visibilitychange", refreshWhenVisible);
+  window.addEventListener("pageshow", refreshWhenVisible);
 })();
