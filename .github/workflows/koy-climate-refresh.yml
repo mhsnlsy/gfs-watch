@@ -188,7 +188,10 @@ jobs:
           if (doc.month.precipitation_mm !== null && !numeric(doc.month.precipitation_mm)) {
             throw new Error("Monthly precipitation must be numeric or null, not a fabricated zero.");
           }
+          const daily25 = Array.isArray(doc.daily) ? doc.daily.find(row => row.date === "2026-11-25") : null;
+          const todayDaily = Array.isArray(doc.daily) ? doc.daily.find(row => row.date === doc.period_date) : null;
           console.log(JSON.stringify({ station: doc.station, period_date: doc.period_date,
-            month: doc.month, coverage: doc.coverage, latest: doc.coverage?.latest_sample_at_utc }));
+            month: doc.month, daily_25_november: daily25, today_daily: todayDaily,
+            coverage: doc.coverage, latest: doc.coverage?.latest_sample_at_utc }));
           NODE
           done
