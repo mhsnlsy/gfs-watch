@@ -28,7 +28,7 @@
   .kars-card ul{margin:0;padding-left:18px}
   .kars-card li{margin:0 0 10px;font-size:14px;line-height:1.5;color:#E7F2F6}
   .kars-card li small{display:block;color:#8EAEB7;font-size:12px}
-  .kars-major h3{color:#F2908E}.kars-ok h3{color:#6FD3A8}.kars-warn h3{color:#F1C98B}
+  .kars-major h3{color:#FF8A8A}.kars-ok h3{color:#6FD3A8}.kars-warn h3{color:#FFD43B}
   .kars-table{width:100%;border-collapse:collapse;font-size:13px}
   .kars-table th,.kars-table td{padding:7px 6px;text-align:right;border-bottom:1px solid #2a465a;color:#E7F2F6}
   .kars-table th:first-child,.kars-table td:first-child{text-align:left}
@@ -62,12 +62,13 @@
       <div class="section-note"><span id="kars-gfs-run">GFS döngüsü yükleniyor…</span><br><span id="kars-ec-run">ECMWF döngüsü yükleniyor…</span><br><span id="kars-common-status">İki modelin F360 verisi bekleniyor…</span></div>
     </div>
     <div class="kars-legend">
-      <span><i style="background:#F1C98B"></i>GFS</span>
-      <span><i style="background:#7DD3D7"></i>ECMWF IFS</span>
+      <span><i style="background:#F4F1EA"></i>GFS</span>
+      <span><i style="background:#4FC3F7"></i>ECMWF IFS</span>
       <span><b style="background:#3FB58A"></b>Tutarlı</span>
-      <span><b style="background:#F1C98B"></b>Orta fark</span>
-      <span><b style="background:#F2706E"></b>Belirgin ayrışma</span>
+      <span><b style="background:#FFD43B"></b>Orta fark</span>
+      <span><b style="background:#FF5C5C"></b>Belirgin ayrışma</span>
     </div>
+    <div class="section-note" style="margin:0 0 12px">Arka plan renkleri iki modelin o saatteki farkını gösterir. <b style="color:#3FB58A">Yeşil</b>: fark küçük. <b style="color:#FFD43B">Sarı</b>: sıcaklıkta 1,5 °C, 10 m rüzgârda 8 km/sa, yağışta 0,8 mm üstü fark. <b style="color:#FF5C5C">Kırmızı</b>: sıcaklıkta 3 °C, 10 m rüzgârda 15 km/sa, yağışta 2 mm üstü fark. Alttaki "Genel uyum" şeridi o adımdaki en kötü değişkeni gösterir.</div>
     <div class="kars-chart" id="kars-chart"><div class="gfs-chart-loading" style="padding:40px 12px;color:#E7F2F6">Veriler yükleniyor…</div></div>
     <div class="kars-readout" id="kars-readout">Grafiğe dokunun veya üzerinde gezinin: o F adımındaki GFS / ECMWF değerleri burada görünür.</div>
     <div id="kars-analysis"></div>
@@ -79,6 +80,6 @@
   <span>Veri kaynağı: MeteoPT GFS · MeteoPT ECMWF · İstanbul noktası</span>
 </footer>
 <script src="/gfs-api-config.js"></script>
-<script src="/karsilastirma.js?v=20261119-grid2-1" defer></script>
+<script src="/karsilastirma.js?v=20261127-colors-1" defer></script>
 </body>
 </html>

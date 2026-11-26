@@ -5,7 +5,9 @@
   const HOUR = 3600000;
   const MAX_F = 360;
   const base = String(window.GFS_WATCH_API_BASE || window.location.origin).replace(/\/$/, "");
-  const COLORS = { gfs: "#F1C98B", ec: "#7DD3D7", ok: "#3FB58A", warn: "#F1C98B", major: "#F2706E" };
+  // Model lines (white / cyan) never share a hue with the agreement colours (green / yellow / red).
+  const COLORS = { gfs: "#F4F1EA", ec: "#4FC3F7", ok: "#3FB58A", warn: "#FFD43B", major: "#FF5C5C" };
+  const BAND_OPACITY = { ok: ".10", warn: ".32", major: ".40" };
   const STATUS_TEXT = { ok: "tutarlı", warn: "orta fark", major: "belirgin ayrışma" };
   const RANK = { ok: 0, warn: 1, major: 2 };
 
@@ -232,9 +234,9 @@
       frame(g, variable.label, variable.unit);
       rows.forEach((row, rowIndex) => {
         const status = row.statuses[variable.id];
-        if (status !== "warn" && status !== "major") return;
+        if (!BAND_OPACITY[status]) return;
         const x1 = Math.max(xOf(fMin, g.col), xOf(span[rowIndex].from, g.col)), x2 = Math.min(xOf(fMax, g.col), xOf(span[rowIndex].to, g.col));
-        parts.push('<rect x="' + x1.toFixed(1) + '" y="' + (g.top + plotTop) + '" width="' + Math.max(1, x2 - x1).toFixed(1) + '" height="' + plotH + '" fill="' + COLORS[status] + '" opacity="' + (status === "major" ? ".26" : ".13") + '"/>');
+        parts.push('<rect x="' + x1.toFixed(1) + '" y="' + (g.top + plotTop) + '" width="' + Math.max(1, x2 - x1).toFixed(1) + '" height="' + plotH + '" fill="' + COLORS[status] + '" opacity="' + BAND_OPACITY[status] + '"/>');
       });
       ticks.forEach(tick => {
         const y = yOf(tick);
@@ -274,7 +276,7 @@
     const barTop = sg.top + plotTop + 8;
     rows.forEach((row, rowIndex) => {
       const x1 = Math.max(xOf(fMin, sg.col), xOf(span[rowIndex].from, sg.col)), x2 = Math.min(xOf(fMax, sg.col), xOf(span[rowIndex].to, sg.col));
-      parts.push('<rect x="' + x1.toFixed(1) + '" y="' + barTop + '" width="' + Math.max(1, x2 - x1).toFixed(1) + '" height="34" fill="' + COLORS[row.overall] + '" opacity=".92"/>');
+      parts.push('<rect x="' + x1.toFixed(1) + '" y="' + barTop + '" width="' + Math.max(1, x2 - x1).toFixed(1) + '" height="34" fill="' + COLORS[row.overall] + '" opacity=".95"/>');
     });
     tickFs.forEach(f => {
       parts.push('<text x="' + xOf(f, sg.col).toFixed(1) + '" y="' + (barTop + 50) + '" text-anchor="middle" fill="#E7F2F6" font-size="10.5" font-weight="650" font-family="' + font + '">F' + Math.round(f) + "</text>");
@@ -530,7 +532,7 @@
     } catch (error) {
       chartHost.innerHTML = "";
       chartHost.appendChild(el("div", "", "Karşılaştırma oluşturulamadı: " + (error.message || "geçici bağlantı sorunu")));
-      chartHost.firstChild.style.cssText = "padding:30px 14px;color:#F1C98B";
+      chartHost.firstChild.style.cssText = "padding:30px 14px;color:#FFD43B";
       const status = $("kars-common-status");
       if (status) status.textContent = "F360 veri kapsamı bekleniyor";
     }
