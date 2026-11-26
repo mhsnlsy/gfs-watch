@@ -1702,6 +1702,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       const now=Date.now();
       const windows=briefingDayMeans(briefingForecastPoints(),now).map(item=>({
         day:item.day,
+        key:item.key,
         stamp:Date.parse(item.key+"T12:00:00Z"),
         mean:item.mean
       }));
@@ -1721,6 +1722,21 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         return name.charAt(0).toLocaleUpperCase("tr-TR")+name.slice(1);
       };
       const magnitude=value=>fmt(Math.abs(value),1)+"°C";
+      const shownDelta=value=>Math.round(value*10)/10;
+      const points=briefingWindowPoints(briefingForecastPoints(),now);
+      const istanbulHour=stamp=>Number(new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Istanbul",hour:"2-digit",hourCycle:"h23"}).format(new Date(stamp)));
+      const istanbulDay=stamp=>new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Istanbul",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(stamp));
+      const holdingClimb=key=>{
+        const rows=points.filter(point=>istanbulDay(point.stamp)===key&&Number.isFinite(point.temp));
+        const morning=rows.filter(point=>istanbulHour(point.stamp)<=9).map(point=>point.temp);
+        const afternoon=rows.filter(point=>{const hour=istanbulHour(point.stamp);return hour>=12&&hour<=18;}).map(point=>point.temp);
+        const evening=rows.filter(point=>istanbulHour(point.stamp)>=18).map(point=>point.temp);
+        if(!morning.length||!afternoon.length)return false;
+        const low=Math.min(...morning);
+        const high=Math.max(...afternoon);
+        const eve=evening.length?evening[evening.length-1]:high;
+        return high-low>=2.5&&eve-low>=2;
+      };
       const series=windows.map((item,index)=>({
         ...item,
         delta:index===0?null:item.mean-windows[index-1].mean,
@@ -1728,10 +1744,27 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       }));
       series.forEach(item=>{
         if(item.delta!==null){
-          if(item.delta<=-1.0)item.trend="fall";
-          else if(item.delta>=1.0)item.trend="rise";
+          const delta=shownDelta(item.delta);
+          if(delta<=-1)item.trend="fall";
+          else if(delta>=1)item.trend="rise";
         }
       });
+      const changeInto=items=>{
+        const start=series.findIndex(item=>item.stamp===items[0].stamp);
+        const baseline=start>0?series[start-1].mean:items[0].mean;
+        return items[items.length-1].mean-baseline;
+      };
+      const riseLead=(items,amount)=>{
+        const shown=shownDelta(amount);
+        if(!(shown>=1))return "";
+        const start=series.findIndex(item=>item.stamp===items[0].stamp);
+        const before=start>0?series[start-1]:null;
+        if(before&&before.trend!=="rise"&&holdingClimb(before.key)){
+          const when=before.day===0?"bugün "+dayLabel(before.stamp):dayLabel(before.stamp)+" günü";
+          return "Sıcaklık "+when+" yükselmeye başlıyor. "+dayLabel(items[0].stamp)+" günü daha ılık; günlük ortalama yaklaşık "+magnitude(shown)+" artıyor. ";
+        }
+        return "Sıcaklık önce "+dayPhrase(items)+" yükseliyor; günlük ortalama yaklaşık "+magnitude(shown)+" artıyor. ";
+      };
 
       const dayPhrase=items=>{
         const names=items.map(item=>dayLabel(item.stamp));
@@ -1751,11 +1784,17 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       if(firstRise>=0 && firstFall>=0 && firstRise<firstFall){
         const riseItems=groups[firstRise].items;
         const fallItems=groups[firstFall].items;
-        const riseAmount=riseItems[riseItems.length-1].mean-riseItems[0].mean;
+        const riseAmount=changeInto(riseItems);
         const fallStart=fallItems[0];
 
-        summary="Sıcaklık önce "+dayPhrase(riseItems)+" yükseliyor; günlük ortalama yaklaşık "+magnitude(riseAmount)+" artıyor. ";
-        summary+="Ardından "+dayLabel(fallStart.stamp)+" günü soğuma başlıyor; günlük ortalama yaklaşık "+magnitude(fallStart.delta)+" düşüyor.";
+        summary=riseLead(riseItems,riseAmount);
+        for(const group of groups.slice(firstRise+1,firstFall)){
+          if(group.trend!=="stable")continue;
+          summary+=dayPhrase(group.items)+" ortalama neredeyse aynı. ";
+        }
+        if(shownDelta(fallStart.delta)<=-1){
+          summary+="Ardından "+dayLabel(fallStart.stamp)+" günü soğuma başlıyor; günlük ortalama yaklaşık "+magnitude(fallStart.delta)+" düşüyor.";
+        }
 
         for(const group of groups.slice(firstFall+1)){
           if(group.trend==="fall")summary+=" "+dayPhrase(group.items)+" düşüş devam ediyor.";
@@ -1764,8 +1803,9 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         }
       }else if(firstRise>=0){
         const riseItems=groups[firstRise].items;
-        const riseAmount=riseItems[riseItems.length-1].mean-riseItems[0].mean;
-        summary="Sıcaklık "+dayPhrase(riseItems)+" yükseliyor; günlük ortalama yaklaşık "+magnitude(riseAmount)+" artıyor.";
+        const riseAmount=changeInto(riseItems);
+        summary=riseLead(riseItems,riseAmount).trimEnd();
+        if(!summary)summary="Sıcaklık belirgin yükselmiyor.";
         for(const group of groups.slice(firstRise+1)){
           if(group.trend==="rise")summary+=" "+dayPhrase(group.items)+" ısınma sürüyor.";
           else if(group.trend==="fall")summary+=" "+dayPhrase(group.items)+" sıcaklık yeniden düşüyor.";
