@@ -121,10 +121,7 @@
       const response = await fetch(url, {
         cache: "no-store",
         signal: controller.signal,
-        headers: {
-          "Accept": "application/json",
-          "Cache-Control": "no-cache, no-store, max-age=0"
-        }
+        headers: { "Accept": "application/json" }
       });
       const text = await response.text();
       let document;
