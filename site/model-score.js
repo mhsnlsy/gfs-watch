@@ -304,6 +304,16 @@
       radiosondeUpdatedAt: radiosondeDocument && radiosondeDocument.generated_at_utc || null,
       radiosondeSource: radiosondeDocument && radiosondeDocument.source || null,
       radiosondeError: radiosondeDocument && radiosondeDocument.error || null,
+      latest500Observation: radiosondeDocument && radiosondeDocument.latest_500hpa_observation_utc || null,
+      latest850Observation: radiosondeDocument && radiosondeDocument.latest_850hpa_observation_utc || null,
+      radiosondeModelRuns: {
+        gfs: runs.gfs.filter(function (run) {
+          return Array.isArray(run.radiosonde_forecast_6_hourly) && run.radiosonde_forecast_6_hourly.length > 0;
+        }).length,
+        ecmwf: runs.ecmwf.filter(function (run) {
+          return Array.isArray(run.radiosonde_forecast_6_hourly) && run.radiosonde_forecast_6_hourly.length > 0;
+        }).length
+      },
       gfsRuns: runs.gfs.length,
       ecmwfRuns: runs.ecmwf.length,
       updatedAt: history.updated_at_utc || null
@@ -496,13 +506,19 @@
       "Arşiv: GFS " + state.data.gfsRuns + " döngü · ECMWF " + state.data.ecmwfRuns +
       " döngü · Eşleşme: GFS " + matched.gfs + ", ECMWF " + matched.ecmwf +
       (info.method === "radiosonde"
-        ? " · NOAA IGRA soundings: " + state.data.radiosondeSoundings + " · gerçek seviye zamanı ±90 dk"
+        ? " · IGRA sounding: " + state.data.radiosondeSoundings +
+          " · istasyon noktası tahmin arşivi GFS " + state.data.radiosondeModelRuns.gfs + "/" + state.data.gfsRuns +
+          ", ECMWF " + state.data.radiosondeModelRuns.ecmwf + "/" + state.data.ecmwfRuns +
+          " · ölçüm eşleştirme ±90 dk"
         : " · yüzey istasyonu: " + state.data.observations + " ölçüm, ±45 dk tolerans") + ".";
     root.querySelector(".ms-meta").textContent = info.method === "radiosonde"
-      ? "NOAA IGRA 2.2 · TUM00017064 İstanbul Bölge · klimatoloji 1991–2020. Gerçek ölçüm zamanı balonun seviyeye ulaşma süresine göre kullanılır. Model tahminleri aynı radiosonde koordinatlarında ve eşleşen 00Z/12Z döngülerinde alınır. En az " + MIN_SAMPLES + " eşleşme olmayan vadelerde skor yayımlanmaz. " +
-        (state.data.radiosondeError ? state.data.radiosondeError + ". " : "") +
-        "Arşiv güncellemesi: " +
-        (state.data.radiosondeUpdatedAt ? new Date(state.data.radiosondeUpdatedAt).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" }) : "henüz yok") + "."
+      ? "NOAA IGRA 2.2 · TUM00017064 İstanbul Bölge · klimatoloji 1991–2020. Gerçek ölçüm zamanı balonun seviyeye ulaşma süresine göre kullanılır; süre yoksa RELTIME fırlatma zamanı kullanılır. Model tahminleri aynı radiosonde koordinatlarında ve eşleşen 00Z/12Z döngülerinde alınır. En az " + MIN_SAMPLES + " eşleşme olmayan vadelerde skor yayımlanmaz. Son 500 hPa ölçümü: " +
+        (state.data.latest500Observation ? new Date(state.data.latest500Observation).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" }) : "yok") +
+        " · son 850 hPa ölçümü: " +
+        (state.data.latest850Observation ? new Date(state.data.latest850Observation).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" }) : "yok") +
+        ". IGRA arşiv üretimi: " +
+        (state.data.radiosondeUpdatedAt ? new Date(state.data.radiosondeUpdatedAt).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" }) : "henüz yok") +
+        ". " + (state.data.radiosondeError ? state.data.radiosondeError + "." : "")
       : "Bu skorlar bağımsız Eyüpsultan istasyon ölçümlerine dayanır. 8'den az eşleşme varsa skor yayımlanmaz. Gözlem arşivinin son güncellemesi: " +
         (state.data.updatedAt ? new Date(state.data.updatedAt).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" }) : "bilinmiyor") + ".";
   }
