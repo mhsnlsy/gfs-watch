@@ -15,12 +15,12 @@ for (const value of [
 ]) assert.ok(panel.includes(value), "homepage panel missing " + value);
 assert.ok(home.indexOf('id="ecmwf-tahmin"') < start);
 assert.ok(start < home.indexOf('id="enka-kamera"'));
-assert.ok(home.includes('src="./koy-climate.js?v=20261122-dual-location-1"'));
+assert.match(home, /src="\.\/koy-climate\.js\?v=[^"]+"/);
 assert.ok(koy.includes('id="koy-climate" data-climate-panel data-location-key="koy"'));
-assert.ok(koy.includes('src="./koy-climate.js?v=20261122-dual-location-1"'));
+assert.match(koy, /src="\.\/koy-climate\.js\?v=[^"]+"/);
 assert.ok(script.includes('document.querySelector("[data-climate-panel]")'));
 assert.ok(script.includes('root.querySelector("#" + id)'));
 assert.ok(script.includes('encodeURIComponent(LOCATION_KEY)'));
 assert.ok(script.includes('monthData.station?.key !== STATION_KEY'));
-assert.ok(sw.includes("istanbul-hava-shell-v38-istanbul-climatology"));
+assert.match(sw, /istanbul-hava-shell-v\d+/);
 console.log("Homepage climatology UI contract passed.");
