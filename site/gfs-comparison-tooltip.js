@@ -172,7 +172,6 @@ function buildGfsTooltipMarkup(panel,index,validTime,latestOnly){
   const hint=latestOnly
     ? "En yeni döngü · aynı geçerlilik anı · TSİ"
     : "Dört döngü · aynı geçerlilik anı · TSİ";
-  const shareKey=String(validTime&&validTime.utcLabel||validTime&&validTime.utc_label||validTime&&validTime.label||"").trim();
   return '<div class="gfs-chart-tooltip-head"><div><div class="gfs-chart-tooltip-title">'+escapeGfsTooltip(panel.title)+'</div>'+
     '<div class="gfs-chart-tooltip-time">'+escapeGfsTooltip(formatGfsTooltipTs(validTime))+'</div></div></div>'+
     rows+
