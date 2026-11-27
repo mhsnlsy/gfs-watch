@@ -1,0 +1,73 @@
+name: NOAA IGRA Radiosonde Observations
+
+on:
+  workflow_dispatch:
+  schedule:
+    # NOAA IGRA daily files are updated after the synoptic sounding reports.
+    - cron: "30 5 * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: noaa-igra-radiosonde-observations
+  cancel-in-progress: false
+
+jobs:
+  observations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Test IGRA parser and climatology
+        run: python3 -m unittest discover -s scripts -p "test_igra_observations.py" -v
+
+      - name: Fetch NOAA IGRA soundings and build station climatology
+        run: python3 scripts/update_igra_observations.py
+
+      - name: Validate observation archive
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          doc = json.loads(Path("site/data/igra-observations.json").read_text(encoding="utf-8"))
+          assert doc["schema"] == "istanbul-igra-radiosonde-observations.v1"
+          assert doc["source"]["station_id"] == "TUM00017064"
+          assert doc["source"]["version"] == "IGRA 2.2"
+          assert doc["sounding_count"] > 0
+          assert doc["latest_500hpa_observation_utc"] or doc["latest_850hpa_observation_utc"]
+          assert doc["climatology"]["period"] == "1991-2020"
+          groups = doc["climatology"]["groups"]
+          for month in range(1, 13):
+              for hour in ("0", "12"):
+                  for variable in ("hgt500mb", "tmp850mb"):
+                      item = groups[str(month)][hour][variable]
+                      assert item["n"] >= 30
+                      assert isinstance(item["mean"], (int, float))
+          print("NOAA IGRA soundings:", doc["sounding_count"])
+          print("Latest 500 hPa:", doc["latest_500hpa_observation_utc"])
+          print("Latest 850 hPa:", doc["latest_850hpa_observation_utc"])
+          PY
+
+      - name: Commit the rolling observations and climatology cache
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/data/igra-observations.json data/igra-climatology.json
+          if git diff --cached --quiet; then
+            echo "IGRA observations unchanged."
+            exit 0
+          fi
+          git commit -m "data: update Istanbul NOAA IGRA radiosonde observations"
+          git push origin main
