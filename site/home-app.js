@@ -2066,7 +2066,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       if(line)lines.push(line);
       return lines;
     }
-    async function buildBriefingShareImage(){
+    async function buildBriefingShareImageFallback(){
       const rain=$("brief-rain-lines"),temp=$("brief-temperature-trend");
       if(!rain||!temp)return null;
 
@@ -2138,6 +2138,41 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       }catch(error){
         console.warn("[BRIEFING SHARE IMAGE]",error);
         return null;
+      }
+    }
+    // The shared picture is a capture of the real on-page summary (#briefing), so it
+    // matches the site exactly. The drawn SVG above is only the fallback if capture fails.
+    async function buildBriefingShareImage(){
+      const node=$("briefing");
+      if(!node)return buildBriefingShareImageFallback();
+      const button=$("briefing-share-button");
+      const previousDisplay=button?button.style.display:"";
+      if(button)button.style.display="none";
+      try{
+        await ensureStationCardCapture();
+        const scale=Math.min(3,Math.max(2,window.devicePixelRatio||2));
+        const canvas=await window.html2canvas(node,{
+          backgroundColor:"#081827",
+          scale:scale,
+          useCORS:true,
+          logging:false,
+          scrollX:0,
+          scrollY:-window.scrollY,
+          width:node.offsetWidth,
+          height:node.offsetHeight,
+          onclone:doc=>{
+            const cloneButton=doc.getElementById("briefing-share-button");
+            if(cloneButton)cloneButton.style.display="none";
+          }
+        });
+        const png=await new Promise(resolve=>canvas.toBlob(resolve,"image/png",0.95));
+        if(!png)return await buildBriefingShareImageFallback();
+        return new File([png],"istanbul-havasi-5-gunluk-ozet.png",{type:"image/png"});
+      }catch(error){
+        console.warn("[BRIEFING SHARE IMAGE]",error);
+        try{return await buildBriefingShareImageFallback();}catch(_){return null;}
+      }finally{
+        if(button)button.style.display=previousDisplay;
       }
     }
     async function shareBriefingSummary(){
