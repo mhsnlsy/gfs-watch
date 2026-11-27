@@ -50,13 +50,6 @@
     .then(applyCanonicalVersion)
     .catch(() => {});
 
-  function tsLabel(utc) {
-    const d = new Date(utc);
-    const day = new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",day:"2-digit",month:"2-digit"}).format(d);
-    const weekday = new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",weekday:"long"}).format(d);
-    const clock = new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(d);
-    return day+" "+weekday+" · "+clock+" TSİ";
-  }
   function utcLabel(utc) {
     const d = new Date(utc);
     const day = new Intl.DateTimeFormat("tr-TR",{timeZone:"UTC",day:"2-digit",month:"2-digit",year:"numeric"}).format(d);
@@ -66,14 +59,6 @@
   function shortRun(utc) {
     return new Intl.DateTimeFormat("tr-TR",{timeZone:"UTC",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(utc));
   }
-
-  function dewPointFromTempRh(t, rh) {
-    if(!num(t) || !num(rh) || rh <= 0) return null;
-    const a=17.62,b=243.12;
-    const gamma=Math.log(rh/100)+(a*t)/(b+t);
-    return b*gamma/(a-gamma);
-  }
-
 
   // ---- Helpers required by the SVG builder (were missing -> "isoMinute is not defined") ----
   let APP_NAME = "İstanbul Havası";

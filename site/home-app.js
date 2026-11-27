@@ -31,7 +31,6 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
     }
     fetch("./version.json",{cache:"no-store"}).then(response=>response.ok?response.json():null).then(applyAppVersion).catch(()=>{});
     const STATIONS_API=(window.GFS_WATCH_API_BASE||window.location.origin)+"/api";
-    const STATIONS_URL=STATIONS_API+"/stations";
     const STATION_HISTORY_API=key=>STATIONS_API+"/history/"+encodeURIComponent(key)+"?hours=72";
     async function fetchStationsApi(path){
       const primary=STATIONS_API+path;
@@ -352,13 +351,6 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         const boundaryNote=isArea&&center.center_within_search_radius===false?'<span class="pressure-location-meta" style="display:block;margin:3px 0;color:#e5c27a;font-size:10px;line-height:1.5">Merkez 1500 km ana çemberinin dışında; siklonun basınç alanı kapsama alanına giriyor</span>':(isArea&&center.touches_search_boundary?'<span class="pressure-location-meta" style="display:block;margin:3px 0;color:#e5c27a;font-size:10px;line-height:1.5">Geniş siklon alanı tarama sınırına uzanıyor</span>':"");
         return '<li class="pressure-center-item"><span class="pressure-icon '+(isLow?"low":"high")+'">'+icon+'</span><span><strong>'+label+' · '+esc(region)+'</strong><br><span class="pressure-location-meta" style="display:block;margin:3px 0;color:#9fb5c1;font-size:10px;line-height:1.5">'+esc(pressureLocationDetails(center))+'</span>'+boundaryNote+'<span class="pressure-center-value">'+Number(center.pressure_hpa).toFixed(1)+' hPa</span></span></li>';
       }).join("");
-    }
-    function pressureForecastDateLabel(value){
-      const d=new Date(value);
-      const day=new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",day:"2-digit",month:"2-digit"}).format(d);
-      const weekday=new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",weekday:"short"}).format(d);
-      const hour=new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(d);
-      return day+" "+weekday+" · "+hour;
     }
     function pressureForecastRegion(center){
       return pressureRegionName(center.latitude,center.longitude);
@@ -811,34 +803,6 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       const svg=container.querySelector("svg");
       attachForecastChartTooltip(container,svg,coords,temperature,width,height,top,bottom,isEcmwf);
     }
-    function skillAtLead(lead){
-      const doc=verificationDoc&&verificationDoc.stations?verificationDoc.stations[activeStation]:null;
-      const hours=doc&&Array.isArray(doc.by_hour)?doc.by_hour:[];
-      const exact=hours.find(row=>row.f===lead&&row.pairs>=3);
-      return exact||null;
-    }
-    function skillAtLeadRain(lead){
-      const doc=verificationDoc&&verificationDoc.stations?verificationDoc.stations[activeStation]:null;
-      const hours=doc&&Array.isArray(doc.rain_by_hour)?doc.rain_by_hour:[];
-      const exact=hours.find(row=>row.f===lead&&row.pairs>=3);
-      return exact||null;
-    }
-    function skillColor(pct){
-      if(!numeric(pct))return "rgba(125,211,215,.45)";
-      if(pct>=90)return "#b6f3d4";
-      if(pct>=70)return "#7aa8b8";
-      return "#667986";
-    }
-    function signedMiss(bias,kind){
-      if(!numeric(bias))return "yön henüz yok";
-      const mag=Math.abs(bias);
-      if(kind==="temp"){
-        if(mag<0.05)return "yön yok, ortalamada tutmuş";
-        return bias>0?"model "+fmt1(mag)+"° sıcak kaçırmış":"model "+fmt1(mag)+"° soğuk kaçırmış";
-      }
-      if(mag<0.05)return "yön yok, yağış miktarı tutmuş";
-      return bias>0?"model "+fmt(mag,2)+" mm fazla yağış vermiş":"model "+fmt(mag,2)+" mm az yağış vermiş";
-    }
     let latestRainForecastPoints=[];
     // The station rain badges consume the same F72 payload as the visible MeteoPT table.
     // This keeps the badge and table on one source/cycle instead of maintaining two forecast paths.
@@ -920,14 +884,6 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
           heavy.hidden=true;
         }
       }
-    }
-    function hourlyForecastAxisPoint(data,hour){
-      if(!Array.isArray(data)||!data.length)return null;
-      const target=hour;
-      return data.reduce((best,p)=>{
-        if(!best)return p;
-        return Math.abs(p.lead-target)<Math.abs(best.lead-target)?p:best;
-      },null);
     }
     
     function attachStationHistoryTooltip(holder,svg,coords,width,height,top,bottom,color,forecastUTC=false){
@@ -1029,31 +985,6 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       holder.innerHTML='<svg viewBox="0 0 '+width+' '+height+'" role="img" aria-label="'+esc(stationName)+' son 24 saat sıcaklık geçmişi; 10 dakikalık ortalama, minimum ve maksimum"><defs><linearGradient id="station-trend-area" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#8edbd2" stop-opacity=".22"/><stop offset="100%" stop-color="#8edbd2" stop-opacity=".015"/></linearGradient></defs>'+vgrid+grid+'<path d="'+area+'" fill="url(#station-trend-area)"/>'+ranges+'<path d="'+line+'" fill="none" stroke="#8edbd2" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="'+lx+'" cy="'+ly+'" r="6" fill="#f1fff9" stroke="#a4e7d5" stroke-width="1.5"/>'+labels+'</svg>';
       if(meta)meta.textContent=stationName+" · "+valid.length+" kayıt · son ölçüm "+fmt(valid[valid.length-1].temperature,1)+" °C · 10 dk ortalama / min–maks";
       if(typeof document!=="undefined"){const svg=holder.querySelector("svg");attachStationHistoryTooltip(holder,svg,data.map(p=>({x:xb(p),y:yv(p.mean),time:p.start+bucketMs/2,valueLabel:fmt(p.mean,1)+" °C ortalama",detail:"10 dk · Min "+fmt(p.min,1)+" °C · Maks "+fmt(p.max,1)+" °C · "+p.count+" kontrol"})),width,height,top,bottom,"#7dd3d7");}
-    }
-    function renderStationPressureTrend(samples,stationName){
-      stationName=stationName||"ENKA Balmumcu";
-      const holder=$("station-rain-trend"),meta=$("station-rain-meta");
-      const caption=$("station-rain-caption");
-      if(caption)caption.textContent="hPa · 30 dk ortalama";
-      if(!holder)return;
-      const now=Date.now(),windowMs=86400000,bucketMs=1800000,start=now-windowMs;
-      const valid=(Array.isArray(samples)?samples:[]).map(s=>({time:Date.parse(s.observed_at_utc||s.logged_at_utc||""),pressure:Number(s.station_pressure_hpa)})).filter(s=>Number.isFinite(s.time)&&Number.isFinite(s.pressure)&&s.time>=start&&s.time<=now).sort((a,b)=>a.time-b.time);
-      const bins=[];for(let t=start;t<now;t+=bucketMs)bins.push({start:t,values:[]});
-      valid.forEach(s=>{const i=Math.floor((s.time-start)/bucketMs);if(i>=0&&i<bins.length)bins[i].values.push(s.pressure);});
-      const data=bins.map((bin,index)=>({index,start:bin.start,count:bin.values.length,mean:bin.values.length?bin.values.reduce((a,v)=>a+v,0)/bin.values.length:null,min:bin.values.length?Math.min(...bin.values):null,max:bin.values.length?Math.max(...bin.values):null})).filter(p=>p.count);
-      if(meta)meta.textContent=stationName+" · "+valid.length+" kayıt · "+(valid.length?fmt(valid[valid.length-1].pressure,1)+" hPa · 30 dk ortalama":"basınç kayıtları bekleniyor");
-      if(!data.length){holder.innerHTML='<div class="station-trend-empty">İlk basınç kaydı bekleniyor. İstasyon ölçümleri geldikçe grafik dolacak.</div>';return;}
-      let low=Math.floor(Math.min(...valid.map(p=>p.pressure))-1),high=Math.ceil(Math.max(...valid.map(p=>p.pressure))+1);if(high-low<3){low-=1;high+=1;}
-      const width=560,height=160,left=44,right=14,top=13,bottom=27,pw=width-left-right,ph=height-top-bottom;
-      const xt=t=>left+(t-start)/windowMs*pw,yv=v=>top+(high-v)/(high-low)*ph,xb=p=>xt(p.start+bucketMs/2);
-      const ticks=[];for(let v=Math.ceil(low/2)*2;v<=high;v+=2)ticks.push(v);
-      const grid=ticks.map(v=>'<line x1="'+left+'" y1="'+yv(v)+'" x2="'+(width-right)+'" y2="'+yv(v)+'" stroke="rgba(190,218,228,.17)" stroke-dasharray="3 5"/><text x="'+(left-8)+'" y="'+(yv(v)+3.5)+'" fill="#a8bfca" font-size="10" text-anchor="end">'+v+'</text>').join("");
-      const groups=[];data.forEach(p=>{const g=groups[groups.length-1];if(!g||p.index!==g[g.length-1].index+1)groups.push([p]);else g.push(p);});
-      const line=groups.map(g=>g.map((p,i)=>(i?"L":"M")+xb(p).toFixed(1)+" "+yv(p.mean).toFixed(1)).join(" ")).join(" ");
-      const labels=bins.map((p,i)=>{if(i%4&&i!==bins.length-1)return "";const t=new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",hour:"2-digit",minute:"2-digit"}).format(new Date(p.start));return '<text x="'+xt(p.start)+'" y="'+(height-7)+'" fill="#a8bfca" font-size="10" text-anchor="middle">'+t+'</text>';}).join("");
-      const last=data[data.length-1],lx=xb(last),ly=yv(last.mean);
-      holder.innerHTML='<svg viewBox="0 0 '+width+' '+height+'" role="img" aria-label="'+esc(stationName)+' son 24 saat basınç geçmişi; 30 dakikalık ortalama">'+grid+'<path d="'+line+'" fill="none" stroke="#8abce8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="'+lx+'" cy="'+ly+'" r="5" fill="#f1fff9" stroke="#8abce8" stroke-width="1.5"/>'+labels+'</svg>';
-      attachStationHistoryTooltip(holder,holder.querySelector("svg"),data.map(p=>({x:xb(p),y:yv(p.mean),time:p.start+bucketMs/2,valueLabel:fmt(p.mean,1)+" hPa",detail:"Min "+fmt(p.min,1)+" · Maks "+fmt(p.max,1)+" hPa · "+p.count+" kayıt"})),width,height,top,bottom,"#8abce8");
     }
     function renderEyupsultanHourlyRain(samples,stationName,holder,meta,currentObservation){
       const now=Date.now(),windowMs=86400000,hourMs=3600000;
@@ -1305,7 +1236,6 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       const observed=hasStation&&station.observed_at_utc?new Date(station.observed_at_utc):null;
       const observedValid=observed&&!Number.isNaN(observed.getTime());
       const ageMinutes=observedValid?Math.max(0,(Date.now()-observed.getTime())/60000):null;
-      const staleAfter=hasStation&&Number.isFinite(station.stale_after_minutes)?station.stale_after_minutes:45;
       const isFresh=stationObservationIsFresh(station);
       $("temperature").textContent=isFresh&&numeric(station.temperature_2m_c)?fmt(station.temperature_2m_c,1)+"°":"—°";
       $("wind").innerHTML=isFresh&&numeric(station.wind_speed_10m_kmh)?fmt(station.wind_speed_10m_kmh,1)+'<span class="unit">km/sa</span>':'—<span class="unit">km/sa</span>';
@@ -2527,11 +2457,6 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       try{renderRainDays();}catch(error){console.warn("Rain briefing refresh skipped:",error);}
       try{renderTemperatureTrend();}catch(error){console.warn("Temperature swing refresh skipped:",error);}
     });
-    function dayWindow(offset){
-      const key=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Istanbul",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
-      const start=Date.parse(key+"T00:00:00+03:00")+offset*86400000;
-      return [start,start+86400000];
-    }
     function renderRainDays(){
       const holder=$("brief-rain-lines");
       if(!holder)return;
@@ -2560,33 +2485,6 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         line.textContent=text;
         holder.appendChild(line);
       }
-    }
-    function trustedLeadHours(kind){
-      const now=Date.now();
-      const points=forecastData&&Array.isArray(forecastData.forecast_6_hourly)?forecastData.forecast_6_hourly:[];
-      const leads=[];
-      for(const point of points){
-        const stamp=new Date(point.valid_time_utc).getTime();
-        const lead=Number(point.forecast_hour);
-        if(!Number.isFinite(stamp)||stamp<now-20*60000||stamp>now+72*3600000)continue;
-        if(!Number.isFinite(lead)||lead<0)continue;
-        const skill=kind==="rain"?skillAtLeadRain(lead):skillAtLead(lead);
-        const percent=skill&&(kind==="rain"?skill.within_1mm_pct:skill.within_2c_pct);
-        if(skill&&skill.pairs>=3&&numeric(percent)&&percent>=90)leads.push(lead);
-      }
-      return Array.from(new Set(leads)).sort((a,b)=>a-b);
-    }
-    function formatLeadRanges(hours){
-      if(!hours.length)return "";
-      const parts=[];
-      let start=hours[0],previous=hours[0];
-      for(const hour of hours.slice(1)){
-        if(hour===previous+1){previous=hour;continue;}
-        parts.push(start===previous?"+"+start:"+"+start+"–+"+previous);
-        start=previous=hour;
-      }
-      parts.push(start===previous?"+"+start:"+"+start+"–+"+previous);
-      return parts.join(", ");
     }
     
     // Never let an empty/null station state kill the rest of the homepage.
