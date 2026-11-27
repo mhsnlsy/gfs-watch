@@ -1,7 +1,6 @@
-/* GFS / ECMWF skill verification by valid time.
- * Upper air: compare each forecast with the latest later cycle of the same model
- * that verifies the exact same valid time (analysis proxy, not an independent obs).
- * Surface: compare with independent Eyupsultan station observations.
+/* GFS / ECMWF forecast verification.
+ * Upper air: independent NOAA IGRA radiosonde observations + 1991-2020 climatology.
+ * Surface: independent Eyupsultan station observations.
  */
 (function () {
   "use strict";
@@ -75,19 +74,6 @@
       return true;
     }).sort(function (a, b) { return runTime(a) - runTime(b); });
   }
-  function findPointAtValidTime(run, targetMs, toleranceMs) {
-    var best = null, smallestGap = toleranceMs + 1;
-    run.forecast_6_hourly.forEach(function (point) {
-      var stamp = validTime(point);
-      if (!Number.isFinite(stamp)) return;
-      var gap = Math.abs(stamp - targetMs);
-      if (gap < smallestGap) {
-        smallestGap = gap;
-        best = point;
-      }
-    });
-    return smallestGap <= toleranceMs ? best : null;
-  }
   function prepareObservations(samples) {
     return (Array.isArray(samples) ? samples : []).filter(function (sample) {
       return sample && Number.isFinite(Date.parse(
@@ -120,9 +106,6 @@
       }
     });
     return gap <= OBSERVATION_MATCH_MS ? best : null;
-  }
-  function valueFor(variable, point) {
-    return finite(point && point[VARIABLES[variable].field]);
   }
   function statsForPairs(pairs, minimum) {
     var n = pairs.length;
