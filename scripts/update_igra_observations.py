@@ -66,15 +66,25 @@ def parse_header(line: str) -> dict | None:
     except ValueError:
         return None
 
+    nominal = base_date.replace(hour=hour) if hour is not None and 0 <= hour <= 23 else None
     release_time = None
     if release is not None and 0 <= release <= 2359:
         release_hour, release_minute = divmod(release, 100)
         if release_hour <= 23 and release_minute <= 59:
             release_time = base_date.replace(hour=release_hour, minute=release_minute)
+            # RELTIME is HHMM, while the nominal 00Z launch can be released
+            # shortly before midnight on the previous calendar day. Place the
+            # release clock on the date nearest to the nominal sounding time.
+            if nominal is not None:
+                difference = release_time - nominal
+                if difference > timedelta(hours=12):
+                    release_time -= timedelta(days=1)
+                elif difference < -timedelta(hours=12):
+                    release_time += timedelta(days=1)
     if release_time is None:
-        release_time = base_date.replace(hour=hour if hour is not None and 0 <= hour <= 23 else 0)
-
-    nominal = base_date.replace(hour=hour) if hour is not None and 0 <= hour <= 23 else release_time
+        release_time = nominal or base_date
+    if nominal is None:
+        nominal = release_time
     nominal_hour = hour if hour in (0, 12) else release_time.hour if release_time.hour in (0, 12) else None
     return {
         "station_id": station,
