@@ -221,7 +221,7 @@
     LEADS.forEach(function (lead) { scores[lead] = statsForPairs(byLead[lead], MIN_SAMPLES); });
     // F+0 is the ideal analysis anchor (ACC=1); it is not counted as a sample.
     scores[0] = {
-      n: 0, acc: 1, mae: 0, rmse: 0, bias: 0, accuracy: null,
+      n: 0, acc: 1, mae: null, rmse: null, bias: null, accuracy: null,
       referenceLeadAvg: null, referenceRuns: 0, baseline: true
     };
     return { scores: scores, matched: LEADS.reduce(function (sum, lead) {
@@ -297,7 +297,7 @@
   function entry(model, lead) {
     if (lead === 0 && VARIABLES[state.variable].method === "cycle") {
       return {
-        n: 0, acc: 1, mae: 0, rmse: 0, bias: 0, accuracy: null,
+        n: 0, acc: 1, mae: null, rmse: null, bias: null, accuracy: null,
         referenceLeadAvg: null, referenceRuns: 0, baseline: true
       };
     }
@@ -494,7 +494,7 @@
       return '<div class="ms-cell" data-panel="' + panel.id + '"><h3></h3><div class="ms-chart"></div></div>';
     }).join("") + '</div>' +
     '<details class="ms-table-wrap"><summary>Sayısal değerler · ACC/MAE, RMSE, bias ve eşleşme sayısı</summary><table class="ms-table"></table></details>' +
-    '<p class="ms-note">500 hPa jeopotansiyel yüksekliği ve 850 hPa sıcaklığı için aynı geçerlilik zamanındaki en yeni sonraki döngü kullanılır. ACC için 1 en iyi değerdir; F+0 yalnızca ideal referans çizgisidir ve örnek sayısına katılmaz. Bu iki seviye bağımsız atmosfer gözlemi değil, modelin daha yeni kısa-vade tahminiyle doğrulanır. 2 m sıcaklık, 10 m rüzgâr ve yağış ise istasyon ölçümleriyle doğrulanır.</p>' +
+    '<p class="ms-note">500 hPa jeopotansiyel yüksekliği ve 850 hPa sıcaklığı için aynı geçerlilik zamanındaki en yeni sonraki döngü kullanılır. ACC için 1 en iyi değerdir; F+0 yalnızca ideal referans çizgisidir ve örnek sayısına katılmaz. ACC -1 ile 1 arasındadır; negatif değer ters yönlü ilişkiyi gösterir. Bu iki seviye bağımsız atmosfer gözlemi değil, modelin daha yeni kısa-vade tahminiyle doğrulanır. 2 m sıcaklık, 10 m rüzgâr ve yağış ise istasyon ölçümleriyle doğrulanır.</p>' +
     '<p class="ms-status">Tahmin ve gözlem arşivleri yükleniyor…</p><p class="ms-meta"></p>';
 
   root.addEventListener("click", function (event) {
