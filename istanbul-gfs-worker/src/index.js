@@ -111,6 +111,33 @@ async function fetchCycle(requestedHour) {
   return { cycle, document, url: url.toString(), requestedHour };
 }
 
+async function fetchCycleAt(runDt) {
+  const requestedHour = runDt.getUTCHours();
+  const url = new URL(API_BASE);
+  url.searchParams.set("lat", String(LOCATION.latitude));
+  url.searchParams.set("lon", String(LOCATION.longitude));
+  url.searchParams.set("date", runDt.toISOString().slice(0, 10).replaceAll("-", ""));
+  url.searchParams.set("run", String(requestedHour).padStart(2, "0"));
+  url.searchParams.set("lang", "en");
+
+  const response = await fetch(url.toString(), {
+    headers: {
+      "User-Agent": "GFS-Watch-Istanbul-Cloudflare/1.0",
+      "Cache-Control": "no-cache",
+    },
+    signal: AbortSignal.timeout(45000),
+  });
+  if (!response.ok) throw new Error("MeteoPT historical GFS HTTP " + response.status);
+
+  const document = await response.json();
+  const cycle = parseRun(document?.run);
+  if (cycle.getTime() !== runDt.getTime()) {
+    throw new Error("MeteoPT historical GFS returned " + utcIso(cycle) +
+      ", expected " + utcIso(runDt));
+  }
+  return { cycle, document, url: url.toString(), requestedHour };
+}
+
 function normalize(candidate, now) {
   const steps = [];
   for (const value of candidate.document?.steps?.values || []) {
@@ -124,6 +151,7 @@ function normalize(candidate, now) {
     tmp2m: "temperature_2m_c",
     rh2m: "humidity_2m_percent",
     snlevel: "snowln",
+    hgt500mb: "geopotential_height_500hpa_m",
     tmp850mb: "temperature_850hpa_c",
     wind10m: "wind_speed_10m_kmh",
     wind850: "wind_speed_850hpa_kmh",
@@ -740,6 +768,7 @@ async function fetchEcmwfDocument(runDt) {
       item.hour <= ECMWF_MAX_FORECAST_HOURS && item.hour % 3 === 0)
     .sort((a, b) => a.hour - b.hour);
   const temperature = ecmwfSeries(raw, "tmp2m");
+  const geopotential500 = ecmwfSeries(raw, "hgt500mb");
   const temperature850 = ecmwfSeries(raw, "tmp850mb");
   const wind = ecmwfSeries(raw, "wind10m");
   const windDirection = ecmwfSeries(raw, "wind10mdir");
@@ -774,6 +803,7 @@ async function fetchEcmwfDocument(runDt) {
       temperature_2m_c: Math.round(values.temperature * 100) / 100,
       humidity_2m_percent: ecmwfNumber(humidity[sourceIndex]),
       snowln: ecmwfNumber(snowLevel[sourceIndex]),
+      geopotential_height_500hpa_m: ecmwfNumber(geopotential500[sourceIndex]),
       wind_direction_850hpa_deg: ecmwfNumber(windDirection850[sourceIndex]) === null ? null : Math.round(((ecmwfNumber(windDirection850[sourceIndex]) % 360) + 360) % 360),
       temperature_2m_stddev_c: null,
       wind_speed_10m_kmh: Math.round(Math.max(0, values.wind) * 100) / 100,
@@ -818,6 +848,7 @@ async function fetchEcmwfDocument(runDt) {
     valid_time_istanbul: item.valid_time_istanbul,
     temperature_2m_c: item.temperature_2m_c,
     temperature_850hpa_c: item.temperature_850hpa.mean_c,
+    geopotential_height_500hpa_m: item.geopotential_height_500hpa_m,
     wind_speed_10m_kmh: item.wind_speed_10m_kmh,
     wind_direction_10m_deg: item.wind_direction_10m_deg,
     wind_speed_850hpa_kmh: item.wind_850hpa.mean_kmh,
@@ -875,9 +906,16 @@ async function collectEcmwf(env) {
       const currentHorizon = Number(cachedDocument?.forecast_horizon_hours || 0);
       const cachedFirst = cachedDocument?.forecasts?.[0];
       const cacheHasTableFields = cachedFirst && "humidity_2m_percent" in cachedFirst;
+      const cacheHasVerificationFields = Array.isArray(cachedDocument?.forecasts) &&
+        cachedDocument.forecasts.some(item =>
+          item?.geopotential_height_500hpa_m !== null &&
+          item?.geopotential_height_500hpa_m !== undefined &&
+          Number.isFinite(Number(item.geopotential_height_500hpa_m))
+        );
       const cacheHasF360 = Array.isArray(cachedDocument?.forecasts) &&
         cachedDocument.forecasts.some(item => Number(item?.forecast_hour) === ECMWF_MAX_FORECAST_HOURS);
-      if (currentHorizon >= ECMWF_MAX_FORECAST_HOURS && cacheHasTableFields && cacheHasF360) {
+      if (currentHorizon >= ECMWF_MAX_FORECAST_HOURS && cacheHasTableFields &&
+          cacheHasVerificationFields && cacheHasF360) {
         return { updated: false, run_id_utc: runId, source: "meteopt", forecast_horizon_hours: currentHorizon };
       }
       errors.push(runId + ": cached cycle is incomplete or outdated (+" + currentHorizon + "h)");
@@ -911,6 +949,135 @@ async function collectEcmwf(env) {
     };
   }
   throw new Error("No complete MeteoPT ECMWF cycle available: " + errors.join(" | "));
+}
+
+function hasUpperAirVerification(points) {
+  return Array.isArray(points) && points.some(point =>
+    point?.geopotential_height_500hpa_m !== null &&
+    point?.geopotential_height_500hpa_m !== undefined &&
+    Number.isFinite(Number(point.geopotential_height_500hpa_m))
+  );
+}
+
+async function readVerificationBackfillCursor(env, table) {
+  const row = await env.GFS_DB.prepare(
+    "SELECT run_id_utc FROM " + table + " WHERE key = 'verification-backfill'"
+  ).first();
+  return row?.run_id_utc || null;
+}
+
+async function writeVerificationBackfillCursor(env, table, runId) {
+  const now = new Date().toISOString();
+  await env.GFS_DB.prepare(
+    "INSERT INTO " + table + " (key, run_id_utc, payload_json, updated_at_utc) " +
+    "VALUES ('verification-backfill', ?, ?, ?) " +
+    "ON CONFLICT(key) DO UPDATE SET run_id_utc=excluded.run_id_utc, " +
+    "payload_json=excluded.payload_json, updated_at_utc=excluded.updated_at_utc"
+  ).bind(runId, JSON.stringify({ last_attempted_run_id_utc: runId }), now).run();
+}
+
+function nextBackfillCandidate(rows, cursor) {
+  const sorted = [...rows].sort((a, b) =>
+    String(a.run_id_utc).localeCompare(String(b.run_id_utc))
+  );
+  return sorted.find(row => !cursor || String(row.run_id_utc) > cursor) || sorted[0] || null;
+}
+
+async function backfillOneGfsVerificationRun(env) {
+  const runs = await listRuns(env, GFS_RUN_RETENTION);
+  const missing = runs.filter(run => !hasUpperAirVerification(run.forecast_6_hourly));
+  if (!missing.length) return { model: "gfs", pending: 0, updated: 0 };
+
+  const cursor = await readVerificationBackfillCursor(env, "gfs_current");
+  const target = nextBackfillCandidate(missing.map(run => ({
+    run_id_utc: run.run_id_utc,
+    payload: run,
+  })), cursor);
+  if (!target) return { model: "gfs", pending: missing.length, updated: 0 };
+
+  try {
+    const runDt = new Date(target.run_id_utc);
+    if (!Number.isFinite(runDt.getTime())) throw new Error("Invalid archived GFS run id");
+    const candidate = await fetchCycleAt(runDt);
+    const refreshed = normalize(candidate, new Date()).payload;
+    if (!hasUpperAirVerification(refreshed.forecast_6_hourly)) {
+      throw new Error("Historical GFS cycle does not contain hgt500mb values");
+    }
+    await archiveRun(env, refreshed);
+    await writeVerificationBackfillCursor(env, "gfs_current", target.run_id_utc);
+    return { model: "gfs", attempted_run_id_utc: target.run_id_utc, updated: 1, pending: missing.length - 1 };
+  } catch (error) {
+    await writeVerificationBackfillCursor(env, "gfs_current", target.run_id_utc);
+    return {
+      model: "gfs",
+      attempted_run_id_utc: target.run_id_utc,
+      updated: 0,
+      pending: missing.length,
+      error: String(error?.message || error).slice(0, 240),
+    };
+  }
+}
+
+async function backfillOneEcmwfVerificationRun(env) {
+  const result = await env.GFS_DB.prepare(
+    "SELECT run_id_utc, payload_json FROM ecmwf_runs ORDER BY run_id_utc DESC LIMIT 64"
+  ).all();
+  const rows = (result.results || []).map(row => ({
+    run_id_utc: row.run_id_utc,
+    payload: JSON.parse(row.payload_json),
+  }));
+  const missing = rows.filter(row =>
+    !hasUpperAirVerification(row.payload?.forecast_6_hourly)
+  );
+  if (!missing.length) return { model: "ecmwf", pending: 0, updated: 0 };
+
+  const cursor = await readVerificationBackfillCursor(env, "ecmwf_current");
+  const target = nextBackfillCandidate(missing, cursor);
+  if (!target) return { model: "ecmwf", pending: missing.length, updated: 0 };
+
+  try {
+    const runDt = new Date(target.run_id_utc);
+    if (!Number.isFinite(runDt.getTime())) throw new Error("Invalid archived ECMWF run id");
+    const refreshed = await fetchEcmwfDocument(runDt);
+    if (!hasUpperAirVerification(refreshed.forecast_6_hourly)) {
+      throw new Error("Historical ECMWF cycle does not contain hgt500mb values");
+    }
+    const now = new Date().toISOString();
+    await env.GFS_DB.prepare(
+      "UPDATE ecmwf_runs SET payload_json = ?, published_at_utc = ?, stored_at_utc = ? WHERE run_id_utc = ?"
+    ).bind(JSON.stringify(refreshed), refreshed.run_id_utc, now, target.run_id_utc).run();
+    if (env.ECMWF_ARCHIVE) {
+      await env.ECMWF_ARCHIVE.put(
+        "data/ecmwf/" + target.run_id_utc.replaceAll(":", "").replaceAll("+", "") + ".json",
+        JSON.stringify(refreshed)
+      );
+    }
+    await writeVerificationBackfillCursor(env, "ecmwf_current", target.run_id_utc);
+    return { model: "ecmwf", attempted_run_id_utc: target.run_id_utc, updated: 1, pending: missing.length - 1 };
+  } catch (error) {
+    await writeVerificationBackfillCursor(env, "ecmwf_current", target.run_id_utc);
+    return {
+      model: "ecmwf",
+      attempted_run_id_utc: target.run_id_utc,
+      updated: 0,
+      pending: missing.length,
+      error: String(error?.message || error).slice(0, 240),
+    };
+  }
+}
+
+async function backfillModelVerificationArchives(env) {
+  const outcomes = await Promise.allSettled([
+    backfillOneGfsVerificationRun(env),
+    backfillOneEcmwfVerificationRun(env),
+  ]);
+  return outcomes.map((outcome, index) => outcome.status === "fulfilled"
+    ? outcome.value
+    : {
+        model: index === 0 ? "gfs" : "ecmwf",
+        updated: 0,
+        error: String(outcome.reason?.message || outcome.reason).slice(0, 240),
+      });
 }
 
 async function collectData(env) {
@@ -996,6 +1163,11 @@ async function collectData(env) {
     }
   }
 
+  // Backfill historical upper-air fields in small batches so existing archive
+  // cycles become usable without making the scheduled collector perform dozens
+  // of upstream requests in one invocation.
+  const verificationBackfill = await backfillModelVerificationArchives(env);
+
   // Keep both constraints: at most 64 forecast cycles and no older than
   // 16 days. Four daily GFS cycles produce exactly 64 cycles per 16-day window.
   await env.GFS_DB.prepare(
@@ -1026,6 +1198,7 @@ async function collectData(env) {
     f72_updated: f72Updated,
     f180_ready: normalized.some(item => item.result.hasF180),
     ecmwf,
+    verification_backfill: verificationBackfill,
     warnings,
     checked_at_utc: started.toISOString(),
   };
