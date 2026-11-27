@@ -10,14 +10,10 @@
 
   var COLORS = { gfs: "#F1C98B", ecmwf: "#7DD3D7" };
   var NAMES = { gfs: "GFS", ecmwf: "ECMWF IFS" };
-  var LEADS = [24, 48, 72, 96, 120, 168, 192, 216, 240];
+  var LEADS = [24, 48, 72, 96, 120, 144, 168, 192, 216, 240];
+  var ALL_LEADS = [0].concat(LEADS);
   var PANELS = [
-    { id: "near", title: "Yakın ve orta vade · F+0–F+120", leads: [0, 24, 48, 72, 96, 120] },
-    { id: "far", title: "Uzun vade · F+168–F+240", leads: [168, 192, 216, 240] }
-  ];
-  var SURFACE_PANELS = [
-    { id: "near", title: "Yakın ve orta vade · F+24–F+120", leads: [24, 48, 72, 96, 120] },
-    { id: "far", title: "Uzun vade · F+168–F+240", leads: [168, 192, 216, 240] }
+    { id: "all", title: "Tahmin vadesi · F+0–F+240", leads: ALL_LEADS }
   ];
   var VARIABLES = {
     hgt500mb: {
@@ -306,7 +302,9 @@
         accuracy: null, referenceLeadAvg: null, referenceRuns: 0 };
   }
   function activePanels() {
-    return VARIABLES[state.variable].method === "cycle" ? PANELS : SURFACE_PANELS;
+    // One continuous F+0–F+240 axis for every variable.
+    // Surface scores simply have no F+0 observation point.
+    return PANELS;
   }
   function appendSvgNode(svg, tag, attributes, text) {
     var node = document.createElementNS("http://www.w3.org/2000/svg", tag);
@@ -375,7 +373,10 @@
         fill: "#9bb1bf", "font-size": 11
       }, fmt(tickValue, info.metric === "acc" ? 2 : info.digits));
     }
-    panel.leads.forEach(function (lead) {
+    panel.leads.forEach(function (lead, index) {
+      // Plot every 24-hour score, but reduce tick labels on narrow screens.
+      var last = index === panel.leads.length - 1;
+      if (lead !== 0 && index % 2 !== 0 && !last) return;
       appendSvgNode(svg, "text", {
         x: x(lead), y: height - margin.bottom + 18, "text-anchor": "middle",
         fill: "#c9dbe4", "font-size": 10
@@ -463,7 +464,7 @@
         VARIABLES[key].label + '</button>';
     }).join("");
     root.querySelector(".ms-intro").textContent = info.method === "cycle"
-      ? "Her tahmin, aynı modelin aynı valid time için yayımladığı en yeni sonraki döngünün kısa vadeli tahminiyle karşılaştırılır. GFS 6 saatlik, ECMWF 12 saatlik döngüler kullanır. Grafik anomali korelasyonunu (ACC) gösterir; 1'e yaklaştıkça tahmin ile son döngü daha uyumludur."
+      ? "F+0–F+240 arasındaki tüm vadeler tek grafikte gösterilir. Her tahmin, aynı valid time için yayımlanmış en yeni sonraki döngünün kısa-vade tahminiyle karşılaştırılır. GFS 6 saatlik, ECMWF 12 saatlik döngüler kullanır. ACC 1'e yaklaştıkça uyum artar."
       : "Her tahmin, aynı geçerlilik saatindeki Eyüpsultan istasyon ölçümüyle eşleştirilir. Grafik ortalama mutlak hatayı (MAE) gösterir; düşük değer daha iyi tahmindir. Bias, modelin sistematik olarak yüksek (+) veya düşük (−) tahminini gösterir.";
     activePanels().forEach(function (panel) {
       var cell = root.querySelector('[data-panel="' + panel.id + '"]');
@@ -490,9 +491,9 @@
     '<p class="ms-intro">Tahmin ve doğrulama yöntemi seçilen değişkene göre uygulanır.</p>' +
     '<div class="ms-tabs" role="tablist" aria-label="Doğrulanan değişken"></div>' +
     '<div class="ms-legend"><span><i style="background:' + COLORS.gfs + '"></i>GFS</span><span><i style="background:' + COLORS.ecmwf + '"></i>ECMWF IFS</span></div>' +
-    '<div class="ms-grid">' + PANELS.map(function (panel) {
-      return '<div class="ms-cell" data-panel="' + panel.id + '"><h3></h3><div class="ms-chart"></div></div>';
-    }).join("") + '</div>' +
+    '<div class="ms-grid ms-grid-single">' +
+      '<div class="ms-cell" data-panel="all"><h3></h3><div class="ms-chart"></div></div>' +
+    '</div>' +
     '<details class="ms-table-wrap"><summary>Sayısal değerler · ACC/MAE, RMSE, bias ve eşleşme sayısı</summary><table class="ms-table"></table></details>' +
     '<p class="ms-note">500 hPa jeopotansiyel yüksekliği ve 850 hPa sıcaklığı için aynı geçerlilik zamanındaki en yeni sonraki döngü kullanılır. ACC için 1 en iyi değerdir; F+0 yalnızca ideal referans çizgisidir ve örnek sayısına katılmaz. ACC -1 ile 1 arasındadır; negatif değer ters yönlü ilişkiyi gösterir. Bu iki seviye bağımsız atmosfer gözlemi değil, modelin daha yeni kısa-vade tahminiyle doğrulanır. 2 m sıcaklık, 10 m rüzgâr ve yağış ise istasyon ölçümleriyle doğrulanır.</p>' +
     '<p class="ms-status">Tahmin ve gözlem arşivleri yükleniyor…</p><p class="ms-meta"></p>';
