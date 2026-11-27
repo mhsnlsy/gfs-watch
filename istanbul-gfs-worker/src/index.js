@@ -1682,6 +1682,9 @@ async function handleApi(request, env) {
         return {
           run_id_utc: row.run_id_utc || archived.run_id_utc,
           forecast_6_hourly: Array.isArray(archived.forecast_6_hourly) ? archived.forecast_6_hourly : [],
+          radiosonde_forecast_6_hourly: Array.isArray(archived.radiosonde_forecast_6_hourly)
+            ? archived.radiosonde_forecast_6_hourly : [],
+          radiosonde_location: archived.radiosonde_location || RADIOSONDE_LOCATION,
         };
       }).filter(run => run.run_id_utc && run.forecast_6_hourly.length > 0);
       return json({
