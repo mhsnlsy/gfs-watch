@@ -1,0 +1,469 @@
+{
+ "schema": "model-scores.v1",
+ "generated_at_utc": "2026-11-27T20:02:09+00:00",
+ "location": {
+  "name": "Eyüpsultan",
+  "latitude": 41.0901,
+  "longitude": 28.9436
+ },
+ "source": "MeteoPT",
+ "window_days": 90,
+ "min_samples": 5,
+ "verification": "Her modelin kendi analiziyle (00Z çıktısının +6. saati)",
+ "leads": [
+  0,
+  24,
+  48,
+  72,
+  96,
+  120,
+  144,
+  168,
+  192,
+  216,
+  240
+ ],
+ "variables": {
+  "hgt500mb": {
+   "label": "500 hPa",
+   "title": "500 hPa jeopotansiyel yükseklik",
+   "unit": "m"
+  },
+  "tmp850mb": {
+   "label": "850 hPa",
+   "title": "850 hPa sıcaklık",
+   "unit": "°C"
+  },
+  "tmp2m": {
+   "label": "2 m",
+   "title": "2 m sıcaklık",
+   "unit": "°C"
+  }
+ },
+ "models": {
+  "gfs": {
+   "hgt500mb": {
+    "0": {
+     "acc": 1.0,
+     "rmse": 0.0,
+     "bias": 0.0,
+     "n": 0
+    },
+    "24": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "48": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "72": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "96": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "120": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "144": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "168": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "192": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "216": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "240": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    }
+   },
+   "tmp850mb": {
+    "0": {
+     "acc": 1.0,
+     "rmse": 0.0,
+     "bias": 0.0,
+     "n": 0
+    },
+    "24": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "48": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "72": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "96": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "120": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "144": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "168": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "192": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "216": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "240": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    }
+   },
+   "tmp2m": {
+    "0": {
+     "acc": 1.0,
+     "rmse": 0.0,
+     "bias": 0.0,
+     "n": 0
+    },
+    "24": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "48": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "72": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "96": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "120": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "144": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "168": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "192": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "216": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "240": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    }
+   }
+  },
+  "ecmwf": {
+   "hgt500mb": {
+    "0": {
+     "acc": 1.0,
+     "rmse": 0.0,
+     "bias": 0.0,
+     "n": 0
+    },
+    "24": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "48": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "72": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "96": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "120": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "144": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "168": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "192": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "216": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "240": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    }
+   },
+   "tmp850mb": {
+    "0": {
+     "acc": 1.0,
+     "rmse": 0.0,
+     "bias": 0.0,
+     "n": 0
+    },
+    "24": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "48": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "72": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "96": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "120": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "144": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "168": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "192": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "216": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "240": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    }
+   },
+   "tmp2m": {
+    "0": {
+     "acc": 1.0,
+     "rmse": 0.0,
+     "bias": 0.0,
+     "n": 0
+    },
+    "24": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "48": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "72": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "96": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "120": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "144": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "168": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "192": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "216": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    },
+    "240": {
+     "acc": null,
+     "rmse": null,
+     "bias": null,
+     "n": 0
+    }
+   }
+  }
+ },
+ "runs": {
+  "gfs": {
+   "count": 0,
+   "first": null,
+   "last": null
+  },
+  "ecmwf": {
+   "count": 0,
+   "first": null,
+   "last": null
+  }
+ }
+}

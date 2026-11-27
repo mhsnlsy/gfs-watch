@@ -87,6 +87,28 @@ table.f-table{width:100%;border-collapse:collapse;font-size:13px}table.f-table t
 details.fold{padding:0}details.fold>summary{cursor:pointer;padding:12px;font:800 15px/1.2 Manrope,sans-serif;list-style:none}details.fold>summary::before{content:"▸ ";color:#7dd3d7}details.fold[open]>summary::before{content:"▾ "}
 details.fold>.score-cards,details.fold>.method,details.fold>.note{margin:0 12px 12px}
 @media(max-width:800px){.band-table th,.band-table td{font-size:12px;padding:7px 4px}}
+
+.ms-panel{margin-top:10px;padding:14px}
+.ms-panel h2{font:800 18px/1.2 Manrope,sans-serif;margin:0 0 4px}
+.ms-tabs{display:flex;gap:6px;margin:10px 0 8px;flex-wrap:wrap}
+.ms-tabs button{background:#102535;color:#c9dbe4;border:1px solid rgba(204,225,239,.18);border-radius:8px;padding:7px 14px;font:700 13px Manrope,sans-serif;cursor:pointer}
+.ms-tabs button.on{background:rgba(125,211,215,.14);border-color:rgba(125,211,215,.5);color:#bfe8e8}
+.ms-legend{display:flex;gap:14px;margin:2px 0 8px;font-size:13px;color:#c9dbe4}
+.ms-legend i,.ms-tooltip i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.ms-title{font:800 15px/1.3 Manrope,sans-serif;margin:6px 0 8px;color:#e7f2f6}
+.ms-grid{display:grid;grid-template-columns:1.7fr 1fr;gap:12px}
+.ms-cell{position:relative;min-width:0;background:rgba(2,12,20,.18);border-radius:10px;padding:10px 8px 4px}
+.ms-cell h3{font:700 13px/1.3 Manrope,sans-serif;color:#c9dbe4;margin:0 0 4px 6px}
+.ms-chart svg{width:100%;height:auto;display:block}
+.ms-tooltip{position:absolute;z-index:3;max-width:min(300px,calc(100% - 12px));background:#0b1b29;border:1px solid rgba(204,225,239,.25);border-radius:9px;padding:8px 10px;font-size:12px;line-height:1.5;color:#dbe9ef;box-shadow:0 6px 20px rgba(0,0,0,.45);pointer-events:none}
+.ms-tooltip strong{display:block;margin-bottom:3px;color:#fff}
+.ms-tooltip .ms-muted{color:#9bb1bf}
+.ms-status{font-size:12px;color:#a9bdc7;margin:10px 2px 6px;line-height:1.45}
+.ms-details summary{cursor:pointer;font-size:13px;font-weight:700;color:#bfe8e8;padding:6px 0}
+.ms-table-wrap{overflow-x:auto}
+.ms-table th,.ms-table td{white-space:nowrap}
+.ms-meta{font-size:11px;color:#8fa7b5;margin:6px 2px 0}
+@media(max-width:800px){.ms-grid{grid-template-columns:1fr}.ms-tooltip{font-size:12px}}
 </style>
 </head>
 <body>
@@ -143,7 +165,9 @@ details.fold>.score-cards,details.fold>.method,details.fold>.note{margin:0 12px 
   </div>
   <p class="note">Puanlar son 16 günlük arşivde gerçekleşmiş ölçümlere dayanır. F+6 ve F+12, modelin yeni çalıştığı çok yakın saatler olduğu için puanlanmaz. Yetersiz örnekli diğer F saatleri de puan dışı kalır; eksik veri sıfır hata sayılmaz.</p>
 </details>
-</div></main>
+</div>
+<section class="panel ms-panel" id="model-score-panel" aria-live="polite"></section>
+</main>
 
 <script>
 const GFS_BASE = "https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev";
@@ -599,5 +623,6 @@ document.getElementById("station").onchange = load;
 document.getElementById("refresh").onclick = load;
 load();
 </script>
+<script src="/model-score.js?v=20261128-model-score-1" defer></script>
 </body>
 </html>
