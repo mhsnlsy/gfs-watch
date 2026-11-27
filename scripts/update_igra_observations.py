@@ -225,8 +225,8 @@ def parse_text(text: str) -> list[dict]:
     return list(iter_soundings(io.StringIO(text)))
 
 
-def discover_recent_archive_url() -> str:
-    """Find the current year-to-date station ZIP without hard-coding a year."""
+def discover_recent_archive_urls() -> list[str]:
+    """Find the latest and previous year-to-date station ZIPs for year-boundary coverage."""
     import re
 
     request = urllib.request.Request(
@@ -236,12 +236,14 @@ def discover_recent_archive_url() -> str:
     with urllib.request.urlopen(request, timeout=60) as response:
         index = response.read().decode("utf-8", errors="replace")
     pattern = re.compile(re.escape(STATION_ID) + r"-data-beg(\d{4})\.txt\.zip")
-    years = [int(match.group(1)) for match in pattern.finditer(index)]
+    years = sorted({int(match.group(1)) for match in pattern.finditer(index)}, reverse=True)
     if not years:
         raise RuntimeError(f"NOAA IGRA data-y2d index contains no recent archive for {STATION_ID}")
-    year = max(years)
-    filename = f"{STATION_ID}-data-beg{year}.txt.zip"
-    return RECENT_INDEX_URL + filename
+    # The current year's file alone cannot cover the trailing 45 days in January.
+    return [
+        RECENT_INDEX_URL + f"{STATION_ID}-data-beg{year}.txt.zip"
+        for year in years[:2]
+    ]
 
 
 def download_zip(url: str, timeout: int = 180) -> tuple[bytes, str | None]:
@@ -352,10 +354,16 @@ def main() -> int:
         )
         print(f"Climatology built; NOAA POR Last-Modified: {por_last_modified or 'not supplied'}")
 
-    print("Downloading the current NOAA IGRA year-to-date sounding archive…")
-    recent_url = discover_recent_archive_url()
-    recent_zip, recent_last_modified = download_zip(recent_url)
-    recent_soundings = parse_zip(recent_zip)
+    recent_urls = discover_recent_archive_urls()
+    recent_soundings_by_id = {}
+    archive_modifications = {}
+    for recent_url in recent_urls:
+        print(f"Downloading NOAA IGRA station archive: {recent_url}")
+        recent_zip, last_modified = download_zip(recent_url)
+        archive_modifications[recent_url] = last_modified
+        for sounding in parse_zip(recent_zip):
+            recent_soundings_by_id[sounding["sounding_id"]] = sounding
+    recent_soundings = list(recent_soundings_by_id.values())
 
     now = datetime.now(timezone.utc)
     cutoff = now - timedelta(days=OBSERVATION_WINDOW_DAYS)
@@ -394,13 +402,13 @@ def main() -> int:
             "latitude": STATION_LATITUDE,
             "longitude": STATION_LONGITUDE,
             "elevation_m": STATION_ELEVATION_M,
-            "recent_archive_url": recent_url,
+            "recent_archive_urls": recent_urls,
             "climatology_archive_url": PERIOD_OF_RECORD_URL,
             "time_method": "per-level release time plus elapsed time since launch; release time or nominal hour fallback when elapsed time is missing",
             "quality_control": "IGRA pressure, geopotential-height and temperature flags; missing/removed values -9999/-8888 excluded",
         },
         "generated_at_utc": iso_utc(now),
-        "archive_last_modified": recent_last_modified,
+        "archive_last_modified": archive_modifications,
         "window_days": OBSERVATION_WINDOW_DAYS,
         "sounding_count": len(selected),
         "latest_500hpa_observation_utc": latest_500,
