@@ -1686,14 +1686,14 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       };
       const riseLead=(items,amount)=>{
         const shown=shownDelta(amount);
-        if(!(shown>=1))return "";
+        if(!(shown>=1))return null;
         const start=series.findIndex(item=>item.stamp===items[0].stamp);
         const before=start>0?series[start-1]:null;
         if(before&&before.trend!=="rise"&&holdingClimb(before.key)){
           const when=before.day===0?"bugün "+dayLabel(before.stamp):dayLabel(before.stamp)+" günü";
-          return "Sıcaklık "+when+" yükselmeye başlıyor. "+dayLabel(items[0].stamp)+" günü daha ılık; günlük ortalama yaklaşık "+magnitude(shown)+" artıyor. ";
+          return {day:before.day,text:"Sıcaklık "+when+" yükselmeye başlıyor. "+dayLabel(items[0].stamp)+" günü daha ılık; günlük ortalama yaklaşık "+magnitude(shown)+" artıyor."};
         }
-        return "Sıcaklık önce "+dayPhrase(items)+" yükseliyor; günlük ortalama yaklaşık "+magnitude(shown)+" artıyor. ";
+        return {day:items[0].day,text:"Sıcaklık "+dayPhrase(items)+" yükseliyor; günlük ortalama yaklaşık "+magnitude(shown)+" artıyor."};
       };
 
       const dayPhrase=items=>{
@@ -1738,76 +1738,72 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
 
       const firstRise=groups.findIndex(group=>group.trend==="rise");
       const firstFall=groups.findIndex(group=>group.trend==="fall");
-      let summary="";
+      // Every sentence carries the forecast day it is about (0 = today); the card is
+      // read in calendar order, so the sentences are sorted by that day at the end.
+      const parts=[{day:-1,text:"Eyüpsultan şu an "+fmt(current,1)+"°C."}];
+      const add=(day,text)=>{if(text)parts.push({day,text:text.trim()});};
+      const afterFall=fallIndex=>{
+        for(const group of groups.slice(fallIndex+1)){
+          const day=group.items[0].day;
+          if(group.trend==="fall")add(day,dayPhrase(group.items)+" düşüş devam ediyor.");
+          else if(group.trend==="rise")add(day,dayPhrase(group.items)+" yeniden ısınma görülüyor.");
+          else add(day,dayPhrase(group.items)+" sıcaklık daha stabil seyrediyor.");
+        }
+      };
 
       if(firstRise>=0 && firstFall>=0 && firstRise<firstFall){
         const riseItems=groups[firstRise].items;
-        const fallItems=groups[firstFall].items;
-        const riseAmount=changeInto(riseItems);
-        const fallStart=fallItems[0];
-
-        summary=riseLead(riseItems,riseAmount);
+        const fallStart=groups[firstFall].items[0];
+        const lead=riseLead(riseItems,changeInto(riseItems));
+        if(lead)add(lead.day,lead.text);
         for(const group of groups.slice(firstRise+1,firstFall)){
           if(group.trend!=="stable")continue;
-          summary+=dayPhrase(group.items)+" ortalama neredeyse aynı. ";
+          add(group.items[0].day,dayPhrase(group.items)+" ortalama neredeyse aynı.");
         }
         if(shownDelta(fallStart.delta)<=-1){
-          summary+="Ardından "+dayLabel(fallStart.stamp)+" günü soğuma başlıyor; günlük ortalama yaklaşık "+magnitude(fallStart.delta)+" düşüyor.";
+          add(fallStart.day,dayLabel(fallStart.stamp)+" günü soğuma başlıyor; günlük ortalama yaklaşık "+magnitude(fallStart.delta)+" düşüyor.");
         }
-
-        for(const group of groups.slice(firstFall+1)){
-          if(group.trend==="fall")summary+=" "+dayPhrase(group.items)+" düşüş devam ediyor.";
-          else if(group.trend==="rise")summary+=" "+dayPhrase(group.items)+" yeniden ısınma görülüyor.";
-          else summary+=" "+dayPhrase(group.items)+" sıcaklık daha stabil seyrediyor.";
-        }
+        afterFall(firstFall);
       }else if(firstRise>=0){
         const riseItems=groups[firstRise].items;
-        const riseAmount=changeInto(riseItems);
-        summary=riseLead(riseItems,riseAmount).trimEnd();
-        if(!summary)summary="Sıcaklık belirgin yükselmiyor.";
+        const lead=riseLead(riseItems,changeInto(riseItems));
+        if(lead)add(lead.day,lead.text);
+        else add(riseItems[0].day,"Sıcaklık belirgin yükselmiyor.");
         for(const group of groups.slice(firstRise+1)){
-          if(group.trend==="rise")summary+=" "+dayPhrase(group.items)+" ısınma sürüyor.";
-          else if(group.trend==="fall")summary+=" "+dayPhrase(group.items)+" sıcaklık yeniden düşüyor.";
-          else summary+=" "+dayPhrase(group.items)+" sıcaklık daha stabil seyrediyor.";
+          const day=group.items[0].day;
+          if(group.trend==="rise")add(day,dayPhrase(group.items)+" ısınma sürüyor.");
+          else if(group.trend==="fall")add(day,dayPhrase(group.items)+" sıcaklık yeniden düşüyor.");
+          else add(day,dayPhrase(group.items)+" sıcaklık daha stabil seyrediyor.");
         }
       }else if(firstFall>=0){
         const fallStart=groups[firstFall].items[0];
-        summary="Hava "+fallStart.day+" gün sonra ("+dayLabel(fallStart.stamp)+") soğumaya başlıyor; günlük ortalama yaklaşık "+magnitude(fallStart.delta)+" düşüyor.";
-        for(const group of groups.slice(firstFall+1)){
-          if(group.trend==="fall")summary+=" "+dayPhrase(group.items)+" düşüş devam ediyor.";
-          else if(group.trend==="rise")summary+=" "+dayPhrase(group.items)+" yeniden ısınma görülüyor.";
-          else summary+=" "+dayPhrase(group.items)+" sıcaklık daha stabil seyrediyor.";
-        }
+        add(fallStart.day,dayLabel(fallStart.stamp)+" günü soğumaya başlıyor; günlük ortalama yaklaşık "+magnitude(fallStart.delta)+" düşüyor.");
+        afterFall(firstFall);
       }else{
-        summary="Önümüzdeki beş gün boyunca sıcaklık belirgin değişim göstermeden stabil seyrediyor.";
+        add(0,"Önümüzdeki beş gün boyunca sıcaklık belirgin değişim göstermeden stabil seyrediyor.");
       }
+      const dayIndex=stamp=>Math.round((Date.parse(istanbulDay(stamp)+"T00:00:00Z")-Date.parse(istanbulDay(now)+"T00:00:00Z"))/86400000);
       const winds=windDays(briefingWindowPoints(briefingForecastPoints(),now));
-      if(winds.length){
-        const periods=[];
-        for(const item of winds){
-          const previous=periods[periods.length-1];
-          if(previous&&previous.sector===item.sector&&
-            Date.parse(item.key+"T00:00:00Z")-Date.parse(previous.lastKey+"T00:00:00Z")===86400000){
-            previous.lastKey=item.key;
-            previous.days.push(item);
-          }else{
-            periods.push({sector:item.sector,first:item,lastKey:item.key,days:[item]});
-          }
+      const periods=[];
+      for(const item of winds){
+        const previous=periods[periods.length-1];
+        if(previous&&previous.sector===item.sector&&
+          Date.parse(item.key+"T00:00:00Z")-Date.parse(previous.lastKey+"T00:00:00Z")===86400000){
+          previous.lastKey=item.key;
+          previous.days.push(item);
+        }else{
+          periods.push({sector:item.sector,first:item,lastKey:item.key,days:[item]});
         }
-        const windText=periods.map(period=>{
-          let sentence=dayLabel(period.first.stamp)+" günü "+WIND_LABEL[period.sector]+" geliyor";
-          if(period.days.length>1)sentence+=" ve "+period.days.length+" gün sürecek";
-          sentence+=".";
-          const strongDays=period.days.filter(item=>item.wind>20);
-          if(strongDays.length){
-            const peak=strongDays.reduce((best,item)=>item.wind>best.wind?item:best,strongDays[0]);
-            sentence+=" Sıcaklık üzerinde etkili olacak; rüzgâr "+dayLabel(peak.peakStamp)+" günü "+Math.round(peak.wind)+" km/sa hıza çıkacak.";
-          }
-          return sentence;
-        }).join(" ");
-        summary+=" "+windText;
       }
-      summary+=" Eyüpsultan şu an "+fmt(current,1)+"°C.";
+      for(const period of periods){
+        add(dayIndex(period.first.stamp),dayLabel(period.first.stamp)+" günü "+WIND_LABEL[period.sector]+" geliyor"+(period.days.length>1?" ve "+period.days.length+" gün sürecek":"")+".");
+        const strongDays=period.days.filter(item=>item.wind>20);
+        if(strongDays.length){
+          const peak=strongDays.reduce((best,item)=>item.wind>best.wind?item:best,strongDays[0]);
+          add(dayIndex(peak.peakStamp),dayLabel(peak.peakStamp)+" günü rüzgâr "+Math.round(peak.wind)+" km/sa hıza çıkacak; sıcaklık üzerinde etkili olacak.");
+        }
+      }
+      const summary=parts.map((part,index)=>({...part,index})).sort((x,y)=>x.day-y.day||x.index-y.index).map(part=>part.text).join(" ");
       holder.replaceChildren();
       const textNode=document.createElement("span");
       textNode.textContent=summary;
