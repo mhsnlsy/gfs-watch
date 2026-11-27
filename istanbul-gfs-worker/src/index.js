@@ -1379,6 +1379,31 @@ async function handleApi(request, env) {
       return json({ ok: false, error: String(error?.message || error) }, 503);
     }
   }
+  if (path === "/ecmwf/verification" || path === "/api/ecmwf/verification") {
+    try {
+      // Keep a matching historical window for forecast-vs-observation verification.
+      // ECMWF runs are stored independently from the latest-four display endpoint.
+      const rows = await env.GFS_DB.prepare(
+        "SELECT run_id_utc, payload_json FROM ecmwf_runs ORDER BY run_id_utc DESC LIMIT 64"
+      ).all();
+      const runs = (rows.results || []).map(row => {
+        const archived = JSON.parse(row.payload_json);
+        return {
+          run_id_utc: row.run_id_utc || archived.run_id_utc,
+          forecast_6_hourly: Array.isArray(archived.forecast_6_hourly) ? archived.forecast_6_hourly : [],
+        };
+      }).filter(run => run.run_id_utc && run.forecast_6_hourly.length > 0);
+      return json({
+        schema: "gfs-watch.ecmwf.forecast-verification.v1",
+        source: "MeteoPT ECMWF · D1 ecmwf_runs archive",
+        run_count: runs.length,
+        runs,
+      });
+    } catch (error) {
+      return json({ ok: false, error: String(error?.message || error) }, 503);
+    }
+  }
+
   if (path === "/ecmwf/comparison" || path === "/api/ecmwf/comparison") {
     try {
       const rows = await env.GFS_DB.prepare("SELECT payload_json FROM ecmwf_runs ORDER BY run_id_utc DESC LIMIT 4").all();
