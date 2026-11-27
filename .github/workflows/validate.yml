@@ -78,6 +78,9 @@ jobs:
       - name: Test station history switching
         run: node scripts/test_station_history_switch.mjs
 
+      - name: Observation history precipitation and retry contracts
+        run: node scripts/test_observation_history_precipitation.mjs
+
       - name: Test 5-day temperature swings and rain hours
         run: node scripts/test_briefing_swings.mjs
 

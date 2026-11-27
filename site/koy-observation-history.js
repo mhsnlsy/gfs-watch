@@ -92,6 +92,7 @@ function injectStyle(){
  "#koy-observation-history .oh-axis{display:flex;justify-content:space-between;gap:5px;color:#7e8a98;font-size:8px;margin-top:7px}",
  "#koy-observation-history .oh-axis span{text-align:center;flex:1;white-space:nowrap}",
  "#koy-observation-history .oh-empty{padding:38px 8px;text-align:center;color:#8b98a6;font-size:11px}",
+ "#koy-observation-history .oh-retry{margin-top:12px;border:1px solid rgba(125,211,215,.3);background:rgba(125,211,215,.08);color:#dbe9ed;border-radius:999px;padding:8px 16px;font-size:11px;font-weight:700;cursor:pointer}",
  "#koy-observation-history .oh-picker-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:99990;display:none}",
  "#koy-observation-history .oh-picker-backdrop.open{display:block}",
  "#koy-observation-history .oh-picker{position:fixed;left:0;right:0;bottom:0;z-index:99991;background:#1b232f;border-radius:25px 25px 0 0;border:1px solid rgba(204,225,239,.12);box-shadow:0 -25px 70px rgba(0,0,0,.45);max-height:78vh;overflow:auto;transform:translateY(100%);transition:transform .18s ease}",
@@ -144,6 +145,7 @@ function bind(){
 });
  $("oh-window").addEventListener("click",e=>{const b=e.target.closest("button[data-hours]");if(!b)return;state.hours=Number(b.dataset.hours);saveHistoryPrefs();$("oh-window").querySelectorAll("button").forEach(x=>x.classList.toggle("active",x===b));load();});
  $("oh-zone").addEventListener("click",e=>{const b=e.target.closest("button[data-zone]");if(!b)return;state.zone=b.dataset.zone;$("oh-zone").querySelectorAll("button").forEach(x=>x.classList.toggle("active",x===b));renderCharts();});
+ $("oh-charts").addEventListener("click",e=>{if(e.target.closest("[data-retry]"))load();});
  $("oh-add").addEventListener("click",openPicker);$("oh-backdrop").addEventListener("click",closePicker);
  $("oh-options").addEventListener("click",e=>{const b=e.target.closest("button[data-variable]");if(!b||b.disabled)return;const id=b.dataset.variable;if(state.selected.includes(id))return;state.selected.push(id);saveHistoryPrefs();closePicker();renderChips();renderCharts();});
  $("oh-vars").addEventListener("click",e=>{const b=e.target.closest("button[data-remove]");if(!b)return;state.selected=state.selected.filter(id=>id!==b.dataset.remove);saveHistoryPrefs();renderChips();renderCharts();});
@@ -161,30 +163,35 @@ async function load(){
  const key=state.hours;if(state.cache.has(key)){renderCharts();return;}if(state.loading.has(key))return;
  state.loading.add(key);$("oh-charts").innerHTML='<div class="oh-empty">Geçmiş veriler yükleniyor…</div>';
  try{
-  const bucket=key<=48?10:key<=168?30:60;
+  const bucket=bucketMinutes(key);
   const response=await fetch(API+"/history-graph/canakci?hours="+key+"&bucket="+bucket+"&v="+Date.now(),{cache:"no-store"});
   if(!response.ok)throw new Error("HTTP "+response.status);
   const data=await response.json();if(data.ok!==true||!Array.isArray(data.samples))throw new Error(data.error||"Invalid history payload");
   state.cache.set(key,data);renderCharts();
- }catch(error){if(state.hours===key)$("oh-charts").innerHTML='<div class="oh-empty">Geçmiş veriler şu anda alınamadı. Biraz sonra yeniden deneyebilirsin.</div>';console.error("Köy Observation History:",error);}
+ }catch(error){if(state.hours===key)$("oh-charts").innerHTML='<div class="oh-empty">Geçmiş veriler şu anda alınamadı.<br><button type="button" class="oh-retry" data-retry>Tekrar dene</button></div>';console.error("Köy Observation History:",error);}
  finally{state.loading.delete(key);}
 }
-function showTooltipAtX(clientX,chartRect,html,color){const tip=$("oh-tooltip");if(!tip)return;tip.style.setProperty("--chart-color",color);tip.innerHTML=html;tip.style.display="block";const rect=tip.getBoundingClientRect(),m=10;let left=clientX-rect.width/2;let top=chartRect.top-rect.height-10;if(top<m)top=chartRect.top+10;if(left+rect.width>innerWidth-m)left=innerWidth-rect.width-m;if(left<m)left=m;tip.style.left=left+"px";tip.style.top=top+"px"}
-function hideTooltip(){const tip=$("oh-tooltip");if(tip)tip.style.display="none"}
+function bucketMinutes(hours){return hours<=48?10:hours<=168?30:60;}
+// rain_00_now_mm MGM'nin yerel gece yarısından beri biriken yağışıdır; grafikte bu değer
+// olduğu gibi gösterilir. Eski kod her günün ilk örneğini çıkarıyordu: pencere gün ortasında
+// başladığında o günün tamamı eksik, gece yarısından hemen sonra yağış varsa da yağış sıfır
+// görünüyordu. Tek istisna: MGM sayacı gece yarısından sonra geç sıfırlanırsa önceki günün
+// toplamı yeni günün ilk örneklerinde kalır; bu taşıntı sayaç düşene kadar çıkarılır.
 function localDailyPrecipitation(points){
  const out=[];
- let dayKey="",startRaw=null,carry=0,prevRaw=null;
+ let dayKey="",baseline=0,prevRaw=null;
  for(const p of points){
-  const d=new Date(p.time);
-  const localKey=new Date(d.getTime()+180*60000).toISOString().slice(0,10);
-  if(localKey!==dayKey){
-   dayKey=localKey;startRaw=Number(p.value)||0;carry=0;prevRaw=startRaw;
-  }else if(prevRaw!==null && Number(p.value)<prevRaw-0.05){
-   carry=Math.max(0,prevRaw-(startRaw||0));
-  }
   const raw=Number(p.value)||0;
-  const value=raw>=prevRaw-0.05 && carry===0 ? Math.max(0,raw-(startRaw||0)) : Math.max(0,carry+raw);
-  out.push({time:p.time,value});
+  const local=new Date(new Date(p.time).getTime()+180*60000);
+  const key=local.toISOString().slice(0,10);
+  const minutes=local.getUTCHours()*60+local.getUTCMinutes();
+  if(key!==dayKey){
+   dayKey=key;
+   baseline=(prevRaw!==null&&prevRaw>0.05&&Math.abs(raw-prevRaw)<=0.05&&minutes<90)?prevRaw:0;
+  }else if(baseline>0&&raw<baseline-0.05){
+   baseline=0;
+  }
+  out.push({time:p.time,value:Math.max(0,raw-baseline)});
   prevRaw=raw;
  }
  return out;
@@ -192,21 +199,33 @@ function localDailyPrecipitation(points){
 function renderCharts(){
  if(!state.opened)return;
  const data=state.cache.get(state.hours);
- if(!data||!Array.isArray(data.samples)||!data.samples.length){$("oh-current-time").textContent="Bu dönem için kayıt bulunamadı";$("oh-charts").innerHTML='<div class="oh-empty">Bu dönem için kayıt bulunamadı.</div>';return;}
+ // Önbellekte olmayan pencere için "kayıt yok" demek yanlış: ya yükleniyordur ya da henüz istenmemiştir.
+ if(!data){if(state.loading.has(state.hours))$("oh-charts").innerHTML='<div class="oh-empty">Geçmiş veriler yükleniyor…</div>';else load();return;}
+ if(!Array.isArray(data.samples)||!data.samples.length){$("oh-current-time").textContent="Bu dönem için kayıt bulunamadı";$("oh-charts").innerHTML='<div class="oh-empty">Bu dönem için kayıt bulunamadı.</div>';return;}
  const latest=data.samples[data.samples.length-1];$("oh-current-time").textContent=dateLabel(latest.latest_fetched_at_utc||latest.bucket_utc,state.hours,false);
- $("oh-charts").innerHTML=state.selected.map(id=>{const v=V.find(item=>item.id===id);if(!v)return "";let points=data.samples.map(s=>({time:s.bucket_utc,value:val(s[v.field])})).filter(p=>p.value!==null);if(v.id==="dailyPrecipitation")points=localDailyPrecipitation(points);return renderChart(v,points,state.hours);}).join("");bindChartTooltips();
+ // Tüm grafikler aynı zaman aralığını paylaşır; böylece eksik veri boşlukları sıkışmaz ve
+ // imleç grafikler arasında aynı ana denk gelir.
+ const times=data.samples.map(s=>new Date(s.bucket_utc).getTime()).filter(Number.isFinite);
+ const t0=Math.min.apply(null,times),t1=Math.max.apply(null,times);
+ const domain={t0:t0,t1:t1>t0?t1:t0+1,gapMs:bucketMinutes(state.hours)*60000*3.5};
+ $("oh-charts").innerHTML=state.selected.map(id=>{const v=V.find(item=>item.id===id);if(!v)return "";let points=data.samples.map(s=>({time:s.bucket_utc,value:val(s[v.field])})).filter(p=>p.value!==null&&Number.isFinite(new Date(p.time).getTime()));if(v.id==="dailyPrecipitation")points=localDailyPrecipitation(points);return renderChart(v,points,state.hours,domain);}).join("");bindChartTooltips();
 }
-function renderChart(v,points,hours){
+function renderChart(v,points,hours,domain){
  if(!points.length)return '<article class="oh-chart" style="--chart-color:'+v.color+'"><div class="oh-chart-name"><span class="oh-chart-dot" style="background:'+v.color+'"></span>'+esc(v.label)+'</div><div class="oh-empty">Bu değişken için ölçüm bulunmuyor.</div></article>';
  const width=1000,height=180,pad={l:8,r:8,t:8,b:25},values=points.map(p=>p.value),min=Math.min.apply(null,values),max=Math.max.apply(null,values);
  const low=v.rain?0:(max===min?min-.5:min),high=v.rain?Math.max(max,.5):(max===min?max+.5:max);
- const x=i=>pad.l+(i/Math.max(1,points.length-1))*(width-pad.l-pad.r),y=value=>pad.t+(1-(value-low)/(high-low))*(height-pad.t-pad.b);
- const path=points.map((p,i)=>(i?"L":"M")+x(i).toFixed(2)+" "+y(p.value).toFixed(2)).join(" ");
+ const epoch=p=>new Date(p.time).getTime();
+ const x=t=>pad.l+((t-domain.t0)/(domain.t1-domain.t0))*(width-pad.l-pad.r),y=value=>pad.t+(1-(value-low)/(high-low))*(height-pad.t-pad.b);
+ // Veri boşluğu (örn. toplayıcı kesintisi) olduğunda çizgi iki nokta arasında düz bağlanmaz.
+ const segments=[];let prevT=null;
+ points.forEach(p=>{const t=epoch(p);if(prevT===null||t-prevT>domain.gapMs)segments.push([]);segments[segments.length-1].push(p);prevT=t;});
+ const path=segments.map(seg=>seg.length===1?("M"+x(epoch(seg[0])).toFixed(2)+" "+y(seg[0].value).toFixed(2)+" l.01 0"):seg.map((p,i)=>(i?"L":"M")+x(epoch(p)).toFixed(2)+" "+y(p.value).toFixed(2)).join(" ")).join(" ");
  const grid=[.25,.5,.75].map(f=>{const gy=(pad.t+f*(height-pad.t-pad.b)).toFixed(1);return '<line class="oh-grid" x1="'+pad.l+'" x2="'+(width-pad.r)+'" y1="'+gy+'" y2="'+gy+'"></line>';}).join("");
- const last=points[points.length-1],tickCount=Math.min(6,points.length),ticks=[];
- for(let i=0;i<tickCount;i++){const ix=Math.round(i*(points.length-1)/Math.max(1,tickCount-1));ticks.push(dateLabel(points[ix].time,hours,true));}
+ const last=points[points.length-1],tickCount=6,ticks=[];
+ // Etiketler eşit genişlikli sütunların ortasında durur; zamanı da sütun ortasına göre hesapla.
+ for(let i=0;i<tickCount;i++){ticks.push(dateLabel(domain.t0+(domain.t1-domain.t0)*(i+.5)/tickCount,hours,true));}
  return '<article class="oh-chart" style="--chart-color:'+v.color+'"><div class="oh-chart-head"><div class="oh-chart-name"><span class="oh-chart-dot" style="background:'+v.color+'"></span>'+esc(v.label)+'</div><div class="oh-value">'+fmt(last.value,v.digits)+' '+v.unit+'</div></div>'+
- '<div class="oh-graph"><svg viewBox="0 0 '+width+' '+height+'" preserveAspectRatio="none" role="img" aria-label="'+esc(v.label)+' history chart">'+grid+'<path class="oh-line" d="'+path+'"></path><line class="oh-crosshair" x1="0" y1="'+pad.t+'" x2="0" y2="'+(height-pad.b)+'" opacity="0"></line>'+points.map((p,i)=>{const px=x(i),py=y(p.value),time=dateLabel(p.time,hours,false),value=fmt(p.value,v.digits)+" "+v.unit;return '<circle class="oh-point" cx="'+px.toFixed(2)+'" cy="'+py.toFixed(2)+'" r="8" tabindex="0" data-time="'+esc(time)+'" data-value="'+esc(value)+'" data-epoch="'+new Date(p.time).getTime()+'" aria-label="'+esc(time)+" · "+esc(value)+'"></circle>';}).join("")+'</svg><div class="oh-chart-tooltip" aria-hidden="true"></div></div>'+
+ '<div class="oh-graph"><svg viewBox="0 0 '+width+' '+height+'" preserveAspectRatio="none" role="img" aria-label="'+esc(v.label)+' history chart">'+grid+'<path class="oh-line" d="'+path+'"></path><line class="oh-crosshair" x1="0" y1="'+pad.t+'" x2="0" y2="'+(height-pad.b)+'" opacity="0"></line>'+points.map(p=>{const px=x(epoch(p)),py=y(p.value),time=dateLabel(p.time,hours,false),value=fmt(p.value,v.digits)+" "+v.unit;return '<circle class="oh-point" cx="'+px.toFixed(2)+'" cy="'+py.toFixed(2)+'" r="8" tabindex="0" data-time="'+esc(time)+'" data-value="'+esc(value)+'" data-epoch="'+new Date(p.time).getTime()+'" aria-label="'+esc(time)+" · "+esc(value)+'"></circle>';}).join("")+'</svg><div class="oh-chart-tooltip" aria-hidden="true"></div></div>'+
  '<div class="oh-range">Lowest '+fmt(min,v.digits)+' · Highest '+fmt(max,v.digits)+' '+v.unit+'</div><div class="oh-axis">'+ticks.map(t=>'<span>'+esc(t)+'</span>').join("")+'</div></article>';
 }
 function bindChartTooltips(){
