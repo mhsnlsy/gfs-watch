@@ -516,7 +516,9 @@
         ? " · NOAA IGRA soundings: " + state.data.radiosondeSoundings + " · gerçek seviye zamanı ±90 dk"
         : " · yüzey istasyonu: " + state.data.observations + " ölçüm, ±45 dk tolerans") + ".";
     root.querySelector(".ms-meta").textContent = info.method === "radiosonde"
-      ? "NOAA IGRA 2.2 · TUM00017064 İstanbul Bölge · klimatoloji 1991–2020. Gerçek ölçüm zamanı balonun seviyeye ulaşma süresine göre kullanılır. Model tahminleri Kartal radiosonde koordinatlarında ve eşleşen 00Z/12Z döngülerinde alınır. En az " + MIN_SAMPLES + " eşleşme olmayan vadelerde skor yayımlanmaz. Arşiv güncellemesi: " +
+      ? "NOAA IGRA 2.2 · TUM00017064 İstanbul Bölge · klimatoloji 1991–2020. Gerçek ölçüm zamanı balonun seviyeye ulaşma süresine göre kullanılır. Model tahminleri aynı radiosonde koordinatlarında ve eşleşen 00Z/12Z döngülerinde alınır. En az " + MIN_SAMPLES + " eşleşme olmayan vadelerde skor yayımlanmaz. " +
+        (state.data.radiosondeError ? state.data.radiosondeError + ". " : "") +
+        "Arşiv güncellemesi: " +
         (state.data.radiosondeUpdatedAt ? new Date(state.data.radiosondeUpdatedAt).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" }) : "henüz yok") + "."
       : "Bu skorlar bağımsız Eyüpsultan istasyon ölçümlerine dayanır. 8'den az eşleşme varsa skor yayımlanmaz. Gözlem arşivinin son güncellemesi: " +
         (state.data.updatedAt ? new Date(state.data.updatedAt).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" }) : "bilinmiyor") + ".";
@@ -556,7 +558,13 @@
       return response.json();
     }),
     fetch("/data/igra-observations.json", { cache: "no-store" }).then(function (response) {
-      if (!response.ok) throw new Error("NOAA IGRA gözlem arşivi HTTP " + response.status);
+      if (!response.ok) {
+        return {
+          error: "NOAA IGRA gözlem arşivi henüz yayımlanmadı (HTTP " + response.status + ")",
+          soundings: [],
+          climatology: { groups: {} }
+        };
+      }
       return response.json();
     })
   ]).then(function (results) {
