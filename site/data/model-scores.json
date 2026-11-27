@@ -1,6 +1,6 @@
 {
  "schema": "model-scores.v1",
- "generated_at_utc": "2026-11-27T20:02:09+00:00",
+ "generated_at_utc": "2026-11-27T20:06:30+00:00",
  "location": {
   "name": "Eyüpsultan",
   "latitude": 41.0901,
@@ -253,7 +253,7 @@
      "acc": 1.0,
      "rmse": 0.0,
      "bias": 0.0,
-     "n": 0
+     "n": 1
     },
     "24": {
      "acc": null,
@@ -321,7 +321,7 @@
      "acc": 1.0,
      "rmse": 0.0,
      "bias": 0.0,
-     "n": 0
+     "n": 1
     },
     "24": {
      "acc": null,
@@ -389,7 +389,7 @@
      "acc": 1.0,
      "rmse": 0.0,
      "bias": 0.0,
-     "n": 0
+     "n": 1
     },
     "24": {
      "acc": null,
@@ -461,9 +461,9 @@
    "last": null
   },
   "ecmwf": {
-   "count": 0,
-   "first": null,
-   "last": null
+   "count": 1,
+   "first": "20261127",
+   "last": "20261127"
   }
  }
 }
