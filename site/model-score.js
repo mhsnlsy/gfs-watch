@@ -460,7 +460,7 @@
       return '<div class="ms-cell" data-panel="' + panel.id + '"><h3></h3><div class="ms-chart"></div></div>';
     }).join("") + '</div>' +
     '<details class="ms-table-wrap"><summary>Sayısal değerler · ACC/MAE, RMSE, bias ve eşleşme sayısı</summary><table class="ms-table"></table></details>' +
-    '<p class="ms-note">500 hPa jeopotansiyel yüksekliği ve 850 hPa sıcaklığı için aynı valid time'a ulaşan en yeni sonraki döngü kullanılır. Bu, bağımsız bir radiosonde/reanalysis gözlemi değil, modelin kısa-vade analiz vekilidir. 2 m sıcaklık, 10 m rüzgâr ve yağış ise istasyon ölçümleriyle doğrulanır.</p>' +
+    '<p class="ms-note">500 hPa jeopotansiyel yüksekliği ve 850 hPa sıcaklığı için aynı geçerlilik zamanına ulaşan en yeni sonraki döngü kullanılır. Bu, bağımsız bir radiosonde/reanalysis gözlemi değil, modelin kısa-vade analiz vekilidir. 2 m sıcaklık, 10 m rüzgâr ve yağış ise istasyon ölçümleriyle doğrulanır.</p>' +
     '<p class="ms-status">Tahmin ve gözlem arşivleri yükleniyor…</p><p class="ms-meta"></p>';
 
   root.addEventListener("click", function (event) {
