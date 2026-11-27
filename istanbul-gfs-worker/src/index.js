@@ -1009,10 +1009,20 @@ function extractUpperAirForecast(candidate) {
 }
 
 function hasRadiosondeUpperAirForecast(points) {
-  return Array.isArray(points) && points.some(point =>
-    Number.isFinite(Number(point?.geopotential_height_500hpa_m)) &&
-    Number.isFinite(Number(point?.temperature_850hpa_c))
+  if (!Array.isArray(points)) return false;
+  const has500 = points.some(point =>
+    point?.geopotential_height_500hpa_m !== null &&
+    point?.geopotential_height_500hpa_m !== undefined &&
+    point?.geopotential_height_500hpa_m !== "" &&
+    Number.isFinite(Number(point.geopotential_height_500hpa_m))
   );
+  const has850 = points.some(point =>
+    point?.temperature_850hpa_c !== null &&
+    point?.temperature_850hpa_c !== undefined &&
+    point?.temperature_850hpa_c !== "" &&
+    Number.isFinite(Number(point.temperature_850hpa_c))
+  );
+  return has500 && has850;
 }
 
 async function withGfsRadiosondeForecast(env, payload) {
