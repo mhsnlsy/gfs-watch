@@ -490,34 +490,35 @@ function briefingTemperatureSummary(points, stationObservation) {
   const firstRise=rises[0]||null;
   const firstFall=falls[0]||null;
 
-  let text;
+  // Every sentence carries the forecast day it is about (0 = today); the card is
+  // read in calendar order, so the sentences are sorted by that day at the end.
+  const current=numeric(stationObservation?.temperature_2m_c);
+  const parts=[];
+  const add=(day,text)=>{ if(text) parts.push({day,text}); };
+  if(current!==null) add(-1,"Eyüpsultan şu an "+formatNumber(current)+"°C.");
   if(firstRise && firstFall && firstRise.index<firstFall.index){
-    const riseDays=[];
-    for(let i=firstRise.index;i<firstFall.index;i++){
-      if(means[i]!==null&&means[i+1]!==null&&means[i+1]-means[i]>=0.5) riseDays.push(i+1);
-    }
     const riseAmount=means[firstFall.index-1]-means[firstRise.index-1];
-    text="Önce "+briefingDayTitle(keys[firstRise.index])+" gününe kadar ısınma var; günlük ortalama yaklaşık "+formatNumber(Math.abs(riseAmount))+"°C yükseliyor. ";
-    text+="Ardından "+briefingDayTitle(keys[firstFall.index])+" günü soğumaya başlıyor; günlük ortalama yaklaşık "+formatNumber(Math.abs(firstFall.delta))+"°C düşüyor.";
+    add(firstRise.index,briefingDayTitle(keys[firstRise.index])+" gününe kadar ısınma var; günlük ortalama yaklaşık "+formatNumber(Math.abs(riseAmount))+"°C yükseliyor.");
+    add(firstFall.index,briefingDayTitle(keys[firstFall.index])+" günü soğumaya başlıyor; günlük ortalama yaklaşık "+formatNumber(Math.abs(firstFall.delta))+"°C düşüyor.");
     const laterFalls=falls.filter(item=>item.index>firstFall.index);
     const laterRises=rises.filter(item=>item.index>firstFall.index);
     if(laterRises.length){
-      text+=" Daha sonra "+briefingDayTitle(keys[laterRises[0].index])+" günü yeniden ısınma görülüyor.";
+      add(laterRises[0].index,briefingDayTitle(keys[laterRises[0].index])+" günü yeniden ısınma görülüyor.");
     } else if(laterFalls.length){
-      text+=" Sonraki günlerde düşüş devam ediyor.";
+      add(laterFalls[0].index,briefingDayTitle(keys[laterFalls[0].index])+" günü düşüş devam ediyor.");
     } else {
-      text+=" Sonraki günlerde sıcaklık daha stabil seyrediyor.";
+      add(firstFall.index+1,"Sonraki günlerde sıcaklık daha stabil seyrediyor.");
     }
   } else if(firstRise){
     const riseAmount=means[means.length-1]-means[firstRise.index-1];
-    text="Belirgin ısınma "+briefingDayTitle(keys[firstRise.index])+" günü başlıyor; günlük ortalama yaklaşık "+formatNumber(Math.abs(riseAmount))+"°C yükseliyor.";
+    add(firstRise.index,"Belirgin ısınma "+briefingDayTitle(keys[firstRise.index])+" günü başlıyor; günlük ortalama yaklaşık "+formatNumber(Math.abs(riseAmount))+"°C yükseliyor.");
   } else if(firstFall){
-    text="Hava "+firstFall.index+" gün sonra ("+briefingDayTitle(keys[firstFall.index])+") soğumaya başlıyor; günlük ortalama yaklaşık "+formatNumber(Math.abs(firstFall.delta))+"°C düşüyor.";
+    add(firstFall.index,briefingDayTitle(keys[firstFall.index])+" günü soğumaya başlıyor; günlük ortalama yaklaşık "+formatNumber(Math.abs(firstFall.delta))+"°C düşüyor.");
     if(!rises.some(item=>item.index>firstFall.index)){
-      text+=" Beş günlük tahmin aralığında yeniden ısınma görünmüyor.";
+      add(keys.length-1,"Beş günlük tahmin aralığında yeniden ısınma görünmüyor.");
     }
   } else {
-    text="Önümüzdeki beş gün boyunca sıcaklık belirgin değişim göstermeden stabil seyrediyor.";
+    add(0,"Önümüzdeki beş gün boyunca sıcaklık belirgin değişim göstermeden stabil seyrediyor.");
   }
   const sectorOf=deg=>{
     const d=((deg%360)+360)%360;
@@ -550,18 +551,15 @@ function briefingTemperatureSummary(points, stationObservation) {
     } else periods.push({sector:item.sector,lastKey:item.key,days:[item]});
   }
   for(const period of periods){
-    text+=" "+briefingDayTitle(period.days[0].key)+" günü "+windLabel[period.sector]+" geliyor";
-    if(period.days.length>1) text+=" ve "+period.days.length+" gün sürecek";
-    text+=".";
+    const first=period.days[0];
+    add(keys.indexOf(first.key),briefingDayTitle(first.key)+" günü "+windLabel[period.sector]+" geliyor"+(period.days.length>1?" ve "+period.days.length+" gün sürecek":"")+".");
     const strong=period.days.filter(d=>d.wind>20);
     if(strong.length){
       const peak=strong.reduce((a,b)=>b.wind>a.wind?b:a,strong[0]);
-      text+=" Sıcaklık üzerinde etkili olacak; rüzgâr "+briefingDayTitle(peak.key)+" günü "+Math.round(peak.wind)+" km/sa hıza çıkacak.";
+      add(keys.indexOf(peak.key),briefingDayTitle(peak.key)+" günü rüzgâr "+Math.round(peak.wind)+" km/sa hıza çıkacak; sıcaklık üzerinde etkili olacak.");
     }
   }
-  const current=numeric(stationObservation?.temperature_2m_c);
-  if(current!==null) text+=" Eyüpsultan şu an "+formatNumber(current)+"°C.";
-  return text;
+  return parts.map((part,index)=>({...part,index})).sort((x,y)=>x.day-y.day||x.index-y.index).map(part=>part.text).join(" ");
 }
 function briefingWrap(text,maxChars=38) {
   const words=String(text||"").split(/\s+/).filter(Boolean), lines=[]; let line="";
