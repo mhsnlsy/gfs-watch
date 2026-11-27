@@ -1,182 +1,286 @@
-// GFS vs ECMWF forecast score by lead time (500 hPa, 850 hPa, 2 m) for the GFS
-// "Gerçekleşme" page. Data: /data/model-scores.json (scripts/model_scores.py).
+/* GFS / ECMWF forecast verification against Eyupsultan station observations. */
 (function () {
   "use strict";
-  var COLORS = { gfs: "#F1C98B", ecmwf: "#7DD3D7" };
-  var NAMES = { gfs: "GFS", ecmwf: "ECMWF IFS" };
-  var VARIABLES = ["hgt500mb", "tmp850mb", "tmp2m"];
-  var PANELS = [
-    { id: "near", title: "Yakın ve orta vade · 0–120 saat", leads: [0, 24, 48, 72, 96, 120] },
-    { id: "far", title: "Uzun vade · 168–240 saat", leads: [168, 192, 216, 240] }
-  ];
-  var NS = "http://www.w3.org/2000/svg";
   var root = document.getElementById("model-score-panel");
   if (!root) return;
-  var state = { data: null, variable: "hgt500mb" };
 
-  function fmt(value, digits) {
-    return Number(value).toLocaleString("tr-TR", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  var COLORS = { gfs: "#F1C98B", ecmwf: "#7DD3D7" };
+  var NAMES = { gfs: "GFS", ecmwf: "ECMWF IFS" };
+  var LEADS = [6, 12, 24, 48, 72, 96, 120, 144, 168, 180];
+  var PANELS = [
+    { id: "near", title: "Yakın ve orta vade · F+6–F+120", leads: [6, 12, 24, 48, 72, 96, 120] },
+    { id: "far", title: "Uzun vade · F+144–F+180", leads: [144, 168, 180] }
+  ];
+  var VARIABLES = {
+    temp: { label: "2 m sıcaklık", unit: "°C", field: "temperature_2m_c", observed: "temperature_c", digits: 1 },
+    wind: { label: "10 m rüzgâr", unit: "km/sa", field: "wind_speed_10m_kmh", observed: "wind_speed_kmh", digits: 1 },
+    rain: { label: "6 saatlik yağış", unit: "mm", field: "precipitation_6h_mm", observed: "rain_6h_mm", digits: 1 }
+  };
+  var MIN_SAMPLES = 8;
+  var MATCH_MS = 45 * 60 * 1000;
+  var state = { variable: "temp", data: null };
+
+  function finite(value) {
+    if (value === null || value === undefined || value === "" || typeof value === "boolean") return null;
+    var n = Number(value);
+    return Number.isFinite(n) ? n : null;
   }
-  function el(tag, attrs, parent) {
-    var node = document.createElementNS(NS, tag);
+  function fmt(value, digits) {
+    return value === null || value === undefined || !Number.isFinite(Number(value)) ? "—" :
+      Number(value).toLocaleString("tr-TR", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  }
+  function sampleTime(sample) {
+    return Date.parse(sample.observed_at_utc || sample.source_observed_at_utc ||
+      sample.logged_at_utc || sample.fetched_at_utc || "");
+  }
+  function prepareSamples(samples) {
+    return (Array.isArray(samples) ? samples : []).filter(function (s) {
+      return s && Number.isFinite(sampleTime(s));
+    }).map(function (s) {
+      return { time: sampleTime(s), data: s };
+    }).sort(function (a, b) { return a.time - b.time; });
+  }
+  function nearest(samples, target) {
+    var lo = 0, hi = samples.length;
+    while (lo < hi) {
+      var mid = (lo + hi) >> 1;
+      if (samples[mid].time < target) lo = mid + 1;
+      else hi = mid;
+    }
+    var best = null, gap = MATCH_MS + 1;
+    [lo - 1, lo].forEach(function (i) {
+      if (i < 0 || i >= samples.length) return;
+      var d = Math.abs(samples[i].time - target);
+      if (d < gap) { gap = d; best = samples[i].data; }
+    });
+    return gap <= MATCH_MS ? best : null;
+  }
+  function readRuns(doc, key) {
+    var rows = Array.isArray(doc && doc[key]) ? doc[key] : [];
+    var seen = new Set();
+    return rows.filter(function (run) {
+      if (!run || !run.run_id_utc || !Array.isArray(run.forecast_6_hourly) || seen.has(run.run_id_utc)) return false;
+      seen.add(run.run_id_utc);
+      return true;
+    }).sort(function (a, b) { return Date.parse(a.run_id_utc) - Date.parse(b.run_id_utc); });
+  }
+  function getPair(variable, model, step, observation) {
+    if (variable === "rain" && model === "ecmwf" && finite(step.precipitation_interval_hours) !== 6) return null;
+    var info = VARIABLES[variable];
+    var forecast = finite(step[info.field]);
+    var actual = finite(observation[info.observed]);
+    if (variable === "rain" && actual === null) actual = finite(observation.precipitation_6h_mm);
+    if (forecast === null || actual === null) return null;
+    return { forecast: forecast, actual: actual, error: forecast - actual };
+  }
+  function scoreModel(model, runs, samples, variable) {
+    var pairsByLead = {};
+    LEADS.forEach(function (lead) { pairsByLead[lead] = []; });
+    runs.forEach(function (run) {
+      var steps = new Map();
+      run.forecast_6_hourly.forEach(function (step) {
+        var lead = finite(step.forecast_hour);
+        if (lead !== null && LEADS.indexOf(Math.round(lead)) !== -1) steps.set(Math.round(lead), step);
+      });
+      LEADS.forEach(function (lead) {
+        var step = steps.get(lead);
+        if (!step) return;
+        var valid = Date.parse(step.valid_time_utc || "");
+        if (!Number.isFinite(valid) || valid > Date.now()) return;
+        var obs = nearest(samples, valid);
+        if (!obs) return;
+        var pair = getPair(variable, model, step, obs);
+        if (pair) pairsByLead[lead].push(pair);
+      });
+    });
+    var result = {}, matched = 0;
+    LEADS.forEach(function (lead) {
+      var pairs = pairsByLead[lead], n = pairs.length;
+      matched += n;
+      var errors = pairs.map(function (p) { return p.error; });
+      var mae = n ? errors.reduce(function (sum, x) { return sum + Math.abs(x); }, 0) / n : null;
+      var bias = n ? errors.reduce(function (sum, x) { return sum + x; }, 0) / n : null;
+      var accuracy = null;
+      if (variable === "temp" && n) {
+        accuracy = pairs.filter(function (p) { return Math.abs(p.error) <= 1; }).length * 100 / n;
+      } else if (variable === "rain" && n) {
+        accuracy = pairs.filter(function (p) { return (p.forecast >= 0.2) === (p.actual >= 0.2); }).length * 100 / n;
+      }
+      result[lead] = { n: n, mae: n >= MIN_SAMPLES ? mae : null,
+        bias: n >= MIN_SAMPLES ? bias : null, accuracy: n >= MIN_SAMPLES ? accuracy : null };
+    });
+    return { scores: result, matched: matched };
+  }
+  function buildData(history, gfs, ecmwf) {
+    var samples = prepareSamples(history.samples);
+    var gfsRuns = readRuns(gfs, "comparison_runs");
+    var ecmwfRuns = readRuns(ecmwf, "runs");
+    var models = {}, matched = {};
+    Object.keys(VARIABLES).forEach(function (variable) {
+      var gs = scoreModel("gfs", gfsRuns, samples, variable);
+      var es = scoreModel("ecmwf", ecmwfRuns, samples, variable);
+      models[variable] = { gfs: gs.scores, ecmwf: es.scores };
+      matched[variable] = { gfs: gs.matched, ecmwf: es.matched };
+    });
+    return { models: models, matched: matched, samples: samples.length,
+      gfsRuns: gfsRuns.length, ecmwfRuns: ecmwfRuns.length,
+      updatedAt: history.updated_at_utc || null };
+  }
+  function entry(model, lead) {
+    return state.data.models[state.variable][model][lead];
+  }
+  function svgNode(svg, tag, attrs, text) {
+    var node = document.createElementNS("http://www.w3.org/2000/svg", tag);
     Object.keys(attrs || {}).forEach(function (key) { node.setAttribute(key, attrs[key]); });
-    if (parent) parent.appendChild(node);
+    if (text !== undefined) node.textContent = text;
+    svg.appendChild(node);
     return node;
   }
-  function entry(model, variable, lead) {
-    var table = state.data.models[model] && state.data.models[model][variable];
-    return (table && table[String(lead)]) || { acc: null, rmse: null, n: 0 };
-  }
-  function niceTicks(min, max) {
-    var span = max - min || 0.02;
-    var raw = span / 4;
-    var pow = Math.pow(10, Math.floor(Math.log10(raw)));
-    var step = [1, 2, 2.5, 5, 10].map(function (m) { return m * pow; }).find(function (s) { return s >= raw; });
-    var start = Math.floor(min / step) * step;
-    var ticks = [];
-    for (var v = start; v <= max + step * 0.999; v += step) ticks.push(Math.round(v / step) * step);
-    return { ticks: ticks, step: step };
-  }
-
-  function drawPanel(panel, host, tooltip) {
-    var W = Math.max(280, Math.round(host.clientWidth || (panel.id === "near" ? 560 : 330))), H = 300;
-    var m = { l: 48, r: 14, t: 14, b: 40 };
-    var values = [];
+  function drawPanel(panel, host) {
+    var width = Math.max(285, Math.round(host.clientWidth || 520)), height = 285;
+    var m = { l: 48, r: 12, t: 18, b: 40 };
+    var info = VARIABLES[state.variable], values = [];
     panel.leads.forEach(function (lead) {
-      Object.keys(COLORS).forEach(function (model) {
-        var v = entry(model, state.variable, lead).acc;
+      ["gfs", "ecmwf"].forEach(function (model) {
+        var v = entry(model, lead).mae;
         if (v !== null) values.push(v);
       });
     });
     host.innerHTML = "";
-    var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": panel.title + " model skoru" }, host);
-    svg.style.touchAction = "pan-y";
-    if (values.length < 2 && !(values.length === 1 && panel.leads[0] === 0)) {
-      var note = el("text", { x: W / 2, y: H / 2, "text-anchor": "middle", fill: "#9bb1bf", "font-size": 13 }, svg);
-      note.textContent = "Bu vadeler için yeterli veri henüz birikmedi";
+    var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 " + width + " " + height);
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", panel.title + " · " + info.label + " MAE");
+    host.appendChild(svg);
+    if (!values.length) {
+      svgNode(svg, "text", { x: width / 2, y: height / 2, "text-anchor": "middle",
+        fill: "#9bb1bf", "font-size": 12 }, "En az " + MIN_SAMPLES + " eşleşme henüz yok");
       return;
     }
-    var lo = Math.min.apply(null, values), hi = Math.max.apply(null, values);
-    var pad = (hi - lo || 0.02) * 0.12;
-    var scale = niceTicks(lo - pad, hi + pad);
-    scale.ticks = scale.ticks.filter(function (tick) { return tick <= 1.0000001; });  // ACC cannot exceed 1
-    if (scale.ticks.length < 2) scale.ticks = [Math.floor(lo * 100) / 100, 1];
-    var yMin = scale.ticks[0], yMax = Math.max(scale.ticks[scale.ticks.length - 1], hi);
-    var digits = scale.step >= 0.1 ? 1 : scale.step >= 0.01 ? 2 : 3;
-    var x0 = panel.leads[0], x1 = panel.leads[panel.leads.length - 1];
-    var X = function (lead) { return m.l + (lead - x0) / (x1 - x0) * (W - m.l - m.r); };
-    var Y = function (v) { return m.t + (1 - (v - yMin) / (yMax - yMin)) * (H - m.t - m.b); };
-
-    scale.ticks.forEach(function (tick) {
-      el("line", { x1: m.l, x2: W - m.r, y1: Y(tick), y2: Y(tick), stroke: "rgba(204,225,239,.12)", "stroke-dasharray": "3 4" }, svg);
-      var label = el("text", { x: m.l - 8, y: Y(tick) + 4, "text-anchor": "end", fill: "#9bb1bf", "font-size": 12 }, svg);
-      label.textContent = fmt(tick, digits);
-    });
-    panel.leads.forEach(function (lead) {
-      var label = el("text", { x: X(lead), y: H - m.b + 18, "text-anchor": "middle", fill: "#c9dbe4", "font-size": 12 }, svg);
-      label.textContent = lead;
-    });
-    var axis = el("text", { x: (m.l + W - m.r) / 2, y: H - 6, "text-anchor": "middle", fill: "#9bb1bf", "font-size": 12 }, svg);
-    axis.textContent = "Tahmin vadesi (saat)";
-    el("line", { x1: m.l, x2: m.l, y1: m.t, y2: H - m.b, stroke: "rgba(204,225,239,.3)" }, svg);
-    el("line", { x1: m.l, x2: W - m.r, y1: H - m.b, y2: H - m.b, stroke: "rgba(204,225,239,.3)" }, svg);
-
-    Object.keys(COLORS).forEach(function (model) {
-      var points = panel.leads.map(function (lead) {
-        var v = entry(model, state.variable, lead).acc;
-        return v === null ? null : { lead: lead, x: X(lead), y: Y(v) };
-      });
-      var path = "", pen = false;
-      points.forEach(function (p) {
-        if (!p) { pen = false; return; }
-        path += (pen ? "L" : "M") + p.x.toFixed(1) + " " + p.y.toFixed(1) + " ";
-        pen = true;
-      });
-      if (path) el("path", { d: path, fill: "none", stroke: COLORS[model], "stroke-width": 2.5, "stroke-linejoin": "round", "stroke-linecap": "round" }, svg);
-      points.forEach(function (p) {
-        if (p) el("circle", { cx: p.x, cy: p.y, r: 4.2, fill: COLORS[model], stroke: "#0d2130", "stroke-width": 1.5 }, svg);
-      });
-    });
-
-    var cross = el("line", { y1: m.t, y2: H - m.b, stroke: "rgba(231,242,246,.45)", "stroke-dasharray": "4 3", visibility: "hidden" }, svg);
-    function show(event) {
-      var box = svg.getBoundingClientRect();
-      var px = (event.clientX - box.left) / box.width * W;
-      var best = panel.leads.reduce(function (a, b) { return Math.abs(X(b) - px) < Math.abs(X(a) - px) ? b : a; });
-      cross.setAttribute("x1", X(best)); cross.setAttribute("x2", X(best)); cross.setAttribute("visibility", "visible");
-      var info = state.data.variables[state.variable];
-      var rows = Object.keys(COLORS).map(function (model) {
-        var e = entry(model, state.variable, best);
-        var body = e.acc === null
-          ? '<span class="ms-muted">veri birikiyor (' + e.n + '/' + state.data.min_samples + ')</span>'
-          : 'ACC <b>' + fmt(e.acc, 3) + '</b> · hata ' + fmt(e.rmse, 1) + ' ' + info.unit + ' · ' + e.n + ' eşleşme';
-        return '<div><i style="background:' + COLORS[model] + '"></i><b>' + NAMES[model] + '</b> ' + body + '</div>';
-      }).join("");
-      tooltip.innerHTML = '<strong>' + (best === 0 ? "Analiz (0 saat)" : best + " saat sonrası") + ' · ' + info.label + '</strong>' + rows;
-      tooltip.hidden = false;
-      var wrap = host.getBoundingClientRect();
-      var left = Math.min(Math.max(X(best) / W * box.width - 6, 6), Math.max(wrap.width - tooltip.offsetWidth - 6, 6));
-      tooltip.style.left = left + "px";
-      tooltip.style.top = "6px";
+    var max = Math.max.apply(null, values) * 1.16;
+    if (max <= 0) max = 1;
+    var x = function (lead) {
+      return m.l + (lead - panel.leads[0]) /
+        Math.max(1, panel.leads[panel.leads.length - 1] - panel.leads[0]) * (width - m.l - m.r);
+    };
+    var y = function (v) { return m.t + (1 - v / max) * (height - m.t - m.b); };
+    for (var i = 0; i <= 4; i++) {
+      var value = max * i / 4, yy = y(value);
+      svgNode(svg, "line", { x1: m.l, x2: width - m.r, y1: yy, y2: yy,
+        stroke: "rgba(204,225,239,.13)", "stroke-dasharray": "3 4" });
+      svgNode(svg, "text", { x: m.l - 7, y: yy + 4, "text-anchor": "end",
+        fill: "#9bb1bf", "font-size": 11 }, fmt(value, 1));
     }
-    function hide() { cross.setAttribute("visibility", "hidden"); tooltip.hidden = true; }
-    svg.addEventListener("pointermove", show);
-    svg.addEventListener("pointerdown", show);
-    svg.addEventListener("pointerleave", hide);
+    panel.leads.forEach(function (lead) {
+      svgNode(svg, "text", { x: x(lead), y: height - m.b + 18,
+        "text-anchor": "middle", fill: "#c9dbe4", "font-size": 11 }, "F+" + lead);
+    });
+    svgNode(svg, "text", { x: (m.l + width - m.r) / 2, y: height - 5,
+      "text-anchor": "middle", fill: "#9bb1bf", "font-size": 11 }, "Tahmin vadesi");
+    ["gfs", "ecmwf"].forEach(function (model) {
+      var path = "", active = false, points = [];
+      panel.leads.forEach(function (lead) {
+        var stats = entry(model, lead);
+        if (stats.mae === null) { active = false; return; }
+        var p = { lead: lead, x: x(lead), y: y(stats.mae), stats: stats };
+        points.push(p);
+        path += (active ? "L" : "M") + p.x.toFixed(1) + " " + p.y.toFixed(1) + " ";
+        active = true;
+      });
+      if (path) svgNode(svg, "path", { d: path.trim(), fill: "none",
+        stroke: COLORS[model], "stroke-width": 2.5, "stroke-linecap": "round", "stroke-linejoin": "round" });
+      points.forEach(function (p) {
+        var dot = svgNode(svg, "circle", { cx: p.x, cy: p.y, r: 4.2, fill: COLORS[model],
+          stroke: "#0d2130", "stroke-width": 1.5 });
+        var title = document.createElementNS(svg.namespaceURI, "title");
+        title.textContent = NAMES[model] + " · F+" + p.lead + " · MAE " +
+          fmt(p.stats.mae, info.digits) + " " + info.unit + " · bias " +
+          fmt(p.stats.bias, info.digits) + " " + info.unit + " · N=" + p.stats.n;
+        dot.appendChild(title);
+      });
+    });
   }
-
   function render() {
-    var data = state.data;
-    var info = data.variables[state.variable];
-    root.querySelector(".ms-tabs").innerHTML = VARIABLES.map(function (name) {
-      var active = name === state.variable;
-      return '<button type="button" role="tab" aria-selected="' + active + '" data-var="' + name + '"' + (active ? ' class="on"' : '') + '>' + data.variables[name].label + '</button>';
+    var info = VARIABLES[state.variable];
+    root.querySelector(".ms-tabs").innerHTML = Object.keys(VARIABLES).map(function (key) {
+      return '<button type="button" role="tab" data-var="' + key + '" aria-selected="' +
+        (key === state.variable) + '"' + (key === state.variable ? ' class="on"' : '') + '>' +
+        VARIABLES[key].label + '</button>';
     }).join("");
-    root.querySelector(".ms-title").textContent = info.title + " · " + data.location.name + " noktası";
     PANELS.forEach(function (panel) {
       var cell = root.querySelector('[data-panel="' + panel.id + '"]');
-      cell.querySelector("h3").textContent = panel.title + " · ACC";
-      drawPanel(panel, cell.querySelector(".ms-chart"), cell.querySelector(".ms-tooltip"));
+      cell.querySelector("h3").textContent = panel.title + " · MAE";
+      drawPanel(panel, cell.querySelector(".ms-chart"));
     });
-    var gfs = data.runs.gfs, ec = data.runs.ecmwf;
-    var anyScore = PANELS.some(function (p) { return p.leads.some(function (l) { return l > 0 && entry("gfs", state.variable, l).acc !== null; }); });
-    root.querySelector(".ms-status").textContent = anyScore
-      ? "Arşivde GFS " + gfs.count + ", ECMWF " + ec.count + " adet 00Z çıktısı var. Son " + data.window_days + " gün, en az " + data.min_samples + " eşleşmesi olan vadeler gösterilir."
-      : "Skorlar birikiyor: arşivde GFS " + gfs.count + ", ECMWF " + ec.count + " çıktı var. 24 saatlik vade için en az " + (data.min_samples + 1) + " gün, 240 saatlik vade için en az " + (data.min_samples + 10) + " gün çıktı gerekir.";
-
-    var head = "<tr><th>Vade</th><th>GFS ACC</th><th>ECMWF ACC</th><th>GFS hata</th><th>ECMWF hata</th></tr>";
-    var body = data.leads.map(function (lead) {
-      var g = entry("gfs", state.variable, lead), e = entry("ecmwf", state.variable, lead);
-      var acc = function (x) { return x.acc === null ? "—" : fmt(x.acc, 3); };
-      var err = function (x) { return x.rmse === null ? "—" : fmt(x.rmse, 1) + " " + info.unit; };
-      return "<tr><td>" + lead + " saat</td><td>" + acc(g) + "</td><td>" + acc(e) + "</td><td>" + err(g) + "</td><td>" + err(e) + "</td></tr>";
+    var head = "<tr><th>Vade</th><th>GFS MAE</th><th>GFS bias</th><th>GFS N</th>" +
+      "<th>ECMWF MAE</th><th>ECMWF bias</th><th>ECMWF N</th>" +
+      (state.variable === "temp" ? "<th>±1 °C isabeti GFS</th><th>±1 °C isabeti ECMWF</th>" :
+       state.variable === "rain" ? "<th>Yağış isabeti GFS</th><th>Yağış isabeti ECMWF</th>" : "") + "</tr>";
+    var body = LEADS.map(function (lead) {
+      var g = entry("gfs", lead), e = entry("ecmwf", lead);
+      function val(row, key, digits, suffix) {
+        return row[key] === null ? '<span class="muted">—</span>' : fmt(row[key], digits) + (suffix || "");
+      }
+      return "<tr><td>F+" + lead + "</td><td>" + val(g, "mae", info.digits, " " + info.unit) +
+        "</td><td>" + val(g, "bias", info.digits, " " + info.unit) + "</td><td>" + g.n +
+        "</td><td>" + val(e, "mae", info.digits, " " + info.unit) +
+        "</td><td>" + val(e, "bias", info.digits, " " + info.unit) + "</td><td>" + e.n + "</td>" +
+        (state.variable === "temp" || state.variable === "rain" ?
+          "<td>" + val(g, "accuracy", 0, "%") + "</td><td>" + val(e, "accuracy", 0, "%") + "</td>" : "") +
+        "</tr>";
     }).join("");
     root.querySelector(".ms-table").innerHTML = "<thead>" + head + "</thead><tbody>" + body + "</tbody>";
-    root.querySelector(".ms-meta").textContent = data.verification + " doğrulama · Kaynak: " + data.source +
-      " · Güncelleme: " + new Date(data.generated_at_utc).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "medium", timeStyle: "short" });
+    var counts = state.data.matched[state.variable];
+    root.querySelector(".ms-status").textContent =
+      "Arşiv: GFS " + state.data.gfsRuns + " döngü · ECMWF " + state.data.ecmwfRuns +
+      " döngü · Eşleşen tahmin/ölçüm: GFS " + counts.gfs + ", ECMWF " + counts.ecmwf +
+      " · istasyon arşivi " + state.data.samples + " ölçüm · ±45 dk eşleştirme · 16 günlük karşılaştırma penceresi.";
+    root.querySelector(".ms-meta").textContent =
+      "En az " + MIN_SAMPLES + " eşleşmesi olmayan vadelerde hata değeri gösterilmez. " +
+      "Ölçüm arşivinin son güncellemesi: " + (state.data.updatedAt ?
+        new Date(state.data.updatedAt).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" }) : "bilinmiyor") + ".";
   }
 
   root.innerHTML =
     '<h2>Model skoru: GFS ↔ ECMWF</h2>' +
-    '<p class="score-intro">İki modelin tahmini, aynı modelin sonradan ürettiği analizle karşılaştırılır. ACC 1\'e ne kadar yakınsa tahmin o kadar tutuyor; vade uzadıkça düşer.</p>' +
-    '<div class="ms-tabs" role="tablist" aria-label="Değişken"></div>' +
+    '<p class="ms-intro">Her modelin geçmiş tahmini, aynı geçerlilik saatindeki Eyüpsultan istasyon ölçümüyle eşleştirilir. Grafik ortalama mutlak hatayı (MAE) gösterir; düşük değer daha iyi tahmindir. Bias, modelin sistematik olarak yüksek (+) veya düşük (−) tahminini gösterir.</p>' +
+    '<div class="ms-tabs" role="tablist" aria-label="Doğrulanan değişken"></div>' +
     '<div class="ms-legend"><span><i style="background:' + COLORS.gfs + '"></i>GFS</span><span><i style="background:' + COLORS.ecmwf + '"></i>ECMWF IFS</span></div>' +
-    '<h3 class="ms-title"></h3>' +
-    '<div class="ms-grid">' +
-    PANELS.map(function (p) { return '<div class="ms-cell" data-panel="' + p.id + '"><h3></h3><div class="ms-chart"></div><div class="ms-tooltip" hidden></div></div>'; }).join("") +
-    '</div>' +
-    '<p class="ms-status"></p>' +
-    '<details class="ms-details"><summary>Sayısal değerler</summary><div class="ms-table-wrap"><table class="f-table ms-table"></table></div></details>' +
-    '<p class="ms-meta"></p>';
-  root.querySelector(".ms-tabs").addEventListener("click", function (event) {
-    var name = event.target && event.target.getAttribute && event.target.getAttribute("data-var");
-    if (name && state.data) { state.variable = name; render(); }
+    '<div class="ms-grid">' + PANELS.map(function (p) {
+      return '<div class="ms-cell" data-panel="' + p.id + '"><h3></h3><div class="ms-chart"></div></div>';
+    }).join("") + '</div>' +
+    '<details class="ms-table-wrap"><summary>Sayısal değerler · MAE, bias ve eşleşme sayısı</summary><table class="ms-table"></table></details>' +
+    '<p class="ms-note">Doğrulama yalnızca bağımsız istasyon ölçümü bulunan yüzey değişkenlerinde yapılır: 2 m sıcaklık, 10 m rüzgâr ve 6 saatlik yağış. Arşivde 500 hPa / 850 hPa için aynı saatli bağımsız üst seviye gerçekleşen gözlemi bulunmadığından bu seviyelere skor verilmez. Tek nokta doğrulamasında ACC yerine doğrudan yorumlanabilen MAE ve bias kullanılır. ECMWF yağışı yalnızca 6 saatlik birikim adımlarında eşleştirilir.</p>' +
+    '<p class="ms-status">Tahmin ve gözlem arşivleri yükleniyor…</p><p class="ms-meta"></p>';
+
+  root.addEventListener("click", function (event) {
+    var key = event.target && event.target.getAttribute && event.target.getAttribute("data-var");
+    if (key && VARIABLES[key]) { state.variable = key; render(); }
   });
-  var wait = root.querySelector(".ms-status");
-  wait.textContent = "Skorlar yükleniyor…";
-  fetch("/data/model-scores.json", { cache: "no-store" })
-    .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
-    .then(function (data) { state.data = data; render(); })
-    .catch(function (error) { wait.textContent = "Skor verisi alınamadı: " + (error.message || error); });
+
+  Promise.all([
+    fetch("/api/history/eyupsultan?hours=384", { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error("Eyüpsultan ölçüm arşivi HTTP " + r.status);
+      return r.json();
+    }),
+    fetch("/gfs/verification", { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error("GFS tahmin arşivi HTTP " + r.status);
+      return r.json();
+    }),
+    fetch("/ecmwf/verification", { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error("ECMWF tahmin arşivi HTTP " + r.status);
+      return r.json();
+    })
+  ]).then(function (results) {
+    if (results.some(function (doc) { return doc && doc.ok === false; })) {
+      throw new Error("Arşiv servislerinden biri doğrulama verisi döndürmedi");
+    }
+    state.data = buildData(results[0], results[1], results[2]);
+    render();
+  }).catch(function (error) {
+    var status = root.querySelector(".ms-status");
+    if (status) status.textContent = "Doğrulama verisi yüklenemedi: " + (error.message || error);
+  });
+
   window.addEventListener("resize", function () { if (state.data) render(); });
 })();
