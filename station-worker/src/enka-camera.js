@@ -195,12 +195,13 @@ export function parseCameraOverlayText(metricLines, timeText) {
   // Camera compression/exposure can merge or split glyph bands, so parse the
   // measurements from the complete metric region as well.
   const temperature = firstNumber(lines[0], /(-?\d{1,2}[.,]\d)/)
-    ?? firstNumber(metricsText, /(-?\d{1,2}[.,]\d)/)
+    ?? firstNumber(metricsText, /(?<![\d.,])(-?\d{1,2}[.,]\d)(?![\d])/)
     ?? (() => {
       const m = metricsText.match(/(?:^|\s)(-?\d{2})(?=\s*(?:S|N|E|W|°|C|$))/i);
       return m ? Number(m[1]) / 10 : null;
     })();
   const humidityMatch = metricsText.match(/(\d{1,3})\s*%/);
+  const humidity = humidityMatch ? Number(humidityMatch[1]) : firstNumber(lines[1], /(\d{1,3})/);
   const pressureCandidates = [...metricsText.matchAll(/(\d{3,4}[.,]\d)/g)]
     .map(m => Number(m[1].replace(",", ".")))
     .filter(v => v >= 900 && v <= 1100);
@@ -240,6 +241,7 @@ export function parseCameraOverlayText(metricLines, timeText) {
   const hour = Number(stamp[4]);
   const minute = Number(stamp[5]);
   const second = Number(stamp[6]);
+  if (year < 2020 || year > 2099 || month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 59) return null;
   const observedAt = new Date(Date.UTC(year, month - 1, day, hour, minute, second) - 3 * 60 * 60 * 1000);
   if (!Number.isFinite(observedAt.getTime())) return null;
 

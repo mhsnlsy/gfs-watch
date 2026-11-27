@@ -75,8 +75,15 @@ jobs:
         working-directory: istanbul-gfs-worker
         run: npm install --no-audit --no-fund --no-progress
 
+      - name: Install station Worker dependencies
+        working-directory: station-worker
+        run: npm ci --no-audit --no-fund --no-progress
+
       - name: Test station history switching
         run: node scripts/test_station_history_switch.mjs
+
+      - name: Test ENKA camera overlay fallback
+        run: node scripts/test_enka_camera_fallback.mjs
 
       - name: Observation history precipitation and retry contracts
         run: node scripts/test_observation_history_precipitation.mjs
