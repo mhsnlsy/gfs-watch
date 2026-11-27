@@ -738,6 +738,7 @@ function ecmwfRunCandidates(now = new Date(), limit = 2) {
 }
 
 function ecmwfNumber(value) {
+  if (value === null || value === undefined || value === "") return null;
   const n = Number(value);
   return Number.isFinite(n) ? n : null;
 }
