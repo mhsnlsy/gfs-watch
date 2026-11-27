@@ -10,7 +10,7 @@ on:
       - "scripts/test_igra_observations.py"
   schedule:
     # NOAA IGRA daily files are updated after the synoptic sounding reports.
-    - cron: "30 5 * * *"
+    - cron: "30 23 * * *"
 
 permissions:
   contents: write
