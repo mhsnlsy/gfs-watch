@@ -1,0 +1,42 @@
+name: Probe MeteoPT variables
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: List MeteoPT variables and how far back past runs are served
+        run: |
+          python3 - <<'PY'
+          import json, urllib.request, urllib.parse
+          from datetime import datetime, timedelta, timezone
+          def get(model, date, run):
+              q = urllib.parse.urlencode({"lat": "41.0901", "lon": "28.9436", "date": date, "run": run, "lang": "en"})
+              req = urllib.request.Request(f"https://api.meteopt.com/{model}/json?{q}", headers={"User-Agent": "GFS-Watch/1.0"})
+              with urllib.request.urlopen(req, timeout=40) as r:
+                  return json.loads(r.read().decode())
+          today = datetime.now(timezone.utc).date()
+          for model in ("gfs", "ecmwf"):
+              doc = get(model, today.strftime("%Y%m%d"), "00")
+              print(model, "top-level keys:", sorted(doc.keys()))
+              data = doc.get("data") or {}
+              print(model, "variables:", sorted(data.keys()))
+              steps = (doc.get("steps") or {}).get("values") or []
+              print(model, "run:", doc.get("run"), "steps:", len(steps), steps[:6], "...", steps[-3:])
+              for name in sorted(data):
+                  if any(token in name.lower() for token in ("500", "hgt", "gph", "geo", "z5")):
+                      print(model, "candidate 500hPa variable:", name, (data[name] or {}).get("values", [])[:4])
+              for back in (1, 7, 30, 60, 120, 240):
+                  day = today - timedelta(days=back)
+                  try:
+                      past = get(model, day.strftime("%Y%m%d"), "00")
+                      print(model, "past run", day, "->", past.get("run"), "steps", len(((past.get("steps") or {}).get("values")) or []))
+                  except Exception as exc:
+                      print(model, "past run", day, "FAILED", repr(exc)[:120])
+          PY
