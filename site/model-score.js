@@ -18,11 +18,11 @@
   var VARIABLES = {
     hgt500mb: {
       label: "500 hPa", title: "500 hPa jeopotansiyel yükseklik",
-      field: "geopotential_height_500hpa_m", unit: "m", digits: 0, method: "cycle", metric: "acc"
+      field: "geopotential_height_500hpa_m", unit: "m", digits: 0, method: "radiosonde", metric: "acc"
     },
     tmp850mb: {
       label: "850 hPa", title: "850 hPa sıcaklık",
-      field: "temperature_850hpa_c", unit: "°C", digits: 1, method: "cycle", metric: "acc"
+      field: "temperature_850hpa_c", unit: "°C", digits: 1, method: "radiosonde", metric: "acc"
     },
     tmp2m: {
       label: "2 m", title: "2 m sıcaklık",
@@ -42,7 +42,7 @@
   };
   var MIN_SAMPLES = 8;
   var OBSERVATION_MATCH_MS = 45 * 60 * 1000;
-  var SAME_VALID_TIME_MATCH_MS = 60 * 1000;
+  var RADIOSONDE_MATCH_MS = 90 * 60 * 1000;
   var HOUR_MS = 60 * 60 * 1000;
   var state = { variable: "hgt500mb", data: null };
 
@@ -124,27 +124,6 @@
   function valueFor(variable, point) {
     return finite(point && point[VARIABLES[variable].field]);
   }
-  function latestLaterCyclePoint(runs, sourceRun, targetMs, field) {
-    var originMs = runTime(sourceRun);
-    var best = null;
-    runs.forEach(function (candidateRun) {
-      var initMs = runTime(candidateRun);
-      // The confirming cycle must be newer than the original forecast and
-      // strictly earlier than the valid time. F0 is intentionally not used.
-      if (!Number.isFinite(initMs) || initMs <= originMs || initMs >= targetMs) return;
-      var point = findPointAtValidTime(candidateRun, targetMs, SAME_VALID_TIME_MATCH_MS);
-      if (!point || finite(point[field]) === null) return;
-      if (!best || initMs > best.initMs) {
-        best = {
-          run: candidateRun,
-          point: point,
-          initMs: initMs,
-          referenceLead: finite(point.forecast_hour)
-        };
-      }
-    });
-    return best;
-  }
   function statsForPairs(pairs, minimum) {
     var n = pairs.length;
     if (!n) return { n: 0, mae: null, rmse: null, bias: null, acc: null,
@@ -153,11 +132,17 @@
     var mae = errors.reduce(function (sum, error) { return sum + Math.abs(error); }, 0) / n;
     var rmse = Math.sqrt(errors.reduce(function (sum, error) { return sum + error * error; }, 0) / n);
     var bias = errors.reduce(function (sum, error) { return sum + error; }, 0) / n;
+    var haveClimatology = pairs.every(function (pair) {
+      return finite(pair.forecastAnomaly) !== null && finite(pair.referenceAnomaly) !== null;
+    });
+    var forecastMean = pairs.reduce(function (sum, pair) { return sum + pair.forecast; }, 0) / n;
     var referenceMean = pairs.reduce(function (sum, pair) { return sum + pair.reference; }, 0) / n;
     var numerator = 0, forecastVariance = 0, referenceVariance = 0;
     pairs.forEach(function (pair) {
-      var forecastAnomaly = pair.forecast - referenceMean;
-      var referenceAnomaly = pair.reference - referenceMean;
+      // Upper-air ACC uses 1991–2020 station climatological anomalies.
+      // Surface variables keep their existing sample-centred statistics.
+      var forecastAnomaly = haveClimatology ? pair.forecastAnomaly : pair.forecast - forecastMean;
+      var referenceAnomaly = haveClimatology ? pair.referenceAnomaly : pair.reference - referenceMean;
       numerator += forecastAnomaly * referenceAnomaly;
       forecastVariance += forecastAnomaly * forecastAnomaly;
       referenceVariance += referenceAnomaly * referenceAnomaly;
@@ -183,47 +168,93 @@
       referenceRuns: referenceRuns.size
     };
   }
-  function collectCycleVerifiedModel(runs, variable) {
-    var field = VARIABLES[variable].field;
+  function nearestRadiosondeForecast(points, targetMs) {
+    var best = null, smallestGap = RADIOSONDE_MATCH_MS + 1;
+    (Array.isArray(points) ? points : []).forEach(function (point) {
+      var stamp = validTime(point);
+      if (!Number.isFinite(stamp)) return;
+      var gap = Math.abs(stamp - targetMs);
+      if (gap < smallestGap) {
+        smallestGap = gap;
+        best = point;
+      }
+    });
+    return smallestGap <= RADIOSONDE_MATCH_MS ? best : null;
+  }
+
+  function collectRadiosondeVerifiedModel(runs, radiosondeDocument, variable) {
+    var info = VARIABLES[variable];
+    var soundings = Array.isArray(radiosondeDocument && radiosondeDocument.soundings)
+      ? radiosondeDocument.soundings : [];
+    var climateGroups = radiosondeDocument && radiosondeDocument.climatology &&
+      radiosondeDocument.climatology.groups || {};
     var byLead = {};
     LEADS.forEach(function (lead) { byLead[lead] = []; });
-    runs.forEach(function (sourceRun) {
-      var sourceRunMs = runTime(sourceRun);
-      var pointByLead = new Map();
-      sourceRun.forecast_6_hourly.forEach(function (point) {
-        var lead = finite(point.forecast_hour);
-        if (lead !== null) pointByLead.set(Math.round(lead), point);
-      });
-      LEADS.forEach(function (lead) {
-        var sourcePoint = pointByLead.get(lead);
-        if (!sourcePoint) return;
-        var targetMs = validTime(sourcePoint);
-        var forecast = valueFor(variable, sourcePoint);
-        if (!Number.isFinite(targetMs) || forecast === null || targetMs <= sourceRunMs) return;
-        var confirming = latestLaterCyclePoint(runs, sourceRun, targetMs, field);
-        if (!confirming) return;
-        var reference = valueFor(variable, confirming.point);
-        if (reference === null) return;
+
+    runs.forEach(function (run) {
+      var runMs = runTime(run);
+      if (!Number.isFinite(runMs)) return;
+      var runDate = new Date(runMs);
+      // Compare like-for-like synoptic cycles: both models' 00Z and 12Z runs.
+      if (runDate.getUTCHours() !== 0 && runDate.getUTCHours() !== 12) return;
+      var forecasts = Array.isArray(run.radiosonde_forecast_6_hourly)
+        ? run.radiosonde_forecast_6_hourly : [];
+      if (!forecasts.length) return;
+
+      soundings.forEach(function (sounding) {
+        if (finite(sounding.nominal_hour_utc) !== runDate.getUTCHours()) return;
+        var nominalMs = Date.parse(sounding.nominal_time_utc || "");
+        if (!Number.isFinite(nominalMs) || nominalMs <= runMs) return;
+        var nominalLeadHours = (nominalMs - runMs) / HOUR_MS;
+        var lead = Math.round(nominalLeadHours / 24) * 24;
+        // Only daily lead points are scored; matching 00Z/12Z cycles make
+        // these nominal leads exact multiples of 24 hours.
+        if (LEADS.indexOf(lead) < 0 || Math.abs(nominalLeadHours - lead) > 0.01) return;
+
+        var measured = sounding.levels && sounding.levels[variable];
+        if (!measured) return;
+        var observedAt = Date.parse(measured.valid_time_utc || "");
+        var actual = finite(measured.value);
+        if (!Number.isFinite(observedAt) || actual === null) return;
+        var modelPoint = nearestRadiosondeForecast(forecasts, observedAt);
+        if (!modelPoint) return;
+        var forecast = finite(modelPoint[info.field]);
+        if (forecast === null) return;
+
+        var month = String(sounding.month_utc);
+        var hour = String(sounding.nominal_hour_utc);
+        var normal = climateGroups[month] && climateGroups[month][hour] &&
+          climateGroups[month][hour][variable];
+        var climateMean = finite(normal && normal.mean);
+        if (climateMean === null) return;
+
         byLead[lead].push({
           forecast: forecast,
-          reference: reference,
-          referenceLead: confirming.referenceLead,
-          referenceRun: confirming.run.run_id_utc,
-          validTime: sourcePoint.valid_time_utc
+          reference: actual,
+          forecastAnomaly: forecast - climateMean,
+          referenceAnomaly: actual - climateMean,
+          referenceRun: sounding.sounding_id,
+          referenceLead: finite(modelPoint.forecast_hour),
+          validTime: measured.valid_time_utc,
+          qualityFlag: measured.quality_flag || ""
         });
       });
     });
+
     var scores = {};
-    LEADS.forEach(function (lead) { scores[lead] = statsForPairs(byLead[lead], MIN_SAMPLES); });
-    // F+0 is the ideal analysis anchor (ACC=1); it is not counted as a sample.
+    LEADS.forEach(function (lead) {
+      scores[lead] = statsForPairs(byLead[lead], MIN_SAMPLES);
+    });
     scores[0] = {
       n: 0, acc: 1, mae: null, rmse: null, bias: null, accuracy: null,
       referenceLeadAvg: null, referenceRuns: 0, baseline: true
     };
-    return { scores: scores, matched: LEADS.reduce(function (sum, lead) {
-      return sum + byLead[lead].length;
-    }, 0) };
+    return {
+      scores: scores,
+      matched: LEADS.reduce(function (sum, lead) { return sum + byLead[lead].length; }, 0)
+    };
   }
+
   function collectStationVerifiedModel(runs, observations, variable, model) {
     var info = VARIABLES[variable];
     var byLead = {};
@@ -264,7 +295,7 @@
       return sum + byLead[lead].length;
     }, 0) };
   }
-  function buildData(history, gfsDocument, ecmwfDocument) {
+  function buildData(history, gfsDocument, ecmwfDocument, radiosondeDocument) {
     var observations = prepareObservations(history.samples);
     var runs = {
       gfs: readRuns(gfsDocument, "comparison_runs"),
@@ -272,11 +303,11 @@
     };
     var models = {}, matched = {};
     Object.keys(VARIABLES).forEach(function (variable) {
-      var gfsResult = VARIABLES[variable].method === "cycle"
-        ? collectCycleVerifiedModel(runs.gfs, variable)
+      var gfsResult = VARIABLES[variable].method === "radiosonde"
+        ? collectRadiosondeVerifiedModel(runs.gfs, radiosondeDocument, variable)
         : collectStationVerifiedModel(runs.gfs, observations, variable, "gfs");
-      var ecmwfResult = VARIABLES[variable].method === "cycle"
-        ? collectCycleVerifiedModel(runs.ecmwf, variable)
+      var ecmwfResult = VARIABLES[variable].method === "radiosonde"
+        ? collectRadiosondeVerifiedModel(runs.ecmwf, radiosondeDocument, variable)
         : collectStationVerifiedModel(runs.ecmwf, observations, variable, "ecmwf");
       models[variable] = { gfs: gfsResult.scores, ecmwf: ecmwfResult.scores };
       matched[variable] = { gfs: gfsResult.matched, ecmwf: ecmwfResult.matched };
@@ -285,13 +316,18 @@
       models: models,
       matched: matched,
       observations: observations.length,
+      radiosondeSoundings: Array.isArray(radiosondeDocument && radiosondeDocument.soundings)
+        ? radiosondeDocument.soundings.length : 0,
+      radiosondeUpdatedAt: radiosondeDocument && radiosondeDocument.generated_at_utc || null,
+      radiosondeSource: radiosondeDocument && radiosondeDocument.source || null,
+      radiosondeError: radiosondeDocument && radiosondeDocument.error || null,
       gfsRuns: runs.gfs.length,
       ecmwfRuns: runs.ecmwf.length,
       updatedAt: history.updated_at_utc || null
     };
   }
   function entry(model, lead) {
-    if (lead === 0 && VARIABLES[state.variable].method === "cycle") {
+    if (lead === 0 && VARIABLES[state.variable].method === "radiosonde") {
       return {
         n: 0, acc: 1, mae: null, rmse: null, bias: null, accuracy: null,
         referenceLeadAvg: null, referenceRuns: 0, baseline: true
@@ -428,24 +464,23 @@
   }
   function renderTable() {
     var info = VARIABLES[state.variable];
-    var proxy = info.method === "cycle";
-    var head = proxy
-      ? "<tr><th>Vade</th><th>GFS ACC</th><th>GFS RMSE</th><th>GFS bias</th><th>GFS N</th><th>GFS doğrulama F ort.</th><th>ECMWF ACC</th><th>ECMWF RMSE</th><th>ECMWF bias</th><th>ECMWF N</th><th>ECMWF doğrulama F ort.</th></tr>"
+    var upperAir = info.method === "radiosonde";
+    var head = upperAir
+      ? "<tr><th>Vade</th><th>GFS ACC</th><th>GFS RMSE</th><th>GFS bias</th><th>GFS N</th><th>ECMWF ACC</th><th>ECMWF RMSE</th><th>ECMWF bias</th><th>ECMWF N</th></tr>"
       : "<tr><th>Vade</th><th>GFS MAE</th><th>GFS bias</th><th>GFS isabet</th><th>GFS N</th><th>ECMWF MAE</th><th>ECMWF bias</th><th>ECMWF isabet</th><th>ECMWF N</th></tr>";
     function value(row, key, digits, suffix) {
       return row[key] === null ? '<span class="muted">—</span>' : fmt(row[key], digits) + (suffix || "");
     }
-    var displayedLeads = proxy ? [0].concat(LEADS) : LEADS;
+    var displayedLeads = upperAir ? [0].concat(LEADS) : LEADS;
     var body = displayedLeads.map(function (lead) {
       var g = entry("gfs", lead), e = entry("ecmwf", lead);
-      if (proxy) {
+      if (upperAir) {
         return "<tr><td>F+" + lead + "</td>" +
           "<td>" + value(g, "acc", 3, "") + "</td><td>" + value(g, "rmse", info.digits, " " + info.unit) +
           "</td><td>" + value(g, "bias", info.digits, " " + info.unit) + "</td><td>" + (g.baseline ? "—" : g.n) +
-          "</td><td>" + value(g, "referenceLeadAvg", 1, " h") +
           "</td><td>" + value(e, "acc", 3, "") + "</td><td>" + value(e, "rmse", info.digits, " " + info.unit) +
           "</td><td>" + value(e, "bias", info.digits, " " + info.unit) + "</td><td>" + (e.baseline ? "—" : e.n) +
-          "</td><td>" + value(e, "referenceLeadAvg", 1, " h") + "</td></tr>";
+          "</td></tr>";
       }
       return "<tr><td>F+" + lead + "</td><td>" + value(g, "mae", info.digits, " " + info.unit) +
         "</td><td>" + value(g, "bias", info.digits, " " + info.unit) +
@@ -463,9 +498,9 @@
         (key === state.variable) + '"' + (key === state.variable ? ' class="on"' : '') + '>' +
         VARIABLES[key].label + '</button>';
     }).join("");
-    root.querySelector(".ms-intro").textContent = info.method === "cycle"
-      ? "F+0–F+240 arasındaki tüm vadeler tek grafikte gösterilir. Her tahmin, aynı valid time için yayımlanmış en yeni sonraki döngünün kısa-vade tahminiyle karşılaştırılır. GFS 6 saatlik, ECMWF 12 saatlik döngüler kullanır. ACC 1'e yaklaştıkça uyum artar."
-      : "Her tahmin, aynı geçerlilik saatindeki Eyüpsultan istasyon ölçümüyle eşleştirilir. Grafik ortalama mutlak hatayı (MAE) gösterir; düşük değer daha iyi tahmindir. Bias, modelin sistematik olarak yüksek (+) veya düşük (−) tahminini gösterir.";
+    root.querySelector(".ms-intro").textContent = info.method === "radiosonde"
+      ? "500/850 hPa tahminleri, İstanbul IGRA radiosonde istasyonunun aynı 00Z/12Z ölçüm profillerindeki gerçek değerlerle doğrulanır. ACC, 1991–2020 aylık ve sinoptik-saat klimatolojisine göre hesaplanır; 1 en iyi değerdir."
+      : "Yüzey tahminleri aynı geçerlilik saatindeki Eyüpsultan istasyon ölçümleriyle eşleştirilir. Grafik ortalama mutlak hatayı (MAE) gösterir; düşük değer daha iyi tahmindir. Bias, modelin sistematik olarak yüksek (+) veya düşük (−) tahminini gösterir.";
     activePanels().forEach(function (panel) {
       var cell = root.querySelector('[data-panel="' + panel.id + '"]');
       cell.querySelector("h3").textContent = panel.title + " · " +
@@ -477,11 +512,12 @@
     root.querySelector(".ms-status").textContent =
       "Arşiv: GFS " + state.data.gfsRuns + " döngü · ECMWF " + state.data.ecmwfRuns +
       " döngü · Eşleşme: GFS " + matched.gfs + ", ECMWF " + matched.ecmwf +
-      (info.method === "cycle"
-        ? " · referans: valid time'dan önceki en yeni aynı-model döngüsü"
-        : " · istasyon: " + state.data.observations + " ölçüm, ±45 dk tolerans") + ".";
-    root.querySelector(".ms-meta").textContent = info.method === "cycle"
-      ? "500/850 hPa için bu yöntem bağımsız atmosfer gözlemi değil, aynı modelin en yeni kısa-vade çıktısını analiz vekili olarak kullanır. Tablo, doğrulama döngüsünün ortalama F adımını da gösterir. 8'den az eşleşme varsa skor yayımlanmaz."
+      (info.method === "radiosonde"
+        ? " · NOAA IGRA soundings: " + state.data.radiosondeSoundings + " · gerçek seviye zamanı ±90 dk"
+        : " · yüzey istasyonu: " + state.data.observations + " ölçüm, ±45 dk tolerans") + ".";
+    root.querySelector(".ms-meta").textContent = info.method === "radiosonde"
+      ? "NOAA IGRA 2.2 · TUM00017064 İstanbul Bölge · klimatoloji 1991–2020. Gerçek ölçüm zamanı balonun seviyeye ulaşma süresine göre kullanılır. Model tahminleri Kartal radiosonde koordinatlarında ve eşleşen 00Z/12Z döngülerinde alınır. En az " + MIN_SAMPLES + " eşleşme olmayan vadelerde skor yayımlanmaz. Arşiv güncellemesi: " +
+        (state.data.radiosondeUpdatedAt ? new Date(state.data.radiosondeUpdatedAt).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" }) : "henüz yok") + "."
       : "Bu skorlar bağımsız Eyüpsultan istasyon ölçümlerine dayanır. 8'den az eşleşme varsa skor yayımlanmaz. Gözlem arşivinin son güncellemesi: " +
         (state.data.updatedAt ? new Date(state.data.updatedAt).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" }) : "bilinmiyor") + ".";
   }
@@ -495,7 +531,7 @@
       '<div class="ms-cell" data-panel="all"><h3></h3><div class="ms-chart"></div></div>' +
     '</div>' +
     '<details class="ms-table-wrap"><summary>Sayısal değerler · ACC/MAE, RMSE, bias ve eşleşme sayısı</summary><table class="ms-table"></table></details>' +
-    '<p class="ms-note">500 hPa jeopotansiyel yüksekliği ve 850 hPa sıcaklığı için aynı geçerlilik zamanındaki en yeni sonraki döngü kullanılır. ACC için 1 en iyi değerdir; F+0 yalnızca ideal referans çizgisidir ve örnek sayısına katılmaz. ACC -1 ile 1 arasındadır; negatif değer ters yönlü ilişkiyi gösterir. Bu iki seviye bağımsız atmosfer gözlemi değil, modelin daha yeni kısa-vade tahminiyle doğrulanır. 2 m sıcaklık, 10 m rüzgâr ve yağış ise istasyon ölçümleriyle doğrulanır.</p>' +
+    '<p class="ms-note">500 hPa ve 850 hPa için gerçek gözlem kaynağı NOAA IGRA 2.2 İstanbul Bölge (TUM00017064) radiosonde profilleridir. 00Z/12Z model başlangıçları aynı nominal sounding zamanlarına göre eşleştirilir; ölçümün gerçek seviye zamanı balonun yükseliş süresiyle alınır ve tahmin dizisindeki en yakın ±90 dakika nokta seçilir. ACC, 1991–2020 ay/sounding-saati klimatolojik anomalileri üzerinden hesaplanır. F+0 yalnızca 1,000 ideal referans çizgisidir; örnek sayısına katılmaz. 2 m sıcaklık, 10 m rüzgâr ve yağış Eyüpsultan yüzey istasyonuyla doğrulanmaya devam eder.</p>' +
     '<p class="ms-status">Tahmin ve gözlem arşivleri yükleniyor…</p><p class="ms-meta"></p>';
 
   root.addEventListener("click", function (event) {
@@ -518,12 +554,16 @@
     fetch("/ecmwf/verification", { cache: "no-store" }).then(function (response) {
       if (!response.ok) throw new Error("ECMWF tahmin arşivi HTTP " + response.status);
       return response.json();
+    }),
+    fetch("/data/igra-observations.json", { cache: "no-store" }).then(function (response) {
+      if (!response.ok) throw new Error("NOAA IGRA gözlem arşivi HTTP " + response.status);
+      return response.json();
     })
   ]).then(function (results) {
     if (results.some(function (document) { return document && document.ok === false; })) {
       throw new Error("Arşiv servislerinden biri doğrulama verisi döndürmedi");
     }
-    state.data = buildData(results[0], results[1], results[2]);
+    state.data = buildData(results[0], results[1], results[2], results[3]);
     render();
   }).catch(function (error) {
     var status = root.querySelector(".ms-status");
