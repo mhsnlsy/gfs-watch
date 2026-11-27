@@ -18,9 +18,9 @@ STATION_NAME = "ISTANBUL BOLGE"
 STATION_LATITUDE = 40.9113
 STATION_LONGITUDE = 29.1558
 STATION_ELEVATION_M = 18.0
-RECENT_URL = (
+RECENT_INDEX_URL = (
     "https://www.ncei.noaa.gov/data/integrated-global-radiosonde-archive/"
-    f"access/data-y2d/{STATION_ID}-data-beg2026.txt.zip"
+    "access/data-y2d/"
 )
 PERIOD_OF_RECORD_URL = (
     "https://www.ncei.noaa.gov/data/integrated-global-radiosonde-archive/"
@@ -62,8 +62,7 @@ def parse_header(line: str) -> dict | None:
     if num_levels < 0 or num_levels > 1000:
         return None
     try:
-        nominal = datetime(year, month, day, hour if hour is not None and 0 <= hour <= 23 else 0,
-                           tzinfo=timezone.utc)
+        base_date = datetime(year, month, day, tzinfo=timezone.utc)
     except ValueError:
         return None
 
@@ -71,10 +70,11 @@ def parse_header(line: str) -> dict | None:
     if release is not None and 0 <= release <= 2359:
         release_hour, release_minute = divmod(release, 100)
         if release_hour <= 23 and release_minute <= 59:
-            release_time = nominal.replace(hour=release_hour, minute=release_minute)
+            release_time = base_date.replace(hour=release_hour, minute=release_minute)
     if release_time is None:
-        release_time = nominal
+        release_time = base_date.replace(hour=hour if hour is not None and 0 <= hour <= 23 else 0)
 
+    nominal = base_date.replace(hour=hour) if hour is not None and 0 <= hour <= 23 else release_time
     nominal_hour = hour if hour in (0, 12) else release_time.hour if release_time.hour in (0, 12) else None
     return {
         "station_id": station,
@@ -120,6 +120,8 @@ def level_observation(level: dict, header: dict, variable: str) -> dict | None:
         return None
     pressure = level.get("pressure")
     if pressure != (50000 if variable == "hgt500mb" else 85000):
+        return None
+    if level.get("pressure_flag", "") not in ("", "A", "B"):
         return None
 
     if variable == "hgt500mb":
@@ -221,6 +223,25 @@ def iter_soundings(stream: TextIO) -> Iterable[dict]:
 
 def parse_text(text: str) -> list[dict]:
     return list(iter_soundings(io.StringIO(text)))
+
+
+def discover_recent_archive_url() -> str:
+    """Find the current year-to-date station ZIP without hard-coding a year."""
+    import re
+
+    request = urllib.request.Request(
+        RECENT_INDEX_URL,
+        headers={"User-Agent": USER_AGENT, "Accept": "text/html"},
+    )
+    with urllib.request.urlopen(request, timeout=60) as response:
+        index = response.read().decode("utf-8", errors="replace")
+    pattern = re.compile(re.escape(STATION_ID) + r"-data-beg(\d{4})\.txt\.zip")
+    years = [int(match.group(1)) for match in pattern.finditer(index)]
+    if not years:
+        raise RuntimeError(f"NOAA IGRA data-y2d index contains no recent archive for {STATION_ID}")
+    year = max(years)
+    filename = f"{STATION_ID}-data-beg{year}.txt.zip"
+    return RECENT_INDEX_URL + filename
 
 
 def download_zip(url: str, timeout: int = 180) -> tuple[bytes, str | None]:
@@ -332,7 +353,8 @@ def main() -> int:
         print(f"Climatology built; NOAA POR Last-Modified: {por_last_modified or 'not supplied'}")
 
     print("Downloading the current NOAA IGRA year-to-date sounding archive…")
-    recent_zip, recent_last_modified = download_zip(RECENT_URL)
+    recent_url = discover_recent_archive_url()
+    recent_zip, recent_last_modified = download_zip(recent_url)
     recent_soundings = parse_zip(recent_zip)
 
     now = datetime.now(timezone.utc)
@@ -372,7 +394,7 @@ def main() -> int:
             "latitude": STATION_LATITUDE,
             "longitude": STATION_LONGITUDE,
             "elevation_m": STATION_ELEVATION_M,
-            "recent_archive_url": RECENT_URL,
+            "recent_archive_url": recent_url,
             "climatology_archive_url": PERIOD_OF_RECORD_URL,
             "time_method": "per-level release time plus elapsed time since launch; release time or nominal hour fallback when elapsed time is missing",
             "quality_control": "IGRA pressure, geopotential-height and temperature flags; missing/removed values -9999/-8888 excluded",
