@@ -88,6 +88,18 @@ class IgraParserTests(unittest.TestCase):
         self.assertEqual(row["levels"]["hgt500mb"]["valid_time_utc"], "2026-11-28T12:30:00Z")
         self.assertEqual(row["levels"]["tmp850mb"]["time_basis"], "release")
 
+    def test_00z_release_clock_is_assigned_to_previous_utc_day(self):
+        text = "\n".join([
+            header_line(hour=0, release=2333, num_levels=2),
+            data_line(1, -9999, 50000, 5570, -420),
+            data_line(1, -9999, 85000, 1450, 72),
+        ])
+        row = parse_text(text)[0]
+        self.assertEqual(row["nominal_time_utc"], "2026-11-28T00:00:00Z")
+        self.assertEqual(row["release_time_utc"], "2026-11-27T23:33:00Z")
+        self.assertEqual(row["levels"]["hgt500mb"]["valid_time_utc"], "2026-11-27T23:33:00Z")
+
+
     def test_different_flag_or_missing_sentinel_is_excluded(self):
         from update_igra_observations import quality_value
         self.assertIsNone(quality_value(5600, "C", 3000, 7000))
