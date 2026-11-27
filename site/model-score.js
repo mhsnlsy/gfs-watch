@@ -10,10 +10,14 @@
 
   var COLORS = { gfs: "#F1C98B", ecmwf: "#7DD3D7" };
   var NAMES = { gfs: "GFS", ecmwf: "ECMWF IFS" };
-  var LEADS = [24, 48, 72, 96, 120, 144, 168, 192, 216, 240];
+  var LEADS = [24, 48, 72, 96, 120, 168, 192, 216, 240];
   var PANELS = [
+    { id: "near", title: "Yakın ve orta vade · F+0–F+120", leads: [0, 24, 48, 72, 96, 120] },
+    { id: "far", title: "Uzun vade · F+168–F+240", leads: [168, 192, 216, 240] }
+  ];
+  var SURFACE_PANELS = [
     { id: "near", title: "Yakın ve orta vade · F+24–F+120", leads: [24, 48, 72, 96, 120] },
-    { id: "far", title: "Uzun vade · F+144–F+240", leads: [144, 168, 192, 216, 240] }
+    { id: "far", title: "Uzun vade · F+168–F+240", leads: [168, 192, 216, 240] }
   ];
   var VARIABLES = {
     hgt500mb: {
@@ -163,7 +167,7 @@
       referenceVariance += referenceAnomaly * referenceAnomaly;
     });
     var denominator = Math.sqrt(forecastVariance * referenceVariance);
-    var acc = denominator > 0 ? numerator / denominator : null;
+    var acc = denominator > 0 ? Math.max(-1, Math.min(1, numerator / denominator)) : null;
     var accuracy = pairs.some(function (pair) { return pair.hit !== undefined; })
       ? pairs.filter(function (pair) { return pair.hit === true; }).length * 100 /
         pairs.filter(function (pair) { return pair.hit !== undefined; }).length
@@ -215,6 +219,11 @@
     });
     var scores = {};
     LEADS.forEach(function (lead) { scores[lead] = statsForPairs(byLead[lead], MIN_SAMPLES); });
+    // F+0 is the ideal analysis anchor (ACC=1); it is not counted as a sample.
+    scores[0] = {
+      n: 0, acc: 1, mae: 0, rmse: 0, bias: 0, accuracy: null,
+      referenceLeadAvg: null, referenceRuns: 0, baseline: true
+    };
     return { scores: scores, matched: LEADS.reduce(function (sum, lead) {
       return sum + byLead[lead].length;
     }, 0) };
@@ -286,7 +295,18 @@
     };
   }
   function entry(model, lead) {
-    return state.data.models[state.variable][model][lead];
+    if (lead === 0 && VARIABLES[state.variable].method === "cycle") {
+      return {
+        n: 0, acc: 1, mae: 0, rmse: 0, bias: 0, accuracy: null,
+        referenceLeadAvg: null, referenceRuns: 0, baseline: true
+      };
+    }
+    return state.data.models[state.variable][model][lead] ||
+      { n: 0, acc: null, mae: null, rmse: null, bias: null,
+        accuracy: null, referenceLeadAvg: null, referenceRuns: 0 };
+  }
+  function activePanels() {
+    return VARIABLES[state.variable].method === "cycle" ? PANELS : SURFACE_PANELS;
   }
   function appendSvgNode(svg, tag, attributes, text) {
     var node = document.createElementNS("http://www.w3.org/2000/svg", tag);
@@ -322,10 +342,15 @@
       }, "Bu vadeler için en az " + MIN_SAMPLES + " eşleşme henüz yok");
       return;
     }
-    var min = 0, max;
+    var min, max;
     if (info.metric === "acc") {
-      min = -1; max = 1;
+      // Keep 1 fixed at the top; adapt the lower bound to the displayed skill values.
+      var lowest = Math.min.apply(null, values);
+      var padding = Math.max(0.025, (1 - lowest) * 0.10);
+      min = Math.max(-1, Math.floor((lowest - padding) * 100) / 100);
+      max = 1;
     } else {
+      min = 0;
       max = Math.max.apply(null, values) * 1.16;
       if (max <= 0) max = 1;
     }
@@ -387,8 +412,16 @@
           info.metric.toUpperCase() + " " + fmt(point.value, info.metric === "acc" ? 3 : info.digits) +
           " · RMSE " + fmt(point.stats.rmse, info.digits) + " " + info.unit +
           " · bias " + fmt(point.stats.bias, info.digits) + " " + info.unit +
-          " · N=" + point.stats.n;
+          " · N=" + (point.stats.baseline ? "referans" : point.stats.n);
         dot.appendChild(title);
+        // Inline score labels mirror the supplied chart.
+        appendSvgNode(svg, "text", {
+          x: point.x + 7,
+          y: point.y + (model === "gfs" ? 15 : -8),
+          fill: COLORS[model],
+          "font-size": 10,
+          "font-weight": 700
+        }, fmt(point.value, info.metric === "acc" ? 3 : info.digits));
       });
     });
   }
@@ -401,15 +434,16 @@
     function value(row, key, digits, suffix) {
       return row[key] === null ? '<span class="muted">—</span>' : fmt(row[key], digits) + (suffix || "");
     }
-    var body = LEADS.map(function (lead) {
+    var displayedLeads = proxy ? [0].concat(LEADS) : LEADS;
+    var body = displayedLeads.map(function (lead) {
       var g = entry("gfs", lead), e = entry("ecmwf", lead);
       if (proxy) {
         return "<tr><td>F+" + lead + "</td>" +
           "<td>" + value(g, "acc", 3, "") + "</td><td>" + value(g, "rmse", info.digits, " " + info.unit) +
-          "</td><td>" + value(g, "bias", info.digits, " " + info.unit) + "</td><td>" + g.n +
+          "</td><td>" + value(g, "bias", info.digits, " " + info.unit) + "</td><td>" + (g.baseline ? "—" : g.n) +
           "</td><td>" + value(g, "referenceLeadAvg", 1, " h") +
           "</td><td>" + value(e, "acc", 3, "") + "</td><td>" + value(e, "rmse", info.digits, " " + info.unit) +
-          "</td><td>" + value(e, "bias", info.digits, " " + info.unit) + "</td><td>" + e.n +
+          "</td><td>" + value(e, "bias", info.digits, " " + info.unit) + "</td><td>" + (e.baseline ? "—" : e.n) +
           "</td><td>" + value(e, "referenceLeadAvg", 1, " h") + "</td></tr>";
       }
       return "<tr><td>F+" + lead + "</td><td>" + value(g, "mae", info.digits, " " + info.unit) +
@@ -431,7 +465,7 @@
     root.querySelector(".ms-intro").textContent = info.method === "cycle"
       ? "Her tahmin, aynı modelin aynı valid time için yayımladığı en yeni sonraki döngünün kısa vadeli tahminiyle karşılaştırılır. GFS 6 saatlik, ECMWF 12 saatlik döngüler kullanır. Grafik anomali korelasyonunu (ACC) gösterir; 1'e yaklaştıkça tahmin ile son döngü daha uyumludur."
       : "Her tahmin, aynı geçerlilik saatindeki Eyüpsultan istasyon ölçümüyle eşleştirilir. Grafik ortalama mutlak hatayı (MAE) gösterir; düşük değer daha iyi tahmindir. Bias, modelin sistematik olarak yüksek (+) veya düşük (−) tahminini gösterir.";
-    PANELS.forEach(function (panel) {
+    activePanels().forEach(function (panel) {
       var cell = root.querySelector('[data-panel="' + panel.id + '"]');
       cell.querySelector("h3").textContent = panel.title + " · " +
         (info.metric === "acc" ? "ACC" : "MAE");
@@ -460,7 +494,7 @@
       return '<div class="ms-cell" data-panel="' + panel.id + '"><h3></h3><div class="ms-chart"></div></div>';
     }).join("") + '</div>' +
     '<details class="ms-table-wrap"><summary>Sayısal değerler · ACC/MAE, RMSE, bias ve eşleşme sayısı</summary><table class="ms-table"></table></details>' +
-    '<p class="ms-note">500 hPa jeopotansiyel yüksekliği ve 850 hPa sıcaklığı için aynı geçerlilik zamanına ulaşan en yeni sonraki döngü kullanılır. Bu, bağımsız bir radiosonde/reanalysis gözlemi değil, modelin kısa-vade analiz vekilidir. 2 m sıcaklık, 10 m rüzgâr ve yağış ise istasyon ölçümleriyle doğrulanır.</p>' +
+    '<p class="ms-note">500 hPa jeopotansiyel yüksekliği ve 850 hPa sıcaklığı için aynı geçerlilik zamanındaki en yeni sonraki döngü kullanılır. ACC için 1 en iyi değerdir; F+0 yalnızca ideal referans çizgisidir ve örnek sayısına katılmaz. Bu iki seviye bağımsız atmosfer gözlemi değil, modelin daha yeni kısa-vade tahminiyle doğrulanır. 2 m sıcaklık, 10 m rüzgâr ve yağış ise istasyon ölçümleriyle doğrulanır.</p>' +
     '<p class="ms-status">Tahmin ve gözlem arşivleri yükleniyor…</p><p class="ms-meta"></p>';
 
   root.addEventListener("click", function (event) {
