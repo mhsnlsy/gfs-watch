@@ -23,6 +23,11 @@ const ECMWF_LOCATION = {
   latitude: 41.0901,
   longitude: 28.9436,
 };
+const RADIOSONDE_LOCATION = {
+  name: "Istanbul Bolge radiosonde (NOAA IGRA TUM00017064)",
+  latitude: 40.9113,
+  longitude: 29.1558,
+};
 const ECMWF_SCHEMA = "gfs-watch.ecmwf-eps.v1";
 const ECMWF_MAX_FORECAST_HOURS = 360;
 
@@ -111,11 +116,11 @@ async function fetchCycle(requestedHour) {
   return { cycle, document, url: url.toString(), requestedHour };
 }
 
-async function fetchCycleAt(runDt) {
+async function fetchCycleAt(runDt, location = LOCATION) {
   const requestedHour = runDt.getUTCHours();
   const url = new URL(API_BASE);
-  url.searchParams.set("lat", String(LOCATION.latitude));
-  url.searchParams.set("lon", String(LOCATION.longitude));
+  url.searchParams.set("lat", String(location.latitude));
+  url.searchParams.set("lon", String(location.longitude));
   url.searchParams.set("date", runDt.toISOString().slice(0, 10).replaceAll("-", ""));
   url.searchParams.set("run", String(requestedHour).padStart(2, "0"));
   url.searchParams.set("lang", "en");
@@ -742,10 +747,10 @@ function ecmwfSeries(document, name) {
   return Array.isArray(values) ? values : [];
 }
 
-async function fetchEcmwfDocument(runDt) {
+async function fetchEcmwfDocument(runDt, location = ECMWF_LOCATION) {
   const url = new URL(ECMWF_API_BASE);
-  url.searchParams.set("lat", ECMWF_LOCATION.latitude.toFixed(4));
-  url.searchParams.set("lon", ECMWF_LOCATION.longitude.toFixed(4));
+  url.searchParams.set("lat", location.latitude.toFixed(4));
+  url.searchParams.set("lon", location.longitude.toFixed(4));
   url.searchParams.set("date", runDt.toISOString().slice(0, 10).replaceAll("-", ""));
   url.searchParams.set("run", String(runDt.getUTCHours()).padStart(2, "0"));
   url.searchParams.set("lang", "en");
@@ -762,11 +767,12 @@ async function fetchEcmwfDocument(runDt) {
   // Keep each source-array index beside its forecast hour. This preserves the
   // alignment when the provider includes an F0 value but the public series
   // intentionally starts at F3.
-  const steps = (raw?.steps?.values || [])
+  const rawSteps = (raw?.steps?.values || [])
     .map((value, index) => ({ hour: Number(value), index }))
-    .filter(item => Number.isInteger(item.hour) && item.hour > 0 &&
+    .filter(item => Number.isInteger(item.hour) && item.hour >= 0 &&
       item.hour <= ECMWF_MAX_FORECAST_HOURS && item.hour % 3 === 0)
     .sort((a, b) => a.hour - b.hour);
+  const steps = rawSteps.filter(item => item.hour > 0);
   const temperature = ecmwfSeries(raw, "tmp2m");
   const geopotential500 = ecmwfSeries(raw, "hgt500mb");
   const temperature850 = ecmwfSeries(raw, "tmp850mb");
@@ -779,6 +785,17 @@ async function fetchEcmwfDocument(runDt) {
   const snowLevel = ecmwfSeries(raw, "snlevel");
   const windDirection850 = ecmwfSeries(raw, "wind850mdir").length ? ecmwfSeries(raw, "wind850mdir")
     : ecmwfSeries(raw, "wind850dir").length ? ecmwfSeries(raw, "wind850dir") : ecmwfSeries(raw, "winddir850");
+  const upperAirForecast = rawSteps.map(item => {
+    const valid = new Date(runDt.getTime() + item.hour * 3600000);
+    return {
+      forecast_hour: item.hour,
+      valid_time_utc: valid.toISOString().replace(".000Z", "+00:00"),
+      geopotential_height_500hpa_m: ecmwfNumber(geopotential500[item.index]),
+      temperature_850hpa_c: ecmwfNumber(temperature850[item.index]),
+    };
+  }).filter(item =>
+    item.geopotential_height_500hpa_m !== null || item.temperature_850hpa_c !== null
+  );
   const forecasts = [];
   let previousHour = 0;
   for (let i = 0; i < steps.length; i += 1) {
@@ -871,7 +888,7 @@ async function fetchEcmwfDocument(runDt) {
     run_id_utc: runDt.toISOString().replace(".000Z", "+00:00"),
     updated_at_utc: new Date().toISOString(),
     forecast_valid_until_utc: forecasts[forecasts.length - 1].valid_time_utc,
-    location: { name: raw?.geodata?.place || "İstanbul", latitude: ECMWF_LOCATION.latitude, longitude: ECMWF_LOCATION.longitude, nearest_grid_latitude: ECMWF_LOCATION.latitude, nearest_grid_longitude: ECMWF_LOCATION.longitude },
+    location: { name: raw?.geodata?.place || "İstanbul", latitude: location.latitude, longitude: location.longitude, nearest_grid_latitude: location.latitude, nearest_grid_longitude: location.longitude },
     units: { temperature_850hpa: "°C", wind_850hpa: "km/sa", mslp: "hPa", spread: "MeteoPT noktasında ensemble sapması yok" },
     attribution: "ECMWF nokta serisi MeteoPT üzerinden alınır.",
     license: "MeteoPT",
@@ -881,6 +898,7 @@ async function fetchEcmwfDocument(runDt) {
     forecasts,
     daily_summary: dailySummary,
     forecast_6_hourly: timeline,
+    upper_air_forecast_3hourly: upperAirForecast,
     current_conditions: {
       temperature_2m_c: first.temperature_2m_c,
       wind_speed_10m_kmh: first.wind_speed_10m_kmh,
@@ -912,16 +930,33 @@ async function collectEcmwf(env) {
           item?.geopotential_height_500hpa_m !== undefined &&
           Number.isFinite(Number(item.geopotential_height_500hpa_m))
         );
+      const cacheHasRadiosondeForecast = hasRadiosondeUpperAirForecast(
+        cachedDocument?.radiosonde_forecast_6_hourly
+      );
       const cacheHasF360 = Array.isArray(cachedDocument?.forecasts) &&
         cachedDocument.forecasts.some(item => Number(item?.forecast_hour) === ECMWF_MAX_FORECAST_HOURS);
       if (currentHorizon >= ECMWF_MAX_FORECAST_HOURS && cacheHasTableFields &&
-          cacheHasVerificationFields && cacheHasF360) {
+          cacheHasVerificationFields && cacheHasF360 && cacheHasRadiosondeForecast) {
         return { updated: false, run_id_utc: runId, source: "meteopt", forecast_horizon_hours: currentHorizon };
       }
       errors.push(runId + ": cached cycle is incomplete or outdated (+" + currentHorizon + "h)");
     }
     try {
       const payload = await fetchEcmwfDocument(runDt);
+      if ([0, 12].includes(runDt.getUTCHours())) {
+        try {
+          const radiosondeCycle = await fetchEcmwfDocument(runDt, RADIOSONDE_LOCATION);
+          payload.radiosonde_forecast_6_hourly = radiosondeCycle.upper_air_forecast_3hourly;
+          payload.radiosonde_location = RADIOSONDE_LOCATION;
+          payload.radiosonde_forecast_source = "MeteoPT ECMWF at NOAA IGRA TUM00017064 station coordinates";
+        } catch (error) {
+          console.warn(JSON.stringify({
+            event: "ecmwf_radiosonde_point_unavailable",
+            run_id_utc: runId,
+            message: String(error?.message || error),
+          }));
+        }
+      }
       await env.GFS_DB.prepare(
     "INSERT INTO ecmwf_runs (run_id_utc, payload_json, published_at_utc, stored_at_utc) VALUES (?, ?, ?, ?) ON CONFLICT(run_id_utc) DO UPDATE SET payload_json=excluded.payload_json, published_at_utc=excluded.published_at_utc, stored_at_utc=excluded.stored_at_utc"
   ).bind(runId, JSON.stringify(payload), runId, new Date().toISOString()).run();
@@ -949,6 +984,65 @@ async function collectEcmwf(env) {
     };
   }
   throw new Error("No complete MeteoPT ECMWF cycle available: " + errors.join(" | "));
+}
+
+function extractUpperAirForecast(candidate) {
+  const rawSteps = candidate.document?.steps?.values || [];
+  const data = candidate.document?.data || {};
+  const heights = valuesFromField(data.hgt500mb);
+  const temperatures = valuesFromField(data.tmp850mb);
+  const points = [];
+  for (let index = 0; index < rawSteps.length; index += 1) {
+    const lead = Number(rawSteps[index]);
+    if (!Number.isInteger(lead) || lead < 0 || lead > 360 || lead % 3 !== 0) continue;
+    const height = number(heights, index);
+    const temperature = number(temperatures, index);
+    if (height === null && temperature === null) continue;
+    points.push({
+      forecast_hour: lead,
+      valid_time_utc: utcIso(new Date(candidate.cycle.getTime() + lead * 3600000)),
+      geopotential_height_500hpa_m: height,
+      temperature_850hpa_c: temperature,
+    });
+  }
+  return points;
+}
+
+function hasRadiosondeUpperAirForecast(points) {
+  return Array.isArray(points) && points.some(point =>
+    Number.isFinite(Number(point?.geopotential_height_500hpa_m)) &&
+    Number.isFinite(Number(point?.temperature_850hpa_c))
+  );
+}
+
+async function withGfsRadiosondeForecast(env, payload) {
+  const runDate = new Date(payload.run_id_utc);
+  if (![0, 12].includes(runDate.getUTCHours())) return payload;
+  if (hasRadiosondeUpperAirForecast(payload.radiosonde_forecast_6_hourly)) return payload;
+  const existing = await env.GFS_DB.prepare(
+    "SELECT payload_json FROM gfs_runs WHERE run_id_utc = ?"
+  ).bind(payload.run_id_utc).first();
+  if (existing) {
+    const archived = JSON.parse(existing.payload_json);
+    if (hasRadiosondeUpperAirForecast(archived.radiosonde_forecast_6_hourly)) {
+      return {
+        ...payload,
+        radiosonde_forecast_6_hourly: archived.radiosonde_forecast_6_hourly,
+        radiosonde_location: archived.radiosonde_location || RADIOSONDE_LOCATION,
+      };
+    }
+  }
+  const candidate = await fetchCycleAt(runDate, RADIOSONDE_LOCATION);
+  const points = extractUpperAirForecast(candidate);
+  if (!hasRadiosondeUpperAirForecast(points)) {
+    throw new Error("GFS radiosonde-point cycle did not contain paired 500/850 hPa fields");
+  }
+  return {
+    ...payload,
+    radiosonde_forecast_6_hourly: points,
+    radiosonde_location: RADIOSONDE_LOCATION,
+    radiosonde_forecast_source: "MeteoPT GFS at NOAA IGRA TUM00017064 station coordinates",
+  };
 }
 
 function hasUpperAirVerification(points) {
@@ -985,35 +1079,39 @@ function nextBackfillCandidate(rows, cursor) {
 
 async function backfillOneGfsVerificationRun(env) {
   const runs = await listRuns(env, GFS_RUN_RETENTION);
-  const missing = runs.filter(run => !hasUpperAirVerification(run.forecast_6_hourly));
+  const eligible = runs.filter(run => [0, 12].includes(new Date(run.run_id_utc).getUTCHours()));
+  const missing = eligible.filter(run =>
+    !hasRadiosondeUpperAirForecast(run.radiosonde_forecast_6_hourly)
+  );
   if (!missing.length) return { model: "gfs", pending: 0, updated: 0 };
 
   const cursor = await readVerificationBackfillCursor(env, "gfs_current");
   const target = nextBackfillCandidate(missing.map(run => ({
-    run_id_utc: run.run_id_utc,
-    payload: run,
+    run_id_utc: run.run_id_utc, payload: run,
   })), cursor);
   if (!target) return { model: "gfs", pending: missing.length, updated: 0 };
 
   try {
     const runDt = new Date(target.run_id_utc);
     if (!Number.isFinite(runDt.getTime())) throw new Error("Invalid archived GFS run id");
-    const candidate = await fetchCycleAt(runDt);
-    const refreshed = normalize(candidate, new Date()).payload;
-    if (!hasUpperAirVerification(refreshed.forecast_6_hourly)) {
-      throw new Error("Historical GFS cycle does not contain hgt500mb values");
+    const candidate = await fetchCycleAt(runDt, RADIOSONDE_LOCATION);
+    const points = extractUpperAirForecast(candidate);
+    if (!hasRadiosondeUpperAirForecast(points)) {
+      throw new Error("Historical GFS radiosonde-point cycle has no paired 500/850 hPa values");
     }
-    await archiveRun(env, refreshed);
+    await archiveRun(env, {
+      ...target.payload,
+      radiosonde_forecast_6_hourly: points,
+      radiosonde_location: RADIOSONDE_LOCATION,
+      radiosonde_forecast_source: "MeteoPT GFS at NOAA IGRA TUM00017064 station coordinates",
+    });
     await writeVerificationBackfillCursor(env, "gfs_current", target.run_id_utc);
     return { model: "gfs", attempted_run_id_utc: target.run_id_utc, updated: 1, pending: missing.length - 1 };
   } catch (error) {
     await writeVerificationBackfillCursor(env, "gfs_current", target.run_id_utc);
     return {
-      model: "gfs",
-      attempted_run_id_utc: target.run_id_utc,
-      updated: 0,
-      pending: missing.length,
-      error: String(error?.message || error).slice(0, 240),
+      model: "gfs", attempted_run_id_utc: target.run_id_utc, updated: 0,
+      pending: missing.length, error: String(error?.message || error).slice(0, 240),
     };
   }
 }
@@ -1023,11 +1121,11 @@ async function backfillOneEcmwfVerificationRun(env) {
     "SELECT run_id_utc, payload_json FROM ecmwf_runs ORDER BY run_id_utc DESC LIMIT 64"
   ).all();
   const rows = (result.results || []).map(row => ({
-    run_id_utc: row.run_id_utc,
-    payload: JSON.parse(row.payload_json),
+    run_id_utc: row.run_id_utc, payload: JSON.parse(row.payload_json),
   }));
-  const missing = rows.filter(row =>
-    !hasUpperAirVerification(row.payload?.forecast_6_hourly)
+  const eligible = rows.filter(row => [0, 12].includes(new Date(row.run_id_utc).getUTCHours()));
+  const missing = eligible.filter(row =>
+    !hasRadiosondeUpperAirForecast(row.payload?.radiosonde_forecast_6_hourly)
   );
   if (!missing.length) return { model: "ecmwf", pending: 0, updated: 0 };
 
@@ -1038,18 +1136,24 @@ async function backfillOneEcmwfVerificationRun(env) {
   try {
     const runDt = new Date(target.run_id_utc);
     if (!Number.isFinite(runDt.getTime())) throw new Error("Invalid archived ECMWF run id");
-    const refreshed = await fetchEcmwfDocument(runDt);
-    if (!hasUpperAirVerification(refreshed.forecast_6_hourly)) {
-      throw new Error("Historical ECMWF cycle does not contain hgt500mb values");
+    const refreshed = await fetchEcmwfDocument(runDt, RADIOSONDE_LOCATION);
+    if (!hasRadiosondeUpperAirForecast(refreshed.upper_air_forecast_3hourly)) {
+      throw new Error("Historical ECMWF radiosonde-point cycle has no paired 500/850 hPa values");
     }
+    const archived = {
+      ...target.payload,
+      radiosonde_forecast_6_hourly: refreshed.upper_air_forecast_3hourly,
+      radiosonde_location: RADIOSONDE_LOCATION,
+      radiosonde_forecast_source: "MeteoPT ECMWF at NOAA IGRA TUM00017064 station coordinates",
+    };
     const now = new Date().toISOString();
     await env.GFS_DB.prepare(
       "UPDATE ecmwf_runs SET payload_json = ?, published_at_utc = ?, stored_at_utc = ? WHERE run_id_utc = ?"
-    ).bind(JSON.stringify(refreshed), refreshed.run_id_utc, now, target.run_id_utc).run();
+    ).bind(JSON.stringify(archived), target.run_id_utc, now, target.run_id_utc).run();
     if (env.ECMWF_ARCHIVE) {
       await env.ECMWF_ARCHIVE.put(
         "data/ecmwf/" + target.run_id_utc.replaceAll(":", "").replaceAll("+", "") + ".json",
-        JSON.stringify(refreshed)
+        JSON.stringify(archived)
       );
     }
     await writeVerificationBackfillCursor(env, "ecmwf_current", target.run_id_utc);
@@ -1057,11 +1161,8 @@ async function backfillOneEcmwfVerificationRun(env) {
   } catch (error) {
     await writeVerificationBackfillCursor(env, "ecmwf_current", target.run_id_utc);
     return {
-      model: "ecmwf",
-      attempted_run_id_utc: target.run_id_utc,
-      updated: 0,
-      pending: missing.length,
-      error: String(error?.message || error).slice(0, 240),
+      model: "ecmwf", attempted_run_id_utc: target.run_id_utc, updated: 0,
+      pending: missing.length, error: String(error?.message || error).slice(0, 240),
     };
   }
 }
@@ -1149,9 +1250,23 @@ async function collectData(env) {
         f72Updated = true;
       }
     }
-    if (entry.result.hasF180 && await archiveRun(env, payload)) {
-      archived += 1;
-      await enqueueReportDispatch(env, payload.run_id_utc, started.toISOString());
+    if (entry.result.hasF180) {
+      let archivePayload = payload;
+      if ([0, 12].includes(new Date(payload.run_id_utc).getUTCHours())) {
+        try {
+          archivePayload = await withGfsRadiosondeForecast(env, payload);
+        } catch (error) {
+          console.warn(JSON.stringify({
+            event: "gfs_radiosonde_point_unavailable",
+            run_id_utc: payload.run_id_utc,
+            message: String(error?.message || error),
+          }));
+        }
+      }
+      if (await archiveRun(env, archivePayload)) {
+        archived += 1;
+        await enqueueReportDispatch(env, payload.run_id_utc, started.toISOString());
+      }
     }
   }
 
@@ -1545,6 +1660,9 @@ async function handleApi(request, env) {
         return {
           run_id_utc: archived.run_id_utc,
           forecast_6_hourly: Array.isArray(archived.forecast_6_hourly) ? archived.forecast_6_hourly : [],
+          radiosonde_forecast_6_hourly: Array.isArray(archived.radiosonde_forecast_6_hourly)
+            ? archived.radiosonde_forecast_6_hourly : [],
+          radiosonde_location: archived.radiosonde_location || RADIOSONDE_LOCATION,
         };
       }).filter(item => item.forecast_6_hourly.length > 0);
       return json({ ...current, comparison_runs: comparisonRuns });
@@ -1570,6 +1688,7 @@ async function handleApi(request, env) {
         schema: "gfs-watch.ecmwf.forecast-verification.v1",
         source: "MeteoPT ECMWF · D1 ecmwf_runs archive",
         run_count: runs.length,
+        radiosonde_station: RADIOSONDE_LOCATION,
         runs,
       });
     } catch (error) {
