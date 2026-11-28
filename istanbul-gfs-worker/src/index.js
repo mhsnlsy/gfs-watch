@@ -741,8 +741,7 @@ async function deliverPendingTelegram(env) {
       form.set("chat_id",env.TELEGRAM_CHAT_ID);
       const caption = isBriefing
         ? "🌦 İstanbul Havası · 5 günlük özet\n\n" +
-          '<a href="' + SITE_HOME_URL + '#brief-rain">Yağış saatleri kutusunu aç</a>\n' +
-          '<a href="' + SITE_HOME_URL + '#brief-temperature-trend-row">5 günlük sıcaklık kutusunu aç</a>'
+          '<a href="' + SITE_HOME_URL + '#briefing">5 günlük özet kutusunu aç</a>'
         : "📊 İstanbul GFS · 4'lü döngü karşılaştırması\n\n" +
           '<a href="' + SITE_HOME_URL + '#koy-gfs-comparison-container">GFS karşılaştırma kutusunu aç</a>';
       form.set("caption",caption);
