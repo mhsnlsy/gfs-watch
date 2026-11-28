@@ -1,0 +1,101 @@
+name: One-time Historical Model Score Backfill
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/one-time-model-score-backfill.yml"
+      - "scripts/backfill_model_score_history.py"
+      - "scripts/test_backfill_model_score_history.py"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: one-time-historical-model-score-backfill
+  cancel-in-progress: false
+
+jobs:
+  backfill:
+    name: Import IGRA full history and match historical GFS + ECMWF
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate parser and matching logic
+        run: |
+          python3 -m py_compile scripts/update_igra_observations.py scripts/backfill_model_score_history.py
+          python3 -m unittest discover -s scripts -p "test_backfill_model_score_history.py" -v
+
+      - name: Run the one-time full-period backfill
+        continue-on-error: true
+        env:
+          PYTHONUNBUFFERED: "1"
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_EVENT_NAME}" != "workflow_dispatch" ] && [ -f site/data/model-score-backfill.json ]; then
+            STATUS="$(python3 -c 'import json; print(json.load(open("site/data/model-score-backfill.json")).get("status", ""))')"
+            if [ "$STATUS" = "complete" ]; then
+              echo "A completed one-time backfill already exists; not downloading it again."
+              exit 0
+            fi
+          fi
+          python3 scripts/backfill_model_score_history.py --max-history-days 365 --workers 4
+
+      - name: Validate historical score archive
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          path = Path("site/data/model-score-backfill.json")
+          if not path.exists():
+              raise SystemExit("Historical backfill did not produce an output file.")
+          doc = json.loads(path.read_text(encoding="utf-8"))
+          assert doc.get("schema") == "istanbul-model-score-backfill.v1"
+          assert doc.get("status") in {"complete", "partial"}
+          assert doc.get("source", {}).get("station_id") == "TUM00017064"
+          assert doc.get("history_window", {}).get("por_sounding_count", 0) > 0
+          assert set(doc.get("pairs", {}).keys()) >= {"gfs", "ecmwf"}
+          for model in ("gfs", "ecmwf"):
+              for variable in ("hgt500mb", "tmp850mb"):
+                  assert isinstance(doc["pairs"][model].get(variable), dict)
+          print("Backfill status:", doc["status"])
+          print("History window:", json.dumps(doc.get("history_window", {}), ensure_ascii=False))
+          print("Probe coverage:", json.dumps(doc.get("coverage", {}), ensure_ascii=False))
+          print("Pair counts:", json.dumps(doc.get("pair_counts", {}), ensure_ascii=False))
+          print("Completed model cycles:", {
+              model: len(doc.get("completed_run_ids", {}).get(model, []))
+              for model in ("gfs", "ecmwf")
+          })
+          print("Unavailable model cycles:", {
+              model: len(doc.get("unavailable_run_ids", {}).get(model, []))
+              for model in ("gfs", "ecmwf")
+          })
+          PY
+
+      - name: Publish one-time backfill JSON
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/data/model-score-backfill.json data/igra-climatology.json
+          if git diff --cached --quiet; then
+            echo "No backfill archive changes to publish."
+            exit 0
+          fi
+          git commit -m "data: import one-time IGRA full-period model score backfill"
+          git fetch origin main
+          git rebase origin/main
+          git push origin HEAD:main
