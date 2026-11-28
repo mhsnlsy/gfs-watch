@@ -1,0 +1,101 @@
+name: NOAA NWSTG GTS Radiosonde Observations
+
+on:
+  workflow_dispatch:
+  schedule:
+    # NWS updates the rolling NWSTG feed every five minutes; poll every ten
+    # minutes to keep the collector lightweight while retaining fresh profiles.
+    - cron: "*/10 * * * *"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/nwstg-gts-radiosonde-observations.yml"
+      - "scripts/update_gts_raob_observations.py"
+      - "scripts/test_gts_raob_observations.py"
+      - "site/data/igra-observations.json"
+  workflow_run:
+    workflows: ["NOAA IGRA Radiosonde Observations"]
+    types: [completed]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nwstg-gts-radiosonde-observations
+  cancel-in-progress: false
+
+jobs:
+  observations:
+    if: >-
+      ${{
+        github.event_name != 'workflow_run' ||
+        (
+          github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.head_branch == 'main'
+        )
+      }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install pinned TEMP decoder
+        run: python -m pip install --disable-pip-version-check --quiet "fm35_decoder==2.0.2"
+
+      - name: Test source selection, QC and fallback merge
+        env:
+          PYTHONPATH: scripts
+        run: python3 -m unittest discover -s scripts -p "test_gts_raob_observations.py" -v
+
+      - name: Fetch and decode live NWSTG/GTS reports; merge with IGRA
+        run: python3 scripts/update_gts_raob_observations.py
+
+      - name: Validate merged radiosonde archive
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          doc = json.loads(Path("site/data/radiosonde-observations.json").read_text(encoding="utf-8"))
+          assert doc["schema"] == "istanbul-radiosonde-observations.v1"
+          assert doc["source"]["wmo_station_id"] == "17064"
+          assert doc["source"]["station_id"] == "TUM00017064"
+          assert doc["sounding_count"] > 0
+          assert doc["latest_500hpa_observation_utc"] or doc["latest_850hpa_observation_utc"]
+          assert doc["climatology"]["period"] == "1991-2020"
+          assert doc["live_feed"]["status"] in {
+              "station_report_found", "feed_available_no_station_report", "feed_unavailable"
+          }
+          for row in doc["soundings"]:
+              for name, level in row.get("levels", {}).items():
+                  assert name in {"hgt500mb", "tmp850mb"}
+                  assert isinstance(level.get("value"), (int, float))
+                  assert level.get("source") in {"NWSTG GTS TEMP", "NOAA IGRA 2.2"}
+          print("Merged soundings:", doc["sounding_count"])
+          print("Latest 500 hPa:", doc["latest_500hpa_observation_utc"])
+          print("Latest 850 hPa:", doc["latest_850hpa_observation_utc"])
+          print("Live feed:", doc["live_feed"]["status"])
+          print("Source counts:", json.dumps(doc["source_counts"], ensure_ascii=False))
+          PY
+
+      - name: Commit changed merged observations
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/data/radiosonde-observations.json
+          if git diff --cached --quiet; then
+            echo "Radiosonde observations unchanged; no deploy-triggering commit."
+            exit 0
+          fi
+          git commit -m "data: refresh NWSTG GTS radiosonde observations"
+          git push origin main
