@@ -349,10 +349,12 @@
   function drawPanel(panel, host) {
     var width = Math.max(285, Math.round(host.clientWidth || 520));
     var height = 285;
-    var margin = { left: 50, right: 12, top: 18, bottom: 40 };
+    var margin = { left: 50, right: 26, top: 18, bottom: 40 };
     var info = VARIABLES[state.variable];
+    // Surface scores have no F+0 observation point; start their axis at F+24.
+    var leads = info.method === "radiosonde" ? ALL_LEADS : LEADS;
     var values = [];
-    panel.leads.forEach(function (lead) {
+    leads.forEach(function (lead) {
       ["gfs", "ecmwf"].forEach(function (model) {
         var value = entry(model, lead)[info.metric];
         if (value !== null) values.push(value);
@@ -384,8 +386,8 @@
       if (max <= 0) max = 1;
     }
     var x = function (lead) {
-      return margin.left + (lead - panel.leads[0]) /
-        Math.max(1, panel.leads[panel.leads.length - 1] - panel.leads[0]) *
+      return margin.left + (lead - leads[0]) /
+        Math.max(1, leads[leads.length - 1] - leads[0]) *
         (width - margin.left - margin.right);
     };
     var y = function (value) {
@@ -404,10 +406,10 @@
         fill: "#9bb1bf", "font-size": 11
       }, fmt(tickValue, info.metric === "acc" ? 2 : info.digits));
     }
-    panel.leads.forEach(function (lead, index) {
-      // Plot every 24-hour score, but reduce tick labels on narrow screens.
-      var last = index === panel.leads.length - 1;
-      if (lead !== 0 && index % 2 !== 0 && !last) return;
+    var narrow = width < 520;
+    leads.forEach(function (lead, index) {
+      // Plot every 24-hour score; thin the tick labels on narrow screens.
+      if (narrow && (leads.length - 1 - index) % 2 !== 0) return;
       appendSvgNode(svg, "text", {
         x: x(lead), y: height - margin.bottom + 18, "text-anchor": "middle",
         fill: "#c9dbe4", "font-size": 10
@@ -419,7 +421,7 @@
     }, "Tahmin vadesi");
     ["gfs", "ecmwf"].forEach(function (model) {
       var path = "", active = false, points = [];
-      panel.leads.forEach(function (lead) {
+      leads.forEach(function (lead) {
         var stats = entry(model, lead);
         var value = stats[info.metric];
         if (value === null) { active = false; return; }
@@ -435,27 +437,49 @@
         });
       }
       points.forEach(function (point) {
-        var dot = appendSvgNode(svg, "circle", {
+        appendSvgNode(svg, "circle", {
           cx: point.x, cy: point.y, r: 4.2, fill: COLORS[model],
           stroke: "#0d2130", "stroke-width": 1.5
         });
-        var title = document.createElementNS(svg.namespaceURI, "title");
-        title.textContent = NAMES[model] + " · F+" + point.lead + " · " +
-          info.metric.toUpperCase() + " " + fmt(point.value, info.metric === "acc" ? 3 : info.digits) +
-          " · RMSE " + fmt(point.stats.rmse, info.digits) + " " + info.unit +
-          " · bias " + fmt(point.stats.bias, info.digits) + " " + info.unit +
-          " · N=" + (point.stats.baseline ? "referans" : point.stats.n);
-        dot.appendChild(title);
-        // Inline score labels mirror the supplied chart.
-        appendSvgNode(svg, "text", {
-          x: point.x + 7,
-          y: point.y + (model === "gfs" ? 15 : -8),
-          fill: COLORS[model],
-          "font-size": 10,
-          "font-weight": 700
-        }, fmt(point.value, info.metric === "acc" ? 3 : info.digits));
       });
     });
+    attachTooltip(svg, host, leads, x, y, width, height, margin, info);
+  }
+  function attachTooltip(svg, host, leads, x, y, width, height, margin, info) {
+    var cross = appendSvgNode(svg, "line", {
+      y1: margin.top, y2: height - margin.bottom, stroke: "rgba(204,225,239,.45)",
+      "stroke-dasharray": "3 3", visibility: "hidden"
+    });
+    var tip = document.createElement("div");
+    tip.className = "ms-tooltip";
+    tip.hidden = true;
+    host.appendChild(tip);
+    function line(model, lead) {
+      var e = entry(model, lead), v = e[info.metric];
+      var color = '<i style="background:' + COLORS[model] + '"></i>';
+      if (v === null) return '<div>' + color + NAMES[model] + ' <span class="muted">veri yok (N=' + e.n + ')</span></div>';
+      var main = info.metric === "acc" ? "ACC " + fmt(v, 3) : "MAE " + fmt(v, info.digits) + " " + info.unit;
+      var extra = e.baseline ? " · referans" :
+        " · RMSE " + fmt(e.rmse, info.digits) + " · bias " + fmt(e.bias, info.digits) + " · N=" + e.n;
+      return '<div>' + color + '<b>' + NAMES[model] + '</b> ' + main + extra + '</div>';
+    }
+    function show(event) {
+      var box = svg.getBoundingClientRect();
+      var px = (event.clientX - box.left) * width / box.width;
+      var best = leads[0];
+      leads.forEach(function (lead) { if (Math.abs(x(lead) - px) < Math.abs(x(best) - px)) best = lead; });
+      cross.setAttribute("x1", x(best)); cross.setAttribute("x2", x(best));
+      cross.setAttribute("visibility", "visible");
+      tip.innerHTML = '<strong>F+' + best + '</strong>' + line("gfs", best) + line("ecmwf", best);
+      tip.hidden = false;
+      var left = x(best) * box.width / width;
+      var tw = tip.offsetWidth;
+      tip.style.left = Math.max(4, Math.min(box.width - tw - 4, left - tw / 2)) + "px";
+    }
+    function hide() { tip.hidden = true; cross.setAttribute("visibility", "hidden"); }
+    svg.addEventListener("pointermove", show);
+    svg.addEventListener("pointerdown", show);
+    svg.addEventListener("pointerleave", hide);
   }
   function renderTable() {
     var info = VARIABLES[state.variable];
@@ -503,7 +527,8 @@
       : "Yüzey tahminleri aynı geçerlilik saatindeki Eyüpsultan istasyon ölçümleriyle eşleştirilir. Grafik ortalama mutlak hatayı (MAE) gösterir; düşük değer daha iyi tahmindir. Bias, modelin sistematik olarak yüksek (+) veya düşük (−) tahminini gösterir.";
     activePanels().forEach(function (panel) {
       var cell = root.querySelector('[data-panel="' + panel.id + '"]');
-      cell.querySelector("h3").textContent = panel.title + " · " +
+      cell.querySelector("h3").textContent = "Tahmin vadesi · F+" +
+        (info.method === "radiosonde" ? 0 : LEADS[0]) + "–F+" + LEADS[LEADS.length - 1] + " · " +
         (info.metric === "acc" ? "ACC" : "MAE");
       drawPanel(panel, cell.querySelector(".ms-chart"));
     });
@@ -547,7 +572,7 @@
     '<div class="ms-grid ms-grid-single">' +
       '<div class="ms-cell" data-panel="all"><h3></h3><div class="ms-chart"></div></div>' +
     '</div>' +
-    '<details class="ms-table-wrap"><summary>Sayısal değerler · ACC/MAE, RMSE, bias ve eşleşme sayısı</summary><table class="ms-table"></table></details>' +
+    '<details class="ms-table-wrap"><summary>Sayısal değerler · skor, hata, bias ve eşleşme sayısı</summary><table class="ms-table"></table></details>' +
     '<p class="ms-note">500 hPa ve 850 hPa için canlı gerçekleşme kaynağı NOAA NWSTG/GTS sabit kara radiosonde TEMP raporlarıdır; yeni GTS raporu yoksa NOAA IGRA 2.2 kullanılır. IGRA geçmiş pencereyi ve BUFR tabanlı eksik tamamlama verilerini sağlar. 00Z/12Z model başlangıçları aynı sounding zamanlarıyla eşleştirilir; TEMP seviyeleri fırlatma saatini, IGRA ise varsa gerçek seviye zamanını kullanır. Tahmin dizisindeki en yakın ±90 dakika noktası seçilir. ACC, 1991–2020 ay/sounding-saati klimatolojik anomalileri üzerinden hesaplanır. F+0 yalnızca 1,000 ideal referans çizgisidir; örnek sayısına katılmaz. 2 m sıcaklık, 10 m rüzgâr ve yağış Eyüpsultan yüzey istasyonuyla doğrulanmaya devam eder.</p>' +
     '<p class="ms-status">Tahmin ve gözlem arşivleri yükleniyor…</p><p class="ms-meta"></p>';
 
