@@ -9,8 +9,9 @@ on:
       - "scripts/update_igra_observations.py"
       - "scripts/test_igra_observations.py"
   schedule:
-    # NOAA IGRA daily files are updated after the synoptic sounding reports.
-    - cron: "30 23 * * *"
+    # NOAA IGRA 2.2 includes daily BUFR-supplemented radiosonde reports.
+    # 06:30 Istanbul time (03:30 UTC) leaves a 3.5-hour buffer after the 00Z launch.
+    - cron: "30 3 * * *"
 
 permissions:
   contents: write
