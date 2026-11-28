@@ -220,7 +220,10 @@ document.addEventListener("DOMContentLoaded", () => {
       <script>
         // HARD DEFAULT: Eyüpsultan is active on every homepage load.
         try{
-          const station=new URLSearchParams(location.search).get("station")==="eyupsultan"?"eyupsultan":(window.__FORCED_DEFAULT_STATION__||"eyupsultan");
+          const requestedStation=new URLSearchParams(location.search).get("station");
+          const station=["enka","eyupsultan","sisli"].includes(requestedStation)
+            ? requestedStation
+            : (window.__FORCED_DEFAULT_STATION__||"eyupsultan");
           document.querySelectorAll(".station-switch button[data-station]").forEach(button=>{
             const active=button.dataset.station===station;
             button.classList.toggle("active",active);
