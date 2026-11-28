@@ -2,18 +2,12 @@ name: NOAA NWSTG GTS Radiosonde Observations
 
 on:
   workflow_dispatch:
-  schedule:
-    # Frequent incremental polls use only the newest 16 feed files (~80 min overlap).
-    - cron: "*/10 * * * *"
-    # Full 24-hour ring scan once daily recovers any delayed/missed bulletins.
-    - cron: "15 3 * * *"
   push:
     branches: [main]
     paths:
       - ".github/workflows/nwstg-gts-radiosonde-observations.yml"
       - "scripts/update_gts_raob_observations.py"
       - "scripts/test_gts_raob_observations.py"
-      - "site/data/igra-observations.json"
   workflow_run:
     workflows: ["NOAA IGRA Radiosonde Observations"]
     types: [completed]
@@ -58,12 +52,14 @@ jobs:
           PYTHONPATH: scripts
         run: python3 -m unittest discover -s scripts -p "test_gts_raob_observations.py" -v
 
-      - name: Fetch and decode live NWSTG/GTS reports; merge with IGRA
+      - name: Fetch daily NWSTG reports; merge with BUFR-backed Istanbul IGRA
         env:
-          NWSTG_FULL_SCAN: ${{ github.event_name == 'workflow_dispatch' || github.event.schedule == '15 3 * * *' }}
+          # Run once after the daily station-specific IGRA/BUFR refresh.
+          # A 26-hour ring scan recovers delayed or missed Istanbul bulletins.
+          NWSTG_FULL_SCAN: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_run' }}
         run: python3 scripts/update_gts_raob_observations.py
 
-      - name: Validate merged radiosonde archive
+      - name: Validate merged Istanbul radiosonde archive
         run: |
           python3 - <<'PY'
           import json
@@ -84,23 +80,23 @@ jobs:
                   assert name in {"hgt500mb", "tmp850mb"}
                   assert isinstance(level.get("value"), (int, float))
                   assert level.get("source") in {"NWSTG GTS TEMP", "NOAA IGRA 2.2"}
-          print("Merged soundings:", doc["sounding_count"])
+          print("Merged Istanbul soundings:", doc["sounding_count"])
           print("Latest 500 hPa:", doc["latest_500hpa_observation_utc"])
           print("Latest 850 hPa:", doc["latest_850hpa_observation_utc"])
           print("Live feed:", doc["live_feed"]["status"])
           print("Source counts:", json.dumps(doc["source_counts"], ensure_ascii=False))
           PY
 
-      - name: Commit changed merged observations
+      - name: Commit changed Istanbul observations
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add site/data/radiosonde-observations.json
           if git diff --cached --quiet; then
-            echo "Radiosonde observations unchanged; no deploy-triggering commit."
+            echo "Istanbul radiosonde observations unchanged; no deploy-triggering commit."
             exit 0
           fi
-          git commit -m "data: refresh NWSTG GTS radiosonde observations"
+          git commit -m "data: refresh daily Istanbul radiosonde observations"
           git fetch origin main
           git rebase origin/main
           git push origin HEAD:main
