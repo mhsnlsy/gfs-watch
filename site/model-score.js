@@ -544,6 +544,7 @@
           " · canlı akış: " + (radiosondeLiveFeed.status || "bilinmiyor") +
           " · istasyon noktası tahmin arşivi GFS " + state.data.radiosondeModelRuns.gfs + "/" + state.data.gfsRuns +
           ", ECMWF " + state.data.radiosondeModelRuns.ecmwf + "/" + state.data.ecmwfRuns +
+          " · gerçekleşme 45 gün / tahmin arşivi 56 gün" +
           " · ölçüm eşleştirme ±90 dk"
         : " · yüzey istasyonu: " + state.data.observations + " ölçüm, ±45 dk tolerans") + ".";
     root.querySelector(".ms-meta").textContent = info.method === "radiosonde"
