@@ -182,6 +182,14 @@
       if (runDate.getUTCHours() !== 0 && runDate.getUTCHours() !== 12) return;
       var forecasts = Array.isArray(run.radiosonde_forecast_6_hourly)
         ? run.radiosonde_forecast_6_hourly : [];
+      var fallback = false;
+      if (!forecasts.length && variable === "tmp850mb") {
+        // Cycles archived before the radiosonde-point series existed only carry the
+        // Eyüpsultan point. 500 hPa height was never stored for them, so only
+        // 850 hPa can fall back, and every such pair is counted and flagged.
+        forecasts = Array.isArray(run.forecast_6_hourly) ? run.forecast_6_hourly : [];
+        fallback = true;
+      }
       if (!forecasts.length) return;
 
       soundings.forEach(function (sounding) {
@@ -218,6 +226,7 @@
           referenceAnomaly: actual - climateMean,
           referenceRun: sounding.sounding_id,
           referenceLead: finite(modelPoint.forecast_hour),
+          fallback: fallback,
           validTime: measured.valid_time_utc,
           qualityFlag: measured.quality_flag || ""
         });
@@ -253,7 +262,10 @@
     };
     return {
       scores: scores,
-      matched: LEADS.reduce(function (sum, lead) { return sum + byLead[lead].length; }, 0)
+      matched: LEADS.reduce(function (sum, lead) { return sum + byLead[lead].length; }, 0),
+      fallback: LEADS.reduce(function (sum, lead) {
+        return sum + byLead[lead].filter(function (pair) { return pair.fallback; }).length;
+      }, 0)
     };
   }
 
@@ -306,7 +318,7 @@
       gfs: readRuns(gfsDocument, "comparison_runs"),
       ecmwf: readRuns(ecmwfDocument, "runs")
     };
-    var models = {}, matched = {};
+    var models = {}, matched = {}, fallback = {};
     Object.keys(VARIABLES).forEach(function (variable) {
       var gfsResult = VARIABLES[variable].method === "radiosonde"
         ? collectRadiosondeVerifiedModel(
@@ -322,10 +334,12 @@
         : collectStationVerifiedModel(runs.ecmwf, observations, variable, "ecmwf");
       models[variable] = { gfs: gfsResult.scores, ecmwf: ecmwfResult.scores };
       matched[variable] = { gfs: gfsResult.matched, ecmwf: ecmwfResult.matched };
+      fallback[variable] = { gfs: gfsResult.fallback || 0, ecmwf: ecmwfResult.fallback || 0 };
     });
     return {
       models: models,
       matched: matched,
+      fallback: fallback,
       observations: observations.length,
       radiosondeSoundings: Array.isArray(radiosondeDocument && radiosondeDocument.soundings)
         ? radiosondeDocument.soundings.length : 0,
@@ -404,7 +418,11 @@
       appendSvgNode(svg, "text", {
         x: width / 2, y: height / 2, "text-anchor": "middle",
         fill: "#9bb1bf", "font-size": 12
-      }, "Bu vadeler için en az " + MIN_SAMPLES + " eşleşme henüz yok");
+      }, info.method === "radiosonde"
+        ? "En az " + MIN_SAMPLES + " eşleşme yok · " + (state.variable === "hgt500mb"
+          ? "500 hPa arşivi 28 Kas 2026'da başladı, skorlar günlerce dolar"
+          : "arşiv doldukça skorlar görünür")
+        : "Bu vadeler için en az " + MIN_SAMPLES + " eşleşme henüz yok");
       return;
     }
     var min, max;
@@ -580,7 +598,11 @@
           ", ECMWF " + state.data.radiosondeModelRuns.ecmwf + "/" + state.data.ecmwfRuns +
           " · gerçekleşme 45 gün / tahmin arşivi 56 gün" +
           " · tek seferlik tarihsel arşiv: " + (state.data.historicalBackfill.status || "yok") +
-          " · ölçüm eşleştirme ±90 dk"
+          " · ölçüm eşleştirme ±90 dk" +
+          (state.variable === "tmp850mb" && (state.data.fallback.tmp850mb.gfs + state.data.fallback.tmp850mb.ecmwf) > 0
+            ? " · 850 hPa eşleşmelerinin GFS " + state.data.fallback.tmp850mb.gfs + ", ECMWF " +
+              state.data.fallback.tmp850mb.ecmwf + " tanesi istasyon-noktası serisi olmayan eski döngülerde Eyüpsultan noktası serisinden alındı (≈20–25 km fark; iki model için aynı yöntem)"
+            : "")
         : " · yüzey istasyonu: " + state.data.observations + " ölçüm, ±45 dk tolerans") + ".";
     root.querySelector(".ms-meta").textContent = info.method === "radiosonde"
       ? (radiosondeSource.primary || "NOAA NWSTG/GTS FM35 TEMP") +
