@@ -400,22 +400,6 @@
     bandCard.appendChild(bandTable);
     host.appendChild(bandCard);
 
-    const ok = groupRanges(rows, row => row.overall === "ok");
-    const okCard = el("div", "kars-card kars-ok");
-    okCard.appendChild(el("h3", "", "Tutarlı F değerleri"));
-    if (!ok.length) {
-      okCard.appendChild(el("p", "kars-summary", "Tüm değişkenlerde birlikte uyumlu bir aralık yok."));
-    } else {
-      const ul = el("ul");
-      ok.forEach(range => {
-        const li = el("li", "", rangeTitle(range));
-        li.appendChild(el("small", "", range.rows.length >= 2 ? "Sıcaklık, 850 hPa, rüzgâr ve yağış birlikte uyumlu — bu aralıkta tahmin güvenilirliği daha yüksek." : "Tek adım uyumlu."));
-        ul.appendChild(li);
-      });
-      okCard.appendChild(ul);
-    }
-    host.appendChild(okCard);
-
     const statsCard = el("div", "kars-card");
     statsCard.appendChild(el("h3", "", "Değişken bazında fark"));
     const table = el("table", "kars-table");
