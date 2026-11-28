@@ -400,23 +400,6 @@
     bandCard.appendChild(bandTable);
     host.appendChild(bandCard);
 
-    const major = groupRanges(rows, row => row.overall === "major");
-    const majorCard = el("div", "kars-card kars-major");
-    majorCard.appendChild(el("h3", "", "Belirgin ayrışan F değerleri"));
-    if (!major.length) {
-      majorCard.appendChild(el("p", "kars-summary", "Karşılaştırılan aralıkta belirgin ayrışma yok. Modeller bu eşiklerde uyumlu."));
-    } else {
-      const ul = el("ul");
-      major.forEach(range => {
-        const li = el("li", "", rangeTitle(range));
-        li.style.fontWeight = "700";
-        driverLines(range, "major").forEach(text => li.appendChild(el("small", "", text)));
-        ul.appendChild(li);
-      });
-      majorCard.appendChild(ul);
-    }
-    host.appendChild(majorCard);
-
     const warn = groupRanges(rows, row => row.overall === "warn");
     if (warn.length) {
       const warnCard = el("div", "kars-card kars-warn");
