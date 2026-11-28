@@ -346,7 +346,7 @@ async function archiveRun(env, payload) {
   }
 
   // Refresh an existing cycle with corrected/enriched fields.
-  if (existing?.payload_json !== serialized) {
+  if (existing && existing.payload_json !== serialized) {
     changed = true;
     await env.GFS_DB.prepare(
       "UPDATE gfs_runs SET payload_json = ?, published_at_utc = ?, stored_at_utc = ? WHERE run_id_utc = ?"
