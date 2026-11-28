@@ -19,7 +19,7 @@ on:
   # GFS pressure-center data is committed with GITHUB_TOKEN, which intentionally
   # does not emit a downstream push event. Deploy after that workflow instead.
   workflow_run:
-    workflows: ["GFS Pressure Centers", "NOAA IGRA Radiosonde Observations"]
+    workflows: ["GFS Pressure Centers", "NOAA IGRA Radiosonde Observations", "NOAA NWSTG GTS Radiosonde Observations"]
     types: [completed]
 
 permissions:
@@ -380,7 +380,7 @@ jobs:
             console.log(JSON.stringify(doc));
           NODE
 
-          for path in / /ecmwf /koy.html /gfs-api-config.js /data/ecmwf/latest.json /data/igra-observations.json; do
+          for path in / /ecmwf /koy.html /gfs-api-config.js /data/ecmwf/latest.json /data/igra-observations.json /data/radiosonde-observations.json; do
             curl --silent --show-error --fail --max-time 20 "$WEB$path" -o /dev/null
             echo "OK $path"
           done
