@@ -48,6 +48,20 @@ function json(data, status = 200) {
   });
 }
 
+// /gfs/verification and /ecmwf/verification each scan the full run archive
+// (up to GFS_RUN_RETENTION / ECMWF_VERIFICATION_RUN_RETENTION rows) just to
+// feed the comparison page's score chart. The underlying D1 rows only change
+// every five minutes (the Cron refresh), so a short edge cache avoids
+// re-scanning the archive on every page view without staling the chart
+// beyond one refresh cycle.
+function jsonEdgeCached(data, seconds, status = 200) {
+  const response = json(data, status);
+  if (status === 200) {
+    response.headers.set("Cache-Control", `public, max-age=${seconds}, s-maxage=${seconds}`);
+  }
+  return response;
+}
+
 function valuesFromField(field) {
   if (Array.isArray(field)) return field;
   if (!field || typeof field !== "object") return [];
@@ -1948,13 +1962,13 @@ async function handleApi(request, env) {
           radiosonde_location: archived.radiosonde_location || RADIOSONDE_LOCATION,
         };
       }).filter(run => run.run_id_utc && run.forecast_6_hourly.length > 0);
-      return json({
+      return jsonEdgeCached({
         schema: "gfs-watch.ecmwf.forecast-verification.v1",
         source: "MeteoPT ECMWF · D1 ecmwf_runs archive",
         run_count: runs.length,
         radiosonde_station: RADIOSONDE_LOCATION,
         runs,
-      });
+      }, 180);
     } catch (error) {
       return json({ ok: false, error: String(error?.message || error) }, 503);
     }
@@ -1996,13 +2010,13 @@ async function handleApi(request, env) {
       const runs = await listRuns(env, GFS_RUN_RETENTION);
       const latest = runs[0] || null;
       if (!latest) return json({ ok: false, error: "No archived Istanbul GFS runs are available yet" }, 503);
-      return json({
+      return jsonEdgeCached({
         ...latest,
         comparison_runs: runs,
         verification_run_count: runs.length,
         verification_retention_days: RETENTION_DAYS,
         verification_max_lead_hours: 240,
-      });
+      }, 180);
     } catch (error) {
       return json({ ok: false, error: String(error?.message || error) }, 503);
     }
