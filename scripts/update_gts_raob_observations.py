@@ -372,6 +372,28 @@ def combine_soundings(
     return sorted(result, key=lambda item: item["nominal_time_utc"])
 
 
+
+def latest_gts_observation_time(soundings: Iterable[dict]) -> str | None:
+    values = [
+        level.get("valid_time_utc")
+        for row in soundings
+        for level in (row.get("levels") or {}).values()
+        if isinstance(level, dict)
+        and str(level.get("source", "")).startswith("NWSTG GTS")
+        and as_utc_datetime(level.get("valid_time_utc")) is not None
+    ]
+    return max(values, key=lambda value: as_utc_datetime(value), default=None)
+
+
+def gts_feed_status(latest_station_time: str | None, now: datetime, feed_error: str | None) -> str:
+    observed = as_utc_datetime(latest_station_time)
+    if observed is not None:
+        age = now - observed
+        if timedelta(minutes=-5) <= age <= timedelta(hours=26):
+            return "station_report_found"
+    return "feed_unavailable" if feed_error else "feed_available_no_station_report"
+
+
 def source_counts(soundings: list[dict]) -> dict:
     result = {
         "NWSTG GTS TEMP": {"soundings": 0, "hgt500mb": 0, "tmp850mb": 0},
@@ -448,26 +470,18 @@ def main() -> int:
     if not soundings:
         raise RuntimeError("No valid Istanbul 00Z/12Z radiosonde observations from GTS or IGRA")
 
-    gts_level_times = [
-        level.get("valid_time_utc")
-        for row in gts_rows
-        for level in (row.get("levels") or {}).values()
-        if level.get("valid_time_utc")
-    ]
-    gts_latest = max(
-        gts_level_times,
-        key=lambda value: as_utc_datetime(value),
-        default=None,
-    )
+    # Preserve the latest GTS report already archived, even when this short
+    # incremental poll contains no new Istanbul report.
+    gts_latest = latest_gts_observation_time(soundings)
+    status = gts_feed_status(gts_latest, now, feed_error)
     live_feed = {
         "provider": "NOAA NWS Telecommunications Gateway (NWSTG)",
         "feed": "GTS fixed-land radiosonde TEMP (FM35)",
         "directory": FTP_DIRECTORY,
-        "status": "feed_unavailable" if feed_error else (
-            "station_report_found" if gts_rows else "feed_available_no_station_report"
-        ),
+        "status": status,
         "last_station_report_time_utc": gts_latest,
-        "error": feed_error,
+        # Avoid publishing changing low-level exception text on every poll.
+        "error": "NWSTG FTP feed temporarily unavailable" if status == "feed_unavailable" else None,
     }
     output = {
         "schema": "istanbul-radiosonde-observations.v1",
