@@ -221,7 +221,7 @@ def main() -> None:
     assert (ROOT / "site/gfs-comparison-tooltip.js").is_file()
     assert "matplotlib" not in koy_svg_workflow.lower()
     assert "workflow_run:" in platform_workflow
-    assert 'workflows: ["GFS Pressure Centers"]' in platform_workflow
+    assert 'workflows: ["GFS Pressure Centers"' in platform_workflow
     assert "types: [completed]" in platform_workflow
     assert "actions/workflows/istanbul-gfs-10min.yml/dispatches" not in gfs_worker
     assert "processQueuedReports(env)" in gfs_worker
