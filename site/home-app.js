@@ -41,11 +41,16 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
     // No forecast-verification.json is published yet; avoid repeated 404s until the calibration archive is generated.
     const VERIFY_URL=null;
     let enkaStationObservation=null,eyupsultanStationObservation=null,sisliStationObservation=null,activeStation="eyupsultan";
-    // A shared station URL always takes precedence over the browser's remembered station.
-    // This keeps ENKA, Eyüpsultan and Şişli links deterministic on every device/session.
+    // Clean station URLs take precedence over saved browser preferences.
     try{
       const sessionKey="istanbul-hava-station-session";
-      const requestedStation=new URLSearchParams(window.location.search).get("station");
+      const pathStation=({"/enka":"enka","/eyupsultan":"eyupsultan","/sisli":"sisli"})[
+        window.location.pathname.replace(/\/+$/,"") || "/"
+      ];
+      const queryStation=new URLSearchParams(window.location.search).get("station");
+      const requestedStation=["enka","eyupsultan","sisli"].includes(pathStation)
+        ? pathStation
+        : queryStation;
       const savedStation=localStorage.getItem("istanbul-hava-station");
       const isFirstOpen=!sessionStorage.getItem(sessionKey);
       if(["enka","eyupsultan","sisli"].includes(requestedStation)){
@@ -2354,10 +2359,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       const stationLabels={enka:"ENKA Balmumcu",eyupsultan:"Eyüpsultan",sisli:"Şişli"};
       const stationLabel=stationLabels[activeStation]||"Eyüpsultan";
       const shareTitle="İstanbul Havası · "+stationLabel+" canlı ölçüm";
-      const targetUrl=new URL(window.location.pathname,window.location.origin);
-      targetUrl.searchParams.set("station",activeStation);
-      targetUrl.hash="balmumcu";
-      const shareUrl=targetUrl.href;
+      const shareUrl=new URL("/"+activeStation,window.location.origin).href;
       const shareText=stationLabel+" · canlı istasyon ölçümü";
       try{
         if(navigator.share){
@@ -2495,13 +2497,19 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       catch(error){console.warn("Station card render skipped:",error);}
     }
     function forceHomepageDefaultStation(){
-      const pagePath=typeof location!=="undefined"&&location?location.pathname:"";
-      if(pagePath==="/" || pagePath.endsWith("/index.html")){
+      const pagePath=typeof location!=="undefined"&&location?location.pathname.replace(/\/+$/,""):"";
+      const isHomeRoute=pagePath==="/" || pagePath.endsWith("/index.html") ||
+        ["/enka","/eyupsultan","/sisli"].includes(pagePath);
+      if(isHomeRoute){
         const e=$("station-enka-button"), y=$("station-eyupsultan-button"), s=$("station-sisli-button");
         if(e)e.classList.toggle("active",activeStation==="enka"),e.setAttribute("aria-pressed",String(activeStation==="enka"));
         if(y)y.classList.toggle("active",activeStation==="eyupsultan"),y.setAttribute("aria-pressed",String(activeStation==="eyupsultan"));
         if(s)s.classList.toggle("active",activeStation==="sisli"),s.setAttribute("aria-pressed",String(activeStation==="sisli"));
         safeRenderStationCard(activeStation==="enka"?enkaStationObservation:activeStation==="eyupsultan"?eyupsultanStationObservation:sisliStationObservation);
+        if(["/enka","/eyupsultan","/sisli"].includes(pagePath)){
+          const card=$("balmumcu");
+          if(card)requestAnimationFrame(()=>card.scrollIntoView({block:"start",behavior:"instant"}));
+        }
       }
     }
     function selectStation(stationKey){
