@@ -39,15 +39,32 @@ jobs:
           python3 -m unittest discover -s scripts -p "test_backfill_model_score_history.py" -v
 
       - name: Run the one-time full-period backfill
-        continue-on-error: true
         env:
           PYTHONUNBUFFERED: "1"
         run: |
           set -euo pipefail
           if [ "${GITHUB_EVENT_NAME}" != "workflow_dispatch" ] && [ -f site/data/model-score-backfill.json ]; then
-            STATUS="$(python3 -c 'import json; print(json.load(open("site/data/model-score-backfill.json")).get("status", ""))')"
-            if [ "$STATUS" = "complete" ]; then
-              echo "A completed one-time backfill already exists; not downloading it again."
+            if python3 - <<'PY'
+          import json
+          from pathlib import Path
+          path = Path("site/data/model-score-backfill.json")
+          if not path.exists():
+              raise SystemExit(1)
+          doc = json.loads(path.read_text(encoding="utf-8"))
+          counts = doc.get("pair_counts") or {}
+          valid = (
+              doc.get("status") == "complete" and
+              (doc.get("source") or {}).get("forecast", "").startswith("Open-Meteo Single Runs API") and
+              all(
+                  sum((counts.get(model) or {}).get(variable, {}).values()) > 0
+                  for model in ("gfs", "ecmwf")
+                  for variable in ("hgt500mb", "tmp850mb")
+              )
+          )
+          raise SystemExit(0 if valid else 1)
+          PY
+            then
+              echo "A verified, populated Open-Meteo historical backfill already exists."
               exit 0
             fi
           fi
@@ -64,13 +81,17 @@ jobs:
               raise SystemExit("Historical backfill did not produce an output file.")
           doc = json.loads(path.read_text(encoding="utf-8"))
           assert doc.get("schema") == "istanbul-model-score-backfill.v1"
-          assert doc.get("status") in {"complete", "partial"}
+          assert doc.get("status") == "complete", doc.get("error") or doc.get("missing_pair_groups")
           assert doc.get("source", {}).get("station_id") == "TUM00017064"
+          assert doc.get("source", {}).get("forecast", "").startswith("Open-Meteo Single Runs API")
           assert doc.get("history_window", {}).get("por_sounding_count", 0) > 0
           assert set(doc.get("pairs", {}).keys()) >= {"gfs", "ecmwf"}
           for model in ("gfs", "ecmwf"):
               for variable in ("hgt500mb", "tmp850mb"):
+                  counts = (doc.get("pair_counts") or {}).get(model, {}).get(variable, {})
+                  assert sum(counts.values()) > 0, f"No verified pairs for {model}/{variable}"
                   assert isinstance(doc["pairs"][model].get(variable), dict)
+              assert doc.get("completed_run_ids", {}).get(model), f"No completed {model} cycles"
           print("Backfill status:", doc["status"])
           print("History window:", json.dumps(doc.get("history_window", {}), ensure_ascii=False))
           print("Probe coverage:", json.dumps(doc.get("coverage", {}), ensure_ascii=False))

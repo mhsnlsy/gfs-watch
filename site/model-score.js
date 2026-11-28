@@ -440,9 +440,8 @@
         x: width / 2, y: height / 2, "text-anchor": "middle",
         fill: "#9bb1bf", "font-size": 12
       }, info.method === "radiosonde"
-        ? "En az " + MIN_SAMPLES + " eşleşme yok · " + (state.variable === "hgt500mb"
-          ? "500 hPa arşivi 28 Kas 2026'da başladı, skorlar günlerce dolar"
-          : "arşiv doldukça skorlar görünür")
+        ? "Bu vadede en az " + MIN_SAMPLES + " eşleşme yok · " +
+          "tarihsel GFS/ECMWF tekil döngü arşivi 2 Nis 2026'dan itibaren eşleştiriliyor"
         : state.variable === "rain6h"
           ? "En az " + MIN_SAMPLES + " eşleşme yok ya da pencerede yağış çeşitliliği yok · ACC hesaplanamıyor"
           : "Bu vadeler için en az " + MIN_SAMPLES + " eşleşme henüz yok");
