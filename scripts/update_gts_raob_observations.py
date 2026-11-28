@@ -248,13 +248,34 @@ def normalize_decoded_soundings(soundings: Iterable[Any], now: datetime) -> list
     return list(rows.values())
 
 
-def decode_gts_text(text: str, now: datetime) -> list[dict]:
+def decode_gts_text(text: str, now: datetime) -> tuple[list[dict], dict]:
     if not text.strip():
-        return []
+        return [], {
+            "decoded_profiles": 0,
+            "target_station_profiles": 0,
+            "decoded_station_ids_sample": [],
+            "raw_target_identifier_mentions": 0,
+        }
     from fm35_decoder import decode_soundings
 
-    decoded = decode_soundings(io.StringIO(text), reference_time=now)
-    return normalize_decoded_soundings(decoded, now)
+    decoded = list(decode_soundings(io.StringIO(text), reference_time=now))
+    station_ids = sorted({
+        str(getattr(item, "station_id", "")).strip()
+        for item in decoded
+        if str(getattr(item, "station_id", "")).strip()
+    })
+    target_profiles = [
+        item for item in decoded
+        if str(getattr(item, "station_id", "")).strip().lstrip("0") == WMO_STATION_ID.lstrip("0")
+    ]
+    rows = normalize_decoded_soundings(decoded, now)
+    diagnostics = {
+        "decoded_profiles": len(decoded),
+        "target_station_profiles": len(target_profiles),
+        "decoded_station_ids_sample": station_ids[:20],
+        "raw_target_identifier_mentions": text.count(WMO_STATION_ID),
+    }
+    return rows, diagnostics
 
 
 def source_rank(level: dict) -> int:
@@ -350,11 +371,17 @@ def main() -> int:
         raise RuntimeError("1991-2020 IGRA climatology is missing; refusing to publish unscored upper-air data")
 
     feed_error = None
-    feed_meta: dict = {"files_read": 0, "downloaded_bytes": 0}
+    feed_meta: dict = {
+        "files_read": 0, "downloaded_bytes": 0, "decoded_profiles": 0,
+        "target_station_profiles": 0, "decoded_station_ids_sample": [],
+        "raw_target_identifier_mentions": 0,
+    }
     gts_rows: list[dict] = []
     try:
         raw, feed_meta = fetch_recent_gts_text(now)
-        gts_rows = decode_gts_text(raw, now)
+        gts_rows, decode_meta = decode_gts_text(raw, now)
+        feed_meta.update(decode_meta)
+        print("NWSTG decoder diagnostics:", json.dumps(feed_meta, ensure_ascii=False))
     except Exception as exc:
         feed_error = f"{type(exc).__name__}: {str(exc)[:220]}"
         print(f"::warning::NWSTG/GTS feed unavailable; keeping IGRA fallback: {feed_error}")
@@ -379,6 +406,11 @@ def main() -> int:
         ),
         "last_station_report_time_utc": gts_latest,
         "files_read": feed_meta.get("files_read", 0),
+        "downloaded_bytes": feed_meta.get("downloaded_bytes", 0),
+        "decoded_profiles": feed_meta.get("decoded_profiles", 0),
+        "target_station_profiles": feed_meta.get("target_station_profiles", 0),
+        "decoded_station_ids_sample": feed_meta.get("decoded_station_ids_sample", []),
+        "raw_target_identifier_mentions": feed_meta.get("raw_target_identifier_mentions", 0),
         "error": feed_error,
     }
     output = {
