@@ -13,8 +13,11 @@ const LOCATION = {
   nearest_gfs_grid_longitude: 29.0,
 };
 const CYCLES = [18, 12, 6, 0];
-const RETENTION_DAYS = 16;
-const GFS_RUN_RETENTION = 64;
+// A 45-day observation window plus the 10-day F+240 forecast lead needs
+// 55 days of model starts. Keep one extra day of safety margin.
+const RETENTION_DAYS = 56;
+const GFS_RUN_RETENTION = 224; // four GFS cycles per day × 56 days
+const ECMWF_VERIFICATION_RUN_RETENTION = 112; // two ECMWF cycles per day × 56 days
 const UTC_OFFSET_MS = 3 * 60 * 60 * 1000;
 const ECMWF_API_BASE = METEOPT_ECMWF_API;
 const ECMWF_SOURCE_URL = METEOPT_ECMWF_WEB + "?lat=41.0901&lon=28.9436";
@@ -331,23 +334,40 @@ async function archiveRun(env, payload) {
   const existing = await env.GFS_DB.prepare(
     "SELECT payload_json FROM gfs_runs WHERE run_id_utc = ?"
   ).bind(payload.run_id_utc).first();
+  let inserted = false;
 
   if (!existing) {
-    const inserted = await env.GFS_DB.prepare(
+    const result = await env.GFS_DB.prepare(
       "INSERT OR IGNORE INTO gfs_runs (run_id_utc, payload_json, published_at_utc, stored_at_utc) VALUES (?, ?, ?, ?)"
-    ).bind(payload.run_id_utc, serialized, payload.published_at_utc, storedAt).run();
-    if (Number(inserted.meta?.changes || 0) > 0) return true;
+    ).bind(payload.run_id_utc, serialized, payload.published_at_utc || payload.run_id_utc, storedAt).run();
+    inserted = Number(result.meta?.changes || 0) > 0;
   }
 
-  // Refresh an existing cycle with corrected/enriched fields (for example,
-  // restored wind directions), while returning false so an update never
-  // re-queues or duplicates an already-published Telegram report.
+  // Refresh an existing cycle with corrected/enriched fields.
   if (existing?.payload_json !== serialized) {
     await env.GFS_DB.prepare(
       "UPDATE gfs_runs SET payload_json = ?, published_at_utc = ?, stored_at_utc = ? WHERE run_id_utc = ?"
-    ).bind(serialized, payload.published_at_utc, storedAt, payload.run_id_utc).run();
+    ).bind(serialized, payload.published_at_utc || payload.run_id_utc, storedAt, payload.run_id_utc).run();
   }
-  return false;
+
+  // Keep a durable per-cycle copy in R2 as well as the rolling D1 index.
+  // D1 serves the active verification window; R2 preserves older history.
+  if (env.ECMWF_ARCHIVE) {
+    const archiveKey = "data/gfs/" +
+      String(payload.run_id_utc).replace(/[^0-9]/g, "") + ".json";
+    try {
+      await env.ECMWF_ARCHIVE.put(archiveKey, serialized, {
+        httpMetadata: { contentType: "application/json", cacheControl: "public, max-age=3600" },
+      });
+    } catch (error) {
+      console.warn(JSON.stringify({
+        event: "gfs_r2_archive_write_failed",
+        run_id_utc: payload.run_id_utc,
+        message: String(error?.message || error).slice(0, 180),
+      }));
+    }
+  }
+  return inserted;
 }
 
 async function listRuns(env, limit = GFS_RUN_RETENTION) {
@@ -1064,6 +1084,43 @@ function hasUpperAirVerification(points) {
   );
 }
 
+async function loadRequiredRadiosondeVerificationRunIds() {
+  const response = await fetch(
+    "https://istanbulunhavasi.com/data/radiosonde-observations.json",
+    {
+      headers: { "Cache-Control": "no-cache", "Pragma": "no-cache" },
+      signal: AbortSignal.timeout(20000),
+    }
+  );
+  if (!response.ok) {
+    throw new Error("İstanbul radiosonde archive HTTP " + response.status);
+  }
+  const document = await response.json();
+  const soundings = Array.isArray(document?.soundings) ? document.soundings : [];
+  const now = Date.now();
+  const windowDays = Math.min(45, Math.max(1, Number(document?.window_days) || 45));
+  const cutoff = now - windowDays * 86400000;
+  const required = new Set();
+
+  for (const sounding of soundings) {
+    const nominal = new Date(sounding?.nominal_time_utc || "");
+    const nominalMs = nominal.getTime();
+    if (!Number.isFinite(nominalMs) || nominalMs < cutoff || nominalMs > now + 2 * 3600000) continue;
+    const hour = nominal.getUTCHours();
+    if (![0, 12].includes(hour) || Number(sounding?.nominal_hour_utc) !== hour) continue;
+    if (!sounding?.levels?.hgt500mb && !sounding?.levels?.tmp850mb) continue;
+
+    // The verification page scores daily leads only. A 45-day observation
+    // archive therefore needs model starts back to 55 days for F+240.
+    for (let lead = 24; lead <= 240; lead += 24) {
+      const runDate = new Date(nominalMs - lead * 3600000);
+      if (runDate.getUTCHours() !== hour) continue;
+      required.add(utcIso(runDate));
+    }
+  }
+  return [...required].sort();
+}
+
 async function readVerificationBackfillCursor(env, table) {
   const row = await env.GFS_DB.prepare(
     "SELECT run_id_utc FROM " + table + " WHERE key = 'verification-backfill'"
@@ -1088,57 +1145,114 @@ function nextBackfillCandidate(rows, cursor) {
   return sorted.find(row => !cursor || String(row.run_id_utc) > cursor) || sorted[0] || null;
 }
 
-async function backfillOneGfsVerificationRun(env) {
-  const runs = await listRuns(env, GFS_RUN_RETENTION);
-  const eligible = runs.filter(run => [0, 12].includes(new Date(run.run_id_utc).getUTCHours()));
-  const missing = eligible.filter(run =>
-    !hasRadiosondeUpperAirForecast(run.radiosonde_forecast_6_hourly)
+async function listRequiredBackfillCandidates(env, table, requiredRunIds, fallbackLimit) {
+  if (requiredRunIds?.length) {
+    const placeholders = requiredRunIds.map(() => "?").join(",");
+    const result = await env.GFS_DB.prepare(
+      "SELECT run_id_utc, payload_json FROM " + table +
+      " WHERE run_id_utc IN (" + placeholders + ")"
+    ).bind(...requiredRunIds).all();
+    const byRun = new Map((result.results || []).map(row => [
+      row.run_id_utc,
+      JSON.parse(row.payload_json),
+    ]));
+    return requiredRunIds.map(runId => ({
+      run_id_utc: runId,
+      payload: byRun.get(runId) || null,
+    }));
+  }
+
+  // A temporary public-site outage must not stop repair of cycles already in D1.
+  const result = await env.GFS_DB.prepare(
+    "SELECT run_id_utc, payload_json FROM " + table +
+    " ORDER BY run_id_utc DESC LIMIT ?"
+  ).bind(fallbackLimit).all();
+  return (result.results || []).map(row => ({
+    run_id_utc: row.run_id_utc,
+    payload: JSON.parse(row.payload_json),
+  }));
+}
+
+async function backfillOneGfsVerificationRun(env, requiredRunIds) {
+  const candidates = await listRequiredBackfillCandidates(
+    env, "gfs_runs", requiredRunIds, GFS_RUN_RETENTION
   );
-  if (!missing.length) return { model: "gfs", pending: 0, updated: 0 };
+  const missing = candidates.filter(row =>
+    !hasRadiosondeUpperAirForecast(row.payload?.radiosonde_forecast_6_hourly)
+  );
+  if (!missing.length) return {
+    model: "gfs", pending: 0, updated: 0,
+    required_runs: requiredRunIds?.length || 0,
+  };
 
   const cursor = await readVerificationBackfillCursor(env, "gfs_current");
-  const target = nextBackfillCandidate(missing.map(run => ({
-    run_id_utc: run.run_id_utc, payload: run,
-  })), cursor);
+  const target = nextBackfillCandidate(missing, cursor);
   if (!target) return { model: "gfs", pending: missing.length, updated: 0 };
 
   try {
     const runDt = new Date(target.run_id_utc);
     if (!Number.isFinite(runDt.getTime())) throw new Error("Invalid archived GFS run id");
-    const candidate = await fetchCycleAt(runDt, RADIOSONDE_LOCATION);
-    const points = extractUpperAirForecast(candidate);
+
+    let basePayload = target.payload;
+    if (!Array.isArray(basePayload?.forecast_6_hourly) || !basePayload.forecast_6_hourly.length) {
+      const baseCandidate = await fetchCycleAt(runDt, LOCATION);
+      try {
+        basePayload = normalize(baseCandidate, new Date()).payload;
+      } catch (error) {
+        const basePoints = extractUpperAirForecast(baseCandidate);
+        if (!hasRadiosondeUpperAirForecast(basePoints)) throw error;
+        basePayload = {
+          run_id_utc: utcIso(runDt),
+          published_at_utc: utcIso(runDt),
+          forecast_6_hourly: basePoints,
+          forecast_source: "MeteoPT historical GFS upper-air fallback",
+        };
+      }
+    }
+
+    const stationCandidate = await fetchCycleAt(runDt, RADIOSONDE_LOCATION);
+    const points = extractUpperAirForecast(stationCandidate);
     if (!hasRadiosondeUpperAirForecast(points)) {
       throw new Error("Historical GFS radiosonde-point cycle has no paired 500/850 hPa values");
     }
-    await archiveRun(env, {
-      ...target.payload,
+    const archived = {
+      ...basePayload,
+      run_id_utc: basePayload.run_id_utc || utcIso(runDt),
+      published_at_utc: basePayload.published_at_utc || utcIso(runDt),
+      forecast_6_hourly: basePayload.forecast_6_hourly?.length ? basePayload.forecast_6_hourly : points,
       radiosonde_forecast_6_hourly: points,
       radiosonde_location: RADIOSONDE_LOCATION,
       radiosonde_forecast_source: "MeteoPT GFS at NOAA IGRA TUM00017064 station coordinates",
-    });
+    };
+    await archiveRun(env, archived);
     await writeVerificationBackfillCursor(env, "gfs_current", target.run_id_utc);
-    return { model: "gfs", attempted_run_id_utc: target.run_id_utc, updated: 1, pending: missing.length - 1 };
+    return {
+      model: "gfs", attempted_run_id_utc: target.run_id_utc,
+      updated: 1, pending: missing.length - 1,
+      required_runs: requiredRunIds?.length || 0,
+    };
   } catch (error) {
     await writeVerificationBackfillCursor(env, "gfs_current", target.run_id_utc);
     return {
       model: "gfs", attempted_run_id_utc: target.run_id_utc, updated: 0,
-      pending: missing.length, error: String(error?.message || error).slice(0, 240),
+      pending: missing.length,
+      required_runs: requiredRunIds?.length || 0,
+      error: String(error?.message || error).slice(0, 240),
     };
   }
 }
 
-async function backfillOneEcmwfVerificationRun(env) {
-  const result = await env.GFS_DB.prepare(
-    "SELECT run_id_utc, payload_json FROM ecmwf_runs ORDER BY run_id_utc DESC LIMIT 64"
-  ).all();
-  const rows = (result.results || []).map(row => ({
-    run_id_utc: row.run_id_utc, payload: JSON.parse(row.payload_json),
-  }));
-  const eligible = rows.filter(row => [0, 12].includes(new Date(row.run_id_utc).getUTCHours()));
-  const missing = eligible.filter(row =>
+async function backfillOneEcmwfVerificationRun(env, requiredRunIds) {
+  const candidates = await listRequiredBackfillCandidates(
+    env, "ecmwf_runs", requiredRunIds, ECMWF_VERIFICATION_RUN_RETENTION
+  );
+  const missing = candidates.filter(row =>
     !hasRadiosondeUpperAirForecast(row.payload?.radiosonde_forecast_6_hourly)
   );
-  if (!missing.length) return { model: "ecmwf", pending: 0, updated: 0 };
+  if (!missing.length) return {
+    model: "ecmwf", pending: 0, updated: 0,
+    required_runs: requiredRunIds?.length || 0,
+  };
 
   const cursor = await readVerificationBackfillCursor(env, "ecmwf_current");
   const target = nextBackfillCandidate(missing, cursor);
@@ -1147,41 +1261,74 @@ async function backfillOneEcmwfVerificationRun(env) {
   try {
     const runDt = new Date(target.run_id_utc);
     if (!Number.isFinite(runDt.getTime())) throw new Error("Invalid archived ECMWF run id");
-    const refreshed = await fetchEcmwfDocument(runDt, RADIOSONDE_LOCATION);
-    if (!hasRadiosondeUpperAirForecast(refreshed.upper_air_forecast_3hourly)) {
+
+    let basePayload = target.payload;
+    if (!Array.isArray(basePayload?.forecast_6_hourly) || !basePayload.forecast_6_hourly.length) {
+      basePayload = await fetchEcmwfDocument(runDt);
+    }
+    const stationDocument = await fetchEcmwfDocument(runDt, RADIOSONDE_LOCATION);
+    const points = stationDocument.upper_air_forecast_3hourly;
+    if (!hasRadiosondeUpperAirForecast(points)) {
       throw new Error("Historical ECMWF radiosonde-point cycle has no paired 500/850 hPa values");
     }
     const archived = {
-      ...target.payload,
-      radiosonde_forecast_6_hourly: refreshed.upper_air_forecast_3hourly,
+      ...basePayload,
+      run_id_utc: basePayload.run_id_utc || utcIso(runDt),
+      forecast_6_hourly: basePayload.forecast_6_hourly?.length
+        ? basePayload.forecast_6_hourly : points,
+      radiosonde_forecast_6_hourly: points,
       radiosonde_location: RADIOSONDE_LOCATION,
       radiosonde_forecast_source: "MeteoPT ECMWF at NOAA IGRA TUM00017064 station coordinates",
     };
     const now = new Date().toISOString();
     await env.GFS_DB.prepare(
-      "UPDATE ecmwf_runs SET payload_json = ?, published_at_utc = ?, stored_at_utc = ? WHERE run_id_utc = ?"
-    ).bind(JSON.stringify(archived), target.run_id_utc, now, target.run_id_utc).run();
+      "INSERT INTO ecmwf_runs (run_id_utc, payload_json, published_at_utc, stored_at_utc) " +
+      "VALUES (?, ?, ?, ?) ON CONFLICT(run_id_utc) DO UPDATE SET " +
+      "payload_json=excluded.payload_json, published_at_utc=excluded.published_at_utc, " +
+      "stored_at_utc=excluded.stored_at_utc"
+    ).bind(
+      archived.run_id_utc,
+      JSON.stringify(archived),
+      archived.run_id_utc,
+      now
+    ).run();
     if (env.ECMWF_ARCHIVE) {
       await env.ECMWF_ARCHIVE.put(
-        "data/ecmwf/" + target.run_id_utc.replaceAll(":", "").replaceAll("+", "") + ".json",
-        JSON.stringify(archived)
+        "data/ecmwf/" + archived.run_id_utc.replace(/[^0-9]/g, "") + ".json",
+        JSON.stringify(archived),
+        { httpMetadata: { contentType: "application/json", cacheControl: "public, max-age=3600" } }
       );
     }
     await writeVerificationBackfillCursor(env, "ecmwf_current", target.run_id_utc);
-    return { model: "ecmwf", attempted_run_id_utc: target.run_id_utc, updated: 1, pending: missing.length - 1 };
+    return {
+      model: "ecmwf", attempted_run_id_utc: target.run_id_utc,
+      updated: 1, pending: missing.length - 1,
+      required_runs: requiredRunIds?.length || 0,
+    };
   } catch (error) {
     await writeVerificationBackfillCursor(env, "ecmwf_current", target.run_id_utc);
     return {
       model: "ecmwf", attempted_run_id_utc: target.run_id_utc, updated: 0,
-      pending: missing.length, error: String(error?.message || error).slice(0, 240),
+      pending: missing.length,
+      required_runs: requiredRunIds?.length || 0,
+      error: String(error?.message || error).slice(0, 240),
     };
   }
 }
 
 async function backfillModelVerificationArchives(env) {
+  let requiredRunIds = [];
+  try {
+    requiredRunIds = await loadRequiredRadiosondeVerificationRunIds();
+  } catch (error) {
+    console.warn(JSON.stringify({
+      event: "radiosonde_history_index_unavailable",
+      message: String(error?.message || error).slice(0, 220),
+    }));
+  }
   const outcomes = await Promise.allSettled([
-    backfillOneGfsVerificationRun(env),
-    backfillOneEcmwfVerificationRun(env),
+    backfillOneGfsVerificationRun(env, requiredRunIds),
+    backfillOneEcmwfVerificationRun(env, requiredRunIds),
   ]);
   return outcomes.map((outcome, index) => outcome.status === "fulfilled"
     ? outcome.value
@@ -1686,8 +1833,8 @@ async function handleApi(request, env) {
       // Keep a matching historical window for forecast-vs-observation verification.
       // ECMWF runs are stored independently from the latest-four display endpoint.
       const rows = await env.GFS_DB.prepare(
-        "SELECT run_id_utc, payload_json FROM ecmwf_runs ORDER BY run_id_utc DESC LIMIT 64"
-      ).all();
+        "SELECT run_id_utc, payload_json FROM ecmwf_runs ORDER BY run_id_utc DESC LIMIT ?"
+      ).bind(ECMWF_VERIFICATION_RUN_RETENTION).all();
       const runs = (rows.results || []).map(row => {
         const archived = JSON.parse(row.payload_json);
         return {
@@ -1752,7 +1899,7 @@ async function handleApi(request, env) {
         comparison_runs: runs,
         verification_run_count: runs.length,
         verification_retention_days: RETENTION_DAYS,
-        verification_max_lead_hours: 180,
+        verification_max_lead_hours: 240,
       });
     } catch (error) {
       return json({ ok: false, error: String(error?.message || error) }, 503);
