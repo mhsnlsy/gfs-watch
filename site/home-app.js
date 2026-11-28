@@ -2115,13 +2115,12 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       const imageFile=await buildBriefingShareImage();
       const shareTitle="İstanbul Havası · 5 günlük hava özeti";
       const shareUrl=sectionShareUrl("briefing");
-      // Web Share API gets the URL only in its dedicated url field.
-      // Including it in text as well makes Android append the same link twice.
-      const shareText="İstanbul Havası · 5 günlük özet";
-      const fallbackText=shareText+"\n"+shareUrl;
+      // Put the one canonical URL in text only. Some Android share targets
+      // append the dedicated url field a second time, so do not send that field.
+      const shareText="İstanbul Havası · 5 günlük özet\n"+shareUrl;
       try{
         if(navigator.share){
-          const data={title:shareTitle,text:shareText,url:shareUrl};
+          const data={title:shareTitle,text:shareText};
           if(imageFile&&navigator.canShare&&navigator.canShare({files:[imageFile]}))data.files=[imageFile];
           await navigator.share(data);
           return;
@@ -2130,7 +2129,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         if(error&&error.name==="AbortError")return;
       }
       try{
-        await navigator.clipboard.writeText(fallbackText);
+        await navigator.clipboard.writeText(shareText);
         const button=$("briefing-share-button");
         if(button){
           const old=button.textContent;
@@ -2138,7 +2137,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
           setTimeout(()=>{button.textContent=old;},1800);
         }
       }catch(_){
-        window.prompt("Paylaşım bağlantısı",fallbackText);
+        window.prompt("Paylaşım bağlantısı",shareText);
       }
     }
     function renderBriefing(){
@@ -2363,10 +2362,12 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       const stationLabel=stationLabels[activeStation]||"Eyüpsultan";
       const shareTitle="İstanbul Havası · "+stationLabel+" canlı ölçüm";
       const shareUrl=new URL("/"+activeStation,window.location.origin).href;
-      const shareText=stationLabel+" · canlı istasyon ölçümü";
+      // The clean station URL appears once in text; omit the separate url field
+      // because Android share targets may append it again.
+      const shareText=stationLabel+" · canlı istasyon ölçümü\n"+shareUrl;
       try{
         if(navigator.share){
-          const data={title:shareTitle,text:shareText,url:shareUrl};
+          const data={title:shareTitle,text:shareText};
           if(imageFile&&navigator.canShare&&navigator.canShare({files:[imageFile]}))data.files=[imageFile];
           await navigator.share(data);
           return;
@@ -2375,7 +2376,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         if(error&&error.name==="AbortError")return;
       }
       try{
-        await navigator.clipboard.writeText(shareText+"\n"+shareUrl);
+        await navigator.clipboard.writeText(shareText);
         const button=$("station-card-share-button");
         if(button){
           const old=button.textContent;
@@ -2383,7 +2384,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
           setTimeout(()=>{button.textContent=old;},1800);
         }
       }catch(_){
-        window.prompt("Paylaşım linki",shareText+"\n"+shareUrl);
+        window.prompt("Paylaşım linki",shareText);
       }
     }
     const stationCardShareButton=$("station-card-share-button");
@@ -2427,12 +2428,11 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       const imageFile=await buildClimateShareImage();
       const shareTitle="İstanbul Havası · Bu Ay & Uzun Dönem";
       const shareUrl=sectionShareUrl("istanbul-climate");
-      // Pass the URL once, separately from the visible share text.
-      const shareText="İstanbul · Klimatoloji";
-      const fallbackText=shareText+"\n"+shareUrl;
+      // Send one literal URL in the message text, never in both text and url.
+      const shareText="İstanbul · Klimatoloji\n"+shareUrl;
       try{
         if(navigator.share){
-          const data={title:shareTitle,text:shareText,url:shareUrl};
+          const data={title:shareTitle,text:shareText};
           if(imageFile&&navigator.canShare&&navigator.canShare({files:[imageFile]}))data.files=[imageFile];
           await navigator.share(data);
           return;
@@ -2441,7 +2441,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         if(error&&error.name==="AbortError")return;
       }
       try{
-        await navigator.clipboard.writeText(fallbackText);
+        await navigator.clipboard.writeText(shareText);
         const button=$("climate-share-button");
         if(button){
           const old=button.textContent;
@@ -2449,7 +2449,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
           setTimeout(()=>{button.textContent=old;},1800);
         }
       }catch(_){
-        window.prompt("Paylaşım linki",fallbackText);
+        window.prompt("Paylaşım linki",shareText);
       }
     }
     const climateShareButton=$("climate-share-button");
