@@ -303,7 +303,9 @@
         ? radiosondeDocument.soundings.length : 0,
       radiosondeUpdatedAt: radiosondeDocument && radiosondeDocument.generated_at_utc || null,
       radiosondeSource: radiosondeDocument && radiosondeDocument.source || null,
-      radiosondeError: radiosondeDocument && radiosondeDocument.error || null,
+      radiosondeError: radiosondeDocument && ((radiosondeDocument.live_feed && radiosondeDocument.live_feed.error) || radiosondeDocument.error) || null,
+      radiosondeLiveFeed: radiosondeDocument && radiosondeDocument.live_feed || null,
+      radiosondeSourceCounts: radiosondeDocument && radiosondeDocument.source_counts || {},
       latest500Observation: radiosondeDocument && radiosondeDocument.latest_500hpa_observation_utc || null,
       latest850Observation: radiosondeDocument && radiosondeDocument.latest_850hpa_observation_utc || null,
       radiosondeModelRuns: {
@@ -486,13 +488,18 @@
   }
   function render() {
     var info = VARIABLES[state.variable];
+    var radiosondeSource = state.data.radiosondeSource || {};
+    var radiosondeLiveFeed = state.data.radiosondeLiveFeed || {};
+    var radiosondeSourceCounts = state.data.radiosondeSourceCounts || {};
+    var gtsCounts = radiosondeSourceCounts["NWSTG GTS TEMP"] || {};
+    var igraCounts = radiosondeSourceCounts["NOAA IGRA 2.2"] || {};
     root.querySelector(".ms-tabs").innerHTML = Object.keys(VARIABLES).map(function (key) {
       return '<button type="button" role="tab" data-var="' + key + '" aria-selected="' +
         (key === state.variable) + '"' + (key === state.variable ? ' class="on"' : '') + '>' +
         VARIABLES[key].label + '</button>';
     }).join("");
     root.querySelector(".ms-intro").textContent = info.method === "radiosonde"
-      ? "500/850 hPa tahminleri, İstanbul IGRA radiosonde istasyonunun aynı 00Z/12Z ölçüm profillerindeki gerçek değerlerle doğrulanır. ACC, 1991–2020 aylık ve sinoptik-saat klimatolojisine göre hesaplanır; 1 en iyi değerdir."
+      ? "500/850 hPa tahminleri önce NOAA NWSTG/GTS radiosonde raporlarıyla, canlı rapor bulunmadığında NOAA IGRA 2.2 arşiviyle doğrulanır. ACC, 1991–2020 aylık ve sinoptik-saat klimatolojisine göre hesaplanır; 1 en iyi değerdir."
       : "Yüzey tahminleri aynı geçerlilik saatindeki Eyüpsultan istasyon ölçümleriyle eşleştirilir. Grafik ortalama mutlak hatayı (MAE) gösterir; düşük değer daha iyi tahmindir. Bias, modelin sistematik olarak yüksek (+) veya düşük (−) tahminini gösterir.";
     activePanels().forEach(function (panel) {
       var cell = root.querySelector('[data-panel="' + panel.id + '"]');
@@ -506,19 +513,28 @@
       "Arşiv: GFS " + state.data.gfsRuns + " döngü · ECMWF " + state.data.ecmwfRuns +
       " döngü · Eşleşme: GFS " + matched.gfs + ", ECMWF " + matched.ecmwf +
       (info.method === "radiosonde"
-        ? " · IGRA sounding: " + state.data.radiosondeSoundings +
+        ? " · radiosonde sounding: " + state.data.radiosondeSoundings +
+          " · NWSTG/GTS: " + (gtsCounts.soundings || 0) +
+          " · IGRA yedek: " + (igraCounts.soundings || 0) +
+          " · canlı akış: " + (radiosondeLiveFeed.status || "bilinmiyor") +
           " · istasyon noktası tahmin arşivi GFS " + state.data.radiosondeModelRuns.gfs + "/" + state.data.gfsRuns +
           ", ECMWF " + state.data.radiosondeModelRuns.ecmwf + "/" + state.data.ecmwfRuns +
           " · ölçüm eşleştirme ±90 dk"
         : " · yüzey istasyonu: " + state.data.observations + " ölçüm, ±45 dk tolerans") + ".";
     root.querySelector(".ms-meta").textContent = info.method === "radiosonde"
-      ? "NOAA IGRA 2.2 · TUM00017064 İstanbul Bölge · klimatoloji 1991–2020. Gerçek ölçüm zamanı balonun seviyeye ulaşma süresine göre kullanılır; süre yoksa RELTIME fırlatma zamanı kullanılır. Model tahminleri aynı radiosonde koordinatlarında ve eşleşen 00Z/12Z döngülerinde alınır. En az " + MIN_SAMPLES + " eşleşme olmayan vadelerde skor yayımlanmaz. Son 500 hPa ölçümü: " +
+      ? (radiosondeSource.primary || "NOAA NWSTG/GTS FM35 TEMP") +
+        " · Yedek: " + (radiosondeSource.fallback || "NOAA IGRA 2.2") +
+        " · TUM00017064 İstanbul Bölge · klimatoloji 1991–2020. Kaynak sayıları: GTS 500 hPa " +
+        (gtsCounts.hgt500mb || 0) + ", 850 hPa " + (gtsCounts.tmp850mb || 0) +
+        " · IGRA 500 hPa " + (igraCounts.hgt500mb || 0) + ", 850 hPa " + (igraCounts.tmp850mb || 0) +
+        ". Canlı akış: " + (radiosondeLiveFeed.status || "bilinmiyor") +
+        (radiosondeLiveFeed.error ? " · akış notu: " + radiosondeLiveFeed.error : "") +
+        ". FM35 TEMP zaman damgası fırlatma saatidir; IGRA'da seviyeye ulaşma süresi varsa seviye zamanı kullanılır. Model tahminleri aynı radiosonde koordinatlarında ve eşleşen 00Z/12Z döngülerinde alınır. En az " + MIN_SAMPLES + " eşleşme olmayan vadelerde skor yayımlanmaz. Son 500 hPa ölçümü: " +
         (state.data.latest500Observation ? new Date(state.data.latest500Observation).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" }) : "yok") +
         " · son 850 hPa ölçümü: " +
         (state.data.latest850Observation ? new Date(state.data.latest850Observation).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" }) : "yok") +
-        ". IGRA arşiv üretimi: " +
-        (state.data.radiosondeUpdatedAt ? new Date(state.data.radiosondeUpdatedAt).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" }) : "henüz yok") +
-        ". " + (state.data.radiosondeError ? state.data.radiosondeError + "." : "")
+        ". Birleşik arşiv üretimi: " +
+        (state.data.radiosondeUpdatedAt ? new Date(state.data.radiosondeUpdatedAt).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" }) : "henüz yok") + "."
       : "Bu skorlar bağımsız Eyüpsultan istasyon ölçümlerine dayanır. 8'den az eşleşme varsa skor yayımlanmaz. Gözlem arşivinin son güncellemesi: " +
         (state.data.updatedAt ? new Date(state.data.updatedAt).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" }) : "bilinmiyor") + ".";
   }
@@ -532,7 +548,7 @@
       '<div class="ms-cell" data-panel="all"><h3></h3><div class="ms-chart"></div></div>' +
     '</div>' +
     '<details class="ms-table-wrap"><summary>Sayısal değerler · ACC/MAE, RMSE, bias ve eşleşme sayısı</summary><table class="ms-table"></table></details>' +
-    '<p class="ms-note">500 hPa ve 850 hPa için gerçek gözlem kaynağı NOAA IGRA 2.2 İstanbul Bölge (TUM00017064) radiosonde profilleridir. 00Z/12Z model başlangıçları aynı nominal sounding zamanlarına göre eşleştirilir; ölçümün gerçek seviye zamanı balonun yükseliş süresiyle alınır ve tahmin dizisindeki en yakın ±90 dakika nokta seçilir. ACC, 1991–2020 ay/sounding-saati klimatolojik anomalileri üzerinden hesaplanır. F+0 yalnızca 1,000 ideal referans çizgisidir; örnek sayısına katılmaz. 2 m sıcaklık, 10 m rüzgâr ve yağış Eyüpsultan yüzey istasyonuyla doğrulanmaya devam eder.</p>' +
+    '<p class="ms-note">500 hPa ve 850 hPa için canlı gerçekleşme kaynağı NOAA NWSTG/GTS sabit kara radiosonde TEMP raporlarıdır; yeni GTS raporu yoksa NOAA IGRA 2.2 kullanılır. IGRA geçmiş pencereyi ve BUFR tabanlı eksik tamamlama verilerini sağlar. 00Z/12Z model başlangıçları aynı sounding zamanlarıyla eşleştirilir; TEMP seviyeleri fırlatma saatini, IGRA ise varsa gerçek seviye zamanını kullanır. Tahmin dizisindeki en yakın ±90 dakika noktası seçilir. ACC, 1991–2020 ay/sounding-saati klimatolojik anomalileri üzerinden hesaplanır. F+0 yalnızca 1,000 ideal referans çizgisidir; örnek sayısına katılmaz. 2 m sıcaklık, 10 m rüzgâr ve yağış Eyüpsultan yüzey istasyonuyla doğrulanmaya devam eder.</p>' +
     '<p class="ms-status">Tahmin ve gözlem arşivleri yükleniyor…</p><p class="ms-meta"></p>';
 
   root.addEventListener("click", function (event) {
@@ -556,15 +572,19 @@
       if (!response.ok) throw new Error("ECMWF tahmin arşivi HTTP " + response.status);
       return response.json();
     }),
-    fetch("/data/igra-observations.json", { cache: "no-store" }).then(function (response) {
-      if (!response.ok) {
-        return {
-          error: "NOAA IGRA gözlem arşivi henüz yayımlanmadı (HTTP " + response.status + ")",
-          soundings: [],
-          climatology: { groups: {} }
-        };
-      }
-      return response.json();
+    fetch("/data/radiosonde-observations.json", { cache: "no-store" }).then(function (response) {
+      if (response.ok) return response.json();
+      // Keep the previous IGRA-only deployment readable during the first rollout.
+      return fetch("/data/igra-observations.json", { cache: "no-store" }).then(function (fallback) {
+        if (!fallback.ok) {
+          return {
+            error: "Birleşik radiosonde ve IGRA arşivi yayımlanmadı",
+            soundings: [],
+            climatology: { groups: {} }
+          };
+        }
+        return fallback.json();
+      });
     })
   ]).then(function (results) {
     if (results.some(function (document) { return document && document.ok === false; })) {
