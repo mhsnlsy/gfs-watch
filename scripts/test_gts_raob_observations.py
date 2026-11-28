@@ -1,0 +1,72 @@
+import sys
+import unittest
+from datetime import datetime, timezone, timedelta
+from pathlib import Path
+from types import SimpleNamespace
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from update_gts_raob_observations import combine_soundings, normalize_decoded_soundings
+
+
+class GtsRadiosondeTests(unittest.TestCase):
+    def test_only_direct_reported_standard_levels_are_used(self):
+        now = datetime(2026, 11, 28, 12, 0, tzinfo=timezone.utc)
+        profile = [
+            SimpleNamespace(pressure_hpa=850.0, temp_c=7.4, height_m=1450.0, derived=[]),
+            SimpleNamespace(pressure_hpa=500.0, temp_c=-18.0, height_m=5650.0, derived=[]),
+            SimpleNamespace(pressure_hpa=700.0, temp_c=2.0, height_m=3000.0, derived=[]),
+        ]
+        sounding = SimpleNamespace(station_id="17064", timestamp_utc=now, profile=profile, parts=[])
+        rows = normalize_decoded_soundings([sounding], now)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["levels"]["tmp850mb"]["value"], 7.4)
+        self.assertEqual(rows[0]["levels"]["hgt500mb"]["value"], 5650.0)
+        self.assertEqual(rows[0]["levels"]["tmp850mb"]["source"], "NWSTG GTS TEMP")
+
+    def test_derived_values_and_wrong_station_are_rejected(self):
+        now = datetime(2026, 11, 28, 12, 0, tzinfo=timezone.utc)
+        profile = [
+            SimpleNamespace(pressure_hpa=850.0, temp_c=8.0, height_m=1450.0, derived=["Temp"]),
+            SimpleNamespace(pressure_hpa=500.0, temp_c=-20.0, height_m=5600.0, derived=["Height"]),
+        ]
+        wrong = SimpleNamespace(station_id="17062", timestamp_utc=now, profile=profile, parts=[])
+        target = SimpleNamespace(station_id="17064", timestamp_utc=now, profile=profile, parts=[])
+        self.assertEqual(normalize_decoded_soundings([wrong, target], now), [])
+
+    def test_gts_has_priority_and_igra_fills_missing_level(self):
+        now = datetime(2026, 11, 28, 13, 0, tzinfo=timezone.utc)
+        key, stamp = "TUM00017064-2026112812", "2026-11-28T12:00:00Z"
+        gts = [{"sounding_id": key, "nominal_time_utc": stamp, "levels": {
+            "tmp850mb": {"value": 7.4, "valid_time_utc": stamp, "source": "NWSTG GTS TEMP"}
+        }}]
+        igra = [{"sounding_id": key, "nominal_time_utc": stamp, "nominal_hour_utc": 12, "month_utc": 11,
+                 "levels": {
+                     "tmp850mb": {"value": 7.1, "valid_time_utc": stamp, "source": "NOAA IGRA 2.2"},
+                     "hgt500mb": {"value": 5650, "valid_time_utc": stamp, "source": "NOAA IGRA 2.2"}
+                 }}]
+        merged = combine_soundings(gts, igra, [], now)
+        self.assertEqual(len(merged), 1)
+        self.assertEqual(merged[0]["levels"]["tmp850mb"]["value"], 7.4)
+        self.assertEqual(merged[0]["levels"]["tmp850mb"]["source"], "NWSTG GTS TEMP")
+        self.assertEqual(merged[0]["levels"]["hgt500mb"]["source"], "NOAA IGRA 2.2")
+
+    def test_previous_live_soundings_are_retained(self):
+        now = datetime(2026, 11, 28, 13, 0, tzinfo=timezone.utc)
+        stamp = "2026-11-27T00:00:00Z"
+        previous = [{"sounding_id": "TUM00017064-2026112700", "nominal_time_utc": stamp,
+                     "levels": {"hgt500mb": {"value": 5640, "valid_time_utc": stamp,
+                                                "source": "NWSTG GTS TEMP"}}}]
+        merged = combine_soundings([], [], previous, now)
+        self.assertEqual(len(merged), 1)
+        self.assertEqual(merged[0]["source"], "NWSTG GTS TEMP")
+
+    def test_observations_older_than_window_are_removed(self):
+        now = datetime(2026, 11, 28, 13, 0, tzinfo=timezone.utc)
+        old = (now - timedelta(days=50)).isoformat().replace("+00:00", "Z")
+        row = {"sounding_id": "TUM00017064-2026100900", "nominal_time_utc": old,
+               "levels": {"hgt500mb": {"value": 5600, "source": "NOAA IGRA 2.2"}}}
+        self.assertEqual(combine_soundings([], [row], [], now), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
