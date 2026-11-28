@@ -4,6 +4,7 @@ import { buildIstanbulInteractiveSvg, buildIstanbulBriefingSvg, buildIstanbulRep
 import { METEOPT_ECMWF_API, METEOPT_ECMWF_WEB, METEOPT_GFS_API, METEOPT_SOURCE_POLICY, meteoptSourceMetadata } from "../../shared/meteopt-source.js";
 import { loadIstanbulTelegramFont, renderIstanbulPhotoPng, renderIstanbulBriefingPhotoPng } from "./photo.js";
 // Istanbul GFS Worker: canonical MeteoPT collector + D1 event dispatcher
+const SITE_HOME_URL = "https://istanbulunhavasi.com/";
 const API_BASE = METEOPT_GFS_API;
 const LOCATION = {
   name: "Istanbul",
@@ -525,8 +526,21 @@ async function processQueuedReports(env) {
     const imagePath = chart.key.slice("notifications/".length);
     const briefingImagePath = briefing.key.slice("notifications/".length);
     const images = [
-      { label: "5 günlük özet · yağış saatleri ve sıcaklık eğilimi", path: briefingImagePath },
-      { label: runs.length + " GFS döngüsü · aynı geçerlilik saatleri (TSİ)", path: imagePath },
+      {
+        label: "5 günlük özet · yağış saatleri ve sıcaklık eğilimi",
+        path: briefingImagePath,
+        links: [
+          { label: "Yağış saatleri kutusunu aç", url: SITE_HOME_URL + "#brief-rain" },
+          { label: "5 günlük sıcaklık kutusunu aç", url: SITE_HOME_URL + "#brief-temperature-trend-row" },
+        ],
+      },
+      {
+        label: runs.length + " GFS döngüsü · aynı geçerlilik saatleri (TSİ)",
+        path: imagePath,
+        links: [
+          { label: "GFS karşılaştırma kutusunu aç", url: SITE_HOME_URL + "#koy-gfs-comparison-container" },
+        ],
+      },
     ];
 
     await putPublicationAsset(env, {
@@ -725,7 +739,14 @@ async function deliverPendingTelegram(env) {
       }
       const form=new FormData();
       form.set("chat_id",env.TELEGRAM_CHAT_ID);
-      form.set("caption",isBriefing?"🌦 İstanbul Havası · 5 günlük özet":"📊 İstanbul GFS · 4'lü döngü karşılaştırması");
+      const caption = isBriefing
+        ? "🌦 İstanbul Havası · 5 günlük özet\n\n" +
+          '<a href="' + SITE_HOME_URL + '#brief-rain">Yağış saatleri kutusunu aç</a>\n' +
+          '<a href="' + SITE_HOME_URL + '#brief-temperature-trend-row">5 günlük sıcaklık kutusunu aç</a>'
+        : "📊 İstanbul GFS · 4'lü döngü karşılaştırması\n\n" +
+          '<a href="' + SITE_HOME_URL + '#koy-gfs-comparison-container">GFS karşılaştırma kutusunu aç</a>';
+      form.set("caption",caption);
+      form.set("parse_mode","HTML");
       form.set("photo",new Blob([bytes],{type:"image/png"}),isBriefing?"istanbul-havasi-5-gunluk-ozet.png":(pngKey.split("/").pop()||"istanbul-gfs-comparison.png"));
       const m=await telegramApi(env,"sendPhoto",form,true);
       const id=String(m.message_id);
