@@ -9,6 +9,8 @@ from update_gts_raob_observations import (
     FULL_SCAN_MAX_AGE_HOURS,
     INCREMENTAL_MAX_AGE_HOURS,
     combine_soundings,
+    gts_feed_status,
+    latest_gts_observation_time,
     is_feed_filename,
     list_feed_files,
     normalize_decoded_soundings,
@@ -32,6 +34,37 @@ class GtsRadiosondeTests(unittest.TestCase):
         self.assertFalse(is_feed_filename("ls-l"))
         self.assertFalse(is_feed_filename("sn.0000.bin"))
 
+
+
+    def test_prior_gts_report_is_retained_across_incremental_polls(self):
+        now = datetime(2026, 11, 28, 1, 0, tzinfo=timezone.utc)
+        previous = [{
+            "sounding_id": "TUM00017064-2026112712",
+            "nominal_time_utc": "2026-11-27T12:00:00Z",
+            "levels": {
+                "tmp850mb": {
+                    "value": 5.8,
+                    "valid_time_utc": "2026-11-27T11:33:00Z",
+                    "source": "NWSTG GTS TEMP",
+                },
+                "hgt500mb": {
+                    "value": 5700,
+                    "valid_time_utc": "2026-11-27T11:33:00Z",
+                    "source": "NWSTG GTS TEMP",
+                },
+            },
+        }]
+        latest = latest_gts_observation_time(previous)
+        self.assertEqual(latest, "2026-11-27T11:33:00Z")
+        self.assertEqual(gts_feed_status(latest, now, None), "station_report_found")
+
+    def test_gts_status_turns_stale_only_after_twenty_six_hours(self):
+        now = datetime(2026, 11, 28, 13, 0, tzinfo=timezone.utc)
+        latest = "2026-11-27T11:33:00Z"
+        self.assertEqual(
+            gts_feed_status(latest, now, None),
+            "feed_available_no_station_report",
+        )
 
     def test_incremental_scan_reads_only_last_sixteen_fresh_files(self):
         now = datetime(2026, 11, 28, 12, 0, tzinfo=timezone.utc)
