@@ -179,6 +179,28 @@ def is_derived(level: Any, field: str) -> bool:
     return field.lower() in values
 
 
+def reported_launch_time(sounding: Any, nominal: datetime) -> datetime | None:
+    """Read the launch clock from WMO section 31313 (8GGgg), when reported."""
+    candidates: list[datetime] = []
+    for report in getattr(sounding, "reports", []) or []:
+        system = getattr(report, "sounding_system", None)
+        raw = getattr(system, "launch_time", None) if system else None
+        match = re.fullmatch(r"([01]\d|2[0-3]):([0-5]\d)", str(raw or ""))
+        if not match:
+            continue
+        hour, minute = int(match.group(1)), int(match.group(2))
+        candidate = nominal.replace(hour=hour, minute=minute, second=0, microsecond=0)
+        difference = candidate - nominal
+        if difference > timedelta(hours=12):
+            candidate -= timedelta(days=1)
+        elif difference < -timedelta(hours=12):
+            candidate += timedelta(days=1)
+        candidates.append(candidate)
+    if not candidates:
+        return None
+    return min(candidates, key=lambda value: abs((value - nominal).total_seconds()))
+
+
 def normalize_decoded_soundings(soundings: Iterable[Any], now: datetime) -> list[dict]:
     rows: dict[str, dict] = {}
     for sounding in soundings:
@@ -191,6 +213,13 @@ def normalize_decoded_soundings(soundings: Iterable[Any], now: datetime) -> list
         if nominal < now - timedelta(days=OBSERVATION_WINDOW_DAYS) or nominal.hour not in (0, 12):
             continue
 
+        launch_time = reported_launch_time(sounding, nominal)
+        observed_time = launch_time or nominal
+        time_basis = (
+            "FM35 TEMP 31313 reported launch time; per-level elapsed time is not encoded"
+            if launch_time is not None
+            else "FM35 TEMP nominal synoptic time fallback; 31313 launch time unavailable"
+        )
         levels: dict[str, dict] = {}
         for level in getattr(sounding, "profile", []) or []:
             try:
@@ -207,10 +236,10 @@ def normalize_decoded_soundings(soundings: Iterable[Any], now: datetime) -> list
                 if math.isfinite(value) and -100.0 <= value <= 50.0:
                     levels["tmp850mb"] = {
                         "value": round(value, 2),
-                        "valid_time_utc": iso_utc(nominal),
+                        "valid_time_utc": iso_utc(observed_time),
                         "pressure_hpa": 850,
                         "elapsed_seconds": None,
-                        "time_basis": "FM35 TEMP launch time; per-level elapsed time is not encoded in the traditional report",
+                        "time_basis": time_basis,
                         "quality_flag": "reported_standard_level",
                         "source": "NWSTG GTS TEMP",
                     }
@@ -222,10 +251,10 @@ def normalize_decoded_soundings(soundings: Iterable[Any], now: datetime) -> list
                 if math.isfinite(value) and 3000.0 <= value <= 7000.0:
                     levels["hgt500mb"] = {
                         "value": round(value, 1),
-                        "valid_time_utc": iso_utc(nominal),
+                        "valid_time_utc": iso_utc(observed_time),
                         "pressure_hpa": 500,
                         "elapsed_seconds": None,
-                        "time_basis": "FM35 TEMP launch time; per-level elapsed time is not encoded in the traditional report",
+                        "time_basis": time_basis,
                         "quality_flag": "reported_standard_level",
                         "source": "NWSTG GTS TEMP",
                     }
@@ -243,13 +272,12 @@ def normalize_decoded_soundings(soundings: Iterable[Any], now: datetime) -> list
             "nominal_time_utc": iso_utc(nominal),
             "nominal_hour_utc": nominal.hour,
             "month_utc": nominal.month,
-            "release_time_utc": iso_utc(nominal),
+            "release_time_utc": iso_utc(observed_time),
             "source": "NWSTG GTS TEMP",
             "report_parts": sorted(set(part_names)),
             "levels": levels,
         }
     return list(rows.values())
-
 
 def decode_gts_text(text: str, now: datetime) -> tuple[list[dict], dict]:
     if not text.strip():
@@ -385,6 +413,12 @@ def main() -> int:
         gts_rows, decode_meta = decode_gts_text(raw, now)
         feed_meta.update(decode_meta)
         print("NWSTG decoder diagnostics:", json.dumps(feed_meta, ensure_ascii=False))
+        for row in gts_rows:
+            print("NWSTG Istanbul sounding:", json.dumps({
+                "sounding_id": row["sounding_id"],
+                "nominal_time_utc": row["nominal_time_utc"],
+                "levels": row["levels"],
+            }, ensure_ascii=False))
     except Exception as exc:
         feed_error = f"{type(exc).__name__}: {str(exc)[:220]}"
         print(f"::warning::NWSTG/GTS feed unavailable; keeping IGRA fallback: {feed_error}")
@@ -395,8 +429,14 @@ def main() -> int:
     if not soundings:
         raise RuntimeError("No valid Istanbul 00Z/12Z radiosonde observations from GTS or IGRA")
 
+    gts_level_times = [
+        level.get("valid_time_utc")
+        for row in gts_rows
+        for level in (row.get("levels") or {}).values()
+        if level.get("valid_time_utc")
+    ]
     gts_latest = max(
-        (row["nominal_time_utc"] for row in gts_rows),
+        gts_level_times,
         key=lambda value: as_utc_datetime(value),
         default=None,
     )
@@ -408,12 +448,6 @@ def main() -> int:
             "station_report_found" if gts_rows else "feed_available_no_station_report"
         ),
         "last_station_report_time_utc": gts_latest,
-        "files_read": feed_meta.get("files_read", 0),
-        "downloaded_bytes": feed_meta.get("downloaded_bytes", 0),
-        "decoded_profiles": feed_meta.get("decoded_profiles", 0),
-        "target_station_profiles": feed_meta.get("target_station_profiles", 0),
-        "decoded_station_ids_sample": feed_meta.get("decoded_station_ids_sample", []),
-        "raw_target_identifier_mentions": feed_meta.get("raw_target_identifier_mentions", 0),
         "error": feed_error,
     }
     output = {
