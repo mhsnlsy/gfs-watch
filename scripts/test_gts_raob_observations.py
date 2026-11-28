@@ -5,7 +5,14 @@ from pathlib import Path
 from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from update_gts_raob_observations import (\n    FULL_SCAN_MAX_AGE_HOURS, INCREMENTAL_MAX_AGE_HOURS,\n    combine_soundings, is_feed_filename, list_feed_files, normalize_decoded_soundings\n)
+from update_gts_raob_observations import (
+    FULL_SCAN_MAX_AGE_HOURS,
+    INCREMENTAL_MAX_AGE_HOURS,
+    combine_soundings,
+    is_feed_filename,
+    list_feed_files,
+    normalize_decoded_soundings,
+)
 
 
 
