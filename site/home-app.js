@@ -59,6 +59,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
     let verificationDoc=null;
     let forecastData=null;
     const $=id=>document.getElementById(id);
+    const sectionShareUrl=id=>new URL("#"+encodeURIComponent(id),window.location.origin).href;
 
     // ENKA Balmumcu camera: refresh the JPEG every 90 seconds once it scrolls into view.
     // A timed-out request keeps the last good frame instead of leaving an empty panel.
@@ -2104,22 +2105,22 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
     async function shareBriefingSummary(){
       const imageFile=await buildBriefingShareImage();
       const shareTitle="İstanbul Havası · 5 günlük hava özeti";
-      const shareText="Yağış saatleri ve 5 günlük sıcaklık özeti";
+      const rainUrl=sectionShareUrl("brief-rain");
+      const temperatureUrl=sectionShareUrl("brief-temperature-trend-row");
+      const shareUrl=sectionShareUrl("briefing");
+      const shareText="Yağış saatleri: "+rainUrl+"\n5 günlük sıcaklık: "+temperatureUrl;
       try{
         if(navigator.share){
-          if(imageFile&&navigator.canShare&&navigator.canShare({files:[imageFile]})){
-            await navigator.share({title:shareTitle,text:shareText,files:[imageFile]});
-          }else{
-            await navigator.share({title:shareTitle,text:shareText,url:window.location.href});
-          }
+          const data={title:shareTitle,text:shareText,url:shareUrl};
+          if(imageFile&&navigator.canShare&&navigator.canShare({files:[imageFile]}))data.files=[imageFile];
+          await navigator.share(data);
           return;
         }
       }catch(error){
         if(error&&error.name==="AbortError")return;
       }
       try{
-        const url=window.location.href;
-        await navigator.clipboard.writeText(url);
+        await navigator.clipboard.writeText(shareText+"\nÖzet kutusu: "+shareUrl);
         const button=$("briefing-share-button");
         if(button){
           const old=button.textContent;
@@ -2127,7 +2128,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
           setTimeout(()=>{button.textContent=old;},1800);
         }
       }catch(_){
-        window.prompt("Paylaşım linki",window.location.href);
+        window.prompt("Paylaşım bağlantıları",shareText+"\nÖzet kutusu: "+shareUrl);
       }
     }
     function renderBriefing(){
@@ -2349,22 +2350,20 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
     async function shareStationCard(){
       const imageFile=await buildStationCardShareImage();
       const shareTitle="İstanbul Havası · Canlı ölçüm";
-      const shareText="Canlı istasyon ölçümü";
+      const shareUrl=sectionShareUrl("balmumcu");
+      const shareText="Canlı istasyon ölçümü\n"+shareUrl;
       try{
         if(navigator.share){
-          if(imageFile&&navigator.canShare&&navigator.canShare({files:[imageFile]})){
-            await navigator.share({title:shareTitle,text:shareText,files:[imageFile]});
-          }else{
-            await navigator.share({title:shareTitle,text:shareText,url:window.location.href});
-          }
+          const data={title:shareTitle,text:shareText,url:shareUrl};
+          if(imageFile&&navigator.canShare&&navigator.canShare({files:[imageFile]}))data.files=[imageFile];
+          await navigator.share(data);
           return;
         }
       }catch(error){
         if(error&&error.name==="AbortError")return;
       }
       try{
-        const url=window.location.href;
-        await navigator.clipboard.writeText(url);
+        await navigator.clipboard.writeText(shareText);
         const button=$("station-card-share-button");
         if(button){
           const old=button.textContent;
@@ -2372,7 +2371,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
           setTimeout(()=>{button.textContent=old;},1800);
         }
       }catch(_){
-        window.prompt("Paylaşım linki",window.location.href);
+        window.prompt("Paylaşım linki",shareText);
       }
     }
     const stationCardShareButton=$("station-card-share-button");
@@ -2415,22 +2414,20 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
     async function shareClimate(){
       const imageFile=await buildClimateShareImage();
       const shareTitle="İstanbul Havası · Bu Ay & Uzun Dönem";
-      const shareText="İstanbul · Klimatoloji";
+      const shareUrl=sectionShareUrl("istanbul-climate");
+      const shareText="İstanbul · Klimatoloji\n"+shareUrl;
       try{
         if(navigator.share){
-          if(imageFile&&navigator.canShare&&navigator.canShare({files:[imageFile]})){
-            await navigator.share({title:shareTitle,text:shareText,files:[imageFile]});
-          }else{
-            await navigator.share({title:shareTitle,text:shareText,url:window.location.href});
-          }
+          const data={title:shareTitle,text:shareText,url:shareUrl};
+          if(imageFile&&navigator.canShare&&navigator.canShare({files:[imageFile]}))data.files=[imageFile];
+          await navigator.share(data);
           return;
         }
       }catch(error){
         if(error&&error.name==="AbortError")return;
       }
       try{
-        const url=window.location.href;
-        await navigator.clipboard.writeText(url);
+        await navigator.clipboard.writeText(shareText);
         const button=$("climate-share-button");
         if(button){
           const old=button.textContent;
@@ -2438,7 +2435,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
           setTimeout(()=>{button.textContent=old;},1800);
         }
       }catch(_){
-        window.prompt("Paylaşım linki",window.location.href);
+        window.prompt("Paylaşım linki",shareText);
       }
     }
     const climateShareButton=$("climate-share-button");
