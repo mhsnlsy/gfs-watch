@@ -3,9 +3,10 @@ name: NOAA NWSTG GTS Radiosonde Observations
 on:
   workflow_dispatch:
   schedule:
-    # NWS updates the rolling NWSTG feed every five minutes; poll every ten
-    # minutes to keep the collector lightweight while retaining fresh profiles.
+    # Frequent incremental polls use only the newest 16 feed files (~80 min overlap).
     - cron: "*/10 * * * *"
+    # Full 24-hour ring scan once daily recovers any delayed/missed bulletins.
+    - cron: "15 3 * * *"
   push:
     branches: [main]
     paths:
@@ -58,6 +59,8 @@ jobs:
         run: python3 -m unittest discover -s scripts -p "test_gts_raob_observations.py" -v
 
       - name: Fetch and decode live NWSTG/GTS reports; merge with IGRA
+        env:
+          NWSTG_FULL_SCAN: ${{ github.event_name == 'workflow_dispatch' || github.event.schedule == '15 3 * * *' }}
         run: python3 scripts/update_gts_raob_observations.py
 
       - name: Validate merged radiosonde archive
