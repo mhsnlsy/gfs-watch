@@ -26,17 +26,17 @@
     tmp2m: {
       label: "2 m", title: "2 m sıcaklık",
       field: "temperature_2m_c", observed: "temperature_c",
-      unit: "°C", digits: 1, method: "station", metric: "mae"
+      unit: "°C", digits: 1, method: "station", metric: "acc"
     },
     wind10m: {
       label: "10 m rüzgâr", title: "10 m rüzgâr hızı",
       field: "wind_speed_10m_kmh", observed: "wind_speed_kmh",
-      unit: "km/sa", digits: 1, method: "station", metric: "mae"
+      unit: "km/sa", digits: 1, method: "station", metric: "acc"
     },
     rain6h: {
       label: "Yağış", title: "6 saatlik yağış",
       field: "precipitation_6h_mm", observed: "rain_6h_mm",
-      unit: "mm", digits: 1, method: "station", metric: "mae"
+      unit: "mm", digits: 1, method: "station", metric: "acc"
     }
   };
   var MIN_SAMPLES = 8;
@@ -269,8 +269,26 @@
     };
   }
 
+  // Surface "climatology": mean observed value per UTC hour over the observation
+  // window. Removing it keeps the diurnal cycle from inflating ACC.
+  function hourlyClimatology(observations, variable) {
+    var info = VARIABLES[variable];
+    var sums = {}, counts = {};
+    observations.forEach(function (item) {
+      var value = finite(item.sample[info.observed]);
+      if (value === null && variable === "rain6h") value = finite(item.sample.precipitation_6h_mm);
+      if (value === null) return;
+      var hour = new Date(item.time).getUTCHours();
+      sums[hour] = (sums[hour] || 0) + value;
+      counts[hour] = (counts[hour] || 0) + 1;
+    });
+    var result = {};
+    Object.keys(counts).forEach(function (hour) { result[hour] = sums[hour] / counts[hour]; });
+    return result;
+  }
   function collectStationVerifiedModel(runs, observations, variable, model) {
     var info = VARIABLES[variable];
+    var climatology = hourlyClimatology(observations, variable);
     var byLead = {};
     LEADS.forEach(function (lead) { byLead[lead] = []; });
     runs.forEach(function (run) {
@@ -294,9 +312,12 @@
           actual = finite(actualSample.precipitation_6h_mm);
         }
         if (forecast === null || actual === null) return;
+        var normal = climatology[new Date(targetMs).getUTCHours()];
         byLead[lead].push({
           forecast: forecast,
           reference: actual,
+          forecastAnomaly: normal === undefined ? null : forecast - normal,
+          referenceAnomaly: normal === undefined ? null : actual - normal,
           referenceRun: "station:" + (actualSample.observed_at_utc || actualSample.source_observed_at_utc || ""),
           hit: variable === "rain6h" ? (forecast >= 0.2) === (actual >= 0.2) :
             variable === "tmp2m" ? Math.abs(forecast - actual) <= 1 : undefined
@@ -370,7 +391,7 @@
     };
   }
   function entry(model, lead) {
-    if (lead === 0 && VARIABLES[state.variable].method === "radiosonde") {
+    if (lead === 0) {
       return {
         n: 0, acc: 1, mae: null, rmse: null, bias: null, accuracy: null,
         referenceLeadAvg: null, referenceRuns: 0, baseline: true
@@ -399,13 +420,13 @@
     var height = 285;
     var margin = { left: 50, right: 26, top: 18, bottom: 40 };
     var info = VARIABLES[state.variable];
-    // Surface scores have no F+0 observation point; start their axis at F+24.
-    var leads = info.method === "radiosonde" ? ALL_LEADS : LEADS;
+    // F+0 is the ideal reference (ACC = 1) for every variable.
+    var leads = ALL_LEADS;
     var values = [];
     leads.forEach(function (lead) {
       ["gfs", "ecmwf"].forEach(function (model) {
         var value = entry(model, lead)[info.metric];
-        if (value !== null) values.push(value);
+        if (value !== null && lead !== 0) values.push(value);
       });
     });
     host.innerHTML = "";
@@ -422,7 +443,9 @@
         ? "En az " + MIN_SAMPLES + " eşleşme yok · " + (state.variable === "hgt500mb"
           ? "500 hPa arşivi 28 Kas 2026'da başladı, skorlar günlerce dolar"
           : "arşiv doldukça skorlar görünür")
-        : "Bu vadeler için en az " + MIN_SAMPLES + " eşleşme henüz yok");
+        : state.variable === "rain6h"
+          ? "En az " + MIN_SAMPLES + " eşleşme yok ya da pencerede yağış çeşitliliği yok · ACC hesaplanamıyor"
+          : "Bu vadeler için en az " + MIN_SAMPLES + " eşleşme henüz yok");
       return;
     }
     var min, max;
@@ -511,8 +534,10 @@
       var color = '<i style="background:' + COLORS[model] + '"></i>';
       if (v === null) return '<div>' + color + NAMES[model] + ' <span class="muted">veri yok (N=' + e.n + ')</span></div>';
       var main = info.metric === "acc" ? "ACC " + fmt(v, 3) : "MAE " + fmt(v, info.digits) + " " + info.unit;
+      var errorText = info.method === "radiosonde"
+        ? "RMSE " + fmt(e.rmse, info.digits) : "MAE " + fmt(e.mae, info.digits) + " " + info.unit;
       var extra = e.baseline ? " · referans" :
-        " · RMSE " + fmt(e.rmse, info.digits) + " · bias " + fmt(e.bias, info.digits) + " · N=" + e.n;
+        " · " + errorText + " · bias " + fmt(e.bias, info.digits) + " · N=" + e.n;
       return '<div>' + color + '<b>' + NAMES[model] + '</b> ' + main + extra + '</div>';
     }
     function show(event) {
@@ -536,29 +561,20 @@
   function renderTable() {
     var info = VARIABLES[state.variable];
     var upperAir = info.method === "radiosonde";
-    var head = upperAir
-      ? "<tr><th>Vade</th><th>GFS ACC</th><th>GFS RMSE</th><th>GFS bias</th><th>GFS N</th><th>ECMWF ACC</th><th>ECMWF RMSE</th><th>ECMWF bias</th><th>ECMWF N</th></tr>"
-      : "<tr><th>Vade</th><th>GFS MAE</th><th>GFS bias</th><th>GFS isabet</th><th>GFS N</th><th>ECMWF MAE</th><th>ECMWF bias</th><th>ECMWF isabet</th><th>ECMWF N</th></tr>";
+    var cols = upperAir ? ["ACC", "RMSE", "bias", "N"] : ["ACC", "MAE", "bias", "N"];
+    var head = "<tr><th>Vade</th>" + ["GFS", "ECMWF"].map(function (name) {
+      return cols.map(function (col) { return "<th>" + name + " " + col + "</th>"; }).join("");
+    }).join("") + "</tr>";
     function value(row, key, digits, suffix) {
       return row[key] === null ? '<span class="muted">—</span>' : fmt(row[key], digits) + (suffix || "");
     }
-    var displayedLeads = upperAir ? [0].concat(LEADS) : LEADS;
-    var body = displayedLeads.map(function (lead) {
-      var g = entry("gfs", lead), e = entry("ecmwf", lead);
-      if (upperAir) {
-        return "<tr><td>F+" + lead + "</td>" +
-          "<td>" + value(g, "acc", 3, "") + "</td><td>" + value(g, "rmse", info.digits, " " + info.unit) +
-          "</td><td>" + value(g, "bias", info.digits, " " + info.unit) + "</td><td>" + (g.baseline ? "—" : g.n) +
-          "</td><td>" + value(e, "acc", 3, "") + "</td><td>" + value(e, "rmse", info.digits, " " + info.unit) +
-          "</td><td>" + value(e, "bias", info.digits, " " + info.unit) + "</td><td>" + (e.baseline ? "—" : e.n) +
-          "</td></tr>";
-      }
-      return "<tr><td>F+" + lead + "</td><td>" + value(g, "mae", info.digits, " " + info.unit) +
-        "</td><td>" + value(g, "bias", info.digits, " " + info.unit) +
-        "</td><td>" + value(g, "accuracy", 0, "%") + "</td><td>" + g.n +
-        "</td><td>" + value(e, "mae", info.digits, " " + info.unit) +
-        "</td><td>" + value(e, "bias", info.digits, " " + info.unit) +
-        "</td><td>" + value(e, "accuracy", 0, "%") + "</td><td>" + e.n + "</td></tr>";
+    function cells(row) {
+      return "<td>" + value(row, "acc", 3, "") + "</td><td>" +
+        value(row, upperAir ? "rmse" : "mae", info.digits, " " + info.unit) + "</td><td>" +
+        value(row, "bias", info.digits, " " + info.unit) + "</td><td>" + (row.baseline ? "—" : row.n) + "</td>";
+    }
+    var body = ALL_LEADS.map(function (lead) {
+      return "<tr><td>F+" + lead + "</td>" + cells(entry("gfs", lead)) + cells(entry("ecmwf", lead)) + "</tr>";
     }).join("");
     root.querySelector(".ms-table").innerHTML = "<thead>" + head + "</thead><tbody>" + body + "</tbody>";
   }
@@ -576,12 +592,11 @@
     }).join("");
     root.querySelector(".ms-intro").textContent = info.method === "radiosonde"
       ? "500/850 hPa tahminleri önce NOAA NWSTG/GTS radiosonde raporlarıyla, canlı rapor bulunmadığında NOAA IGRA 2.2 arşiviyle doğrulanır. ACC, 1991–2020 aylık ve sinoptik-saat klimatolojisine göre hesaplanır; 1 en iyi değerdir."
-      : "Yüzey tahminleri aynı geçerlilik saatindeki Eyüpsultan istasyon ölçümleriyle eşleştirilir. Grafik ortalama mutlak hatayı (MAE) gösterir; düşük değer daha iyi tahmindir. Bias, modelin sistematik olarak yüksek (+) veya düşük (−) tahminini gösterir.";
+      : "Yüzey tahminleri aynı geçerlilik saatindeki Eyüpsultan istasyon ölçümleriyle eşleştirilir. ACC, tahmin ve ölçümün saat-saat ortalamadan sapmalarının ne kadar uyumlu olduğunu gösterir; günlük döngü çıkarıldığı için gerçek beceriyi ölçer. 1 en iyidir. Tablo ve tooltip ortalama mutlak hatayı (MAE) ve bias'ı da verir.";
     activePanels().forEach(function (panel) {
       var cell = root.querySelector('[data-panel="' + panel.id + '"]');
       cell.querySelector("h3").textContent = "Tahmin vadesi · F+" +
-        (info.method === "radiosonde" ? 0 : LEADS[0]) + "–F+" + LEADS[LEADS.length - 1] + " · " +
-        (info.metric === "acc" ? "ACC" : "MAE");
+        "0–F+" + LEADS[LEADS.length - 1] + " · ACC";
       drawPanel(panel, cell.querySelector(".ms-chart"));
     });
     renderTable();
@@ -631,7 +646,7 @@
       '<div class="ms-cell" data-panel="all"><h3></h3><div class="ms-chart"></div></div>' +
     '</div>' +
     '<details class="ms-table-wrap"><summary>Sayısal değerler · skor, hata, bias ve eşleşme sayısı</summary><table class="ms-table"></table></details>' +
-    '<p class="ms-note">500 hPa ve 850 hPa için canlı gerçekleşme kaynağı NOAA NWSTG/GTS sabit kara radiosonde TEMP raporlarıdır; yeni GTS raporu yoksa NOAA IGRA 2.2 kullanılır. IGRA geçmiş pencereyi ve BUFR tabanlı eksik tamamlama verilerini sağlar. 00Z/12Z model başlangıçları aynı sounding zamanlarıyla eşleştirilir; TEMP seviyeleri fırlatma saatini, IGRA ise varsa gerçek seviye zamanını kullanır. Tahmin dizisindeki en yakın ±90 dakika noktası seçilir. ACC, 1991–2020 ay/sounding-saati klimatolojik anomalileri üzerinden hesaplanır. F+0 yalnızca 1,000 ideal referans çizgisidir; örnek sayısına katılmaz. 2 m sıcaklık, 10 m rüzgâr ve yağış Eyüpsultan yüzey istasyonuyla doğrulanmaya devam eder.</p>' +
+    '<p class="ms-note">500 hPa ve 850 hPa için canlı gerçekleşme kaynağı NOAA NWSTG/GTS sabit kara radiosonde TEMP raporlarıdır; yeni GTS raporu yoksa NOAA IGRA 2.2 kullanılır. IGRA geçmiş pencereyi ve BUFR tabanlı eksik tamamlama verilerini sağlar. 00Z/12Z model başlangıçları aynı sounding zamanlarıyla eşleştirilir; TEMP seviyeleri fırlatma saatini, IGRA ise varsa gerçek seviye zamanını kullanır. Tahmin dizisindeki en yakın ±90 dakika noktası seçilir. ACC, 1991–2020 ay/sounding-saati klimatolojik anomalileri üzerinden hesaplanır. F+0 yalnızca 1,000 ideal referans çizgisidir; örnek sayısına katılmaz. 2 m sıcaklık, 10 m rüzgâr ve yağış Eyüpsultan yüzey istasyonuyla doğrulanır; bunların ACC değeri, ölçüm penceresindeki UTC saatine göre ortalamadan sapmalar üzerinden hesaplanır.</p>' +
     '<p class="ms-status">Tahmin ve gözlem arşivleri yükleniyor…</p><p class="ms-meta"></p>';
 
   root.addEventListener("click", function (event) {
