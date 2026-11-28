@@ -1,11 +1,13 @@
 import sys
 import unittest
+import urllib.parse
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from backfill_model_score_history import (
     extract_upper_air_points,
+    single_runs_url,
     merge_pair_buckets,
     nearest_point,
     pairs_for_run,
@@ -18,33 +20,49 @@ class HistoricalBackfillTests(unittest.TestCase):
     def setUp(self):
         self.run = datetime(2026, 11, 24, 0, tzinfo=timezone.utc)
 
-    def test_extracts_only_requested_500_and_850_hpa_fields(self):
+    def test_extracts_open_meteo_single_run_pressure_level_fields(self):
         doc = {
-            "run": "2026112400",
-            "steps": {"values": [0, 3, 6]},
-            "data": {
-                "hgt500mb": {"values": [5700, 5710, None]},
-                "tmp850mb": {"values": [5.5, 5.2, 4.8]},
-            },
+            "hourly": {
+                "time": [
+                    "2026-11-24T00:00",
+                    "2026-11-24T03:00",
+                    "2026-11-24T06:00",
+                ],
+                "geopotential_height_500hPa": [5700, 5710, None],
+                "temperature_850hPa": [5.5, 5.2, 4.8],
+            }
         }
         points = extract_upper_air_points(doc, self.run)
         self.assertEqual(len(points), 3)
         self.assertEqual(points[1]["forecast_hour"], 3)
         self.assertEqual(points[1]["geopotential_height_500hpa_m"], 5710)
-        self.assertEqual(points[2]["geopotential_height_500hpa_m"], None)
+        self.assertIsNone(points[2]["geopotential_height_500hpa_m"])
         self.assertEqual(points[2]["temperature_850hpa_c"], 4.8)
 
     def test_rejects_a_different_returned_model_run(self):
         doc = {
-            "run": "2026112412",
-            "steps": {"values": [0]},
-            "data": {
-                "hgt500mb": {"values": [5700]},
-                "tmp850mb": {"values": [5.5]},
-            },
+            "hourly": {
+                "time": ["2026-11-24T12:00"],
+                "geopotential_height_500hPa": [5700],
+                "temperature_850hPa": [5.5],
+            }
         }
         with self.assertRaises(Exception):
             extract_upper_air_points(doc, self.run)
+
+    def test_single_runs_url_uses_exact_model_cycle_and_pressure_levels(self):
+        gfs_url = single_runs_url("gfs", self.run)
+        gfs = urllib.parse.urlparse(gfs_url)
+        gfs_query = urllib.parse.parse_qs(gfs.query)
+        self.assertEqual(gfs.netloc, "single-runs-api.open-meteo.com")
+        self.assertEqual(gfs_query["run"], ["2026-11-24T00:00"])
+        self.assertEqual(gfs_query["models"], ["ncep_gfs_global"])
+        self.assertEqual(gfs_query["forecast_hours"], ["241"])
+        self.assertIn("geopotential_height_500hPa", gfs_query["hourly"][0])
+        ecmwf_query = urllib.parse.parse_qs(
+            urllib.parse.urlparse(single_runs_url("ecmwf", self.run)).query
+        )
+        self.assertEqual(ecmwf_query["models"], ["ecmwf_ifs025"])
 
     def test_matches_actual_level_time_within_90_minutes(self):
         points = [{
