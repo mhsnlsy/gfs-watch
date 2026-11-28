@@ -1524,6 +1524,7 @@ async function collectData(env) {
     f180_ready: normalized.some(item => item.result.hasF180),
     ecmwf,
     verification_backfill: verificationBackfill,
+    gfs_r2_archive: gfsR2Archive,
     warnings,
     checked_at_utc: started.toISOString(),
   };
