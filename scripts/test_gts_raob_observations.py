@@ -5,7 +5,16 @@ from pathlib import Path
 from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from update_gts_raob_observations import combine_soundings, is_feed_filename, normalize_decoded_soundings
+from update_gts_raob_observations import (\n    FULL_SCAN_MAX_AGE_HOURS, INCREMENTAL_MAX_AGE_HOURS,\n    combine_soundings, is_feed_filename, list_feed_files, normalize_decoded_soundings\n)
+
+
+
+class FakeFTP:
+    def __init__(self, entries):
+        self.entries = entries
+
+    def mlsd(self):
+        return iter(self.entries)
 
 
 class GtsRadiosondeTests(unittest.TestCase):
@@ -15,6 +24,35 @@ class GtsRadiosondeTests(unittest.TestCase):
         self.assertTrue(is_feed_filename("sn.0000"))
         self.assertFalse(is_feed_filename("ls-l"))
         self.assertFalse(is_feed_filename("sn.0000.bin"))
+
+
+    def test_incremental_scan_reads_only_last_sixteen_fresh_files(self):
+        now = datetime(2026, 11, 28, 12, 0, tzinfo=timezone.utc)
+        entries = []
+        for index in range(24):
+            modified = now - timedelta(minutes=5 * (23 - index))
+            entries.append((
+                f"sn.{index:04d}.txt",
+                {"modify": modified.strftime("%Y%m%d%H%M%S"), "size": "1000"},
+            ))
+        selected = list_feed_files(FakeFTP(entries), now, full_scan=False)
+        self.assertEqual(len(selected), 16)
+        self.assertEqual(selected[0][0], "sn.0008.txt")
+        self.assertEqual(selected[-1][0], "sn.0023.txt")
+        self.assertEqual(INCREMENTAL_MAX_AGE_HOURS, 2)
+
+    def test_daily_full_scan_reads_entire_available_ring(self):
+        now = datetime(2026, 11, 28, 12, 0, tzinfo=timezone.utc)
+        entries = []
+        for index in range(24):
+            modified = now - timedelta(minutes=5 * (23 - index))
+            entries.append((
+                f"sn.{index:04d}.txt",
+                {"modify": modified.strftime("%Y%m%d%H%M%S"), "size": "1000"},
+            ))
+        selected = list_feed_files(FakeFTP(entries), now, full_scan=True)
+        self.assertEqual(len(selected), 24)
+        self.assertEqual(FULL_SCAN_MAX_AGE_HOURS, 26)
 
     def test_only_direct_reported_standard_levels_are_used(self):
         now = datetime(2026, 11, 28, 12, 0, tzinfo=timezone.utc)
