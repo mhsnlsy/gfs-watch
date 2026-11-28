@@ -41,18 +41,22 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
     // No forecast-verification.json is published yet; avoid repeated 404s until the calibration archive is generated.
     const VERIFY_URL=null;
     let enkaStationObservation=null,eyupsultanStationObservation=null,sisliStationObservation=null,activeStation="eyupsultan";
-    // First opening of a browser session starts on Eyüpsultan.
-    // A selected station is restored only on subsequent reloads in the same session.
+    // A shared station URL always takes precedence over the browser's remembered station.
+    // This keeps ENKA, Eyüpsultan and Şişli links deterministic on every device/session.
     try{
       const sessionKey="istanbul-hava-station-session";
+      const requestedStation=new URLSearchParams(window.location.search).get("station");
       const savedStation=localStorage.getItem("istanbul-hava-station");
       const isFirstOpen=!sessionStorage.getItem(sessionKey);
-      if(isFirstOpen){
+      if(["enka","eyupsultan","sisli"].includes(requestedStation)){
+        activeStation=requestedStation;
+        localStorage.setItem("istanbul-hava-station",requestedStation);
+      }else if(isFirstOpen){
         activeStation="eyupsultan";
-        sessionStorage.setItem(sessionKey,"1");
       }else if(["enka","eyupsultan","sisli"].includes(savedStation)){
         activeStation=savedStation;
       }
+      sessionStorage.setItem(sessionKey,"1");
     }catch(_){}
     let enkaStationHistorySamples=[],eyupsultanStationHistorySamples=[],sisliStationHistorySamples=[];
     let eyupsultanStationRainHistorySamples=[],sisliStationRainHistorySamples=[];
@@ -2347,9 +2351,14 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
     }
     async function shareStationCard(){
       const imageFile=await buildStationCardShareImage();
-      const shareTitle="İstanbul Havası · Canlı ölçüm";
-      const shareUrl=sectionShareUrl("balmumcu");
-      const shareText="Canlı istasyon ölçümü\n"+shareUrl;
+      const stationLabels={enka:"ENKA Balmumcu",eyupsultan:"Eyüpsultan",sisli:"Şişli"};
+      const stationLabel=stationLabels[activeStation]||"Eyüpsultan";
+      const shareTitle="İstanbul Havası · "+stationLabel+" canlı ölçüm";
+      const targetUrl=new URL(window.location.pathname,window.location.origin);
+      targetUrl.searchParams.set("station",activeStation);
+      targetUrl.hash="balmumcu";
+      const shareUrl=targetUrl.href;
+      const shareText=stationLabel+" · canlı istasyon ölçümü";
       try{
         if(navigator.share){
           const data={title:shareTitle,text:shareText,url:shareUrl};
@@ -2361,7 +2370,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         if(error&&error.name==="AbortError")return;
       }
       try{
-        await navigator.clipboard.writeText(shareText);
+        await navigator.clipboard.writeText(shareText+"\n"+shareUrl);
         const button=$("station-card-share-button");
         if(button){
           const old=button.textContent;
@@ -2369,7 +2378,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
           setTimeout(()=>{button.textContent=old;},1800);
         }
       }catch(_){
-        window.prompt("Paylaşım linki",shareText);
+        window.prompt("Paylaşım linki",shareText+"\n"+shareUrl);
       }
     }
     const stationCardShareButton=$("station-card-share-button");
