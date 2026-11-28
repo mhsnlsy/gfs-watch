@@ -21,8 +21,11 @@ FTP_HOST = "tgftp.nws.noaa.gov"
 FTP_DIRECTORY = "/SL.us008001/DF.an/DC.vsndn/DS.raobf"
 WMO_STATION_ID = "17064"
 IGRA_STATION_ID = "TUM00017064"
-MAX_RECENT_FILES = 48
-MAX_FILE_AGE_HOURS = 4
+# The NWSTG ring contains roughly 24 hours of 5-minute files (sn.0000–sn.0300).
+# Reading the full ring is lightweight for RAOB collectives and avoids
+# mistaking a quiet four-hour window for missing station coverage.
+MAX_RECENT_FILES = 301
+MAX_FILE_AGE_HOURS = 26
 MAX_FILE_BYTES = 4 * 1024 * 1024
 MAX_TOTAL_BYTES = 48 * 1024 * 1024
 OBSERVATION_WINDOW_DAYS = 45
