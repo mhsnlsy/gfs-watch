@@ -2115,7 +2115,10 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       const imageFile=await buildBriefingShareImage();
       const shareTitle="İstanbul Havası · 5 günlük hava özeti";
       const shareUrl=sectionShareUrl("briefing");
-      const shareText="İstanbul Havası · 5 günlük özet\n"+shareUrl;
+      // Web Share API gets the URL only in its dedicated url field.
+      // Including it in text as well makes Android append the same link twice.
+      const shareText="İstanbul Havası · 5 günlük özet";
+      const fallbackText=shareText+"\n"+shareUrl;
       try{
         if(navigator.share){
           const data={title:shareTitle,text:shareText,url:shareUrl};
@@ -2127,7 +2130,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         if(error&&error.name==="AbortError")return;
       }
       try{
-        await navigator.clipboard.writeText(shareText);
+        await navigator.clipboard.writeText(fallbackText);
         const button=$("briefing-share-button");
         if(button){
           const old=button.textContent;
@@ -2135,7 +2138,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
           setTimeout(()=>{button.textContent=old;},1800);
         }
       }catch(_){
-        window.prompt("Paylaşım bağlantısı",shareText);
+        window.prompt("Paylaşım bağlantısı",fallbackText);
       }
     }
     function renderBriefing(){
@@ -2424,7 +2427,9 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       const imageFile=await buildClimateShareImage();
       const shareTitle="İstanbul Havası · Bu Ay & Uzun Dönem";
       const shareUrl=sectionShareUrl("istanbul-climate");
-      const shareText="İstanbul · Klimatoloji\n"+shareUrl;
+      // Pass the URL once, separately from the visible share text.
+      const shareText="İstanbul · Klimatoloji";
+      const fallbackText=shareText+"\n"+shareUrl;
       try{
         if(navigator.share){
           const data={title:shareTitle,text:shareText,url:shareUrl};
@@ -2436,7 +2441,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         if(error&&error.name==="AbortError")return;
       }
       try{
-        await navigator.clipboard.writeText(shareText);
+        await navigator.clipboard.writeText(fallbackText);
         const button=$("climate-share-button");
         if(button){
           const old=button.textContent;
@@ -2444,7 +2449,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
           setTimeout(()=>{button.textContent=old;},1800);
         }
       }catch(_){
-        window.prompt("Paylaşım linki",shareText);
+        window.prompt("Paylaşım linki",fallbackText);
       }
     }
     const climateShareButton=$("climate-share-button");
