@@ -220,7 +220,13 @@ document.addEventListener("DOMContentLoaded", () => {
       <script>
         // HARD DEFAULT: Eyüpsultan is active on every homepage load.
         try{
-          const requestedStation=new URLSearchParams(location.search).get("station");
+          const pathStation=({"/enka":"enka","/eyupsultan":"eyupsultan","/sisli":"sisli"})[
+            location.pathname.replace(/\/+$/,"") || "/"
+          ];
+          const queryStation=new URLSearchParams(location.search).get("station");
+          const requestedStation=["enka","eyupsultan","sisli"].includes(pathStation)
+            ? pathStation
+            : queryStation;
           const station=["enka","eyupsultan","sisli"].includes(requestedStation)
             ? requestedStation
             : (window.__FORCED_DEFAULT_STATION__||"eyupsultan");
