@@ -335,16 +335,19 @@ async function archiveRun(env, payload) {
     "SELECT payload_json FROM gfs_runs WHERE run_id_utc = ?"
   ).bind(payload.run_id_utc).first();
   let inserted = false;
+  let changed = false;
 
   if (!existing) {
     const result = await env.GFS_DB.prepare(
       "INSERT OR IGNORE INTO gfs_runs (run_id_utc, payload_json, published_at_utc, stored_at_utc) VALUES (?, ?, ?, ?)"
     ).bind(payload.run_id_utc, serialized, payload.published_at_utc || payload.run_id_utc, storedAt).run();
     inserted = Number(result.meta?.changes || 0) > 0;
+    changed = inserted;
   }
 
   // Refresh an existing cycle with corrected/enriched fields.
   if (existing?.payload_json !== serialized) {
+    changed = true;
     await env.GFS_DB.prepare(
       "UPDATE gfs_runs SET payload_json = ?, published_at_utc = ?, stored_at_utc = ? WHERE run_id_utc = ?"
     ).bind(serialized, payload.published_at_utc || payload.run_id_utc, storedAt, payload.run_id_utc).run();
@@ -352,7 +355,7 @@ async function archiveRun(env, payload) {
 
   // Keep a durable per-cycle copy in R2 as well as the rolling D1 index.
   // D1 serves the active verification window; R2 preserves older history.
-  if (env.ECMWF_ARCHIVE) {
+  if (changed && env.ECMWF_ARCHIVE) {
     const archiveKey = "data/gfs/" +
       String(payload.run_id_utc).replace(/[^0-9]/g, "") + ".json";
     try {
@@ -1088,7 +1091,8 @@ async function loadRequiredRadiosondeVerificationRunIds() {
   const response = await fetch(
     "https://istanbulunhavasi.com/data/radiosonde-observations.json",
     {
-      headers: { "Cache-Control": "no-cache", "Pragma": "no-cache" },
+      headers: { "Cache-Control": "public, max-age=600" },
+      cf: { cacheTtl: 600, cacheEverything: true },
       signal: AbortSignal.timeout(20000),
     }
   );
@@ -1888,9 +1892,8 @@ async function handleApi(request, env) {
 
   if (path === "/gfs/verification" || path === "/api/verification") {
     try {
-      // Verification needs enough historical GFS cycles for the full lead-time
-      // range. Keep the latest 64 cycles (16 days) available; the page itself
-      // filters to valid times that have matching station observations.
+      // 56 days covers the 45-day sounding archive plus the 10-day F+240 lead,
+      // with one additional day of safety margin.
       const runs = await listRuns(env, GFS_RUN_RETENTION);
       const latest = runs[0] || null;
       if (!latest) return json({ ok: false, error: "No archived Istanbul GFS runs are available yet" }, 503);
