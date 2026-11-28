@@ -380,26 +380,6 @@
       "(tutarlılık %" + Math.round(count("ok") / total * 100) + ")."));
     host.appendChild(summary);
 
-    // Each source is validated through its own F360. The common curve can end earlier
-    // when the two model cycles start at different hours.
-    const reach = Math.round(rows[total - 1].f);
-    if (reach < MAX_F) {
-      const gEnd = result.gfs.initMs + Math.min(MAX_F, result.gfsHorizon || MAX_F) * HOUR;
-      const eEnd = result.ec.initMs + Math.min(MAX_F, result.ecHorizon || MAX_F) * HOUR;
-      const sharedEndF = Math.round((Math.min(gEnd, eEnd) - result.refInit) / HOUR);
-      const cycleOffset = Math.abs(result.gfs.initMs - result.ec.initMs) / HOUR;
-      const explanation = sharedEndF < MAX_F
-        ? "Her iki modelin kendi döngüsünde F360 verisi var. Döngüler " + fmt(cycleOffset, 0) +
-          " saat farklı başladığı için teorik ortak üst sınır F" + sharedEndF +
-          "; mevcut ortak veri F" + reach + "'te sona eriyor."
-        : "İki kaynak da F360 verisi sunuyor; ancak ortak zaman çizelgesinde son adım F" + reach +
-          ". Bu bölümde iki modelden en az birinin geçerlilik saati eksik.";
-      const note = el("div", "kars-card");
-      note.appendChild(el("h3", "", "Ortak kapsam: F6–F" + reach));
-      note.appendChild(el("p", "kars-summary", explanation));
-      host.appendChild(note);
-    }
-
     // Skill falls with lead time: show consistency per horizon band.
     const bands = [[0, 72, "F0–72 (kısa vade)"], [72, 144, "F72–144 (orta vade)"], [144, 240, "F144–240"], [240, MAX_F, "F240–360 (uzun vade)"]];
     const bandCard = el("div", "kars-card");
