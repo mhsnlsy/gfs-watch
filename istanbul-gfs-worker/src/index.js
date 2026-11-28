@@ -1343,6 +1343,53 @@ async function backfillModelVerificationArchives(env) {
       });
 }
 
+async function archiveOneGfsRunToR2(env) {
+  if (!env.ECMWF_ARCHIVE) return { archived: 0, pending: 0, skipped: "R2 binding unavailable" };
+  const result = await env.GFS_DB.prepare(
+    "SELECT run_id_utc, payload_json FROM gfs_runs ORDER BY run_id_utc ASC LIMIT ?"
+  ).bind(GFS_RUN_RETENTION).all();
+  const rows = (result.results || []).map(row => ({
+    run_id_utc: row.run_id_utc,
+    payload: JSON.parse(row.payload_json),
+  }));
+  if (!rows.length) return { archived: 0, pending: 0 };
+
+  const cursorRow = await env.GFS_DB.prepare(
+    "SELECT run_id_utc FROM gfs_current WHERE key = 'gfs-r2-archive-backfill'"
+  ).first();
+  const target = nextBackfillCandidate(rows, cursorRow?.run_id_utc || null);
+  if (!target) return { archived: 0, pending: 0 };
+
+  const archiveKey = "data/gfs/" +
+    String(target.run_id_utc).replace(/[^0-9]/g, "") + ".json";
+  try {
+    const existing = await env.ECMWF_ARCHIVE.head(archiveKey);
+    if (!existing) {
+      await env.ECMWF_ARCHIVE.put(archiveKey, JSON.stringify(target.payload), {
+        httpMetadata: { contentType: "application/json", cacheControl: "public, max-age=3600" },
+      });
+    }
+    const now = new Date().toISOString();
+    await env.GFS_DB.prepare(
+      "INSERT INTO gfs_current (key, run_id_utc, payload_json, updated_at_utc) " +
+      "VALUES ('gfs-r2-archive-backfill', ?, ?, ?) ON CONFLICT(key) DO UPDATE SET " +
+      "run_id_utc=excluded.run_id_utc, payload_json=excluded.payload_json, updated_at_utc=excluded.updated_at_utc"
+    ).bind(target.run_id_utc, JSON.stringify({ archived_to_r2: true }), now).run();
+    return {
+      archived: existing ? 0 : 1,
+      already_present: existing ? 1 : 0,
+      run_id_utc: target.run_id_utc,
+      archive_key: archiveKey,
+    };
+  } catch (error) {
+    return {
+      archived: 0,
+      run_id_utc: target.run_id_utc,
+      error: String(error?.message || error).slice(0, 220),
+    };
+  }
+}
+
 async function collectData(env) {
   const started = new Date();
   let ecmwf = null;
@@ -1444,9 +1491,10 @@ async function collectData(env) {
   // cycles become usable without making the scheduled collector perform dozens
   // of upstream requests in one invocation.
   const verificationBackfill = await backfillModelVerificationArchives(env);
+  const gfsR2Archive = await archiveOneGfsRunToR2(env);
 
-  // Keep both constraints: at most 64 forecast cycles and no older than
-  // 16 days. Four daily GFS cycles produce exactly 64 cycles per 16-day window.
+  // Retain a 56-day D1 working window, matching the 45-day observations and
+  // the additional 10 days needed to verify forecasts through F+240.
   await env.GFS_DB.prepare(
     "DELETE FROM gfs_runs WHERE run_id_utc NOT IN (" +
     "SELECT run_id_utc FROM gfs_runs ORDER BY run_id_utc DESC LIMIT ?" +
