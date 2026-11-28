@@ -30,6 +30,30 @@ class GtsRadiosondeTests(unittest.TestCase):
         self.assertEqual(rows[0]["levels"]["hgt500mb"]["value"], 5650.0)
         self.assertEqual(rows[0]["levels"]["tmp850mb"]["source"], "NWSTG GTS TEMP")
 
+    def test_uses_31313_launch_time_when_reported(self):
+        now = datetime(2026, 11, 28, 12, 0, tzinfo=timezone.utc)
+        profile = [
+            SimpleNamespace(pressure_hpa=850.0, temp_c=7.4, height_m=1450.0, derived=[]),
+            SimpleNamespace(pressure_hpa=500.0, temp_c=-18.0, height_m=5650.0, derived=[]),
+        ]
+        report = SimpleNamespace(sounding_system=SimpleNamespace(launch_time="11:34"))
+        sounding = SimpleNamespace(
+            station_id="17064", timestamp_utc=now, profile=profile, parts=[], reports=[report]
+        )
+        row = normalize_decoded_soundings([sounding], now)[0]
+        self.assertEqual(row["levels"]["tmp850mb"]["valid_time_utc"], "2026-11-28T11:34:00Z")
+        self.assertIn("31313 reported launch time", row["levels"]["hgt500mb"]["time_basis"])
+
+    def test_launch_clock_crossing_midnight_uses_nearest_utc_date(self):
+        now = datetime(2026, 11, 28, 0, 0, tzinfo=timezone.utc)
+        profile = [SimpleNamespace(pressure_hpa=850.0, temp_c=7.4, height_m=1450.0, derived=[])]
+        report = SimpleNamespace(sounding_system=SimpleNamespace(launch_time="23:36"))
+        sounding = SimpleNamespace(
+            station_id="17064", timestamp_utc=now, profile=profile, parts=[], reports=[report]
+        )
+        row = normalize_decoded_soundings([sounding], now)[0]
+        self.assertEqual(row["levels"]["tmp850mb"]["valid_time_utc"], "2026-11-27T23:36:00Z")
+
     def test_derived_values_and_wrong_station_are_rejected(self):
         now = datetime(2026, 11, 28, 12, 0, tzinfo=timezone.utc)
         profile = [
