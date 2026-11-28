@@ -2105,10 +2105,8 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
     async function shareBriefingSummary(){
       const imageFile=await buildBriefingShareImage();
       const shareTitle="İstanbul Havası · 5 günlük hava özeti";
-      const rainUrl=sectionShareUrl("brief-rain");
-      const temperatureUrl=sectionShareUrl("brief-temperature-trend-row");
       const shareUrl=sectionShareUrl("briefing");
-      const shareText="Yağış saatleri: "+rainUrl+"\n5 günlük sıcaklık: "+temperatureUrl;
+      const shareText="İstanbul Havası · 5 günlük özet\n"+shareUrl;
       try{
         if(navigator.share){
           const data={title:shareTitle,text:shareText,url:shareUrl};
@@ -2120,7 +2118,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         if(error&&error.name==="AbortError")return;
       }
       try{
-        await navigator.clipboard.writeText(shareText+"\nÖzet kutusu: "+shareUrl);
+        await navigator.clipboard.writeText(shareText);
         const button=$("briefing-share-button");
         if(button){
           const old=button.textContent;
@@ -2128,7 +2126,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
           setTimeout(()=>{button.textContent=old;},1800);
         }
       }catch(_){
-        window.prompt("Paylaşım bağlantıları",shareText+"\nÖzet kutusu: "+shareUrl);
+        window.prompt("Paylaşım bağlantısı",shareText);
       }
     }
     function renderBriefing(){
