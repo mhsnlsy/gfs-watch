@@ -94,7 +94,7 @@ class HistoricalBackfillTests(unittest.TestCase):
             "levels": {"tmp850mb": {"value": 6.2}},
         }
         requirements, _ = sounding_requirements(
-            [sounding], datetime(2026, 11, 24, 0, tzinfo=timezone.utc),
+            [sounding], datetime(2026, 11, 15, 0, tzinfo=timezone.utc),
             datetime(2026, 11, 25, 0, tzinfo=timezone.utc),
             datetime(2026, 11, 28, 0, tzinfo=timezone.utc),
         )
