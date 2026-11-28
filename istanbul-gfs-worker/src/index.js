@@ -954,8 +954,8 @@ async function collectEcmwf(env) {
           item?.geopotential_height_500hpa_m !== undefined &&
           Number.isFinite(Number(item.geopotential_height_500hpa_m))
         );
-      const cacheHasRadiosondeForecast = hasRadiosondeUpperAirForecast(
-        cachedDocument?.radiosonde_forecast_6_hourly
+      const cacheHasRadiosondeForecast = radiosondeForecastComplete(
+        cachedDocument?.radiosonde_forecast_6_hourly, runId
       );
       const cacheHasF360 = Array.isArray(cachedDocument?.forecasts) &&
         cachedDocument.forecasts.some(item => Number(item?.forecast_hour) === ECMWF_MAX_FORECAST_HOURS);
@@ -1032,6 +1032,36 @@ function extractUpperAirForecast(candidate) {
   return points;
 }
 
+// The model-score report scores 500/850 hPa out to F+240.
+const UPPER_AIR_REQUIRED_REACH_HOURS = 240;
+
+// Highest lead that carries both 500 hPa height and 850 hPa temperature.
+function upperAirForecastReach(points) {
+  if (!Array.isArray(points)) return 0;
+  let reach = 0;
+  for (const point of points) {
+    const lead = Number(point?.forecast_hour);
+    if (!Number.isFinite(lead) || lead <= reach) continue;
+    const height = point?.geopotential_height_500hpa_m;
+    const temperature = point?.temperature_850hpa_c;
+    if (height === null || height === undefined || height === "" || !Number.isFinite(Number(height))) continue;
+    if (temperature === null || temperature === undefined || temperature === "" || !Number.isFinite(Number(temperature))) continue;
+    reach = lead;
+  }
+  return reach;
+}
+
+// A cycle that is still the newest on MeteoPT can be refetched in full, so it
+// must reach F+240. Older cycles cannot be refetched, so any paired data counts.
+function radiosondeForecastComplete(points, runId) {
+  if (!hasRadiosondeUpperAirForecast(points)) return false;
+  const ageMs = Date.now() - Date.parse(runId || "");
+  if (Number.isFinite(ageMs) && ageMs < 36 * 3600000) {
+    return upperAirForecastReach(points) >= UPPER_AIR_REQUIRED_REACH_HOURS;
+  }
+  return true;
+}
+
 function hasRadiosondeUpperAirForecast(points) {
   if (!Array.isArray(points)) return false;
   const has500 = points.some(point =>
@@ -1052,13 +1082,13 @@ function hasRadiosondeUpperAirForecast(points) {
 async function withGfsRadiosondeForecast(env, payload) {
   const runDate = new Date(payload.run_id_utc);
   if (![0, 12].includes(runDate.getUTCHours())) return payload;
-  if (hasRadiosondeUpperAirForecast(payload.radiosonde_forecast_6_hourly)) return payload;
+  if (radiosondeForecastComplete(payload.radiosonde_forecast_6_hourly, payload.run_id_utc)) return payload;
   const existing = await env.GFS_DB.prepare(
     "SELECT payload_json FROM gfs_runs WHERE run_id_utc = ?"
   ).bind(payload.run_id_utc).first();
   if (existing) {
     const archived = JSON.parse(existing.payload_json);
-    if (hasRadiosondeUpperAirForecast(archived.radiosonde_forecast_6_hourly)) {
+    if (radiosondeForecastComplete(archived.radiosonde_forecast_6_hourly, payload.run_id_utc)) {
       return {
         ...payload,
         radiosonde_forecast_6_hourly: archived.radiosonde_forecast_6_hourly,
@@ -1182,7 +1212,7 @@ async function backfillOneGfsVerificationRun(env, requiredRunIds) {
     env, "gfs_runs", requiredRunIds, GFS_RUN_RETENTION
   );
   const missing = candidates.filter(row =>
-    !hasRadiosondeUpperAirForecast(row.payload?.radiosonde_forecast_6_hourly)
+    !radiosondeForecastComplete(row.payload?.radiosonde_forecast_6_hourly, row.run_id_utc)
   );
   if (!missing.length) return {
     model: "gfs", pending: 0, updated: 0,
@@ -1251,7 +1281,7 @@ async function backfillOneEcmwfVerificationRun(env, requiredRunIds) {
     env, "ecmwf_runs", requiredRunIds, ECMWF_VERIFICATION_RUN_RETENTION
   );
   const missing = candidates.filter(row =>
-    !hasRadiosondeUpperAirForecast(row.payload?.radiosonde_forecast_6_hourly)
+    !radiosondeForecastComplete(row.payload?.radiosonde_forecast_6_hourly, row.run_id_utc)
   );
   if (!missing.length) return {
     model: "ecmwf", pending: 0, updated: 0,
