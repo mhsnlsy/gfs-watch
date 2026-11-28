@@ -11,6 +11,7 @@ import copy
 import io
 import json
 import math
+import os
 import re
 from datetime import datetime, timedelta, timezone
 from ftplib import FTP
@@ -21,11 +22,12 @@ FTP_HOST = "tgftp.nws.noaa.gov"
 FTP_DIRECTORY = "/SL.us008001/DF.an/DC.vsndn/DS.raobf"
 WMO_STATION_ID = "17064"
 IGRA_STATION_ID = "TUM00017064"
-# The NWSTG ring contains roughly 24 hours of 5-minute files (sn.0000–sn.0300).
-# Reading the full ring is lightweight for RAOB collectives and avoids
-# mistaking a quiet four-hour window for missing station coverage.
-MAX_RECENT_FILES = 301
-MAX_FILE_AGE_HOURS = 26
+# Poll a short overlapping window every ten minutes; scan the full 24-hour
+# NOAA ring once daily and on manual dispatch to recover late/missed bulletins.
+INCREMENTAL_MAX_FILES = 16
+INCREMENTAL_MAX_AGE_HOURS = 2
+FULL_SCAN_MAX_FILES = 301
+FULL_SCAN_MAX_AGE_HOURS = 26
 MAX_FILE_BYTES = 4 * 1024 * 1024
 MAX_TOTAL_BYTES = 48 * 1024 * 1024
 OBSERVATION_WINDOW_DAYS = 45
@@ -100,7 +102,9 @@ def is_feed_filename(name: str) -> bool:
     return re.fullmatch(r"sn\.\d{4}(?:\.txt)?", name, flags=re.IGNORECASE) is not None
 
 
-def list_feed_files(ftp: FTP, now: datetime) -> list[tuple[str, datetime, int | None]]:
+def list_feed_files(
+    ftp: FTP, now: datetime, full_scan: bool = False
+) -> list[tuple[str, datetime, int | None]]:
     entries: list[tuple[str, datetime, int | None]] = []
     try:
         for name, facts in ftp.mlsd():
@@ -109,7 +113,7 @@ def list_feed_files(ftp: FTP, now: datetime) -> list[tuple[str, datetime, int | 
             modified = parse_mlsd_time(facts.get("modify"))
             if modified is None:
                 continue
-            size = int(facts["size"]) if str(facts.get("size", "")).isdigit() else None
+            size = int(facts["size"]) if str(facts["size"]).isdigit() else None
             entries.append((name, modified, size))
     except Exception:
         entries = []
@@ -127,20 +131,23 @@ def list_feed_files(ftp: FTP, now: datetime) -> list[tuple[str, datetime, int | 
 
     entries = [entry for entry in entries if entry[1] <= now + timedelta(minutes=5)]
     entries.sort(key=lambda entry: entry[1])
-    cutoff = now - timedelta(hours=MAX_FILE_AGE_HOURS)
+    max_age_hours = FULL_SCAN_MAX_AGE_HOURS if full_scan else INCREMENTAL_MAX_AGE_HOURS
+    max_files = FULL_SCAN_MAX_FILES if full_scan else INCREMENTAL_MAX_FILES
+    cutoff = now - timedelta(hours=max_age_hours)
     entries = [entry for entry in entries if entry[1] >= cutoff]
     if not entries:
-        raise RuntimeError("NWSTG FTP dizininde son dört saate ait sn.#### dosyası bulunamadı")
-    return entries[-MAX_RECENT_FILES:]
+        mode = "26 saatlik tam" if full_scan else "2 saatlik artımlı"
+        raise RuntimeError(f"NWSTG {mode} taramasında uygun sn.#### dosyası bulunamadı")
+    return entries[-max_files:]
 
-def fetch_recent_gts_text(now: datetime) -> tuple[str, dict]:
+def fetch_recent_gts_text(now: datetime, full_scan: bool = False) -> tuple[str, dict]:
     blocks: list[str] = []
     total_bytes = 0
     with FTP(FTP_HOST, timeout=30) as ftp:
         ftp.set_pasv(True)
         ftp.login()
         ftp.cwd(FTP_DIRECTORY)
-        entries = list_feed_files(ftp, now)
+        entries = list_feed_files(ftp, now, full_scan=full_scan)
         for name, _modified, size in entries:
             if size is not None and size > MAX_FILE_BYTES:
                 print(f"Skipping oversized NWSTG file {name}: {size} bytes")
@@ -162,6 +169,7 @@ def fetch_recent_gts_text(now: datetime) -> tuple[str, dict]:
     return "\n".join(blocks), {
         "files_read": len(blocks),
         "downloaded_bytes": total_bytes,
+        "scan_mode": "full" if full_scan else "incremental",
     }
 
 
@@ -401,15 +409,27 @@ def main() -> int:
     if not isinstance(climate.get("groups"), dict) or not climate["groups"]:
         raise RuntimeError("1991-2020 IGRA climatology is missing; refusing to publish unscored upper-air data")
 
+    previous_rows = previous.get("soundings") if isinstance(previous.get("soundings"), list) else []
+    stored_gts = any(
+        str(level.get("source", "")).startswith("NWSTG GTS")
+        for row in previous_rows
+        for level in (row.get("levels") or {}).values()
+        if isinstance(level, dict)
+    )
+    requested_full_scan = os.environ.get("NWSTG_FULL_SCAN", "").strip().lower() in ("1", "true", "yes")
+    full_scan = requested_full_scan or not stored_gts
+    print("NWSTG scan mode:", "full 24-hour ring" if full_scan else "incremental 80-minute overlap")
+
     feed_error = None
     feed_meta: dict = {
         "files_read": 0, "downloaded_bytes": 0, "decoded_profiles": 0,
         "target_station_profiles": 0, "decoded_station_ids_sample": [],
         "raw_target_identifier_mentions": 0,
+        "scan_mode": "full" if full_scan else "incremental",
     }
     gts_rows: list[dict] = []
     try:
-        raw, feed_meta = fetch_recent_gts_text(now)
+        raw, feed_meta = fetch_recent_gts_text(now, full_scan=full_scan)
         gts_rows, decode_meta = decode_gts_text(raw, now)
         feed_meta.update(decode_meta)
         print("NWSTG decoder diagnostics:", json.dumps(feed_meta, ensure_ascii=False))
@@ -424,7 +444,6 @@ def main() -> int:
         print(f"::warning::NWSTG/GTS feed unavailable; keeping IGRA fallback: {feed_error}")
 
     igra_rows = igra.get("soundings") if isinstance(igra.get("soundings"), list) else []
-    previous_rows = previous.get("soundings") if isinstance(previous.get("soundings"), list) else []
     soundings = combine_soundings(gts_rows, igra_rows, previous_rows, now)
     if not soundings:
         raise RuntimeError("No valid Istanbul 00Z/12Z radiosonde observations from GTS or IGRA")
