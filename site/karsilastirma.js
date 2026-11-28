@@ -400,22 +400,6 @@
     bandCard.appendChild(bandTable);
     host.appendChild(bandCard);
 
-    const warn = groupRanges(rows, row => row.overall === "warn");
-    if (warn.length) {
-      const warnCard = el("div", "kars-card kars-warn");
-      warnCard.appendChild(el("h3", "", "Orta düzey fark"));
-      const ul = el("ul");
-      warn.forEach(range => {
-        const names = VARS.filter(variable => range.rows.some(row => row.statuses[variable.id] === "warn")).map(variable => variable.label);
-        const li = el("li", "", rangeTitle(range));
-        li.style.fontWeight = "700";
-        li.appendChild(el("small", "", "Fark çıkan değişkenler: " + names.join(", ")));
-        ul.appendChild(li);
-      });
-      warnCard.appendChild(ul);
-      host.appendChild(warnCard);
-    }
-
     const ok = groupRanges(rows, row => row.overall === "ok");
     const okCard = el("div", "kars-card kars-ok");
     okCard.appendChild(el("h3", "", "Tutarlı F değerleri"));
