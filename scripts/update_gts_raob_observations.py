@@ -91,11 +91,17 @@ def parse_list_time(line: str, now: datetime) -> datetime | None:
         return None
 
 
+def is_feed_filename(name: str) -> bool:
+    # The HTTP/FTP listing exposes the collective files as sn.####.txt.
+    # The NWS documentation shortens this to sn.nnnn in prose.
+    return re.fullmatch(r"sn\.\d{4}(?:\.txt)?", name, flags=re.IGNORECASE) is not None
+
+
 def list_feed_files(ftp: FTP, now: datetime) -> list[tuple[str, datetime, int | None]]:
     entries: list[tuple[str, datetime, int | None]] = []
     try:
         for name, facts in ftp.mlsd():
-            if not re.fullmatch(r"sn\.\d{4}", name):
+            if not is_feed_filename(name):
                 continue
             modified = parse_mlsd_time(facts.get("modify"))
             if modified is None:
@@ -108,7 +114,7 @@ def list_feed_files(ftp: FTP, now: datetime) -> list[tuple[str, datetime, int | 
         ftp.retrlines("LIST", lines.append)
         for line in lines:
             fields = line.split()
-            if not fields or not re.fullmatch(r"sn\.\d{4}", fields[-1]):
+            if not fields or not is_feed_filename(fields[-1]):
                 continue
             modified = parse_list_time(line, now)
             if modified is None:
@@ -123,7 +129,6 @@ def list_feed_files(ftp: FTP, now: datetime) -> list[tuple[str, datetime, int | 
     if not entries:
         raise RuntimeError("NWSTG FTP dizininde son dört saate ait sn.#### dosyası bulunamadı")
     return entries[-MAX_RECENT_FILES:]
-
 
 def fetch_recent_gts_text(now: datetime) -> tuple[str, dict]:
     blocks: list[str] = []
