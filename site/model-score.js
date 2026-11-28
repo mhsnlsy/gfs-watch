@@ -299,7 +299,8 @@
   }
   function buildData(history, gfsDocument, ecmwfDocument, radiosondeDocument, backfillDocument) {
     var observations = prepareObservations(history.samples);
-    var historicalPairs = backfillDocument && backfillDocument.status === "complete" &&
+    var historicalPairs = backfillDocument &&
+      (backfillDocument.status === "complete" || backfillDocument.status === "partial") &&
       backfillDocument.pairs || {};
     var runs = {
       gfs: readRuns(gfsDocument, "comparison_runs"),
