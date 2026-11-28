@@ -165,7 +165,7 @@
     return smallestGap <= RADIOSONDE_MATCH_MS ? best : null;
   }
 
-  function collectRadiosondeVerifiedModel(runs, radiosondeDocument, variable) {
+  function collectRadiosondeVerifiedModel(runs, radiosondeDocument, variable, historicalPairs) {
     var info = VARIABLES[variable];
     var soundings = Array.isArray(radiosondeDocument && radiosondeDocument.soundings)
       ? radiosondeDocument.soundings : [];
@@ -224,6 +224,25 @@
       });
     });
 
+    // Add the one-time IGRA full-period × historical-MeteoPT matches.
+    // Deduplicate against live D1 cycles by sounding identity and valid time.
+    LEADS.forEach(function (lead) {
+      var extras = historicalPairs && historicalPairs[String(lead)];
+      if (!Array.isArray(extras) || !extras.length) return;
+      var seen = new Set(byLead[lead].map(function (pair) {
+        return String(pair.referenceRun || "") + "|" + String(pair.validTime || "");
+      }));
+      extras.forEach(function (pair) {
+        if (!pair || !pair.referenceRun || !pair.validTime) return;
+        var key = String(pair.referenceRun) + "|" + String(pair.validTime);
+        if (seen.has(key)) return;
+        if (finite(pair.forecast) === null || finite(pair.reference) === null ||
+            finite(pair.forecastAnomaly) === null || finite(pair.referenceAnomaly) === null) return;
+        byLead[lead].push(pair);
+        seen.add(key);
+      });
+    });
+
     var scores = {};
     LEADS.forEach(function (lead) {
       scores[lead] = statsForPairs(byLead[lead], MIN_SAMPLES);
@@ -278,8 +297,10 @@
       return sum + byLead[lead].length;
     }, 0) };
   }
-  function buildData(history, gfsDocument, ecmwfDocument, radiosondeDocument) {
+  function buildData(history, gfsDocument, ecmwfDocument, radiosondeDocument, backfillDocument) {
     var observations = prepareObservations(history.samples);
+    var historicalPairs = backfillDocument && backfillDocument.status === "complete" &&
+      backfillDocument.pairs || {};
     var runs = {
       gfs: readRuns(gfsDocument, "comparison_runs"),
       ecmwf: readRuns(ecmwfDocument, "runs")
@@ -287,10 +308,16 @@
     var models = {}, matched = {};
     Object.keys(VARIABLES).forEach(function (variable) {
       var gfsResult = VARIABLES[variable].method === "radiosonde"
-        ? collectRadiosondeVerifiedModel(runs.gfs, radiosondeDocument, variable)
+        ? collectRadiosondeVerifiedModel(
+            runs.gfs, radiosondeDocument, variable,
+            historicalPairs.gfs && historicalPairs.gfs[variable]
+          )
         : collectStationVerifiedModel(runs.gfs, observations, variable, "gfs");
       var ecmwfResult = VARIABLES[variable].method === "radiosonde"
-        ? collectRadiosondeVerifiedModel(runs.ecmwf, radiosondeDocument, variable)
+        ? collectRadiosondeVerifiedModel(
+            runs.ecmwf, radiosondeDocument, variable,
+            historicalPairs.ecmwf && historicalPairs.ecmwf[variable]
+          )
         : collectStationVerifiedModel(runs.ecmwf, observations, variable, "ecmwf");
       models[variable] = { gfs: gfsResult.scores, ecmwf: ecmwfResult.scores };
       matched[variable] = { gfs: gfsResult.matched, ecmwf: ecmwfResult.matched };
@@ -318,6 +345,12 @@
       },
       gfsRuns: runs.gfs.length,
       ecmwfRuns: runs.ecmwf.length,
+      historicalBackfill: {
+        status: backfillDocument && backfillDocument.status || "not_published",
+        historyWindow: backfillDocument && backfillDocument.history_window || {},
+        pairCounts: backfillDocument && backfillDocument.pair_counts || {},
+        generatedAt: backfillDocument && backfillDocument.generated_at_utc || null
+      },
       updatedAt: history.updated_at_utc || null
     };
   }
@@ -545,6 +578,7 @@
           " · istasyon noktası tahmin arşivi GFS " + state.data.radiosondeModelRuns.gfs + "/" + state.data.gfsRuns +
           ", ECMWF " + state.data.radiosondeModelRuns.ecmwf + "/" + state.data.ecmwfRuns +
           " · gerçekleşme 45 gün / tahmin arşivi 56 gün" +
+          " · tek seferlik tarihsel arşiv: " + (state.data.historicalBackfill.status || "yok") +
           " · ölçüm eşleştirme ±90 dk"
         : " · yüzey istasyonu: " + state.data.observations + " ölçüm, ±45 dk tolerans") + ".";
     root.querySelector(".ms-meta").textContent = info.method === "radiosonde"
@@ -611,12 +645,18 @@
         }
         return fallback.json();
       });
+    }),
+    fetch("/data/model-score-backfill.json", { cache: "no-store" }).then(function (response) {
+      if (!response.ok) return { status: "not_published", pairs: {} };
+      return response.json();
+    }).catch(function () {
+      return { status: "not_published", pairs: {} };
     })
   ]).then(function (results) {
     if (results.some(function (document) { return document && document.ok === false; })) {
       throw new Error("Arşiv servislerinden biri doğrulama verisi döndürmedi");
     }
-    state.data = buildData(results[0], results[1], results[2], results[3]);
+    state.data = buildData(results[0], results[1], results[2], results[3], results[4]);
     render();
   }).catch(function (error) {
     var status = root.querySelector(".ms-status");
