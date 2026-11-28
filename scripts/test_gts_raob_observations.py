@@ -5,10 +5,17 @@ from pathlib import Path
 from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from update_gts_raob_observations import combine_soundings, normalize_decoded_soundings
+from update_gts_raob_observations import combine_soundings, is_feed_filename, normalize_decoded_soundings
 
 
 class GtsRadiosondeTests(unittest.TestCase):
+    def test_feed_filename_accepts_noaa_txt_suffix(self):
+        self.assertTrue(is_feed_filename("sn.0000.txt"))
+        self.assertTrue(is_feed_filename("sn.0300.txt"))
+        self.assertTrue(is_feed_filename("sn.0000"))
+        self.assertFalse(is_feed_filename("ls-l"))
+        self.assertFalse(is_feed_filename("sn.0000.bin"))
+
     def test_only_direct_reported_standard_levels_are_used(self):
         now = datetime(2026, 11, 28, 12, 0, tzinfo=timezone.utc)
         profile = [
