@@ -59,7 +59,7 @@ class GtsRadiosondeTests(unittest.TestCase):
         self.assertEqual(gts_feed_status(latest, now, None), "station_report_found")
 
     def test_gts_status_turns_stale_only_after_twenty_six_hours(self):
-        now = datetime(2026, 11, 28, 13, 0, tzinfo=timezone.utc)
+        now = datetime(2026, 11, 28, 14, 0, tzinfo=timezone.utc)
         latest = "2026-11-27T11:33:00Z"
         self.assertEqual(
             gts_feed_status(latest, now, None),
