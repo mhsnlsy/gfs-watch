@@ -1,3 +1,9 @@
+const STATION_SHARE_ROUTES = {
+  "/enka": "enka",
+  "/eyupsultan": "eyupsultan",
+  "/sisli": "sisli",
+};
+
 const SERVICES = {
   istanbul: "gfs-watch-istanbul-gfs",
   koy: "gfs-watch-koy-gfs",
@@ -519,6 +525,29 @@ export default {
           "Access-Control-Max-Age": "86400",
         },
       });
+    }
+
+    // Clean station-share URLs are real homepage routes. Keep the browser URL
+    // as /enka, /eyupsultan or /sisli while serving the homepage document.
+    const sharedStation = STATION_SHARE_ROUTES[path];
+    if (sharedStation && (request.method === "GET" || request.method === "HEAD")) {
+      const assetRequest = new Request(new URL("/", url), {
+        method: request.method,
+        headers: request.headers,
+      });
+      const asset = await env.ASSETS.fetch(assetRequest);
+      if (!asset.ok) return asset;
+      const headers = new Headers(asset.headers);
+      headers.set("Content-Type", "text/html; charset=utf-8");
+      headers.set("Cache-Control", "no-store, max-age=0");
+      headers.set("CDN-Cache-Control", "no-store");
+      return stripStrayLiteralNewlineText(
+        new Response(request.method === "HEAD" ? null : asset.body, {
+          status: 200,
+          headers,
+        }),
+        "/"
+      );
     }
 
     if (path.startsWith("/admin")) {
