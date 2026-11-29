@@ -1,0 +1,13 @@
+name: Probe AI models (temporary)
+on:
+  push:
+    branches: [claude/yapay-zeka-modelleri]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/probe_ai_models.py
