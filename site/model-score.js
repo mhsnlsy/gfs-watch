@@ -548,7 +548,7 @@
   }
   function drawPanel(panel, host) {
     var width = Math.max(285, Math.round(host.clientWidth || 520));
-    var height = width < 520 ? 320 : 380;
+    var height = width < 520 ? 256 : 304;
     var margin = { left: 38, right: 12, top: 12, bottom: 52 };
     var info = VARIABLES[state.variable];
     // F+0 is the ideal reference (ACC = 1) for every variable.
