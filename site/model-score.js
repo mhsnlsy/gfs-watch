@@ -548,10 +548,9 @@
   }
   function drawPanel(panel, host) {
     var width = Math.max(285, Math.round(host.clientWidth || 520));
-    // On desktop the chart column is 80% of the panel, so the height limits scale too.
-    var scale = window.matchMedia("(min-width: 900px)").matches ? 0.8 : 1;
-    var height = scale === 1 && width < 520 ? 256 :
-      Math.max(Math.round(304 * scale), Math.min(Math.round(460 * scale), Math.round(width * 0.52)));
+    var desktop = window.matchMedia("(min-width: 900px)").matches;
+    var height = desktop ? Math.max(280, Math.min(350, Math.round(width * 0.5))) :
+      width < 520 ? 256 : Math.max(304, Math.min(460, Math.round(width * 0.52)));
     var margin = { left: 38, right: 12, top: 12, bottom: 52 };
     var info = VARIABLES[state.variable];
     // F+0 is the ideal reference (ACC = 1) for every variable.
