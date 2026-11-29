@@ -1,6 +1,8 @@
 // Canonical production weather source for Istanbul Havası.
 // Both the Istanbul home page and Köy runtime must use MeteoPT.
 // Do not introduce a second GFS/ECMWF provider in production.
+// The AI models (AIFS, AIGFS) are verification-only and collected separately by
+// scripts/update_ai_models.py from Open-Meteo.
 export const METEOPT_SOURCE_POLICY = "meteopt-only-v1";
 export const METEOPT_GFS_API = "https://api.meteopt.com/gfs/json";
 export const METEOPT_GFS_WEB = "https://www.meteopt.com/modelos/gfs";

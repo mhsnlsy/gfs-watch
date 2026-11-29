@@ -24,7 +24,8 @@ concurrency:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # The first run imports the whole archive (~900 requests); later runs are small.
+    timeout-minutes: 90
     steps:
       - name: Check out main
         uses: actions/checkout@v5
