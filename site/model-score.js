@@ -33,7 +33,7 @@
     },
     wind10m: {
       plain: "Yerden 10 m yükseklikte rüzgâr hızı.",
-      label: "10 m rüzgâr", title: "10 m rüzgâr hızı",
+      label: "Rüzgâr", title: "10 m rüzgâr hızı",
       field: "wind_speed_10m_kmh", observed: "wind_speed_kmh",
       unit: "km/sa", digits: 1, method: "station", metric: "acc"
     },
@@ -499,53 +499,25 @@
   function skillWord(acc) {
     return acc >= 0.9 ? "çok yüksek" : acc >= 0.8 ? "yüksek" : acc >= 0.6 ? "orta" : "zayıf";
   }
-  function adviceFor(v, a) {
-    var better = v.state === "win" ? NAMES[v.winner] : null;
-    var text;
-    if (a.state === "none") {
-      text = better ? "Geçmişte " + better + " daha iyiydi. Güncel uyum hesaplanamadı."
-        : "Güncel uyum hesaplanamadı.";
-    } else if (a.level === "good") {
-      text = "İki model benzer şeyi söylüyor. " +
-        (better ? "Küçük farklarda " + better + " tarafına bakabilirsin." : "Hangisine baktığın pek fark etmez.");
-    } else if (a.level === "mid") {
-      text = "Aralarında bir miktar fark var. " +
-        (better ? better + " tahminine biraz daha ağırlık ver." : "İkisine birlikte bak.");
-    } else {
-      text = "Modeller belirgin farklı şeyler söylüyor. " +
-        (better ? better + " geçmişte daha iyiydi ama bu tahmini kesin sayma."
-          : "Geçmiş skorlar da birini öne çıkarmıyor; tahmin belirsiz.");
-    }
-    if (v.state !== "none" && Math.max(v.gfsAvg, v.ecmwfAvg) < 0.6) {
-      text += " Bu uzaklıkta geçmiş isabet zayıf: gün ve saat ayrıntısına güvenme.";
-    }
-    return text;
-  }
-  var AGREE_TEXT = { good: "Uyumlu", mid: "Hafif ayrışma", low: "Belirgin ayrışma" };
+  var AGREE_TEXT = { good: "Uyumlu", mid: "Biraz farklı", low: "Çok farklı" };
   function renderCards() {
-    root.querySelector(".ms-cards").innerHTML = VERDICT_BUCKETS.map(function (bucket) {
+    root.querySelector(".ms-rows").innerHTML = VERDICT_BUCKETS.map(function (bucket) {
       var v = verdictFor(bucket), a = agreementFor(bucket);
-      var history = v.state === "none" ? "Yeterli veri yok"
-        : v.state === "tie" ? "İkisi benzer" : NAMES[v.winner] + " daha iyi";
-      var scores = v.state === "none" ? "" :
-        '<small>GFS ' + fmt(v.gfsAvg, 2) + " · ECMWF " + fmt(v.ecmwfAvg, 2) +
-        " · isabet " + skillWord(Math.max(v.gfsAvg, v.ecmwfAvg)) + "</small>";
       var level = a.state === "none" ? "none" : a.level;
-      return '<article class="ms-card ms-card-' + level + '">' +
-        '<header><h3>' + dateRange(bucket) + '</h3><span>' + bucket.label + " · " +
-        bucket.leads[0] / 24 + "–" + bucket.leads[bucket.leads.length - 1] / 24 + '. gün</span></header>' +
-        '<p class="ms-advice">' + adviceFor(v, a) + '</p>' +
-        '<dl><div><dt>Geçmiş isabet</dt><dd><b>' + history + '</b>' + scores + '</dd></div>' +
-        '<div><dt>Şu anki uyum</dt><dd><b class="ms-badge ms-badge-' + level + '">' +
-        (AGREE_TEXT[level] || "Hesaplanamadı") + '</b></dd></div></dl></article>';
+      var history = v.state === "none" ? "Veri yok"
+        : v.state === "tie" ? "Benzer" : v.winner === "gfs" ? "GFS" : "ECMWF";
+      return '<tr><th scope="row">' + dateRange(bucket) + '<small>' + bucket.leads[0] / 24 + "–" +
+        bucket.leads[bucket.leads.length - 1] / 24 + '. gün</small></th>' +
+        '<td><span class="ms-dot ms-dot-' + level + '"></span>' + (AGREE_TEXT[level] || "Veri yok") + '</td>' +
+        '<td>' + history + '</td></tr>';
     }).join("");
     var runs = latestRuns();
     function stamp(run) {
       return run ? new Date(run.run_id_utc).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul",
         day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "yok";
     }
-    root.querySelector(".ms-runs").textContent = "Kullanılan son model çalışmaları (İstanbul saati): GFS " +
-      stamp(runs.gfs) + " · ECMWF " + stamp(runs.ecmwf) + ". İki model aynı tarih ve saat için kıyaslanır.";
+    root.querySelector(".ms-runs").textContent = "Son model çalışmaları: GFS " +
+      stamp(runs.gfs) + " · ECMWF " + stamp(runs.ecmwf) + " (İstanbul saati)";
   }
   function activePanels() {
     // One continuous F+0–F+240 axis for every variable.
@@ -563,8 +535,8 @@
   }
   function drawPanel(panel, host) {
     var width = Math.max(285, Math.round(host.clientWidth || 520));
-    var height = width < 520 ? 240 : 300;
-    var margin = { left: 40, right: 20, top: 14, bottom: 42 };
+    var height = width < 520 ? 320 : 380;
+    var margin = { left: 38, right: 12, top: 12, bottom: 52 };
     var info = VARIABLES[state.variable];
     // F+0 is the ideal reference (ACC = 1) for every variable.
     var leads = ALL_LEADS;
@@ -598,7 +570,7 @@
       // Keep 1 fixed at the top; adapt the lower bound to the displayed skill values.
       var lowest = Math.min.apply(null, values);
       var padding = Math.max(0.025, (1 - lowest) * 0.10);
-      min = Math.max(-1, Math.floor((lowest - padding) * 100) / 100);
+      min = Math.max(-1, Math.floor((lowest - padding) * 10) / 10);
       max = 1;
     } else {
       min = 0;
@@ -614,31 +586,32 @@
       return margin.top + (1 - (value - min) / (max - min)) *
         (height - margin.top - margin.bottom);
     };
-    for (var tickIndex = 0; tickIndex <= 4; tickIndex++) {
-      var tickValue = min + (max - min) * tickIndex / 4;
+    var step = info.metric !== "acc" ? (max - min) / 4 : max - min > 0.85 ? 0.2 : 0.1;
+    var tickCount = Math.floor((max - min) / step + 1e-6);
+    for (var tickIndex = 0; tickIndex <= tickCount; tickIndex++) {
+      var tickValue = max - step * tickIndex;
       var tickY = y(tickValue);
       appendSvgNode(svg, "line", {
         x1: margin.left, x2: width - margin.right, y1: tickY, y2: tickY,
-        stroke: "rgba(204,225,239,.13)", "stroke-dasharray": "3 4"
+        stroke: "rgba(204,225,239,.16)"
       });
       appendSvgNode(svg, "text", {
         x: margin.left - 8, y: tickY + 4, "text-anchor": "end",
-        fill: "#9bb1bf", "font-size": 11
-      }, fmt(tickValue, info.metric === "acc" ? 2 : info.digits));
+        fill: "#c9dbe4", "font-size": 13
+      }, fmt(tickValue, info.metric === "acc" ? 1 : info.digits));
     }
     var narrow = width < 520;
     leads.forEach(function (lead, index) {
       // Plot every 24-hour score; thin the tick labels on narrow screens.
-      if (narrow && lead % 48 !== 0) return;
-      appendSvgNode(svg, "text", {
-        x: x(lead), y: height - margin.bottom + 18, "text-anchor": "middle",
-        fill: "#c9dbe4", "font-size": 10
+            appendSvgNode(svg, "text", {
+        x: x(lead), y: height - margin.bottom + 22, "text-anchor": "middle",
+        fill: "#e7f2f6", "font-size": 13
       }, lead === 0 ? "0" : String(lead / 24));
     });
     appendSvgNode(svg, "text", {
       x: (margin.left + width - margin.right) / 2, y: height - 5,
-      "text-anchor": "middle", fill: "#9bb1bf", "font-size": 11
-    }, "Kaç gün sonrası için tahmin?");
+      "text-anchor": "middle", fill: "#b7cad3", "font-size": 13
+    }, "Kaç gün sonrası?");
     ["gfs", "ecmwf"].forEach(function (model) {
       var path = "", active = false, points = [];
       leads.forEach(function (lead) {
@@ -653,12 +626,12 @@
       if (path) {
         appendSvgNode(svg, "path", {
           d: path.trim(), fill: "none", stroke: COLORS[model],
-          "stroke-width": 2.6, "stroke-linecap": "round", "stroke-linejoin": "round"
+          "stroke-width": 3.2, "stroke-linecap": "round", "stroke-linejoin": "round"
         });
       }
       points.forEach(function (point) {
         appendSvgNode(svg, "circle", {
-          cx: point.x, cy: point.y, r: 4.2, fill: COLORS[model],
+          cx: point.x, cy: point.y, r: 5, fill: COLORS[model],
           stroke: "#0d2130", "stroke-width": 1.5
         });
       });
@@ -676,19 +649,14 @@
     host.appendChild(tip);
     function line(model, lead) {
       var e = entry(model, lead), v = e[info.metric];
-      var color = '<i style="background:' + COLORS[model] + '"></i>';
-      if (v === null) return '<div>' + color + NAMES[model] + ' <span class="muted">veri yok (N=' + e.n + ')</span></div>';
-      var main = info.metric === "acc" ? "ACC " + fmt(v, 3) : "MAE " + fmt(v, info.digits) + " " + info.unit;
-      var errorText = info.method === "radiosonde"
-        ? "RMSE " + fmt(e.rmse, info.digits) : "MAE " + fmt(e.mae, info.digits) + " " + info.unit;
-      var extra = e.baseline ? "" : " · " + errorText;
-      return '<div>' + color + '<b>' + NAMES[model] + '</b> ' + main + extra + '</div>';
+      return '<div><span><i style="background:' + COLORS[model] + '"></i>' + (model === "gfs" ? "GFS" : "ECMWF") +
+        '</span><b>' + (v === null ? "—" : fmt(v, 2)) + '</b></div>';
     }
     function select(best) {
       cross.setAttribute("x1", x(best)); cross.setAttribute("x2", x(best));
       cross.setAttribute("visibility", "visible");
-      tip.innerHTML = '<strong>' + (best ? best / 24 + ". gün (F+" + best + ")" : "Başlangıç (referans)") +
-        '</strong>' + line("gfs", best) + line("ecmwf", best);
+      tip.innerHTML = '<strong>' + (best ? best / 24 + ". gün isabeti" : "Başlangıç (referans)") +
+        '<small>Başka gün için grafiğe dokun</small></strong>' + line("gfs", best) + line("ecmwf", best);
     }
     function show(event) {
       var box = svg.getBoundingClientRect();
@@ -735,7 +703,7 @@
       : "Karşılaştırma, Eyüpsultan istasyonunun ölçümleriyle yapılır.");
     activePanels().forEach(function (panel) {
       var cell = root.querySelector('[data-panel="' + panel.id + '"]');
-      cell.querySelector("h3").textContent = "Uzaklaştıkça isabet nasıl düşüyor? (" + info.title + ")";
+      cell.querySelector("h3").textContent = "Gün uzadıkça isabet";
       drawPanel(panel, cell.querySelector(".ms-chart"));
     });
     renderCards();
@@ -778,22 +746,22 @@
   }
 
   root.innerHTML =
-    '<h2>Hangi tahmine ne kadar güvenmeli?</h2>' +
+    '<h2>GFS ve ECMWF</h2>' +
     '<div class="ms-tabs" role="tablist" aria-label="Doğrulanan değişken"></div>' +
-    '<p class="ms-intro"></p>' +
-    '<div class="ms-cards"></div>' +
-    '<p class="ms-runs"></p>' +
-    '<div class="ms-cell" data-panel="all"><h3></h3>' +
-      '<p class="ms-help">Çizgi ne kadar yukarıdaysa geçmiş tahminler gerçeğe o kadar uymuş. 1 = kusursuz uyum. Bu bir yüzde değildir. Bir noktaya dokun.</p>' +
-      '<div class="ms-legend"><span><i style="background:' + COLORS.gfs + '"></i>GFS</span><span><i style="background:' + COLORS.ecmwf + '"></i>ECMWF IFS</span></div>' +
+    '<table class="ms-summary"><thead><tr><th scope="col">Tarih</th><th scope="col">Modeller şu an</th>' +
+      '<th scope="col">Geçmişte daha iyi</th></tr></thead><tbody class="ms-rows"></tbody></table>' +
+    '<div class="ms-cell" data-panel="all"><h3></h3><p class="ms-help">Yukarıdaki çizgi daha isabetli. 1 = kusursuz uyum.</p>' +
+      '<div class="ms-legend"><span><i style="background:' + COLORS.gfs + '"></i>GFS</span><span><i style="background:' + COLORS.ecmwf + '"></i>ECMWF</span></div>' +
       '<div class="ms-chart"></div></div>' +
-    '<details><summary>Bu sayfa nasıl okunur?</summary><div class="ms-explain">' +
+    '<details><summary>Nasıl okunur?</summary><div class="ms-explain">' +
+      '<p class="ms-intro"></p><p class="ms-runs"></p>' +
+      '<p>Grafikte 1 kusursuz uyumdur; çizgi yukarıdaysa isabet yüksektir. Bu bir yüzde değildir.</p>' +
       '<p><b>Geçmiş isabet:</b> Arşivdeki eski tahminlerden hangisi ölçümlere daha çok uymuş? Bugünkü havada kimin haklı çıkacağını garanti etmez. İki ortalama arasındaki fark 0,03\'ten azsa "benzer" denir.</p>' +
-      '<p><b>Şu anki uyum:</b> İki modelin son tahminleri aynı an için birbirine ne kadar yakın? Aradaki fark, modellerin o uzaklıktaki tipik hatasının 0,7 katından azsa "uyumlu", 1,3 katından azsa "hafif ayrışma", daha büyükse "belirgin ayrışma". Uyum, tahminin doğru olduğunu kanıtlamaz; ikisi birlikte de yanılabilir.</p>' +
+      '<p><b>Şu anki uyum:</b> İki modelin son tahminleri aynı an için birbirine ne kadar yakın? Aradaki fark, modellerin o uzaklıktaki tipik hatasının 0,7 katından azsa "uyumlu", 1,3 katından azsa "biraz farklı", daha büyükse "çok farklı". Uyum, tahminin doğru olduğunu kanıtlamaz; ikisi birlikte de yanılabilir.</p>' +
       '<p><b>ACC (anomali korelasyonu):</b> "Normalden farkı" ne kadar doğru takip ettiğini ölçer. Örneğin model normalden soğuk günleri soğuk, sıcak günleri sıcak gösterebiliyor mu? 1 en iyisi, 0 ilişki yok demektir. 500 ve 850 hPa için "normal", 1991–2020 ortalamasıdır (aynı ay, aynı ölçüm saati). Yer seviyesinde ise son ölçüm penceresinde aynı saatin ortalamasıdır. Burada tek bir noktada zaman içindeki eşleşmelerden hesaplanır; meteoroloji merkezlerinin harita üzerinden hesapladığı ACC ile doğrudan kıyaslanmaz. "Çok yüksek / yüksek / orta / zayıf" sözleri bu sayfanın kaba sınıflamasıdır.</p>' +
       '<p><b>RMSE / MAE:</b> Tipik hata büyüklüğü; küçük olan iyidir. <b>Sapma (bias):</b> tahmin eksi ölçüm; artı değer modelin fazla, eksi değer az tahmin ettiğini gösterir. <b>N:</b> eşleşme sayısı.</p>' +
     '</div></details>' +
-    '<details><summary>Sayılar: isabet, hata, sapma</summary><div class="ms-tables"></div></details>' +
+    '<details><summary>Sayılar</summary><div class="ms-tables"></div></details>' +
     '<details><summary>Yöntem ve veri kaynakları</summary><div class="ms-explain">' +
       '<p>500 ve 850 hPa ölçümleri önce NOAA NWSTG/GTS radiosonde TEMP raporlarından, rapor yoksa NOAA IGRA 2.2 arşivinden alınır (istasyon TUM00017064 İstanbul Bölge). Yalnızca 00Z ve 12Z model çalışmaları kullanılır; ölçüme en yakın tahmin (en çok ±90 dk) seçilir. Grafikteki 0. gün ölçüm değil, 1,00 referans noktasıdır.</p>' +
       '<p class="ms-status">Tahmin ve gözlem arşivleri yükleniyor…</p><p class="ms-meta"></p></div></details>';
@@ -846,8 +814,9 @@
     state.data = buildData(results[0], results[1], results[2], results[3], results[4]);
     render();
   }).catch(function (error) {
-    var cards = root.querySelector(".ms-cards");
-    if (cards) cards.textContent = "Doğrulama verisi yüklenemedi: " + (error.message || error);
+    var rows = root.querySelector(".ms-rows");
+    if (rows) rows.innerHTML = '<tr><td colspan="3"></td></tr>';
+    if (rows) rows.querySelector("td").textContent = "Doğrulama verisi yüklenemedi: " + (error.message || error);
   });
 
   var lastWidth = window.innerWidth;
