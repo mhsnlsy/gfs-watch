@@ -401,6 +401,49 @@
       { n: 0, acc: null, mae: null, rmse: null, bias: null,
         accuracy: null, referenceLeadAvg: null, referenceRuns: 0 };
   }
+  var VERDICT_BUCKETS = [
+    { id: "short", label: "Kısa vade", range: "F+24–72", leads: [24, 48, 72] },
+    { id: "mid", label: "Orta vade", range: "F+96–168", leads: [96, 120, 144, 168] },
+    { id: "long", label: "Uzun vade", range: "F+192–240", leads: [192, 216, 240] }
+  ];
+  // "Bugün hangi modele bakayım?" summary: average ACC per lead bucket, per
+  // model, using only leads where both models cleared MIN_SAMPLES. A plain
+  // historical score chart answers "how skillful is each model", this
+  // answers the more immediately useful question before reading the chart.
+  function verdictFor(bucket) {
+    var gfsTotal = 0, ecmwfTotal = 0, count = 0;
+    bucket.leads.forEach(function (lead) {
+      var g = entry("gfs", lead), e = entry("ecmwf", lead);
+      if (g.acc === null || e.acc === null) return;
+      gfsTotal += g.acc; ecmwfTotal += e.acc; count += 1;
+    });
+    if (!count) return { state: "none" };
+    var gfsAvg = gfsTotal / count, ecmwfAvg = ecmwfTotal / count;
+    var diff = gfsAvg - ecmwfAvg;
+    if (Math.abs(diff) < 0.03) return { state: "tie", gfsAvg: gfsAvg, ecmwfAvg: ecmwfAvg, count: count };
+    return {
+      state: "win", winner: diff > 0 ? "gfs" : "ecmwf",
+      gfsAvg: gfsAvg, ecmwfAvg: ecmwfAvg, count: count
+    };
+  }
+  function renderVerdict() {
+    root.querySelector(".ms-verdict").innerHTML = VERDICT_BUCKETS.map(function (bucket) {
+      var v = verdictFor(bucket);
+      var cls = "ms-verdict-chip", text;
+      if (v.state === "none") {
+        text = bucket.label + " <span class=\"muted\">· henüz yeterli veri yok</span>";
+      } else if (v.state === "tie") {
+        text = bucket.label + " <span class=\"muted\">· iki model de benzer (ACC " + fmt(v.gfsAvg, 2) + ")</span>";
+      } else {
+        cls += " ms-verdict-" + v.winner;
+        text = bucket.label + " · <b>" + NAMES[v.winner] + "</b> daha isabetli" +
+          " <span class=\"muted\">(ACC " + fmt(v.winner === "gfs" ? v.gfsAvg : v.ecmwfAvg, 2) +
+          " / " + fmt(v.winner === "gfs" ? v.ecmwfAvg : v.gfsAvg, 2) + ")</span>";
+      }
+      return '<div class="' + cls + '"><span class="ms-verdict-range">' + bucket.range + '</span>' +
+        '<span class="ms-verdict-text">' + text + '</span></div>';
+    }).join("");
+  }
   function activePanels() {
     // One continuous F+0–F+240 axis for every variable.
     // Surface scores simply have no F+0 observation point.
@@ -598,6 +641,7 @@
         "0–F+" + LEADS[LEADS.length - 1] + " · ACC";
       drawPanel(panel, cell.querySelector(".ms-chart"));
     });
+    renderVerdict();
     renderTable();
     var matched = state.data.matched[state.variable];
     root.querySelector(".ms-status").textContent =
@@ -641,6 +685,8 @@
     '<p class="ms-intro">Tahmin ve doğrulama yöntemi seçilen değişkene göre uygulanır.</p>' +
     '<div class="ms-tabs" role="tablist" aria-label="Doğrulanan değişken"></div>' +
     '<div class="ms-legend"><span><i style="background:' + COLORS.gfs + '"></i>GFS</span><span><i style="background:' + COLORS.ecmwf + '"></i>ECMWF IFS</span></div>' +
+    '<p class="ms-verdict-lead">Bugün hangi modele bakmalı?</p>' +
+    '<div class="ms-verdict"></div>' +
     '<div class="ms-grid ms-grid-single">' +
       '<div class="ms-cell" data-panel="all"><h3></h3><div class="ms-chart"></div></div>' +
     '</div>' +
