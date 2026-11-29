@@ -436,9 +436,22 @@
   // VALID TIME: runs may start hours apart, so equal forecast_hour does not
   // mean equal moment. Windows are counted from the newer run.
   var AGREE_MATCH_MS = 90 * 60 * 1000;
+  // Upper-air comparison needs the radiosonde-point series, which the server
+  // builds only for 00Z/12Z cycles. Use the newest run that actually has data
+  // for the selected variable, not simply the newest run.
   function latestRuns() {
-    var g = state.data.runs.gfs, e = state.data.runs.ecmwf;
-    return { gfs: g[g.length - 1], ecmwf: e[e.length - 1] };
+    var info = VARIABLES[state.variable];
+    function newest(runs) {
+      for (var i = runs.length - 1; i >= 0; i--) {
+        var points = info.method === "radiosonde"
+          ? runs[i].radiosonde_forecast_6_hourly : runs[i].forecast_6_hourly;
+        if ((points || []).some(function (point) { return finite(point[info.field]) !== null; })) {
+          return runs[i];
+        }
+      }
+      return undefined;
+    }
+    return { gfs: newest(state.data.runs.gfs), ecmwf: newest(state.data.runs.ecmwf) };
   }
   function pointAt(run, info, targetMs) {
     var points = info.method === "radiosonde"
