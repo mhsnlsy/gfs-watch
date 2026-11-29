@@ -16,24 +16,29 @@
   ];
   var VARIABLES = {
     hgt500mb: {
+      plain: "500 hPa yaklaşık 5,5 km yükseklik: büyük hava sistemlerinin (sırt ve oluk) gidişatını gösterir.",
       label: "500 hPa", title: "500 hPa jeopotansiyel yükseklik",
       field: "geopotential_height_500hpa_m", unit: "m", digits: 0, method: "radiosonde", metric: "acc"
     },
     tmp850mb: {
+      plain: "850 hPa yaklaşık 1,5 km yükseklik: bölgeye gelen sıcak veya soğuk havayı gösterir.",
       label: "850 hPa", title: "850 hPa sıcaklık",
       field: "temperature_850hpa_c", unit: "°C", digits: 1, method: "radiosonde", metric: "acc"
     },
     tmp2m: {
+      plain: "Yerden 2 m yükseklikte, hissettiğin seviyeye yakın sıcaklık.",
       label: "2 m", title: "2 m sıcaklık",
       field: "temperature_2m_c", observed: "temperature_c",
       unit: "°C", digits: 1, method: "station", metric: "acc"
     },
     wind10m: {
+      plain: "Yerden 10 m yükseklikte rüzgâr hızı.",
       label: "10 m rüzgâr", title: "10 m rüzgâr hızı",
       field: "wind_speed_10m_kmh", observed: "wind_speed_kmh",
       unit: "km/sa", digits: 1, method: "station", metric: "acc"
     },
     rain6h: {
+      plain: "6 saatlik toplam yağış.",
       label: "Yağış", title: "6 saatlik yağış",
       field: "precipitation_6h_mm", observed: "rain_6h_mm",
       unit: "mm", digits: 1, method: "station", metric: "acc"
@@ -427,101 +432,120 @@
       gfsAvg: gfsAvg, ecmwfAvg: ecmwfAvg, count: count
     };
   }
-  // Historical ACC says which model has generally been sharper at a lead.
-  // This instead looks at the two models' MOST RECENT runs and asks whether
-  // they currently agree with each other at that lead, scaled against each
-  // model's own typical error there (RMSE for radiosonde, MAE for surface).
-  // Low spread relative to typical error = both models pointing the same
-  // way right now = a reason to trust the forecast a bit more today; a wide
-  // spread is the live early-warning signal a static score chart can't give.
-  function currentForecastSeries(run, variable) {
-    if (!run) return {};
-    var info = VARIABLES[variable];
+  // Agreement between the two latest runs. Both runs are compared at the SAME
+  // VALID TIME: runs may start hours apart, so equal forecast_hour does not
+  // mean equal moment. Windows are counted from the newer run.
+  var AGREE_MATCH_MS = 90 * 60 * 1000;
+  function latestRuns() {
+    var g = state.data.runs.gfs, e = state.data.runs.ecmwf;
+    return { gfs: g[g.length - 1], ecmwf: e[e.length - 1] };
+  }
+  function pointAt(run, info, targetMs) {
     var points = info.method === "radiosonde"
       ? (run.radiosonde_forecast_6_hourly || []) : (run.forecast_6_hourly || []);
-    var byLead = {};
+    var best = null, gap = AGREE_MATCH_MS + 1;
     points.forEach(function (point) {
-      var lead = finite(point.forecast_hour);
-      var value = finite(point[info.field]);
-      if (lead === null || value === null) return;
-      byLead[lead] = value;
+      var distance = Math.abs(validTime(point) - targetMs);
+      if (distance < gap && finite(point[info.field]) !== null) { gap = distance; best = point; }
     });
-    return byLead;
+    return best;
+  }
+  // Typical error at an arbitrary lead, interpolated between the scored daily leads.
+  function typicalError(model, lead, key) {
+    var known = LEADS.filter(function (l) { return entry(model, l)[key] !== null; });
+    if (!known.length) return null;
+    var lower = null, upper = null;
+    known.forEach(function (l) {
+      if (l <= lead) lower = l;
+      if (l >= lead && upper === null) upper = l;
+    });
+    // Do not borrow an error from more than one day away.
+    if (lower === null) return upper - lead <= 24 ? entry(model, upper)[key] : null;
+    if (upper === null) return lead - lower <= 24 ? entry(model, lower)[key] : null;
+    if (lower === upper) return entry(model, lower)[key];
+    var a = entry(model, lower)[key], b = entry(model, upper)[key];
+    return a + (b - a) * (lead - lower) / (upper - lower);
   }
   function agreementFor(bucket) {
     var info = VARIABLES[state.variable];
-    var gfsRun = state.data.runs.gfs[state.data.runs.gfs.length - 1];
-    var ecmwfRun = state.data.runs.ecmwf[state.data.runs.ecmwf.length - 1];
-    var gfsSeries = currentForecastSeries(gfsRun, state.variable);
-    var ecmwfSeries = currentForecastSeries(ecmwfRun, state.variable);
+    var runs = latestRuns();
+    if (!runs.gfs || !runs.ecmwf) return { state: "none" };
+    var anchor = Math.max(runTime(runs.gfs), runTime(runs.ecmwf));
+    var key = info.method === "radiosonde" ? "rmse" : "mae";
     var ratios = [];
     bucket.leads.forEach(function (lead) {
-      var gfsValue = gfsSeries[lead], ecmwfValue = ecmwfSeries[lead];
-      if (gfsValue === undefined || ecmwfValue === undefined) return;
-      var g = entry("gfs", lead), e = entry("ecmwf", lead);
-      var typical = info.method === "radiosonde" ? g.rmse : g.mae;
-      var typicalB = info.method === "radiosonde" ? e.rmse : e.mae;
-      if (typical === null || typicalB === null) return;
-      var reference = (typical + typicalB) / 2;
-      if (!(reference > 0)) return;
-      ratios.push(Math.abs(gfsValue - ecmwfValue) / reference);
+      var target = anchor + lead * HOUR_MS;
+      var g = pointAt(runs.gfs, info, target), e = pointAt(runs.ecmwf, info, target);
+      if (!g || !e || Math.abs(validTime(g) - validTime(e)) > 60 * 1000) return;
+      var a = typicalError("gfs", (target - runTime(runs.gfs)) / HOUR_MS, key);
+      var b = typicalError("ecmwf", (target - runTime(runs.ecmwf)) / HOUR_MS, key);
+      if (a === null || b === null || !(a + b > 0)) return;
+      ratios.push(Math.abs(finite(g[info.field]) - finite(e[info.field])) / ((a + b) / 2));
     });
     if (!ratios.length) return { state: "none" };
-    var avgRatio = ratios.reduce(function (sum, r) { return sum + r; }, 0) / ratios.length;
-    var level = avgRatio < 0.7 ? "good" : avgRatio < 1.3 ? "mid" : "low";
-    return { state: "ratio", ratio: avgRatio, level: level, n: ratios.length };
+    var avg = ratios.reduce(function (sum, r) { return sum + r; }, 0) / ratios.length;
+    return { state: "ratio", ratio: avg, level: avg < 0.7 ? "good" : avg < 1.3 ? "mid" : "low", n: ratios.length };
   }
-  function renderAgreement() {
-    var host = root.querySelector(".ms-agree");
-    if (!host) return;
-    var gfsRun = state.data.runs.gfs[state.data.runs.gfs.length - 1];
-    var ecmwfRun = state.data.runs.ecmwf[state.data.runs.ecmwf.length - 1];
-    if (!gfsRun || !ecmwfRun) {
-      host.innerHTML = '<p class="ms-agree-empty">Güncel döngü verisi henüz yok.</p>';
-      return;
+  function dateRange(bucket) {
+    var runs = latestRuns();
+    if (!runs.gfs || !runs.ecmwf) return "";
+    var anchor = Math.max(runTime(runs.gfs), runTime(runs.ecmwf));
+    function day(lead) {
+      return new Date(anchor + lead * HOUR_MS).toLocaleDateString("tr-TR",
+        { timeZone: "Europe/Istanbul", day: "numeric", month: "short" });
     }
-    host.innerHTML = '<p class="ms-verdict-lead">Şu anki tahminde modeller ne kadar uyumlu?</p>' +
-      '<div class="ms-verdict">' + VERDICT_BUCKETS.map(function (bucket) {
-        var a = agreementFor(bucket);
-        var cls = "ms-verdict-chip", text;
-        if (a.state === "none") {
-          text = bucket.label + " <span class=\"muted\">· kıyaslanacak güncel tahmin yok</span>";
-        } else if (a.level === "good") {
-          cls += " ms-agree-good";
-          text = bucket.label + " · <b>Modeller uyumlu</b> <span class=\"muted\">(fark, tipik hatanın altında)</span>";
-        } else if (a.level === "mid") {
-          cls += " ms-agree-mid";
-          text = bucket.label + " · <b>Hafif ayrışma</b> <span class=\"muted\">(fark tipik hataya yakın)</span>";
-        } else {
-          cls += " ms-agree-low";
-          text = bucket.label + " · <b>Belirgin ayrışma</b> <span class=\"muted\">(fark tipik hatanın üstünde — temkinli yaklaş)</span>";
-        }
-        return '<div class="' + cls + '"><span class="ms-verdict-range">' + bucket.range + '</span>' +
-          '<span class="ms-verdict-text">' + text + '</span></div>';
-      }).join("") + '</div>' +
-      '<p class="ms-agree-note">GFS ' +
-      new Date(gfsRun.run_id_utc).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" }) +
-      " döngüsü · ECMWF " +
-      new Date(ecmwfRun.run_id_utc).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" }) +
-      ' döngüsü · tarihsel hata referans alınarak ölçeklenir, yeterli geçmiş skor olmayan vadeler kıyaslanmaz.</p>';
+    return day(bucket.leads[0]) + " – " + day(bucket.leads[bucket.leads.length - 1]);
   }
-  function renderVerdict() {
-    root.querySelector(".ms-verdict").innerHTML = VERDICT_BUCKETS.map(function (bucket) {
-      var v = verdictFor(bucket);
-      var cls = "ms-verdict-chip", text;
-      if (v.state === "none") {
-        text = bucket.label + " <span class=\"muted\">· henüz yeterli veri yok</span>";
-      } else if (v.state === "tie") {
-        text = bucket.label + " <span class=\"muted\">· iki model de benzer (ACC " + fmt(v.gfsAvg, 2) + ")</span>";
-      } else {
-        cls += " ms-verdict-" + v.winner;
-        text = bucket.label + " · <b>" + NAMES[v.winner] + "</b> daha isabetli" +
-          " <span class=\"muted\">(ACC " + fmt(v.winner === "gfs" ? v.gfsAvg : v.ecmwfAvg, 2) +
-          " / " + fmt(v.winner === "gfs" ? v.ecmwfAvg : v.gfsAvg, 2) + ")</span>";
-      }
-      return '<div class="' + cls + '"><span class="ms-verdict-range">' + bucket.range + '</span>' +
-        '<span class="ms-verdict-text">' + text + '</span></div>';
+  function skillWord(acc) {
+    return acc >= 0.9 ? "çok yüksek" : acc >= 0.8 ? "yüksek" : acc >= 0.6 ? "orta" : "zayıf";
+  }
+  function adviceFor(v, a) {
+    var better = v.state === "win" ? NAMES[v.winner] : null;
+    var text;
+    if (a.state === "none") {
+      text = better ? "Geçmişte " + better + " daha iyiydi. Güncel uyum hesaplanamadı."
+        : "Güncel uyum hesaplanamadı.";
+    } else if (a.level === "good") {
+      text = "İki model benzer şeyi söylüyor. " +
+        (better ? "Küçük farklarda " + better + " tarafına bakabilirsin." : "Hangisine baktığın pek fark etmez.");
+    } else if (a.level === "mid") {
+      text = "Aralarında bir miktar fark var. " +
+        (better ? better + " tahminine biraz daha ağırlık ver." : "İkisine birlikte bak.");
+    } else {
+      text = "Modeller belirgin farklı şeyler söylüyor. " +
+        (better ? better + " geçmişte daha iyiydi ama bu tahmini kesin sayma."
+          : "Geçmiş skorlar da birini öne çıkarmıyor; tahmin belirsiz.");
+    }
+    if (v.state !== "none" && Math.max(v.gfsAvg, v.ecmwfAvg) < 0.6) {
+      text += " Bu uzaklıkta geçmiş isabet zayıf: gün ve saat ayrıntısına güvenme.";
+    }
+    return text;
+  }
+  var AGREE_TEXT = { good: "Uyumlu", mid: "Hafif ayrışma", low: "Belirgin ayrışma" };
+  function renderCards() {
+    root.querySelector(".ms-cards").innerHTML = VERDICT_BUCKETS.map(function (bucket) {
+      var v = verdictFor(bucket), a = agreementFor(bucket);
+      var history = v.state === "none" ? "Yeterli veri yok"
+        : v.state === "tie" ? "İkisi benzer" : NAMES[v.winner] + " daha iyi";
+      var scores = v.state === "none" ? "" :
+        '<small>GFS ' + fmt(v.gfsAvg, 2) + " · ECMWF " + fmt(v.ecmwfAvg, 2) +
+        " · isabet " + skillWord(Math.max(v.gfsAvg, v.ecmwfAvg)) + "</small>";
+      var level = a.state === "none" ? "none" : a.level;
+      return '<article class="ms-card ms-card-' + level + '">' +
+        '<header><h3>' + dateRange(bucket) + '</h3><span>' + bucket.label + " · " +
+        bucket.leads[0] / 24 + "–" + bucket.leads[bucket.leads.length - 1] / 24 + '. gün</span></header>' +
+        '<p class="ms-advice">' + adviceFor(v, a) + '</p>' +
+        '<dl><div><dt>Geçmiş isabet</dt><dd><b>' + history + '</b>' + scores + '</dd></div>' +
+        '<div><dt>Şu anki uyum</dt><dd><b class="ms-badge ms-badge-' + level + '">' +
+        (AGREE_TEXT[level] || "Hesaplanamadı") + '</b></dd></div></dl></article>';
     }).join("");
+    var runs = latestRuns();
+    function stamp(run) {
+      return run ? new Date(run.run_id_utc).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul",
+        day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "yok";
+    }
+    root.querySelector(".ms-runs").textContent = "Kullanılan son model çalışmaları (İstanbul saati): GFS " +
+      stamp(runs.gfs) + " · ECMWF " + stamp(runs.ecmwf) + ". İki model aynı tarih ve saat için kıyaslanır.";
   }
   function activePanels() {
     // One continuous F+0–F+240 axis for every variable.
@@ -539,8 +563,8 @@
   }
   function drawPanel(panel, host) {
     var width = Math.max(285, Math.round(host.clientWidth || 520));
-    var height = 285;
-    var margin = { left: 50, right: 26, top: 18, bottom: 40 };
+    var height = width < 520 ? 240 : 300;
+    var margin = { left: 40, right: 20, top: 14, bottom: 42 };
     var info = VARIABLES[state.variable];
     // F+0 is the ideal reference (ACC = 1) for every variable.
     var leads = ALL_LEADS;
@@ -605,16 +629,16 @@
     var narrow = width < 520;
     leads.forEach(function (lead, index) {
       // Plot every 24-hour score; thin the tick labels on narrow screens.
-      if (narrow && (leads.length - 1 - index) % 2 !== 0) return;
+      if (narrow && lead % 48 !== 0) return;
       appendSvgNode(svg, "text", {
         x: x(lead), y: height - margin.bottom + 18, "text-anchor": "middle",
         fill: "#c9dbe4", "font-size": 10
-      }, "F+" + lead);
+      }, lead === 0 ? "0" : String(lead / 24));
     });
     appendSvgNode(svg, "text", {
       x: (margin.left + width - margin.right) / 2, y: height - 5,
       "text-anchor": "middle", fill: "#9bb1bf", "font-size": 11
-    }, "Tahmin vadesi");
+    }, "Kaç gün sonrası için tahmin?");
     ["gfs", "ecmwf"].forEach(function (model) {
       var path = "", active = false, points = [];
       leads.forEach(function (lead) {
@@ -647,8 +671,8 @@
       "stroke-dasharray": "3 3", visibility: "hidden"
     });
     var tip = document.createElement("div");
-    tip.className = "ms-tooltip";
-    tip.hidden = true;
+    tip.className = "ms-readout";
+    tip.setAttribute("aria-live", "polite");
     host.appendChild(tip);
     function line(model, lead) {
       var e = entry(model, lead), v = e[info.metric];
@@ -657,47 +681,42 @@
       var main = info.metric === "acc" ? "ACC " + fmt(v, 3) : "MAE " + fmt(v, info.digits) + " " + info.unit;
       var errorText = info.method === "radiosonde"
         ? "RMSE " + fmt(e.rmse, info.digits) : "MAE " + fmt(e.mae, info.digits) + " " + info.unit;
-      var extra = e.baseline ? " · referans" :
-        " · " + errorText + " · bias " + fmt(e.bias, info.digits) + " · N=" + e.n;
+      var extra = e.baseline ? "" : " · " + errorText;
       return '<div>' + color + '<b>' + NAMES[model] + '</b> ' + main + extra + '</div>';
+    }
+    function select(best) {
+      cross.setAttribute("x1", x(best)); cross.setAttribute("x2", x(best));
+      cross.setAttribute("visibility", "visible");
+      tip.innerHTML = '<strong>' + (best ? best / 24 + ". gün (F+" + best + ")" : "Başlangıç (referans)") +
+        '</strong>' + line("gfs", best) + line("ecmwf", best);
     }
     function show(event) {
       var box = svg.getBoundingClientRect();
       var px = (event.clientX - box.left) * width / box.width;
       var best = leads[0];
       leads.forEach(function (lead) { if (Math.abs(x(lead) - px) < Math.abs(x(best) - px)) best = lead; });
-      cross.setAttribute("x1", x(best)); cross.setAttribute("x2", x(best));
-      cross.setAttribute("visibility", "visible");
-      tip.innerHTML = '<strong>F+' + best + '</strong>' + line("gfs", best) + line("ecmwf", best);
-      tip.hidden = false;
-      var left = x(best) * box.width / width;
-      var tw = tip.offsetWidth;
-      tip.style.left = Math.max(4, Math.min(box.width - tw - 4, left - tw / 2)) + "px";
+      select(best);
     }
-    function hide() { tip.hidden = true; cross.setAttribute("visibility", "hidden"); }
+    select(120);
     svg.addEventListener("pointermove", show);
     svg.addEventListener("pointerdown", show);
-    svg.addEventListener("pointerleave", hide);
   }
   function renderTable() {
     var info = VARIABLES[state.variable];
     var upperAir = info.method === "radiosonde";
-    var cols = upperAir ? ["ACC", "RMSE", "bias", "N"] : ["ACC", "MAE", "bias", "N"];
-    var head = "<tr><th>Vade</th>" + ["GFS", "ECMWF"].map(function (name) {
-      return cols.map(function (col) { return "<th>" + name + " " + col + "</th>"; }).join("");
-    }).join("") + "</tr>";
-    function value(row, key, digits, suffix) {
-      return row[key] === null ? '<span class="muted">—</span>' : fmt(row[key], digits) + (suffix || "");
+    function value(row, key, digits) {
+      return row[key] === null ? '<span class="muted">—</span>' : fmt(row[key], digits);
     }
-    function cells(row) {
-      return "<td>" + value(row, "acc", 3, "") + "</td><td>" +
-        value(row, upperAir ? "rmse" : "mae", info.digits, " " + info.unit) + "</td><td>" +
-        value(row, "bias", info.digits, " " + info.unit) + "</td><td>" + (row.baseline ? "—" : row.n) + "</td>";
-    }
-    var body = ALL_LEADS.map(function (lead) {
-      return "<tr><td>F+" + lead + "</td>" + cells(entry("gfs", lead)) + cells(entry("ecmwf", lead)) + "</tr>";
+    root.querySelector(".ms-tables").innerHTML = ["gfs", "ecmwf"].map(function (model) {
+      return '<div><table class="ms-table"><caption>' + NAMES[model] + " · hata ve sapma: " + info.unit +
+        '</caption><thead><tr><th>Gün</th><th>ACC</th><th>' + (upperAir ? "RMSE" : "MAE") +
+        '</th><th>Sapma</th><th>N</th></tr></thead><tbody>' + LEADS.map(function (lead) {
+          var row = entry(model, lead);
+          return "<tr><td>" + lead / 24 + "</td><td>" + value(row, "acc", 2) + "</td><td>" +
+            value(row, upperAir ? "rmse" : "mae", info.digits) + "</td><td>" +
+            value(row, "bias", info.digits) + "</td><td>" + row.n + "</td></tr>";
+        }).join("") + "</tbody></table></div>";
     }).join("");
-    root.querySelector(".ms-table").innerHTML = "<thead>" + head + "</thead><tbody>" + body + "</tbody>";
   }
   function render() {
     var info = VARIABLES[state.variable];
@@ -711,17 +730,15 @@
         (key === state.variable) + '"' + (key === state.variable ? ' class="on"' : '') + '>' +
         VARIABLES[key].label + '</button>';
     }).join("");
-    root.querySelector(".ms-intro").textContent = info.method === "radiosonde"
-      ? "500/850 hPa tahminleri önce NOAA NWSTG/GTS radiosonde raporlarıyla, canlı rapor bulunmadığında NOAA IGRA 2.2 arşiviyle doğrulanır. ACC, 1991–2020 aylık ve sinoptik-saat klimatolojisine göre hesaplanır; 1 en iyi değerdir."
-      : "Yüzey tahminleri aynı geçerlilik saatindeki Eyüpsultan istasyon ölçümleriyle eşleştirilir. ACC, tahmin ve ölçümün saat-saat ortalamadan sapmalarının ne kadar uyumlu olduğunu gösterir; günlük döngü çıkarıldığı için gerçek beceriyi ölçer. 1 en iyidir. Tablo ve tooltip ortalama mutlak hatayı (MAE) ve bias'ı da verir.";
+    root.querySelector(".ms-intro").textContent = info.plain + " " + (info.method === "radiosonde"
+      ? "Karşılaştırma, İstanbul'dan bırakılan hava balonunun (radiosonde) ölçümleriyle yapılır."
+      : "Karşılaştırma, Eyüpsultan istasyonunun ölçümleriyle yapılır.");
     activePanels().forEach(function (panel) {
       var cell = root.querySelector('[data-panel="' + panel.id + '"]');
-      cell.querySelector("h3").textContent = "Tahmin vadesi · F+" +
-        "0–F+" + LEADS[LEADS.length - 1] + " · ACC";
+      cell.querySelector("h3").textContent = "Uzaklaştıkça isabet nasıl düşüyor? (" + info.title + ")";
       drawPanel(panel, cell.querySelector(".ms-chart"));
     });
-    renderVerdict();
-    renderAgreement();
+    renderCards();
     renderTable();
     var matched = state.data.matched[state.variable];
     root.querySelector(".ms-status").textContent =
@@ -761,19 +778,25 @@
   }
 
   root.innerHTML =
-    '<h2>Model skoru: GFS ↔ ECMWF</h2>' +
-    '<p class="ms-intro">Tahmin ve doğrulama yöntemi seçilen değişkene göre uygulanır.</p>' +
+    '<h2>Hangi tahmine ne kadar güvenmeli?</h2>' +
     '<div class="ms-tabs" role="tablist" aria-label="Doğrulanan değişken"></div>' +
-    '<div class="ms-legend"><span><i style="background:' + COLORS.gfs + '"></i>GFS</span><span><i style="background:' + COLORS.ecmwf + '"></i>ECMWF IFS</span></div>' +
-    '<p class="ms-verdict-lead">Bugün hangi modele bakmalı?</p>' +
-    '<div class="ms-verdict"></div>' +
-    '<div class="ms-agree"></div>' +
-    '<div class="ms-grid ms-grid-single">' +
-      '<div class="ms-cell" data-panel="all"><h3></h3><div class="ms-chart"></div></div>' +
-    '</div>' +
-    '<details class="ms-table-wrap"><summary>Sayısal değerler · skor, hata, bias ve eşleşme sayısı</summary><table class="ms-table"></table></details>' +
-    '<p class="ms-note">500 hPa ve 850 hPa için canlı gerçekleşme kaynağı NOAA NWSTG/GTS sabit kara radiosonde TEMP raporlarıdır; yeni GTS raporu yoksa NOAA IGRA 2.2 kullanılır. IGRA geçmiş pencereyi ve BUFR tabanlı eksik tamamlama verilerini sağlar. 00Z/12Z model başlangıçları aynı sounding zamanlarıyla eşleştirilir; TEMP seviyeleri fırlatma saatini, IGRA ise varsa gerçek seviye zamanını kullanır. Tahmin dizisindeki en yakın ±90 dakika noktası seçilir. ACC, 1991–2020 ay/sounding-saati klimatolojik anomalileri üzerinden hesaplanır. F+0 yalnızca 1,000 ideal referans çizgisidir; örnek sayısına katılmaz. 2 m sıcaklık, 10 m rüzgâr ve yağış Eyüpsultan yüzey istasyonuyla doğrulanır; bunların ACC değeri, ölçüm penceresindeki UTC saatine göre ortalamadan sapmalar üzerinden hesaplanır.</p>' +
-    '<p class="ms-status">Tahmin ve gözlem arşivleri yükleniyor…</p><p class="ms-meta"></p>';
+    '<p class="ms-intro"></p>' +
+    '<div class="ms-cards"></div>' +
+    '<p class="ms-runs"></p>' +
+    '<div class="ms-cell" data-panel="all"><h3></h3>' +
+      '<p class="ms-help">Çizgi ne kadar yukarıdaysa geçmiş tahminler gerçeğe o kadar uymuş. 1 = kusursuz uyum. Bu bir yüzde değildir. Bir noktaya dokun.</p>' +
+      '<div class="ms-legend"><span><i style="background:' + COLORS.gfs + '"></i>GFS</span><span><i style="background:' + COLORS.ecmwf + '"></i>ECMWF IFS</span></div>' +
+      '<div class="ms-chart"></div></div>' +
+    '<details><summary>Bu sayfa nasıl okunur?</summary><div class="ms-explain">' +
+      '<p><b>Geçmiş isabet:</b> Arşivdeki eski tahminlerden hangisi ölçümlere daha çok uymuş? Bugünkü havada kimin haklı çıkacağını garanti etmez. İki ortalama arasındaki fark 0,03\'ten azsa "benzer" denir.</p>' +
+      '<p><b>Şu anki uyum:</b> İki modelin son tahminleri aynı an için birbirine ne kadar yakın? Aradaki fark, modellerin o uzaklıktaki tipik hatasının 0,7 katından azsa "uyumlu", 1,3 katından azsa "hafif ayrışma", daha büyükse "belirgin ayrışma". Uyum, tahminin doğru olduğunu kanıtlamaz; ikisi birlikte de yanılabilir.</p>' +
+      '<p><b>ACC (anomali korelasyonu):</b> "Normalden farkı" ne kadar doğru takip ettiğini ölçer. Örneğin model normalden soğuk günleri soğuk, sıcak günleri sıcak gösterebiliyor mu? 1 en iyisi, 0 ilişki yok demektir. 500 ve 850 hPa için "normal", 1991–2020 ortalamasıdır (aynı ay, aynı ölçüm saati). Yer seviyesinde ise son ölçüm penceresinde aynı saatin ortalamasıdır. Burada tek bir noktada zaman içindeki eşleşmelerden hesaplanır; meteoroloji merkezlerinin harita üzerinden hesapladığı ACC ile doğrudan kıyaslanmaz. "Çok yüksek / yüksek / orta / zayıf" sözleri bu sayfanın kaba sınıflamasıdır.</p>' +
+      '<p><b>RMSE / MAE:</b> Tipik hata büyüklüğü; küçük olan iyidir. <b>Sapma (bias):</b> tahmin eksi ölçüm; artı değer modelin fazla, eksi değer az tahmin ettiğini gösterir. <b>N:</b> eşleşme sayısı.</p>' +
+    '</div></details>' +
+    '<details><summary>Sayılar: isabet, hata, sapma</summary><div class="ms-tables"></div></details>' +
+    '<details><summary>Yöntem ve veri kaynakları</summary><div class="ms-explain">' +
+      '<p>500 ve 850 hPa ölçümleri önce NOAA NWSTG/GTS radiosonde TEMP raporlarından, rapor yoksa NOAA IGRA 2.2 arşivinden alınır (istasyon TUM00017064 İstanbul Bölge). Yalnızca 00Z ve 12Z model çalışmaları kullanılır; ölçüme en yakın tahmin (en çok ±90 dk) seçilir. Grafikteki 0. gün ölçüm değil, 1,00 referans noktasıdır.</p>' +
+      '<p class="ms-status">Tahmin ve gözlem arşivleri yükleniyor…</p><p class="ms-meta"></p></div></details>';
 
   root.addEventListener("click", function (event) {
     var key = event.target && event.target.getAttribute && event.target.getAttribute("data-var");
@@ -823,11 +846,15 @@
     state.data = buildData(results[0], results[1], results[2], results[3], results[4]);
     render();
   }).catch(function (error) {
-    var status = root.querySelector(".ms-status");
-    if (status) status.textContent = "Doğrulama verisi yüklenemedi: " + (error.message || error);
+    var cards = root.querySelector(".ms-cards");
+    if (cards) cards.textContent = "Doğrulama verisi yüklenemedi: " + (error.message || error);
   });
 
+  var lastWidth = window.innerWidth;
   window.addEventListener("resize", function () {
+    // Mobile browsers fire resize while scrolling; redraw only on width changes.
+    if (window.innerWidth === lastWidth) return;
+    lastWidth = window.innerWidth;
     if (state.data) render();
   });
 })();
