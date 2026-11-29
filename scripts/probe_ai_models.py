@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Temporary: print what Open-Meteo Single Runs really returns for the AI models."""
-import json, urllib.parse, urllib.request, urllib.error
+import json, time, urllib.parse, urllib.request, urllib.error
 from datetime import datetime, timedelta, timezone
 
 API = "https://single-runs-api.open-meteo.com/v1/forecast"
-MODELS = ["ecmwf_aifs025_single", "ncep_aigfs025"]
+MODELS = ["ncep_aigfs025"]
 HOURLY = ("geopotential_height_500hPa,temperature_850hPa,temperature_2m,"
           "wind_speed_10m,precipitation")
 
@@ -12,11 +12,16 @@ def fetch(model, run):
     q = urllib.parse.urlencode({"latitude": "40.9000", "longitude": "29.1500",
         "run": run.strftime("%Y-%m-%dT%H:%M"), "models": model, "hourly": HOURLY,
         "forecast_hours": "241", "timezone": "GMT", "wind_speed_unit": "kmh"})
-    try:
-        with urllib.request.urlopen(API + "?" + q, timeout=60) as r:
-            return json.load(r), None
-    except urllib.error.HTTPError as e:
-        return None, f"HTTP {e.code} {e.read()[:300].decode(errors='replace')}"
+    last = None
+    for attempt in range(5):
+        try:
+            with urllib.request.urlopen(API + "?" + q, timeout=60) as r:
+                return json.load(r), None
+        except urllib.error.HTTPError as e:
+            return None, f"HTTP {e.code} {e.read()[:300].decode(errors='replace')}"
+        except Exception as e:
+            last = str(e)[:200]; time.sleep(3 * (attempt + 1))
+    return None, last
 
 now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
 base = now.replace(hour=0) - timedelta(days=1)
@@ -36,4 +41,4 @@ for model in MODELS:
             idx = [i for i, x in enumerate(v) if x is not None]
             print("PROBE    ", k, doc["hourly_units"].get(k), "values", len(idx),
                   "from", t[idx[0]] if idx else None, "to", t[idx[-1]] if idx else None,
-                  "sample", v[0:14])
+                  "sample", v[0:20])
