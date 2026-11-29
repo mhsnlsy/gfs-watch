@@ -46,13 +46,13 @@
   .ms-summary thead th{padding:0 8px 8px 0;font-size:12px;font-weight:600;color:#93aebb}
   .ms-summary th:first-child{width:38%}.ms-summary th:nth-child(2){width:34%}
   .ms-summary small{display:block;margin-top:2px;font-size:12px;font-weight:400;color:#93aebb}
+  @media(min-width:900px){.ms-summary thead th:first-child{width:44%}.ms-summary thead th:nth-child(2){width:30%}}
   .ms-dot{display:inline-block;width:10px;height:10px;margin-right:7px;border-radius:50%;background:#5f7b8c}
   .ms-dot-good{background:#6fd3a8}.ms-dot-mid{background:#ffd43b}.ms-dot-low{background:#ff7b7b}
   .ms-panel details{border-bottom:1px solid #2a465a}.ms-panel details:last-of-type{border-bottom:0}
   .ms-panel summary{padding:13px 0;font-size:14px;font-weight:700;cursor:pointer}
   .ms-cell{min-width:0;padding:4px 0 18px;border-bottom:1px solid #2a465a}.ms-cell h3{margin:0 0 4px;font-size:17px;color:#fff}
   @media(min-width:761px){.ms-panel{max-width:100%}}
-  @media(min-width:900px){.ms-panel{max-width:70%}.ms-panel .ms-cell>*{width:80%;margin-left:0;margin-right:auto}}
   .ms-help{margin:0 0 12px;font-size:13px;color:#b7cad3}
   .ms-legend{display:flex;gap:20px;font-size:15px;font-weight:700;margin-bottom:8px}
   .ms-legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:7px}
@@ -71,6 +71,22 @@
   .ms-table .muted{color:#93aebb}
   @media(max-width:480px){.ms-panel{padding:14px}.ms-tabs button{font-size:12px}.ms-summary th,.ms-summary td{font-size:14px}}
 
+  /* Desktop: a compact box (80% of the column above) that the chart fills completely. */
+  @media(min-width:900px){
+    .ms-panel{max-width:max(56%,640px);padding:18px 20px 6px}
+    .ms-panel h2{margin-bottom:12px;font-size:18px}
+    .ms-tabs{margin-bottom:12px}.ms-tabs button{min-height:36px}
+    .ms-summary{margin-bottom:14px}
+    .ms-summary th,.ms-summary td{padding-top:9px;padding-bottom:9px;font-size:14px}
+    .ms-summary thead th{padding:0 8px 6px 0;font-size:12px}
+    .ms-summary tbody th small{display:inline;margin-left:8px}
+    .ms-cell{padding-bottom:12px}
+    .ms-legend{margin-bottom:4px;font-size:14px}.ms-help{margin-bottom:8px}
+    .ms-readout{grid-template-columns:1.2fr 1fr 1fr;align-items:center;margin-top:6px}
+    .ms-readout strong{grid-column:auto;font-size:14px}
+    .ms-readout div{padding:6px 12px}.ms-readout b{font-size:18px}
+    .ms-panel summary{padding:10px 0}
+  }
 </style>
 </head>
 <body>
@@ -133,6 +149,6 @@
 </footer>
 <script src="/gfs-api-config.js"></script>
 <script src="/karsilastirma.js?v=20261127-colors-1" defer></script>
-<script src="/model-score.js?v=20261129-grafik-kucuk" defer></script>
+<script src="/model-score.js?v=20261129-kutu-kompakt" defer></script>
 </body>
 </html>
