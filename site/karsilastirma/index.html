@@ -36,41 +36,38 @@
   .kars-summary{font-size:15px;line-height:1.6;color:#fff;margin:0}
 
   .ms-section{margin-top:28px;padding-top:20px;border-top:1px solid rgba(204,225,239,.14)}
-  .ms-panel{box-sizing:border-box;max-width:960px;margin:12px auto 0;padding:22px;background:#0f2536;border:1px solid #2a465a;border-radius:14px;color:#e7f2f6}
-  .ms-panel h2{margin:0;font-size:22px;line-height:1.3;color:#fff}
-  .ms-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 10px}
-  .ms-tabs button{min-height:44px;padding:8px 16px;background:transparent;color:#c9dbe4;border:1px solid #416174;border-radius:9px;font:700 14px Manrope,sans-serif;cursor:pointer}
-  .ms-tabs button.on{background:#bfe8e8;border-color:#bfe8e8;color:#0a1b29}
-  .ms-intro{margin:0 0 16px;font-size:14px;line-height:1.55;color:#b7cad3}
-  .ms-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-  .ms-card{display:flex;flex-direction:column;padding:14px;background:#0a1b29;border:1px solid #2a465a;border-top:4px solid #5f7b8c;border-radius:11px}
-  .ms-card-good{border-top-color:#6fd3a8}.ms-card-mid{border-top-color:#ffd43b}.ms-card-low{border-top-color:#ff7b7b}
-  .ms-card header h3{margin:0;font-size:18px;color:#fff}.ms-card header span{font-size:12px;color:#93aebb}
-  .ms-advice{flex:1;margin:10px 0 14px;font-size:14px;line-height:1.55;color:#fff}
-  .ms-card dl{margin:0}.ms-card dl>div{padding:9px 0 0;border-top:1px solid #2a465a;min-height:58px}
-  .ms-card dt{font-size:12px;color:#93aebb;margin-bottom:3px}.ms-card dd{margin:0;font-size:14px}
-  .ms-card dd small{display:block;margin-top:2px;font-size:12px;color:#93aebb;font-variant-numeric:tabular-nums}
-  .ms-badge-good{color:#6fd3a8}.ms-badge-mid{color:#ffd43b}.ms-badge-low{color:#ff9a9a}
-  .ms-runs,.ms-help{font-size:12px;line-height:1.55;color:#93aebb}
-  .ms-runs{margin:10px 2px 18px}
-  .ms-cell{min-width:0;margin-bottom:14px;padding:14px 12px;background:#0a1b29;border:1px solid #2a465a;border-radius:11px}
-  .ms-cell h3{margin:0 0 4px;font-size:15px;color:#fff}.ms-help{margin:0 0 8px}
-  .ms-legend{display:flex;gap:16px;font-size:13px;margin-bottom:4px}
-  .ms-legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+  .ms-panel{box-sizing:border-box;max-width:720px;margin:12px auto 0;padding:24px;background:#0f2536;border-radius:14px;color:#e7f2f6}
+  .ms-panel h2{margin:0 0 16px;font-size:20px;color:#fff}
+  .ms-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:3px;margin-bottom:16px;background:#0a1b29;border-radius:10px}
+  .ms-tabs button{min-height:44px;padding:6px 2px;background:transparent;color:#b7cad3;border:0;border-radius:8px;font:700 13px Manrope,sans-serif;cursor:pointer}
+  .ms-tabs button.on{background:#bfe8e8;color:#0a1b29}
+  .ms-summary{width:100%;table-layout:fixed;border-collapse:collapse;margin-bottom:20px}
+  .ms-summary th,.ms-summary td{padding:15px 8px 15px 0;text-align:left;vertical-align:middle;border-bottom:1px solid #2a465a;font-size:15px;color:#fff}
+  .ms-summary thead th{padding:0 8px 8px 0;font-size:12px;font-weight:600;color:#93aebb}
+  .ms-summary th:first-child{width:38%}.ms-summary th:nth-child(2){width:34%}
+  .ms-summary small{display:block;margin-top:2px;font-size:12px;font-weight:400;color:#93aebb}
+  .ms-dot{display:inline-block;width:10px;height:10px;margin-right:7px;border-radius:50%;background:#5f7b8c}
+  .ms-dot-good{background:#6fd3a8}.ms-dot-mid{background:#ffd43b}.ms-dot-low{background:#ff7b7b}
+  .ms-panel details{border-bottom:1px solid #2a465a}.ms-panel details:last-of-type{border-bottom:0}
+  .ms-panel summary{padding:13px 0;font-size:14px;font-weight:700;cursor:pointer}
+  .ms-cell{min-width:0;padding:4px 0 18px;border-bottom:1px solid #2a465a}.ms-cell h3{margin:0 0 4px;font-size:17px;color:#fff}
+  .ms-help{margin:0 0 12px;font-size:13px;color:#b7cad3}
+  .ms-legend{display:flex;gap:20px;font-size:15px;font-weight:700;margin-bottom:8px}
+  .ms-legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:7px}
   .ms-chart svg{display:block;width:100%;height:auto;touch-action:pan-y;cursor:crosshair}
-  .ms-readout{margin-top:6px;padding:10px 12px;background:#102a3a;border-radius:9px;font-size:13px;line-height:1.7;font-variant-numeric:tabular-nums}
-  .ms-readout strong{display:block}.ms-readout i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
-  .ms-panel details{border-top:1px solid #2a465a}
-  .ms-panel summary{padding:13px 2px;font-size:14px;font-weight:700;cursor:pointer}
+  .ms-readout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+  .ms-readout strong{grid-column:1/-1;font-size:15px}.ms-readout strong small{display:block;font-size:12px;font-weight:400;color:#93aebb}
+  .ms-readout div{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:#0a1b29;border-radius:9px;font-size:14px}
+  .ms-readout b{font-size:22px;font-variant-numeric:tabular-nums}
+  .ms-readout i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px}
   .ms-explain p{margin:0 0 11px;font-size:13px;line-height:1.65;color:#c9dbe4;overflow-wrap:anywhere}
-  .ms-explain .ms-status,.ms-explain .ms-meta{font-size:12px;color:#93aebb}
-  .ms-tables{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;padding-bottom:14px}
+  .ms-tables{display:grid;gap:18px;padding-bottom:14px}
   .ms-table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
   .ms-table caption{text-align:left;font-size:13px;font-weight:700;padding-bottom:6px}
   .ms-table th,.ms-table td{padding:7px 4px;text-align:right;border-bottom:1px solid #2a465a}
   .ms-table th:first-child,.ms-table td:first-child{text-align:left}.ms-table th{font-size:11px;color:#93aebb}
-  .ms-table .muted,.ms-readout .muted{color:#93aebb}
-  @media(max-width:760px){.ms-panel{padding:12px}.ms-panel h2{font-size:19px}.ms-cards,.ms-tables{grid-template-columns:minmax(0,1fr)}.ms-tabs button{flex:1 1 28%;padding:8px}.ms-cell{padding:12px 8px}.ms-card dl>div{min-height:0;padding-bottom:6px}}
+  .ms-table .muted{color:#93aebb}
+  @media(max-width:480px){.ms-panel{padding:14px}.ms-tabs button{font-size:12px}.ms-summary th,.ms-summary td{font-size:14px}}
 
 </style>
 </head>
@@ -134,6 +131,6 @@
 </footer>
 <script src="/gfs-api-config.js"></script>
 <script src="/karsilastirma.js?v=20261127-colors-1" defer></script>
-<script src="/model-score.js?v=20261129-redesign-1" defer></script>
+<script src="/model-score.js?v=20261129-sade-2" defer></script>
 </body>
 </html>
