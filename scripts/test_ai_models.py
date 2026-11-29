@@ -1,0 +1,58 @@
+import unittest
+from datetime import datetime, timedelta, timezone
+
+import backfill_model_score_history as history
+import update_ai_models as ai
+
+RUN = datetime(2026, 11, 1, 0, tzinfo=timezone.utc)
+
+
+def doc(first_missing=6, hours=240, rain=0.5):
+    times = [(RUN + timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M") for h in range(hours + 1)]
+
+    def series(value):
+        return [None if h < first_missing else value for h in range(hours + 1)]
+
+    precipitation = series(rain)
+    precipitation[first_missing] = None
+    return {"hourly": {
+        "time": times,
+        "temperature_2m": series(10.0),
+        "wind_speed_10m": series(12.0),
+        "precipitation": precipitation,
+        "geopotential_height_500hPa": series(5600.0),
+        "temperature_850hPa": series(3.0),
+    }}
+
+
+class AiModelTests(unittest.TestCase):
+    def test_only_native_six_hour_steps_are_kept(self):
+        points = ai.upper_points(doc(), RUN)
+        self.assertEqual([p["forecast_hour"] for p in points], list(range(6, 241, 6)))
+
+    def test_rain_is_a_full_six_hour_sum(self):
+        points = {p["forecast_hour"]: p for p in ai.surface_points(doc(), RUN)}
+        self.assertEqual(points[24]["precipitation_6h_mm"], 3.0)
+        # AIGFS-like gap in the first hours: no partial total is invented.
+        self.assertIsNone(points[6]["precipitation_6h_mm"])
+
+    def test_wrong_cycle_is_rejected(self):
+        with self.assertRaises(history.RunUnavailable):
+            ai.upper_points(doc(), RUN + timedelta(hours=12))
+
+    def test_short_series_is_incomplete(self):
+        points = ai.upper_points(doc(hours=120), RUN)
+        self.assertFalse(ai.complete_series(points, ("temperature_850hpa_c",)))
+        self.assertTrue(ai.complete_series(ai.upper_points(doc(), RUN), ("temperature_850hpa_c",)))
+
+    def test_cycles_are_00z_and_12z(self):
+        found = ai.cycles(RUN + timedelta(hours=1), RUN + timedelta(hours=36))
+        self.assertEqual([(r.day, r.hour) for r in found], [(1, 12), (2, 0), (2, 12)])
+
+    def test_files_overlap_without_gaps(self):
+        self.assertGreater(ai.RECENT_DAYS, ai.MATURITY_DAYS)
+        self.assertGreater(ai.MATURITY_DAYS * 24, ai.MAX_FORECAST_HOUR + 48)
+
+
+if __name__ == "__main__":
+    unittest.main()
