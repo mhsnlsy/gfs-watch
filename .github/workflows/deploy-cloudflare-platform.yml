@@ -19,7 +19,7 @@ on:
   # GFS pressure-center data is committed with GITHUB_TOKEN, which intentionally
   # does not emit a downstream push event. Deploy after that workflow instead.
   workflow_run:
-    workflows: ["GFS Pressure Centers", "NOAA IGRA Radiosonde Observations", "NOAA NWSTG GTS Radiosonde Observations", "One-time Historical Model Score Backfill", "AI Model Forecasts (AIFS + AIGFS)"]
+    workflows: ["GFS Pressure Centers", "NOAA IGRA Radiosonde Observations", "NOAA NWSTG GTS Radiosonde Observations", "One-time Historical Model Score Backfill", "AI Model Forecasts"]
     types: [completed]
 
 permissions:
