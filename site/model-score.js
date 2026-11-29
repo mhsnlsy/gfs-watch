@@ -379,6 +379,7 @@
           return Array.isArray(run.radiosonde_forecast_6_hourly) && run.radiosonde_forecast_6_hourly.length > 0;
         }).length
       },
+      runs: runs,
       gfsRuns: runs.gfs.length,
       ecmwfRuns: runs.ecmwf.length,
       historicalBackfill: {
@@ -425,6 +426,84 @@
       state: "win", winner: diff > 0 ? "gfs" : "ecmwf",
       gfsAvg: gfsAvg, ecmwfAvg: ecmwfAvg, count: count
     };
+  }
+  // Historical ACC says which model has generally been sharper at a lead.
+  // This instead looks at the two models' MOST RECENT runs and asks whether
+  // they currently agree with each other at that lead, scaled against each
+  // model's own typical error there (RMSE for radiosonde, MAE for surface).
+  // Low spread relative to typical error = both models pointing the same
+  // way right now = a reason to trust the forecast a bit more today; a wide
+  // spread is the live early-warning signal a static score chart can't give.
+  function currentForecastSeries(run, variable) {
+    if (!run) return {};
+    var info = VARIABLES[variable];
+    var points = info.method === "radiosonde"
+      ? (run.radiosonde_forecast_6_hourly || []) : (run.forecast_6_hourly || []);
+    var byLead = {};
+    points.forEach(function (point) {
+      var lead = finite(point.forecast_hour);
+      var value = finite(point[info.field]);
+      if (lead === null || value === null) return;
+      byLead[lead] = value;
+    });
+    return byLead;
+  }
+  function agreementFor(bucket) {
+    var info = VARIABLES[state.variable];
+    var gfsRun = state.data.runs.gfs[state.data.runs.gfs.length - 1];
+    var ecmwfRun = state.data.runs.ecmwf[state.data.runs.ecmwf.length - 1];
+    var gfsSeries = currentForecastSeries(gfsRun, state.variable);
+    var ecmwfSeries = currentForecastSeries(ecmwfRun, state.variable);
+    var ratios = [];
+    bucket.leads.forEach(function (lead) {
+      var gfsValue = gfsSeries[lead], ecmwfValue = ecmwfSeries[lead];
+      if (gfsValue === undefined || ecmwfValue === undefined) return;
+      var g = entry("gfs", lead), e = entry("ecmwf", lead);
+      var typical = info.method === "radiosonde" ? g.rmse : g.mae;
+      var typicalB = info.method === "radiosonde" ? e.rmse : e.mae;
+      if (typical === null || typicalB === null) return;
+      var reference = (typical + typicalB) / 2;
+      if (!(reference > 0)) return;
+      ratios.push(Math.abs(gfsValue - ecmwfValue) / reference);
+    });
+    if (!ratios.length) return { state: "none" };
+    var avgRatio = ratios.reduce(function (sum, r) { return sum + r; }, 0) / ratios.length;
+    var level = avgRatio < 0.7 ? "good" : avgRatio < 1.3 ? "mid" : "low";
+    return { state: "ratio", ratio: avgRatio, level: level, n: ratios.length };
+  }
+  function renderAgreement() {
+    var host = root.querySelector(".ms-agree");
+    if (!host) return;
+    var gfsRun = state.data.runs.gfs[state.data.runs.gfs.length - 1];
+    var ecmwfRun = state.data.runs.ecmwf[state.data.runs.ecmwf.length - 1];
+    if (!gfsRun || !ecmwfRun) {
+      host.innerHTML = '<p class="ms-agree-empty">Güncel döngü verisi henüz yok.</p>';
+      return;
+    }
+    host.innerHTML = '<p class="ms-verdict-lead">Şu anki tahminde modeller ne kadar uyumlu?</p>' +
+      '<div class="ms-verdict">' + VERDICT_BUCKETS.map(function (bucket) {
+        var a = agreementFor(bucket);
+        var cls = "ms-verdict-chip", text;
+        if (a.state === "none") {
+          text = bucket.label + " <span class=\"muted\">· kıyaslanacak güncel tahmin yok</span>";
+        } else if (a.level === "good") {
+          cls += " ms-agree-good";
+          text = bucket.label + " · <b>Modeller uyumlu</b> <span class=\"muted\">(fark, tipik hatanın altında)</span>";
+        } else if (a.level === "mid") {
+          cls += " ms-agree-mid";
+          text = bucket.label + " · <b>Hafif ayrışma</b> <span class=\"muted\">(fark tipik hataya yakın)</span>";
+        } else {
+          cls += " ms-agree-low";
+          text = bucket.label + " · <b>Belirgin ayrışma</b> <span class=\"muted\">(fark tipik hatanın üstünde — temkinli yaklaş)</span>";
+        }
+        return '<div class="' + cls + '"><span class="ms-verdict-range">' + bucket.range + '</span>' +
+          '<span class="ms-verdict-text">' + text + '</span></div>';
+      }).join("") + '</div>' +
+      '<p class="ms-agree-note">GFS ' +
+      new Date(gfsRun.run_id_utc).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" }) +
+      " döngüsü · ECMWF " +
+      new Date(ecmwfRun.run_id_utc).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" }) +
+      ' döngüsü · tarihsel hata referans alınarak ölçeklenir, yeterli geçmiş skor olmayan vadeler kıyaslanmaz.</p>';
   }
   function renderVerdict() {
     root.querySelector(".ms-verdict").innerHTML = VERDICT_BUCKETS.map(function (bucket) {
@@ -642,6 +721,7 @@
       drawPanel(panel, cell.querySelector(".ms-chart"));
     });
     renderVerdict();
+    renderAgreement();
     renderTable();
     var matched = state.data.matched[state.variable];
     root.querySelector(".ms-status").textContent =
@@ -687,6 +767,7 @@
     '<div class="ms-legend"><span><i style="background:' + COLORS.gfs + '"></i>GFS</span><span><i style="background:' + COLORS.ecmwf + '"></i>ECMWF IFS</span></div>' +
     '<p class="ms-verdict-lead">Bugün hangi modele bakmalı?</p>' +
     '<div class="ms-verdict"></div>' +
+    '<div class="ms-agree"></div>' +
     '<div class="ms-grid ms-grid-single">' +
       '<div class="ms-cell" data-panel="all"><h3></h3><div class="ms-chart"></div></div>' +
     '</div>' +
