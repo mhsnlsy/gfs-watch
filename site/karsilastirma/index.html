@@ -87,6 +87,21 @@
     .ms-readout div{padding:6px 12px}.ms-readout b{font-size:18px}
     .ms-panel summary{padding:10px 0}
   }
+  /* Compact analysis column: cards hug their tables, with minimal gaps and padding. */
+  .kars-readout,#kars-analysis{box-sizing:border-box;width:100%}
+  .kars-readout{min-height:0;margin-top:6px;padding:6px 10px;line-height:1.35;font-size:14px}
+  .kars-card{margin-top:6px;padding:8px 10px;border-radius:10px}
+  .kars-card h3{margin:0 0 3px;font-size:15px;line-height:1.3}
+  .kars-summary{font-size:14px;line-height:1.35}
+  .kars-table{font-size:14px;line-height:1.3;font-variant-numeric:tabular-nums}
+  .kars-table th,.kars-table td{padding:3px 0 3px 8px}
+  .kars-table th:first-child,.kars-table td:first-child{padding-left:0}
+  .kars-table th{font-size:12.5px;color:#b7cad3;vertical-align:bottom}
+  .kars-table tr:last-child td{border-bottom:0}
+  .kars-note{margin:5px 0 0;font-size:12px;line-height:1.4;color:#a9c3cc}
+  @media(min-width:900px){.kars-readout,#kars-analysis{max-width:min(70%,560px)}}
+  .kars-table td:nth-child(2){white-space:nowrap}
+  @media(max-width:480px){.kars-table{font-size:13px}.kars-table th{font-size:11.5px}.kars-table th,.kars-table td{padding-left:6px}}
 </style>
 </head>
 <body>
