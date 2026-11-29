@@ -1,4 +1,4 @@
-name: AI Model Forecasts (AIFS + AIGFS)
+name: AI Model Forecasts
 
 on:
   workflow_dispatch:
