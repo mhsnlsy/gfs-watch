@@ -50,14 +50,19 @@ jobs:
           set -euo pipefail
           node --check <<'NODE'
           const fs = require("fs");
-          const yaml = fs.readFileSync(".github/workflows/live-site-visual-monitor.yml", "utf8");
-          const marker = "          node <<'NODE'\\n";
-          const start = yaml.indexOf(marker);
+          const workflow = fs.readFileSync(".github/workflows/live-site-visual-monitor.yml", "utf8");
+          const marker = "          node <<'NODE'";
+          const lines = workflow.split("\n");
+          const start = lines.findIndex(line => line === marker);
           if (start < 0) throw new Error("Embedded browser monitor script was not found.");
-          const scriptStart = start + marker.length;
-          const end = yaml.indexOf("\\n          NODE", scriptStart);
-          if (end < 0) throw new Error("Embedded browser monitor script closing marker was not found.");
-          process.stdout.write(yaml.slice(scriptStart, end).split("\\n").map(line => line.startsWith("          ") ? line.slice(10) : line).join("\\n"));
+          const body = [];
+          for (let i = start + 1; i < lines.length && lines[i] !== "          NODE"; i++) {
+            body.push(lines[i].startsWith("          ") ? lines[i].slice(10) : lines[i]);
+          }
+          if (!body.length || lines[start + body.length + 1] !== "          NODE") {
+            throw new Error("Embedded browser monitor script closing marker was not found.");
+          }
+          process.stdout.write(body.join("\n"));
           NODE
 
       - name: Open live site in desktop and mobile browsers
