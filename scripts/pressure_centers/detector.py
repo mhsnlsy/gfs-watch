@@ -13,7 +13,7 @@ LOW_HPA = 1013.0
 HIGH_HPA = 1023.0
 
 # Bump this whenever the detection logic or its output contract changes.
-DETECTOR_VERSION = "2026-11-30-v11-black-sea"
+DETECTOR_VERSION = "2026-11-30-v12-black-sea-basin"
 
 NEIGHBORHOOD_SCALES = (1, 2, 4, 6, 8)  # 3x3, 5x5, 9x9, 13x13 and 17x17
 MIN_PROMINENCE_HPA = 2.0
@@ -94,7 +94,7 @@ def _is_local_extreme(window, n, value, kind):
 
 
 
-def detect_low_pressure_areas(values, lats, lons, threshold_hpa=LOW_BASIN_THRESHOLD_HPA, min_gridpoints=LOW_BASIN_MIN_GRIDPOINTS):
+def detect_low_pressure_areas(values, lats, lons, threshold_hpa=LOW_BASIN_THRESHOLD_HPA, min_gridpoints=LOW_BASIN_MIN_GRIDPOINTS, min_prominence_hpa=LOW_BASIN_MIN_PROMINENCE_HPA):
     """
     Detect connected synoptic lows whose pressure field intersects the
     1500 km Istanbul area. The 500 km outer buffer locates the actual centre
@@ -169,7 +169,7 @@ def detect_low_pressure_areas(values, lats, lons, threshold_hpa=LOW_BASIN_THRESH
 
         # Reject broad background pressure while allowing a genuine
         # 1010-1013 hPa cyclone to survive the basin threshold.
-        if prominence < LOW_BASIN_MIN_PROMINENCE_HPA:
+        if prominence < float(min_prominence_hpa):
             continue
 
         touches_scan_boundary = any(
@@ -220,6 +220,37 @@ def detect_low_pressure_areas(values, lats, lons, threshold_hpa=LOW_BASIN_THRESH
         if len(deduped) >= 3:
             break
     return deduped
+
+def detect_black_sea_low_pressure_areas(values, lats, lons):
+    """Run the connected-basin detector on a Black Sea-only masked pressure field."""
+    v = np.asarray(values, dtype=float)
+    la = np.asarray(lats, dtype=float)
+    lo = np.asarray(lons, dtype=float)
+    if v.shape != (len(la), len(lo)):
+        raise ValueError(f"grid shape {v.shape} != ({len(la)},{len(lo)})")
+
+    lat_grid = np.broadcast_to(la[:, None], v.shape)
+    lon_grid = np.broadcast_to(lo[None, :], v.shape)
+    black_sea_mask = (
+        (lat_grid >= BLACK_SEA_LAT_MIN)
+        & (lat_grid <= BLACK_SEA_LAT_MAX)
+        & (lon_grid >= BLACK_SEA_LON_MIN)
+        & (lon_grid <= BLACK_SEA_LON_MAX)
+    )
+    regional_values = np.where(black_sea_mask, v, np.nan)
+    basins = detect_low_pressure_areas(
+        regional_values,
+        la,
+        lo,
+        threshold_hpa=BLACK_SEA_LOW_THRESHOLD_HPA,
+        min_gridpoints=BLACK_SEA_MIN_GRIDPOINTS,
+        min_prominence_hpa=BLACK_SEA_MIN_PROMINENCE_HPA,
+    )
+    for basin in basins:
+        basin["classification"] = "black_sea_shallow_low"
+        basin["detection_method"] = "black_sea_regional_pressure_basin"
+    return basins
+
 
 def relative_vorticity_10m(u10m, v10m, lats, lons):
     """Calculate 10 m relative vorticity on a regular lat/lon grid."""
