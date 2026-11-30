@@ -159,6 +159,9 @@ export function buildIstanbulInteractiveSvg(runs, options = {}) {
   const sourceLabel = String(options.sourceLabel || ("MeteoPT GFS · " + locationName + " nokta tahmini"));
   const chart = buildSeries(runs);
   const { series, validKeys, pointsBySeries, localLabels, dates, offsets, invalidBySeries } = chart;
+  const panelSpecs = modelName === "AIFS"
+    ? PANELS.map(spec => spec.id === "precipitation" ? { ...spec, unit: "mm / 6 saat" } : spec)
+    : PANELS;
   const W = 1152;
   const H = 838;
   const panelWidth = 505;
@@ -198,7 +201,7 @@ export function buildIstanbulInteractiveSvg(runs, options = {}) {
     );
   });
   const metadata = [];
-  PANELS.forEach((spec, panelIndex) => {
+  panelSpecs.forEach((spec, panelIndex) => {
     const column = panelIndex % 2;
     const row = Math.floor(panelIndex / 2);
     const px = panelLeft[column];
@@ -426,17 +429,31 @@ export function buildIstanbulInteractiveSvg(runs, options = {}) {
 }
 
 export function buildIstanbulAifsInteractiveSvg(runs, options = {}) {
-  const normalized = (Array.isArray(runs) ? runs : []).map(run => ({
-    run_id_utc: run?.run_id_utc,
-    published_at_utc: run?.published_at_utc || run?.run_id_utc,
-    // Feed native AIFS 3-hourly valid times into the unchanged GFS report renderer.
-    // The internal precipitation field name is an adapter only: its values are
-    // the AIFS 3-hour accumulation, matching the visible "mm / 3 saat" panel.
-    forecast_6_hourly: (Array.isArray(run?.forecast_3_hourly) ? run.forecast_3_hourly : []).map(point => ({
-      ...point,
-      precipitation_6h_mm: numeric(point?.precipitation_3h_mm),
-    })),
-  }));
+  const normalized = (Array.isArray(runs) ? runs : []).map(run => {
+    // Older archived AIFS rows contain fabricated 3-hour half-totals. The
+    // canonical forecast_6_hourly series retains the full native six-hour
+    // precipitation accumulation, so it is also the migration fallback.
+    const nativeRain = new Map((Array.isArray(run?.forecast_6_hourly) ? run.forecast_6_hourly : [])
+      .map(point => [Number(point?.forecast_hour), numeric(point?.precipitation_6h_mm)]));
+    return {
+      run_id_utc: run?.run_id_utc,
+      published_at_utc: run?.published_at_utc || run?.run_id_utc,
+      // Surface/upper-air values keep the three-hour presentation timeline;
+      // precipitation is populated only at native six-hour endpoints.
+      forecast_6_hourly: (Array.isArray(run?.forecast_3_hourly) ? run.forecast_3_hourly : []).map(point => {
+        const lead = Number(point?.forecast_hour);
+        const storedRain = numeric(point?.precipitation_6h_mm);
+        const rain = storedRain !== null
+          ? storedRain
+          : (lead % 6 === 0 ? nativeRain.get(lead) ?? null : null);
+        return {
+          ...point,
+          precipitation_6h_mm: rain,
+          precipitation_interval_hours: 6,
+        };
+      }),
+    };
+  });
   return buildIstanbulInteractiveSvg(normalized, {
     modelName: "AIFS",
     locationName: options.locationName || "İstanbul",
