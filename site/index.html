@@ -340,7 +340,7 @@ document.addEventListener("DOMContentLoaded", () => {
         </article>
       </div></section>
       <div class="water-gfs-layout">
-          <section class="section gfs-table-section" id="meteopt-gfs-table" data-forecast-model-table="true" data-model-table-location="istanbul" data-default-model="aifs" data-default-locked="true" aria-label="AIFS, AIGFS, GFS ve ECMWF 180 saatlik tahmin tablosu">
+          <section class="section gfs-table-section" id="meteopt-gfs-table" data-forecast-model-table="true" data-model-table-location="istanbul" data-default-model="gfs" data-default-locked="true" aria-label="AIFS, AIGFS, GFS ve ECMWF 180 saatlik tahmin tablosu">
             <article class="meteopt-table-card">
               <div class="meteopt-table-panel-head">
                 <div class="meteopt-table-title">
@@ -353,9 +353,9 @@ document.addEventListener("DOMContentLoaded", () => {
                 </div>
               </div>
         <div class="ai-model-switch" id="meteopt-table-model-buttons" role="group" aria-label="Tahmin modeli">
-          <button class="ai-model-button active" data-model="aifs" type="button" aria-pressed="true" title="Anasayfa varsayılanı">AIFS</button>
+          <button class="ai-model-button" data-model="aifs" type="button" aria-pressed="false">AIFS</button>
           <button class="ai-model-button" data-model="aigfs" type="button" aria-pressed="false">AIGFS</button>
-          <button class="ai-model-button" data-model="gfs" type="button" aria-pressed="false">GFS</button>
+          <button class="ai-model-button active" data-model="gfs" type="button" aria-pressed="true" title="Anasayfa varsayılanı">GFS</button>
           <button class="ai-model-button" data-model="ecmwf" type="button" aria-pressed="false">ECMWF</button>
         </div>
               <div class="meteopt-table-toolbar">
