@@ -234,6 +234,9 @@ async function load(){
       fetchJson(apiBase+"/api/ecmwf/comparison")
     ]);
     state.data=aiDoc;
+    state.data.models=state.data.models||{};
+    state.data.models.ecmwf={label:"ECMWF IFS",runs:latestFourFromDoc(ecmwfDoc)};
+    state.data.models.gfs={label:"NOAA GFS",runs:latestFourFromDoc(gfsDoc)};
     ["aifs","aigfs","ecmwf","gfs"].forEach(model=>{
       const runs=model==="aifs"||model==="aigfs"
         ?latestFour(model)
