@@ -3020,6 +3020,14 @@ if(typeof renderBriefing==="function")renderBriefing();
         gfsButton.classList.toggle("active",!ecmwf);
         gfsButton.setAttribute("aria-pressed",String(!ecmwf));
       }
+      // The homepage GFS control owns both the report view and the forecast table.
+      // Keep the table on GFS whenever the top-level GFS button is selected.
+      if(!ecmwf){
+        const tableGfsButton=document.querySelector('#meteopt-table-model-buttons button[data-model="gfs"]');
+        if(tableGfsButton&&tableGfsButton.getAttribute("aria-pressed")!=="true"){
+          tableGfsButton.click();
+        }
+      }
       if(ecmwfButton){
         ecmwfButton.classList.toggle("active",ecmwf);
         ecmwfButton.setAttribute("aria-pressed",String(ecmwf));
