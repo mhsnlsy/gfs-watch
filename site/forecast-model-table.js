@@ -18,6 +18,14 @@
     gfs: "MeteoPT GFS",
     ecmwf: "MeteoPT ECMWF IFS"
   };
+  // Exact coordinates used by the homepage's four-model comparison table.
+  // AIFS/AIGFS table rows combine surface and upper-air requests from two points.
+  const COORDINATE_DETAILS = {
+    aifs: "Yüzey: 41.0901°N, 28.9436°E · Üst seviye (850/500 hPa): 40.9113°N, 29.1558°E",
+    aigfs: "Yüzey: 41.0901°N, 28.9436°E · Üst seviye (850/500 hPa): 40.9113°N, 29.1558°E",
+    gfs: "İstek noktası: 41.014°N, 28.950°E · Kullanılan 0,25° GFS grid noktası: 41.000°N, 29.000°E",
+    ecmwf: "MeteoPT tahmin noktası: 41.0901°N, 28.9436°E"
+  };
   const state = {
     selected: "aifs",
     selectedRuns: {},
@@ -455,10 +463,26 @@
       " · " + runLabel(run);
   }
 
+  function renderCoordinates() {
+    const toolbar = root.querySelector(".meteopt-table-toolbar");
+    if (!toolbar) return;
+    let note = $("meteopt-table-coordinates");
+    if (!note) {
+      note = document.createElement("div");
+      note.id = "meteopt-table-coordinates";
+      note.className = "model-coordinate-note";
+      note.setAttribute("aria-live", "polite");
+      toolbar.insertAdjacentElement("afterend", note);
+    }
+    note.innerHTML = '<span class="model-coordinate-label">Veri koordinatı</span><span>' +
+      esc(COORDINATE_DETAILS[state.selected] || "Koordinat bilgisi bulunamadı") + '</span>';
+  }
+
   function render() {
     updateModelButtons();
     renderCycleButtons();
     renderTable();
+    renderCoordinates();
   }
   function bindControls() {
     const modelHolder = $("meteopt-table-model-buttons");
