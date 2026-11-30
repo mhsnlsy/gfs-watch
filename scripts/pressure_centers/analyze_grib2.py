@@ -218,8 +218,8 @@ def analyze_file(path):
     centers = detect_centers(values, lats, lons)
     low_areas = detect_low_pressure_areas(values, lats, lons)
     u10m, v10m = read_10m_winds(path, lats, lons)
-    vorticity850 = relative_vorticity_10m(u10m, v10m, lats, lons)
-    wind_confirmed_lows = detect_surface_cyclonic_vortices(values, vorticity850, u10m, v10m, lats, lons)
+    vorticity10m = relative_vorticity_10m(u10m, v10m, lats, lons)
+    wind_confirmed_lows = detect_surface_cyclonic_vortices(values, vorticity10m, u10m, v10m, lats, lons)
 
     # Merge independent 10 m confirmation into an existing low, or add a
     # new shallow cyclone that the absolute MSLP threshold would otherwise miss.
