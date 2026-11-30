@@ -3035,8 +3035,11 @@ if(typeof renderBriefing==="function")renderBriefing();
     if(modelGfsButton)modelGfsButton.addEventListener("click",()=>setModelView("gfs"));
     if(modelEcmwfButton)modelEcmwfButton.addEventListener("click",()=>{window.location.href="./ecmwf/";});
     // ECMWF ayrı /ecmwf sayfasında açılır; ana sayfadaki kontrol yalnızca butondur.
-    try{if(localStorage.getItem("istanbul-hava-model-view")==="ecmwf")activeModel="ecmwf";}catch(_){}
-    setModelView(activeModel,false);
+    // HARD DEFAULT: homepage always opens on GFS.
+    // Do not restore ECMWF from localStorage; GFS is the locked homepage default.
+    activeModel="gfs";
+    try{localStorage.removeItem("istanbul-hava-model-view");}catch(_){}
+    setModelView("gfs",false);
 
     // Pressure-center panel: fetch the live GFS 0–120 h analysis on page load.
     loadGithubPressureCenters();
