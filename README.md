@@ -143,7 +143,7 @@ Yerel `wrangler.jsonc` dosyalarında `database_id` yer tutucudur (`__D1_DATABASE
 
 ## Telegram
 
-İstanbul F180 raporu: Worker metin ve dört panelli SVG üretir, SVG'yi PNG yapar, ikisini gönderir. Kayıt D1 `gfs_report_publications` içindedir. PNG, `gfs-watch-live-archive` içindedir.
+İstanbul Telegram karşılaştırması: Worker yalnızca AIFS'in son dört döngüsünü kullanır. 60 adet 3 saatlik satır F180'e ulaşıp grafikteki dört alanın F180 değeri sayısal olduğunda aynı dört panelli SVG PNG'ye çevrilip tek fotoğraf olarak gönderilir. Tekilleştirme ve yeniden deneme kaydı D1 `ai_report_publications` tablosundadır. PNG, `gfs-watch-live-archive` R2 arşivindedir. GFS rapor görselleri site arşivinde kalır; GFS Telegram görsel gönderimi kapalıdır.
 
 Radar yaklaşma uyarısı ve 19:45 TSİ ertesi gün mesajı `gfs-watch-radar-monitor` içinden gider.
 
