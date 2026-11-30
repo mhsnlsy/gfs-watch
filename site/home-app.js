@@ -476,10 +476,10 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         const firstDate=new Date(steps[0].valid_time_utc);
         const lastDate=new Date(steps[steps.length-1].valid_time_utc);
         const fmt=new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",day:"2-digit",month:"2-digit"});
-        forecastDateRange.textContent=fmt.format(firstDate)+"–"+fmt.format(lastDate)+" burada görünecek";
+        forecastDateRange.textContent=fmt.format(firstDate)+"–"+fmt.format(lastDate);
       }
       const futureSteps=steps.filter(step=>step&&step.valid_time_utc&&istanbulDateKey(step.valid_time_utc)>=todayKey);
-      const lowRows=[],highRows=[];
+      const lowByRegion=new Map(),highByRegion=new Map();
       const currentHour=Number(currentStep&&currentStep.forecast_hour||0);
       const displayHours=[currentHour,...[12,24,48,72,96,120].filter(hour=>hour>currentHour)];
       const validClockLabel=step=>new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(step.valid_time_utc))+" TSİ";
@@ -489,18 +489,36 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         const isCurrent=Number(step.forecast_hour)===currentHour;
         const dateLabel=(isCurrent?"GÜNCEL · ":"")+validDayLabel(step)+" · "+validClockLabel(step);
         const lowsAtStep=allAt(step,"low"), highsAtStep=allAt(step,"high");
-        lowsAtStep.forEach(low=>{
+        const retainStrongestForRegion=(map,selection,kind)=>{
+          const regionLabel=region(selection.center);
+          const key=regionLabel.toLocaleLowerCase("tr-TR");
+          const value=Number(selection.point.pressure_hpa);
+          const previous=map.get(key);
+          const previousValue=previous?Number(previous.point.pressure_hpa):NaN;
+          const isStronger=!previous
+            || (kind==="low"&&value<previousValue)
+            || (kind==="high"&&value>previousValue)
+            || (value===previousValue&&Number(selection.center.prominence_hpa||0)>Number(previous.center.prominence_hpa||0));
+          if(isStronger)map.set(key,{...selection,regionLabel,dateLabel});
+        };
+        lowsAtStep.forEach(low=>retainStrongestForRegion(lowByRegion,low,"low"));
+        highsAtStep.forEach(high=>retainStrongestForRegion(highByRegion,high,"high"));
+      });
+      const lowRows=[...lowByRegion.values()]
+        .sort((a,b)=>Number(a.point.pressure_hpa)-Number(b.point.pressure_hpa))
+        .map(low=>{
           const systemNumber=String(low.track&&low.track.id||"").replace(/^low-/,"")||"—";
           const lat=Number(low.center.latitude),lon=Number(low.center.longitude);
           const blackSea=lat>=40.5&&lat<=48.5&&lon>=27&&lon<=42.5;
           const systemLabel=blackSea?"🔴 KARADENİZ SİKLONU":"Siklon "+esc(systemNumber);
-          lowRows.push("<li><span style='display:block;flex:1;min-width:0'><strong>"+dateLabel+" · "+systemLabel+"</strong> · <strong>"+esc(region(low.center))+"</strong><br><span style='display:block;margin:3px 0;color:#9fb5c1;font-size:10px;line-height:1.5'>"+esc(pressureLocationDetails(low.center))+"</span><span>~"+Number(low.point.pressure_hpa).toFixed(1)+" hPa "+lifecycleBadge(low)+"</span></span></li>");
+          return "<li><span style='display:block;flex:1;min-width:0'><strong>"+low.dateLabel+" · "+systemLabel+"</strong> · <strong>"+esc(low.regionLabel)+"</strong><br><span style='display:block;margin:3px 0;color:#9fb5c1;font-size:10px;line-height:1.5'>"+esc(pressureLocationDetails(low.center))+"</span><span>~"+Number(low.point.pressure_hpa).toFixed(1)+" hPa "+lifecycleBadge(low)+"</span></span></li>";
         });
-        highsAtStep.forEach(high=>{
+      const highRows=[...highByRegion.values()]
+        .sort((a,b)=>Number(b.point.pressure_hpa)-Number(a.point.pressure_hpa))
+        .map(high=>{
           const systemNumber=String(high.track&&high.track.id||"").replace(/^high-/,"")||"—";
-          highRows.push("<li><span style='display:block;flex:1;min-width:0'><strong>"+dateLabel+" · Yüksek basınç "+esc(systemNumber)+"</strong> · <strong>"+esc(region(high.center))+"</strong><br><span style='display:block;margin:3px 0;color:#9fb5c1;font-size:10px;line-height:1.5'>"+esc(pressureLocationDetails(high.center))+"</span><span>~"+Number(high.point.pressure_hpa).toFixed(1)+" hPa "+lifecycleBadge(high)+"</span></span></li>");
+          return "<li><span style='display:block;flex:1;min-width:0'><strong>"+high.dateLabel+" · Yüksek basınç "+esc(systemNumber)+"</strong> · <strong>"+esc(high.regionLabel)+"</strong><br><span style='display:block;margin:3px 0;color:#9fb5c1;font-size:10px;line-height:1.5'>"+esc(pressureLocationDetails(high.center))+"</span><span>~"+Number(high.point.pressure_hpa).toFixed(1)+" hPa "+lifecycleBadge(high)+"</span></span></li>";
         });
-      });
       if(lows)lows.innerHTML=lowRows.length?lowRows.join(""):"<li>Belirgin siklon merkezi bulunamadı.</li>";
       if(highs)highs.innerHTML=highRows.length?highRows.join(""):"<li>Belirgin yüksek basınç merkezi bulunamadı.</li>";
 
