@@ -470,6 +470,28 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         const d=parts.find(p=>p.type==="day")?.value||"";
         return y+"-"+m+"-"+d;
       };
+      const pressureForecastBasin=(center)=>{
+        const lat=Number(center&&center.latitude),lon=Number(center&&center.longitude);
+        if(!Number.isFinite(lat)||!Number.isFinite(lon))return {key:"unknown",label:"Bölge belirlenemedi",blackSea:false};
+        // Fixed meteorological basins, not nearest-city labels. A moving cyclone
+        // must stay in the same basin while its centre shifts between grid cells.
+        if(lat>=40.0&&lat<=50.5&&lon>=27.0&&lon<=43.5)
+          return {key:"black-sea",label:"Karadeniz Havzası",blackSea:true};
+        if(lat>=34.0&&lat<=43.0&&lon>=18.0&&lon<28.0)
+          return {key:"aegean",label:"Ege Denizi ve çevresi",blackSea:false};
+        if(lat>=29.0&&lat<40.5&&lon>=25.0&&lon<=43.0)
+          return {key:"east-med",label:"Doğu Akdeniz",blackSea:false};
+        if(lat>=30.0&&lat<=44.0&&lon>=5.0&&lon<18.0)
+          return {key:"west-med",label:"Batı ve Orta Akdeniz",blackSea:false};
+        if(lat>=38.0&&lat<=50.5&&lon>=17.0&&lon<27.0)
+          return {key:"balkans",label:"Balkanlar ve Adriyatik",blackSea:false};
+        if(lat>=39.0&&lat<=50.5&&lon>43.5&&lon<=52.0)
+          return {key:"caucasus",label:"Kafkasya ve Hazar'ın batısı",blackSea:false};
+        if(lat>=43.0&&lat<=56.0&&lon>=27.0&&lon<=43.5)
+          return {key:"east-europe",label:"Doğu Avrupa ve Kuzey Karadeniz",blackSea:false};
+        const label=region(center);
+        return {key:"region:"+label.toLocaleLowerCase("tr-TR"),label,blackSea:false};
+      };
       const todayKey=todayIstanbulKey();
       const forecastDateRange=document.getElementById("pressure-forecast-date-range");
       if(forecastDateRange && steps.length){
@@ -479,45 +501,46 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         forecastDateRange.textContent=fmt.format(firstDate)+"–"+fmt.format(lastDate);
       }
       const futureSteps=steps.filter(step=>step&&step.valid_time_utc&&istanbulDateKey(step.valid_time_utc)>=todayKey);
-      const lowByRegion=new Map(),highByRegion=new Map();
+      const lowByBasin=new Map(),highByBasin=new Map();
       const currentHour=Number(currentStep&&currentStep.forecast_hour||0);
       const displayHours=[currentHour,...[12,24,48,72,96,120].filter(hour=>hour>currentHour)];
       const validClockLabel=step=>new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(step.valid_time_utc))+" TSİ";
+      const retainOnePerBasin=(map,selection,kind,isCurrent,dateLabel)=>{
+        const basin=pressureForecastBasin(selection.center);
+        const key=basin.key;
+        const value=Number(selection.center.pressure_hpa);
+        const previous=map.get(key);
+        const previousValue=previous?Number(previous.center.pressure_hpa):NaN;
+        const stronger=kind==="low"?value<previousValue:value>previousValue;
+        const sameStrength=previous&&value===previousValue;
+        const betterTie= sameStrength
+          && Number(selection.center.prominence_hpa||selection.center.pressure_prominence_hpa||0)
+             > Number(previous.center.prominence_hpa||previous.center.pressure_prominence_hpa||0);
+        // A live/current centre always wins over a deeper future forecast in
+        // the same basin. Otherwise keep only the strongest one per basin.
+        if(!previous || (isCurrent&&!previous.isCurrent)
+          || (isCurrent===previous.isCurrent&&(stronger||betterTie))){
+          map.set(key,{...selection,basin,isCurrent,dateLabel});
+        }
+      };
       displayHours.forEach(hour=>{
         const step=Number(hour)===currentHour?currentStep:futureSteps.find(s=>Number(s.forecast_hour)===hour);
         if(!step)return;
         const isCurrent=Number(step.forecast_hour)===currentHour;
         const dateLabel=(isCurrent?"GÜNCEL · ":"")+validDayLabel(step)+" · "+validClockLabel(step);
-        const lowsAtStep=allAt(step,"low"), highsAtStep=allAt(step,"high");
-        const retainStrongestForRegion=(map,selection,kind)=>{
-          const regionLabel=region(selection.center);
-          const key=regionLabel.toLocaleLowerCase("tr-TR");
-          const value=Number(selection.point.pressure_hpa);
-          const previous=map.get(key);
-          const previousValue=previous?Number(previous.point.pressure_hpa):NaN;
-          const isStronger=!previous
-            || (kind==="low"&&value<previousValue)
-            || (kind==="high"&&value>previousValue)
-            || (value===previousValue&&Number(selection.center.prominence_hpa||0)>Number(previous.center.prominence_hpa||0));
-          if(isStronger)map.set(key,{...selection,regionLabel,dateLabel});
-        };
-        lowsAtStep.forEach(low=>retainStrongestForRegion(lowByRegion,low,"low"));
-        highsAtStep.forEach(high=>retainStrongestForRegion(highByRegion,high,"high"));
+        allAt(step,"low").forEach(low=>retainOnePerBasin(lowByBasin,low,"low",isCurrent,dateLabel));
+        allAt(step,"high").forEach(high=>retainOnePerBasin(highByBasin,high,"high",isCurrent,dateLabel));
       });
-      const lowRows=[...lowByRegion.values()]
-        .sort((a,b)=>Number(a.point.pressure_hpa)-Number(b.point.pressure_hpa))
+      const lowRows=[...lowByBasin.values()]
+        .sort((a,b)=>Number(a.center.pressure_hpa)-Number(b.center.pressure_hpa))
         .map(low=>{
-          const systemNumber=String(low.track&&low.track.id||"").replace(/^low-/,"")||"—";
-          const lat=Number(low.center.latitude),lon=Number(low.center.longitude);
-          const blackSea=lat>=40.5&&lat<=48.5&&lon>=27&&lon<=42.5;
-          const systemLabel=blackSea?"🔴 KARADENİZ SİKLONU":"Siklon "+esc(systemNumber);
-          return "<li><span style='display:block;flex:1;min-width:0'><strong>"+low.dateLabel+" · "+systemLabel+"</strong> · <strong>"+esc(low.regionLabel)+"</strong><br><span style='display:block;margin:3px 0;color:#9fb5c1;font-size:10px;line-height:1.5'>"+esc(pressureLocationDetails(low.center))+"</span><span>~"+Number(low.point.pressure_hpa).toFixed(1)+" hPa "+lifecycleBadge(low)+"</span></span></li>";
+          const systemLabel=low.basin.blackSea?"🔴 KARADENİZ SİKLONU":"Siklon";
+          return "<li><span style='display:block;flex:1;min-width:0'><strong>"+low.dateLabel+" · "+systemLabel+"</strong> · <strong>"+esc(low.basin.label)+"</strong><br><span style='display:block;margin:3px 0;color:#9fb5c1;font-size:10px;line-height:1.5'>"+esc(pressureLocationDetails(low.center))+"</span><span>~"+Number(low.center.pressure_hpa).toFixed(1)+" hPa "+lifecycleBadge(low)+"</span></span></li>";
         });
-      const highRows=[...highByRegion.values()]
-        .sort((a,b)=>Number(b.point.pressure_hpa)-Number(a.point.pressure_hpa))
+      const highRows=[...highByBasin.values()]
+        .sort((a,b)=>Number(b.center.pressure_hpa)-Number(a.center.pressure_hpa))
         .map(high=>{
-          const systemNumber=String(high.track&&high.track.id||"").replace(/^high-/,"")||"—";
-          return "<li><span style='display:block;flex:1;min-width:0'><strong>"+high.dateLabel+" · Yüksek basınç "+esc(systemNumber)+"</strong> · <strong>"+esc(high.regionLabel)+"</strong><br><span style='display:block;margin:3px 0;color:#9fb5c1;font-size:10px;line-height:1.5'>"+esc(pressureLocationDetails(high.center))+"</span><span>~"+Number(high.point.pressure_hpa).toFixed(1)+" hPa "+lifecycleBadge(high)+"</span></span></li>";
+          return "<li><span style='display:block;flex:1;min-width:0'><strong>"+high.dateLabel+" · Yüksek basınç</strong> · <strong>"+esc(high.basin.label)+"</strong><br><span style='display:block;margin:3px 0;color:#9fb5c1;font-size:10px;line-height:1.5'>"+esc(pressureLocationDetails(high.center))+"</span><span>~"+Number(high.center.pressure_hpa).toFixed(1)+" hPa "+lifecycleBadge(high)+"</span></span></li>";
         });
       if(lows)lows.innerHTML=lowRows.length?lowRows.join(""):"<li>Belirgin siklon merkezi bulunamadı.</li>";
       if(highs)highs.innerHTML=highRows.length?highRows.join(""):"<li>Belirgin yüksek basınç merkezi bulunamadı.</li>";
