@@ -13,12 +13,11 @@ LOW_HPA = 1013.0
 HIGH_HPA = 1023.0
 
 # Bump this whenever the detection logic or its output contract changes.
-DETECTOR_VERSION = "2026-11-30-v12-black-sea-basin"
+DETECTOR_VERSION = "2026-11-30-v13-one-centre-per-cyclone"
 
 NEIGHBORHOOD_SCALES = (1, 2, 4, 6, 8)  # 3x3, 5x5, 9x9, 13x13 and 17x17
 MIN_PROMINENCE_HPA = 2.0
 MIN_SEPARATION_KM = 350.0
-MAX_CENTERS_PER_TYPE = 6
 
 # Black Sea special detection envelope: the Black Sea spans about
 # 40.5–48.5 N, 27–42.5 E and supports shallow lows that a generic
@@ -217,8 +216,6 @@ def detect_low_pressure_areas(values, lats, lons, threshold_hpa=LOW_BASIN_THRESH
         ):
             continue
         deduped.append(basin)
-        if len(deduped) >= 3:
-            break
     return deduped
 
 def detect_black_sea_low_pressure_areas(values, lats, lons):
@@ -411,8 +408,6 @@ def detect_surface_cyclonic_vortices(pressure, zeta, u10m, v10m, lats, lons):
         if any(haversine_km(candidate["latitude"], candidate["longitude"], other["latitude"], other["longitude"]) < MIN_SEPARATION_KM for other in kept):
             continue
         kept.append(candidate)
-        if len(kept) >= MAX_CENTERS_PER_TYPE:
-            break
     return kept
 
 
@@ -508,6 +503,7 @@ def detect_centers(values, lats, lons):
         center["direction"] = direction(bearing)
         kept.append(center)
 
-    lows = [c for c in kept if c["type"] == "low"][:MAX_CENTERS_PER_TYPE]
-    highs = [c for c in kept if c["type"] == "high"][:MAX_CENTERS_PER_TYPE]
-    return lows + highs
+    # Never apply a global top-six cap here. A deeper Mediterranean low must
+    # not suppress a separate, well-confirmed Black Sea cyclone. Spatial
+    # de-duplication above already keeps one centre per local system.
+    return kept
