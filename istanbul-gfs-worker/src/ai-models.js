@@ -274,6 +274,7 @@ export function tablePoints(surfaceDoc, upperDoc, runMs) {
       wind_speed_10m_kmh: row.wind_speed_10m ?? null,
       wind_direction_10m_deg: row.wind_direction_10m ?? null,
       precipitation_3h_mm: total,
+      temperature_500hpa_c: upperRow.temperature_500hPa ?? null,
       temperature_850hpa_c: upperRow.temperature_850hPa ?? null,
       wind_speed_850hpa_kmh: upperRow.wind_speed_850hPa ?? null,
       wind_direction_850hpa_deg: upperRow.wind_direction_850hPa ?? null,
