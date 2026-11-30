@@ -61,6 +61,15 @@ assert.equal(upperPoints(doc(published), published).length, 40);
 assert.equal(surfacePoints(doc(published), published).find(p => p.forecast_hour === 24).precipitation_6h_mm, 3);
 assert.equal(upperPoints(doc(published), published + 12 * HOUR).length, 0, "mislabelled cycle rejected");
 const table = tablePoints(doc(published, 240, 0), doc(published, 240, 0), published);
+const sparseDoc = doc(published, 240, 0);
+for (const field of ["temperature_2m", "wind_speed_10m", "precipitation",
+  "rain", "showers", "snowfall_water_equivalent", "snowfall_height", "freezing_level_height"]) {
+  sparseDoc.hourly[field][3] = null;
+}
+const sparseTable = tablePoints(sparseDoc, sparseDoc, published);
+assert.equal(sparseTable.length, 60, "missing provider values remain as an empty row; no 3-hour step is dropped");
+assert.equal(sparseTable[0].forecast_hour, 3, "first step remains F003");
+assert.equal(sparseTable.at(-1).forecast_hour, 180, "last step remains F180");
 assert.equal(table.length, 60, "table contains every 3-hour step through F180");
 assert.equal(table[0].forecast_hour, 3);
 assert.equal(table[0].precipitation_3h_mm, 1.5, "three preceding hourly precipitation totals are summed");
