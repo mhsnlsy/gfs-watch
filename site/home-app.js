@@ -20,7 +20,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       const fallback=DATA_URL_FALLBACK.replace("/gfs/latest",path);
       return fetch(fallback,{cache:"no-store",mode:"cors"});
     }
-    // Live ECMWF source: MeteoPT point series at 41.0901N, 28.9436E.
+    // Live ECMWF source: MeteoPT point series at 41.09068801924453N, 28.94343618192323E.
     // The gateway calls the canonical Istanbul ECMWF Worker endpoint, which
     // fetches the same MeteoPT source and fills the current forecast payload.
     const ECMWF_DATA_URL="/api/ecmwf/latest";
