@@ -566,6 +566,24 @@ function buildSvg(runs) {
   function tableNumber(value) {
     return tableFinite(value) ? Number(value) : null;
   }
+  function snowlnColour(value) {
+    // Snowline height: 0 m is the deepest purple; each 250 m band has its own colour.
+    if (value <= 0) return "snowln-0";
+    if (value <= 250) return "snowln-250";
+    if (value <= 500) return "snowln-500";
+    if (value <= 750) return "snowln-750";
+    if (value <= 1000) return "snowln-1000";
+    if (value <= 1250) return "snowln-1250";
+    if (value <= 1500) return "snowln-1500";
+    if (value <= 1750) return "snowln-1750";
+    if (value <= 2000) return "snowln-2000";
+    if (value <= 2250) return "snowln-2250";
+    if (value <= 2500) return "snowln-2500";
+    if (value <= 2750) return "snowln-2750";
+    if (value <= 3000) return "snowln-3000";
+    return "snowln-high";
+  }
+
   function tableColour(field, value) {
     if (value === null) return "";
     const v = value;
@@ -574,7 +592,7 @@ function buildSvg(runs) {
     if (field === "t2m" || field === "dewpoint") return v < 0 ? "mt-blue" : v < 8 ? "mt-green" : v < 16 ? "mt-yellow" : v < 24 ? "mt-orange" : v < 32 ? "mt-red" : "mt-purple";
     if (field === "rh2m") return v < 30 ? "rh2m-warm-1" : v < 45 ? "rh2m-warm-2" : v < 60 ? "rh2m-warm-3" : v < 75 ? "rh2m-cool-1" : v < 90 ? "rh2m-cool-2" : "rh2m-cool-3";
     if (field === "t850") return v < -10 ? "mt-blue" : v < -2 ? "mt-green" : v < 6 ? "mt-yellow" : v < 14 ? "mt-orange" : v < 22 ? "mt-red" : "mt-purple";
-    if (field === "snowln") return v < 1000 ? "mt-blue" : v < 1500 ? "mt-green" : v < 2000 ? "mt-yellow" : v < 2500 ? "mt-orange" : v < 3000 ? "mt-red" : "mt-purple";
+    if (field === "snowln") return snowlnColour(v);
     return "";
   }
   function tableDisplay(value, digits=1) {
