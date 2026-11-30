@@ -115,6 +115,7 @@ function hasUsableTableFields(points) {
   // leaving both RH.2m and Wet-bulb as em dashes forever. Require the two
   // columns to be populated on every one of the 60 F003..F180 rows so those
   // legacy runs are automatically rebuilt from the provider.
+  const temperatureCount = rows.filter(point => finite(point?.temperature_2m_c) !== null).length;
   const humidityCount = rows.filter(point => finite(point?.humidity_2m_percent) !== null).length;
   const rainCount = rows.filter(point => finite(point?.precipitation_3h_mm) !== null).length;
   const snowCount = rows.filter(point => finite(point?.snowln_m) !== null).length;
@@ -122,7 +123,8 @@ function hasUsableTableFields(points) {
   // accumulation and snowfall-limit height are intermittent model products,
   // so retain their established minimum coverage rather than forcing endless
   // rebuilds when a physically valid row has no snowline diagnostic.
-  return humidityCount === 60 &&
+  return temperatureCount === 60 &&
+    humidityCount === 60 &&
     rainCount >= 20 &&
     snowCount >= 20 &&
     aiCycleReadyAtF180({ forecast_3_hourly: rows });
@@ -551,7 +553,39 @@ export async function readAiRuns(env, locationName = "istanbul") {
   const object = await env.ECMWF_ARCHIVE?.get(location.key);
   if (!object) return null;
   const doc = await object.json();
-  return doc?.schema === AI_RUNS_SCHEMA ? doc : null;
+  if (doc?.schema === AI_RUNS_SCHEMA) return doc;
+
+  // Backward-compatible read for archives created before the common-point
+  // coordinate/schema update. Do not discard the stored four-cycle history:
+  // normalize its metadata and mark recent 3-hour tables for re-enrichment
+  // from the current provider point. refreshAiRuns() persists v2 on its next
+  // successful pass.
+  if (doc?.schema === "istanbul-ai-model-runs.v1") {
+    const models = {};
+    for (const [modelName, model] of Object.entries(doc.models || {})) {
+      const runs = Array.isArray(model?.runs) ? model.runs : [];
+      models[modelName] = {
+        ...model,
+        runs: runs.map((run, index) => ({
+          ...run,
+          ...(index >= runs.length - 4
+            ? { table_enrichment_checked_at_utc: "1970-01-01T00:00:00Z" }
+            : {}),
+        })),
+      };
+    }
+    return {
+      ...doc,
+      schema: AI_RUNS_SCHEMA,
+      location: {
+        name: location.name,
+        latitude: location.latitude,
+        longitude: location.longitude,
+      },
+      models,
+    };
+  }
+  return null;
 }
 
 export async function refreshAiRuns(env, nowMs = Date.now(), fetcher = fetch, options = {}) {
