@@ -408,7 +408,7 @@ function wetbulb(tempC,humidityPercent){
 function displayTable(value,digits=1){
   return value===null?"—":Number(value).toLocaleString("en-GB",{minimumFractionDigits:digits,maximumFractionDigits:digits});
 }
-function valueCell(value,field,digits=1,snowSetup=false,noPrecipitation=false){
+function valueCell(value,field,digits=1,snowSetup=false,noPrecipitation=false,title=""){
   if(value===null)return '<span class="meteopt-value">—</span>';
   const snowSetupField=field==="t850"||field==="wetbulb"||field==="snowln";
   const noPrecipField=field==="wetbulb"||field==="snowln";
@@ -417,7 +417,8 @@ function valueCell(value,field,digits=1,snowSetup=false,noPrecipitation=false){
     :(snowSetup&&snowSetupField
       ?"rgb(168,85,247)"
       :(field==="snowln"?snowlnTextColor(value):metricTextColor(field,value)));
-  return '<span class="meteopt-value" style="color:'+textColor+'">'+displayTable(value,digits)+'</span>';
+  const titleAttr=title?' title="'+String(title).replace(/&/g,"&amp;").replace(/"/g,"&quot;")+'"':"";
+  return '<span class="meteopt-value"'+titleAttr+' style="color:'+textColor+'">'+displayTable(value,digits)+'</span>';
 }
 function windValueCell(speed,direction,digits=0){
   if(speed===null)return '<span class="meteopt-value">—</span>';
@@ -488,7 +489,10 @@ function renderAiTable(model,run){
       windValueCell(wind10,tableNum(p.wind_direction_10m_deg),0),
       valueCell(t850,"t850",1,snowSetup),
       windValueCell(wind850,tableNum(p.wind_direction_850hpa_deg),0),
-      valueCell(rh,"rh2m",0),
+      valueCell(rh,"rh2m",0,false,false,
+        p.humidity_2m_source==="1000hPa_near_surface_estimate"
+          ?"AIGFS: 1000 hPa bağıl neminden türetilmiş yaklaşık yüzey nemi; doğrudan RH.2m ölçümü değildir."
+          :""),
       valueCell(wetBulb,"wetbulb",1,snowSetup,noPrecipitation),
       valueCell(snowline,"snowln",0,snowSetup,noPrecipitation)
     ];
