@@ -128,8 +128,9 @@ def upper_points(doc: dict, run_dt: datetime) -> list[dict]:
     for lead in range(STEP_HOURS, MAX_FORECAST_HOUR + 1, STEP_HOURS):
         row = rows.get(lead) or {}
         height = row.get("geopotential_height_500hPa")
+        temperature500 = row.get("temperature_500hPa")
         temperature = row.get("temperature_850hPa")
-        if height is None and temperature is None:
+        if height is None and temperature500 is None and temperature is None:
             continue
         points.append({
             "forecast_hour": lead,
