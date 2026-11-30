@@ -811,7 +811,8 @@ export default {
         path === "/ecmwf/latest" || path === "/api/ecmwf/latest" ||
         path === "/api/health" || path === "/gfs/verification" || path === "/ecmwf/verification" ||
         path === "/ai/verification" ||
-        path === "/gfs/comparison" || path === "/api/comparison") {
+        path === "/gfs/comparison" || path === "/api/comparison" ||
+        path === "/ecmwf/comparison" || path === "/api/ecmwf/comparison") {
       const targetPath = path.startsWith("/gfs/") ? path : path;
       return callService(
         env.ISTANBUL_GFS,
