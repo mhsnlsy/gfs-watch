@@ -865,6 +865,7 @@ async function fetchEcmwfDocument(runDt, location = ECMWF_LOCATION) {
     const forecastHour = steps[i].hour;
     const values = {
       temperature: ecmwfNumber(temperature[sourceIndex]),
+      temperature500: ecmwfNumber(temperature500[sourceIndex]),
       temperature850: ecmwfNumber(temperature850[sourceIndex]),
       wind: ecmwfNumber(wind[sourceIndex]),
       windDirection: ecmwfNumber(windDirection[sourceIndex]),
