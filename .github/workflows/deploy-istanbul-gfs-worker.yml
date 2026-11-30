@@ -438,9 +438,10 @@ jobs:
                 typeof point[field] === "number" && Number.isFinite(point[field])
               ).length;
               const rain = numeric("precipitation_3h_mm");
+              const temperature = numeric("temperature_2m_c");
               const humidity = numeric("humidity_2m_percent");
               const snowline = numeric("snowln_m");
-              if (rows.length !== 60 || humidity !== 60 || rain < 20 || snowline < 20 ||
+              if (rows.length !== 60 || temperature !== 60 || humidity !== 60 || rain < 20 || snowline < 20 ||
                   Number(rows[0]?.forecast_hour) !== 3 ||
                   Number(rows.at(-1)?.forecast_hour) !== 180) {
                 const missingHumidity = rows.filter(point =>
@@ -448,17 +449,29 @@ jobs:
                 ).map(point => ({
                   forecast_hour: point.forecast_hour,
                   t2m: point.temperature_2m_c,
+                  t2m_source: point.temperature_2m_source,
                   humidity_2m_source: point.humidity_2m_source
                 }));
+                const missingTemperature = rows.filter(point =>
+                  typeof point.temperature_2m_c !== "number" || !Number.isFinite(point.temperature_2m_c)
+                ).map(point => point.forecast_hour);
                 throw new Error(modelName + " " + run.run_id_utc +
                   " table incomplete: rows=" + rows.length +
-                  " humidity=" + humidity + " rain=" + rain + " snowline=" + snowline +
+                  " temperature=" + temperature + " humidity=" + humidity +
+                  " rain=" + rain + " snowline=" + snowline +
+                  " missing_temperature_steps=" + JSON.stringify(missingTemperature) +
                   " missing_humidity_steps=" + JSON.stringify(missingHumidity));
               }
               console.log(JSON.stringify({
                 model: modelName,
                 run_id_utc: run.run_id_utc,
                 three_hour_rows: rows.length,
+                temperature_numeric_rows: temperature,
+                temperature_source_counts: rows.reduce((counts, point) => {
+                  const key = point.temperature_2m_source || "unknown";
+                  counts[key] = (counts[key] || 0) + 1;
+                  return counts;
+                }, {}),
                 humidity_numeric_rows: humidity,
                 humidity_source_counts: rows.reduce((counts, point) => {
                   const key = point.humidity_2m_source || "unknown";
