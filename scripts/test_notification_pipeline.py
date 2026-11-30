@@ -320,7 +320,7 @@ def main() -> None:
     assert "const pressureForecastBasin=(center)=>" in home_app
     assert "const lowByBasin=new Map(),highByBasin=new Map();" in home_app
     assert "isCurrent&&!previous.isCurrent" in home_app
-    assert "home-app.js?v=20261130-one-center-per-basin-1" in index
+    assert "home-app.js?v=20261130-one-center-per-basin-2" in index
     forecast_table = read("site/forecast-model-table.js")
     ai_models = read("istanbul-gfs-worker/src/ai-models.js")
     assert "AIFS_FAST_WINDOWS = [[2, 5], [8, 11], [14, 17], [20, 23]]" in ai_models
