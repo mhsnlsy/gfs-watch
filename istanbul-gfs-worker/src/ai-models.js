@@ -346,9 +346,10 @@ export async function readAiRuns(env) {
   return doc?.schema === AI_RUNS_SCHEMA ? doc : null;
 }
 
-export async function refreshAiRuns(env, nowMs = Date.now(), fetcher = fetch) {
+export async function refreshAiRuns(env, nowMs = Date.now(), fetcher = fetch, options = {}) {
   if (!env.ECMWF_ARCHIVE) return null;
   const previous = await readAiRuns(env);
+  const forceTableEnrichment = options?.forceTableEnrichment === true;
   const cycles = candidateCycles(nowMs);
   const models = {};
   let added = 0;
@@ -377,7 +378,7 @@ export async function refreshAiRuns(env, nowMs = Date.now(), fetcher = fetch) {
     for (const run of orderedRuns.slice(0, 4)) {
       if (hasUsableTableFields(run.forecast_3_hourly)) continue;
       const checkedAt = Date.parse(run.table_enrichment_checked_at_utc || "");
-      if (Number.isFinite(checkedAt) && nowMs - checkedAt < 15 * 60 * 1000) continue;
+      if (!forceTableEnrichment && Number.isFinite(checkedAt) && nowMs - checkedAt < 15 * 60 * 1000) continue;
       try {
         const runMs = Date.parse(run.run_id_utc);
         const [tableDoc, upperDoc] = await Promise.all([
