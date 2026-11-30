@@ -57,7 +57,7 @@
       [-1,  [248, 113, 113]],
       [-0.1,[252, 165, 165]]
     ] : [
-      [0.1, [37, 99, 235]],    // vivid royal blue, clearly separate from purple
+      [0,   [37, 99, 235]],    // vivid royal blue, clearly separate from purple
       [5,   [14, 165, 233]],   // sky blue
       [10,  [6, 182, 212]],    // cyan
       [15,  [20, 184, 166]],   // turquoise
