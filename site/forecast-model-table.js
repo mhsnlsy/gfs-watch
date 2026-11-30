@@ -80,12 +80,14 @@
     return datePart + " " + hour + " TSİ";
   }
   function interpolateDirection(a, b, ratio) {
-    if (a === null || b === null) return a === null ? b : a;
+    // A missing endpoint cannot support a defensible intermediate direction.
+    if (a === null || b === null) return null;
     const delta = ((b - a + 540) % 360) - 180;
     return ((a + delta * ratio) % 360 + 360) % 360;
   }
   function interpolateScalar(a, b, ratio) {
-    if (a === null || b === null) return a === null ? b : a;
+    // Never carry a neighbouring model value into a missing valid time.
+    if (a === null || b === null) return null;
     return a + (b - a) * ratio;
   }
 
