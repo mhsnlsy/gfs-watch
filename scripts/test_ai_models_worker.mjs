@@ -93,6 +93,16 @@ assert.equal(aigfsHumidity925Table[0].humidity_2m_source, "925hPa_near_surface_e
   "AIGFS falls back to 925 hPa when the closer 1000 hPa moisture field is missing");
 assert.equal(aigfsHumidity925Table.filter(point => point.humidity_2m_percent !== null).length, 60,
   "the 925 hPa fallback keeps all 60 RH.2m table rows populated");
+const aigfsF3GapDoc = doc(published, 240, 0);
+aigfsF3GapDoc.hourly.relative_humidity_2m = aigfsF3GapDoc.hourly.time.map(() => null);
+aigfsF3GapDoc.hourly.temperature_2m[3] = null;
+const aigfsF3GapTable = tablePoints(aigfsF3GapDoc, aigfsF3GapDoc, published);
+assert.equal(aigfsF3GapTable[0].forecast_hour, 3);
+assert.equal(aigfsF3GapTable[0].temperature_2m_source, "hourly_interpolated",
+  "an isolated missing F003 surface temperature is interpolated from the adjacent hourly forecast values");
+assert.ok(Number.isFinite(aigfsF3GapTable[0].temperature_2m_c));
+assert.ok(Number.isFinite(aigfsF3GapTable[0].humidity_2m_percent),
+  "interpolated F003 surface temperature permits the RH2m and dependent wet-bulb value to be computed");
 assert.equal(table[0].snowln_source, "snowfall_height");
 assert.equal(aiCycleReadyAtF180({ forecast_3_hourly: table }), true,
   "a complete 60-row forecast through F180 is ready for the Telegram report");
