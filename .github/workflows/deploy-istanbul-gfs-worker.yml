@@ -493,8 +493,14 @@ jobs:
                   counts[key] = (counts[key] || 0) + 1;
                   return counts;
                 }, {}),
-                precipitation_numeric_rows: rain,
-                precipitation_missing_steps: rows.filter(point => typeof point.precipitation_6h_mm !== "number").map(point => point.forecast_hour),
+                precipitation_native_6h_numeric_rows: rain,
+                precipitation_non_native_3h_steps: rows.filter(point =>
+                  Number(point.forecast_hour) % 6 !== 0
+                ).map(point => point.forecast_hour),
+                precipitation_missing_native_6h_steps: rows.filter(point =>
+                  Number(point.forecast_hour) % 6 === 0 &&
+                  (typeof point.precipitation_6h_mm !== "number" || !Number.isFinite(point.precipitation_6h_mm))
+                ).map(point => point.forecast_hour),
                 snowln_numeric_rows: snowline,
                 snowln_missing_steps: rows.filter(point => typeof point.snowln_m !== "number").map(point => point.forecast_hour),
                 snowln_source: rows.find(point => point.snowln_source)?.snowln_source || "model field"
