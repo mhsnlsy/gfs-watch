@@ -27,10 +27,10 @@ export const AI_LOCATIONS = {
   koy: {
     key: AI_KOY_RUNS_KEY,
     name: "Giresun / Çanakçı",
-    latitude: 40.955664,
-    longitude: 39.006648,
-    surfacePoint: [40.955664, 39.006648],
-    upperPoint: [40.955664, 39.006648],
+    latitude: 40.95568999978863,
+    longitude: 39.00662467093394,
+    surfacePoint: [40.95568999978863, 39.00662467093394],
+    upperPoint: [40.95568999978863, 39.00662467093394],
   },
 };
 const SURFACE_HOURLY = "temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,precipitation,rain,showers,snowfall_water_equivalent,snowfall_height,freezing_level_height,temperature_1000hPa,relative_humidity_1000hPa,geopotential_height_1000hPa,temperature_925hPa,relative_humidity_925hPa,geopotential_height_925hPa,temperature_850hPa,relative_humidity_850hPa,geopotential_height_850hPa,temperature_700hPa,relative_humidity_700hPa,geopotential_height_700hPa,temperature_600hPa,relative_humidity_600hPa,geopotential_height_600hPa,temperature_500hPa,relative_humidity_500hPa,geopotential_height_500hPa";
