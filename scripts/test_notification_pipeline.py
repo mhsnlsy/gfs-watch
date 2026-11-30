@@ -227,9 +227,14 @@ def main() -> None:
     assert (ROOT / "site/aifs-gfs-comparison.html").is_file()
     assert "aifs-gfs-comparison.html" in homepage_app
     assert "aifs-gfs-iframe-height" in homepage_app
-    assert 'data-model="aifs"' in comparison_iframe
-    assert 'data-model="gfs"' in comparison_iframe
+    assert 'data-model="aifs" aria-pressed="false"' in comparison_iframe
+    assert 'data-model="gfs" class="active" aria-pressed="true"' in comparison_iframe
+    assert 'loadModel("gfs")' in comparison_iframe
+    assert 'loadModel("aifs")' not in comparison_iframe
     assert 'class="model-toolbar"' in comparison_iframe
+    assert '"/gfs/comparison"' in homepage_app
+    assert 'homepage-gfs-four-cycle-svg-v1' in homepage_app
+    assert '"/ai/verification?runs=4"' not in homepage_app
     assert ".model-toolbar{position:relative" in comparison_iframe
     assert "position:absolute;top:72px" not in comparison_iframe
     assert "/ai/comparison.svg" in comparison_iframe
