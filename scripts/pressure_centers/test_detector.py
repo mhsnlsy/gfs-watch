@@ -8,8 +8,8 @@ from detector import (
     CENTER_SCAN_RADIUS_KM,
     RADIUS_KM,
     detect_low_pressure_areas,
-    relative_vorticity_850mb,
-    detect_cyclonic_vortices,
+    relative_vorticity_10m,
+    detect_surface_cyclonic_vortices,
     haversine_km,
 )
 
@@ -58,7 +58,7 @@ class BufferedCycloneDetectionTests(unittest.TestCase):
 
 class CyclonicWindVorticityTests(unittest.TestCase):
     @staticmethod
-    def synthetic_fields(rotation_sign=1.0, pressure_depth=1.5):
+    def synthetic_fields(rotation_sign=1.0, pressure_depth=3.0):
         lats = np.arange(49.0, 36.99, -0.25)
         lons = np.arange(32.0, 46.01, 0.25)
         center_lat, center_lon = 43.5, 39.0
@@ -69,20 +69,20 @@ class CyclonicWindVorticityTests(unittest.TestCase):
         radius = np.hypot(dx, dy)
         envelope = np.exp(-0.5 * (radius / 300000.0) ** 2)
         omega = 4.5e-5 * rotation_sign
-        u850, v850 = -omega * dy * envelope, omega * dx * envelope
+        u10m, v10m = -omega * dy * envelope, omega * dx * envelope
         pressure = 1022.0 - pressure_depth * np.exp(
             -0.5 * ((lat_grid - center_lat) / 1.2) ** 2
             -0.5 * ((lon_grid - center_lon) / 1.5) ** 2
         )
-        zeta = relative_vorticity_850mb(u850, v850, lats, lons)
-        return pressure, zeta, u850, v850, lats, lons
+        zeta = relative_vorticity_10m(u10m, v10m, lats, lons)
+        return pressure, zeta, u10m, v10m, lats, lons
 
     def test_counter_clockwise_vortex_with_shallow_pressure_dip_is_detected(self):
         fields = self.synthetic_fields(rotation_sign=1.0, pressure_depth=1.5)
-        centres = detect_cyclonic_vortices(*fields)
+        centres = detect_surface_cyclonic_vortices(*fields)
         self.assertTrue(centres, "A closed cyclonic wind circulation must be detected")
         centre = centres[0]
-        self.assertEqual(centre["classification"], "wind_confirmed_cyclonic_vortex")
+        self.assertEqual(centre["classification"], "surface_wind_confirmed_cyclonic_vortex")
         self.assertAlmostEqual(centre["latitude"], 43.5, delta=0.25)
         self.assertAlmostEqual(centre["longitude"], 39.0, delta=0.25)
         self.assertGreaterEqual(centre["relative_vorticity_s1"], 3.5e-5)
@@ -91,11 +91,11 @@ class CyclonicWindVorticityTests(unittest.TestCase):
 
     def test_clockwise_anticyclonic_flow_is_not_reported_as_cyclone(self):
         fields = self.synthetic_fields(rotation_sign=-1.0, pressure_depth=1.5)
-        self.assertFalse(detect_cyclonic_vortices(*fields))
+        self.assertFalse(detect_surface_cyclonic_vortices(*fields))
 
     def test_cyclonic_shear_without_pressure_depression_is_not_reported(self):
         fields = self.synthetic_fields(rotation_sign=1.0, pressure_depth=0.2)
-        self.assertFalse(detect_cyclonic_vortices(*fields))
+        self.assertFalse(detect_surface_cyclonic_vortices(*fields))
 
 
 class PressureCenterTrackTests(unittest.TestCase):

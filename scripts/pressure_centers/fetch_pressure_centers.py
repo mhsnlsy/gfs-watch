@@ -34,7 +34,7 @@ def build_url(cycle, forecast_hour):
         "var_PRMSL": "on",
         "var_UGRD": "on",
         "var_VGRD": "on",
-        "lev_850_mb": "on",
+        "lev_10_m_above_ground": "on",
         "lev_mean_sea_level": "on",
         "subregion": "",
         "leftlon": LEFT_LON,
