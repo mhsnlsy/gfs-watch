@@ -233,7 +233,8 @@ const env = { ECMWF_ARCHIVE: bucket() };
 for (let tick = 0; tick < 20; tick += 1) {
   const before = calls;
   await refreshAiRuns(env, NOW, fetcher);
-  assert.ok(calls - before <= 12, "subrequests per tick stay bounded");
+  assert.ok(calls - before <= (tick === 0 ? 20 : 12),
+    "the first point-migration bootstrap may fetch four cycles; later cron ticks stay bounded");
 }
 const stored = JSON.parse(env.ECMWF_ARCHIVE.store.get(AI_RUNS_KEY));
 for (const model of ["aifs", "aigfs"]) {
