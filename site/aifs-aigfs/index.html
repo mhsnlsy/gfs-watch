@@ -117,6 +117,29 @@
     </div>
   </section>
 
+  <section class="ai-table-section" aria-label="AIFS ve AIGFS üç saatlik tahmin tabloları">
+    <div class="ai-subhead">
+      <div class="ai-kicker">3 SAATLİK TAHMİN TABLOSU</div>
+      <h2>AIFS / AIGFS · Önümüzdeki 180 saat</h2>
+      <p>Model düğmesiyle AIFS veya AIGFS'i seçin. Ardından ilgili döngü düğmesine basarak o döngünün 3 saatlik tahmin tablosunu açın. Her tablo 60 adım ve F+180'e kadar gider.</p>
+    </div>
+    <div class="ai-model-switch" id="ai-table-model-buttons" role="group" aria-label="Model seçimi">
+      <button class="ai-model-button active" data-model="aifs" type="button">AIFS</button>
+      <button class="ai-model-button" data-model="aigfs" type="button">AIGFS</button>
+    </div>
+    <div class="ai-cycle-buttons" id="ai-table-cycle-buttons" role="group" aria-label="Döngü seçimi"></div>
+    <div class="ai-table-status" id="ai-table-status">Tablo verisi yükleniyor…</div>
+    <div class="ai-table-wrap">
+      <table class="ai-table">
+        <thead><tr>
+          <th>Steps</th><th>Date/Hour (TSİ)</th><th>T.2m</th><th>Prec.</th><th>W.10m</th>
+          <th>T.850</th><th>W.850</th><th>RH.2m (%)</th><th>Dew Point (°C)</th><th>Snowln (m)</th>
+        </tr></thead>
+        <tbody id="ai-table-body"><tr><td colspan="10">Veri bekleniyor…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
   <section class="ai-history-section" aria-label="Modellerin son dört döngü grafikleri">
     <div class="ai-subhead">
       <div class="ai-kicker">DÖNGÜDEN DÖNGÜYE DEĞİŞİM</div>
@@ -194,6 +217,6 @@
 </footer>
 
 <script src="/gfs-api-config.js"></script>
-<script src="/aifs-aigfs.js?v=20261130-v2" defer></script>
+<script src="/aifs-aigfs.js?v=20261130-v4" defer></script>
 </body>
 </html>
