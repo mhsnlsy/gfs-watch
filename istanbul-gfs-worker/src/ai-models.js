@@ -14,7 +14,7 @@ const API = "https://single-runs-api.open-meteo.com/v1/forecast";
 // Istanbul radiosonde site (TUM00017064).
 const SURFACE_POINT = [41.0901, 28.9436];
 const RADIOSONDE_POINT = [40.9113, 29.1558];
-const SURFACE_HOURLY = "temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,precipitation";
+const SURFACE_HOURLY = "temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,precipitation,rain,showers,snowfall_water_equivalent,snowfall_height,freezing_level_height";
 const UPPER_HOURLY = "geopotential_height_850hPa,temperature_850hPa,wind_speed_850hPa,wind_direction_850hPa,geopotential_height_500hPa,temperature_500hPa";
 const MAX_HOUR = 240;
 const STEP = 6;
@@ -67,6 +67,49 @@ function hourlyRows(doc, runMs) {
   return rows;
 }
 
+// Open-Meteo precipitation is the preferred total (rain + showers + snow,
+// mm water equivalent). Component fallback is used only when that total is
+// absent; snowfall_water_equivalent is already in mm, unlike snowfall (cm).
+function hourlyPrecipitation(row) {
+  const total = finite(row?.precipitation);
+  if (total !== null) return total;
+  const components = [
+    finite(row?.rain),
+    finite(row?.showers),
+    finite(row?.snowfall_water_equivalent),
+  ];
+  const available = components.filter(value => value !== null);
+  return available.length
+    ? Math.round(available.reduce((sum, value) => sum + value, 0) * 100) / 100
+    : null;
+}
+
+function hasUsableTableFields(points) {
+  const rows = Array.isArray(points) ? points : [];
+  if (rows.length < 20) return false;
+  const requiredCount = Math.min(20, Math.ceil(rows.length / 2));
+  const rainCount = rows.filter(point => finite(point?.precipitation_3h_mm) !== null).length;
+  const snowCount = rows.filter(point => finite(point?.snowln_m) !== null).length;
+  return rainCount >= requiredCount && snowCount >= requiredCount;
+}
+
+// Let the first page visit repair legacy cycles immediately, while throttling
+// retries for 15 minutes if a provider temporarily omits one of the fields.
+export function aiTableNeedsEnrichment(doc, nowMs = Date.now()) {
+  for (const model of Object.keys(AI_MODELS)) {
+    const runs = (doc?.models?.[model]?.runs || [])
+      .slice()
+      .sort((a, b) => Date.parse(b.run_id_utc) - Date.parse(a.run_id_utc))
+      .slice(0, 4);
+    for (const run of runs) {
+      if (hasUsableTableFields(run.forecast_3_hourly)) continue;
+      const checkedAt = Date.parse(run.table_enrichment_checked_at_utc || "");
+      if (!Number.isFinite(checkedAt) || nowMs - checkedAt >= 15 * 60 * 1000) return true;
+    }
+  }
+  return false;
+}
+
 export function surfacePoints(doc, runMs) {
   const rows = hourlyRows(doc, runMs);
   const points = [];
@@ -75,7 +118,7 @@ export function surfacePoints(doc, runMs) {
     const row = rows.get(lead) || {};
     const rain = [];
     for (let hour = lead - STEP + 1; hour <= lead; hour += 1) {
-      rain.push(rows.get(hour)?.precipitation ?? null);
+      rain.push(hourlyPrecipitation(rows.get(hour)));
     }
     // A missing hour means no 6 h total, never a partial one.
     const total = rain.includes(null) ? null : Math.round(rain.reduce((a, b) => a + b, 0) * 100) / 100;
@@ -101,26 +144,29 @@ export function tablePoints(surfaceDoc, upperDoc, runMs) {
   const upper = hourlyRows(upperDoc, runMs);
   const points = [];
   if (!rows) return points;
-  const snowline = row => {
-    if (!upper) return null;
-    const t850 = row?.temperature_850hPa;
-    const t500 = row?.temperature_500hPa;
-    const z850 = row?.geopotential_height_850hPa;
-    const z500 = row?.geopotential_height_500hPa;
-    if (![t850,t500,z850,z500].every(Number.isFinite) || t850 === t500) return null;
-    if ((t850 > 0 && t500 > 0) || (t850 < 0 && t500 < 0)) return null;
-    const z = z850 + (0 - t850) * (z500 - z850) / (t500 - t850);
-    return Number.isFinite(z) ? Math.round(z) : null;
-  };
+
   for (let lead = TABLE_STEP; lead <= TABLE_MAX_HOUR; lead += TABLE_STEP) {
     const row = rows.get(lead) || {};
     const upperRow = upper?.get(lead) || {};
     const rain = [];
+    // Open-Meteo hourly precipitation is the preceding-hour sum.
+    // Three consecutive hourly values therefore form one three-hour total.
     for (let hour = lead - 2; hour <= lead; hour += 1) {
-      rain.push(rows.get(hour)?.precipitation ?? null);
+      rain.push(hourlyPrecipitation(rows.get(hour)));
     }
-    const total = rain.includes(null) ? null : Math.round(rain.reduce((a,b)=>a+b,0)*100)/100;
-    if (row.temperature_2m == null && row.wind_speed_10m == null && total == null) continue;
+    const total = rain.includes(null)
+      ? null
+      : Math.round(rain.reduce((a, b) => a + b, 0) * 100) / 100;
+
+    if (row.temperature_2m == null && row.wind_speed_10m == null &&
+        total == null && row.snowfall_height == null && row.freezing_level_height == null) continue;
+
+    // Use the model's direct snowfall-limit height for Snowln. If that
+    // field is absent, use the model's direct 0 °C freezing-level height.
+    // Both are altitudes above mean sea level in metres; no 850/500 hPa
+    // extrapolation is substituted here.
+    const snowline = row.snowfall_height ?? row.freezing_level_height ?? null;
+
     points.push({
       forecast_hour: lead,
       valid_time_utc: iso(runMs + lead * HOUR_MS),
@@ -132,7 +178,10 @@ export function tablePoints(surfaceDoc, upperDoc, runMs) {
       temperature_850hpa_c: upperRow.temperature_850hPa ?? null,
       wind_speed_850hpa_kmh: upperRow.wind_speed_850hPa ?? null,
       wind_direction_850hpa_deg: upperRow.wind_direction_850hPa ?? null,
-      snowln_m: snowline(upperRow),
+      snowln_m: snowline,
+      snowln_source: row.snowfall_height != null
+        ? "snowfall_height"
+        : (row.freezing_level_height != null ? "freezing_level_height" : null),
     });
   }
   return points;
@@ -186,7 +235,13 @@ async function fetchCycle(fetcher, model, runMs) {
     throw new NotReady("upper-air series does not reach F+240");
   }
   const table = tablePoints(surfaceDoc, upperDoc, runMs);
-  return { run_id_utc: iso(runMs), forecast_6_hourly: surface, forecast_3_hourly: table, radiosonde_forecast_6_hourly: upper };
+  return {
+    run_id_utc: iso(runMs),
+    forecast_6_hourly: surface,
+    forecast_3_hourly: table,
+    table_enrichment_checked_at_utc: iso(Date.now()),
+    radiosonde_forecast_6_hourly: upper,
+  };
 }
 
 export async function readAiRuns(env) {
@@ -225,13 +280,19 @@ export async function refreshAiRuns(env, nowMs = Date.now(), fetcher = fetch) {
     // Backfill the richer 3-hour table payload for the newest four stored
     // cycles. Existing 6-hour chart data remains untouched.
     for (const run of orderedRuns.slice(0, 4)) {
-      if (Array.isArray(run.forecast_3_hourly) && run.forecast_3_hourly.length) continue;
+      if (hasUsableTableFields(run.forecast_3_hourly)) continue;
+      const checkedAt = Date.parse(run.table_enrichment_checked_at_utc || "");
+      if (Number.isFinite(checkedAt) && nowMs - checkedAt < 15 * 60 * 1000) continue;
       try {
         const runMs = Date.parse(run.run_id_utc);
-        const tableDoc = await getJson(fetcher, requestUrl(model, runMs, SURFACE_POINT, SURFACE_HOURLY));
-        const upperDoc = await getJson(fetcher, requestUrl(model, runMs, RADIOSONDE_POINT, UPPER_HOURLY));
+        const [tableDoc, upperDoc] = await Promise.all([
+          getJson(fetcher, requestUrl(model, runMs, SURFACE_POINT, SURFACE_HOURLY)),
+          getJson(fetcher, requestUrl(model, runMs, RADIOSONDE_POINT, UPPER_HOURLY)),
+        ]);
         run.forecast_3_hourly = tablePoints(tableDoc, upperDoc, runMs);
+        run.table_enrichment_checked_at_utc = iso(nowMs);
       } catch (error) {
+        run.table_enrichment_checked_at_utc = iso(nowMs);
         lastError = String(error?.message || error).slice(0, 200);
       }
     }
