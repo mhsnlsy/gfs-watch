@@ -351,14 +351,14 @@ function round1(value) {
 function wetBulbC(tempC, humidityPercent) {
   if (!Number.isFinite(tempC) || !Number.isFinite(humidityPercent) ||
       tempC < -20 || tempC > 50 || humidityPercent < 5 || humidityPercent > 100) return null;
-  if (humidityPercent === 100) return round(tempC, 1);
+  if (humidityPercent === 100) return Math.round(tempC * 10) / 10;
   const rh = Math.min(humidityPercent, 99);
   const value = tempC * Math.atan(0.151977 * Math.sqrt(rh + 8.313659))
     + Math.atan(tempC + rh)
     - Math.atan(rh - 1.676331)
     + 0.00391838 * Math.pow(rh, 1.5) * Math.atan(0.023101 * rh)
     - 4.686035;
-  return Number.isFinite(value) ? round(Math.min(tempC, value), 1) : null;
+  return Number.isFinite(value) ? Math.round(Math.min(tempC, value) * 10) / 10 : null;
 }
 
 function feelsLike(tempC, humidity, windKmh) {
