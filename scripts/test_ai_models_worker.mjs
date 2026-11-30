@@ -260,8 +260,8 @@ assert.ok(!koyEnv.ECMWF_ARCHIVE.store.has(AI_RUNS_KEY),
   "the Köy collector must not write into the Istanbul AIFS archive");
 assert.ok(koyRequests.length > 0);
 assert.ok(koyRequests.every(url =>
-  url.searchParams.get("latitude") === "40.9557" &&
-  url.searchParams.get("longitude") === "39.0066"
+  url.searchParams.get("latitude") === "40.955664" &&
+  url.searchParams.get("longitude") === "39.006648"
 ), "all Köy AIFS/AIGFS requests use the Çanakçı coordinates");
 
 // The two collectors must use the same points and provider model ids.
