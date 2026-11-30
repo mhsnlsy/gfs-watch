@@ -154,6 +154,8 @@ function buildSeries(runs) {
 export function buildIstanbulInteractiveSvg(runs, options = {}) {
   const modelName = String(options.modelName || "GFS").toUpperCase();
   const modelSlug = modelName.toLowerCase();
+  const locationName = String(options.locationName || "İstanbul");
+  const sourceLabel = String(options.sourceLabel || ("MeteoPT GFS · " + locationName + " nokta tahmini"));
   const chart = buildSeries(runs);
   const { series, validKeys, pointsBySeries, localLabels, dates, offsets, invalidBySeries } = chart;
   const W = 1152;
@@ -170,10 +172,10 @@ export function buildIstanbulInteractiveSvg(runs, options = {}) {
 
   const parts = [
     '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-labelledby="istanbul-gfs-svg-title istanbul-gfs-svg-desc">',
-    '<title id="istanbul-gfs-svg-title">İstanbul ' + escapeXml(modelName) + ' · dört döngü valid-time karşılaştırması</title>',
-    '<desc id="istanbul-gfs-svg-desc">Dört İstanbul ' + escapeXml(modelName) + ' tahmin döngüsü aynı geçerlilik saatlerinde hizalanmıştır. Sıcaklık, 850 hPa sıcaklığı, yağış ve 10 metre rüzgârı karşılaştırılır.</desc>',
+    '<title id="istanbul-gfs-svg-title">' + escapeXml(locationName) + ' ' + escapeXml(modelName) + ' · dört döngü valid-time karşılaştırması</title>',
+    '<desc id="istanbul-gfs-svg-desc">Dört ' + escapeXml(locationName) + ' ' + escapeXml(modelName) + ' tahmin döngüsü aynı geçerlilik saatlerinde hizalanmıştır. Sıcaklık, 850 hPa sıcaklığı, yağış ve 10 metre rüzgârı karşılaştırılır.</desc>',
     '<g id="patch_1"><rect x="0" y="0" width="1152" height="838" style="fill: #0a1b29"/></g>',
-    '<text x="63" y="34" fill="#7DD3D7" font-size="12" font-weight="700" letter-spacing="1.5" font-family="' + FONT + '">' + escapeXml(modelName) + ' · İSTANBUL</text>',
+    '<text x="63" y="34" fill="#7DD3D7" font-size="12" font-weight="700" letter-spacing="1.5" font-family="' + FONT + '">' + escapeXml(modelName) + ' · ' + escapeXml(locationName.toLocaleUpperCase("tr-TR")) + '</text>',
     '<text x="1090" y="34" text-anchor="end" fill="#8EAEB7" font-size="8" font-weight="500" font-family="' + FONT + '">' + escapeXml(APP_NAME) + ' v' + escapeXml(APP_VERSION) + '</text>',
     '<text x="63" y="76" fill="#FFFFFF" font-size="27" font-weight="750" font-family="' + FONT + '">Son ' + escapeXml(modelName) + ' raporu · ' + series.length + ' döngü karşılaştırması</text>',
     '<text x="63" y="108" fill="#E7F2F6" font-size="14" font-family="' + FONT + '">Mevcut ' + escapeXml(modelName) + ' çıktıları aynı geçerlilik saatlerinde (TSİ) üst üste karşılaştırılır.</text>',
@@ -384,7 +386,7 @@ export function buildIstanbulInteractiveSvg(runs, options = {}) {
     '<text x="63" y="810" fill="#E7F2F6" font-size="11" font-family="' + FONT + '">Aynı geçerlilik saatleri (TSİ) · ' +
     validKeys.length + ' ortak nokta · ' + series.length + ' döngü</text>',
     '<text x="1090" y="810" text-anchor="end" fill="#E7F2F6" font-size="10" font-family="' + FONT +
-    '">Kaynak: MeteoPT GFS · İstanbul nokta tahmini</text>',
+    '">Kaynak: ' + escapeXml(sourceLabel) + '</text>',
     invalidBySeries.some(item => item.forecast_hours.length)
       ? '<text x="63" y="828" fill="#F3C96B" font-size="9" font-family="' + FONT + '">Veri kalite notu: ' +
         invalidBySeries.filter(item => item.forecast_hours.length).map(item =>
@@ -422,7 +424,7 @@ export function buildIstanbulInteractiveSvg(runs, options = {}) {
   };
 }
 
-export function buildIstanbulAifsInteractiveSvg(runs) {
+export function buildIstanbulAifsInteractiveSvg(runs, options = {}) {
   const normalized = (Array.isArray(runs) ? runs : []).map(run => ({
     run_id_utc: run?.run_id_utc,
     published_at_utc: run?.published_at_utc || run?.run_id_utc,
@@ -434,7 +436,7 @@ export function buildIstanbulAifsInteractiveSvg(runs) {
       precipitation_6h_mm: numeric(point?.precipitation_3h_mm),
     })),
   }));
-  return buildIstanbulInteractiveSvg(normalized, { modelName: "AIFS" });
+  return buildIstanbulInteractiveSvg(normalized, {\n    modelName: "AIFS",\n    locationName: options.locationName || "İstanbul",\n    sourceLabel: options.sourceLabel || "Open-Meteo Single Runs · ECMWF AIFS",\n  });
 }
 
 
