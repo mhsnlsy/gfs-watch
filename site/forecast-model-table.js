@@ -310,10 +310,8 @@
   function sourceUrls(model) {
     const path = sourcePath(model);
     const urls = [sameOriginBase + path];
-    if (model !== "gfs" || locationName !== "koy") {
-      const direct = apiBase + path;
-      if (direct && urls.indexOf(direct) === -1) urls.push(direct);
-    }
+    const gateway = apiBase + path;
+    if (gateway && urls.indexOf(gateway) === -1) urls.push(gateway);
     return urls;
   }
   async function fetchSource(model) {
