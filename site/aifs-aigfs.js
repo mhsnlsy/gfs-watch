@@ -235,8 +235,18 @@ function renderCycles(model){
   const runs=latestFour(model);
   const key=state[model],v=VARS[key];
   $(model+"-status").textContent=runs.length?runs.length+" döngü · son: "+runLabel(runs[0]):"Veri yok";
+  // Anchor every cycle to the newest run's first valid time and stop at its
+  // last valid time. Older cycles are clipped to this exact valid-time window,
+  // so their earlier starts never shift the comparison chart to the left.
+  const newestPoints=runs.length?points(runs[0],model,key):[];
+  const windowStart=newestPoints.length?newestPoints[0].x:null;
+  const windowEnd=newestPoints.length?newestPoints[newestPoints.length-1].x:null;
   const series=runs.map((run,i)=>({
-    name:(i===0?"En yeni · ":"")+runLabel(run),points:points(run,model,key),color:COLORS[i],width:i===0?3:1.6,dash:i>0
+    name:(i===0?"En yeni · ":"")+runLabel(run),
+    points:points(run,model,key).filter(p=>
+      (windowStart===null||p.x>=windowStart)&&(windowEnd===null||p.x<=windowEnd)
+    ),
+    color:COLORS[i],width:i===0?3:1.6,dash:i>0
   })).filter(s=>s.points.length);
   $(model+"-legend").innerHTML=series.map(s=>'<span><i style="background:'+s.color+'"></i>'+esc(s.name)+'</span>').join("");
   if(!series.length){message(model,runs.length?"Seçilen değişken için veri yok.":unavailable(model));return}
