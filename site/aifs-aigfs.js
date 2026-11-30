@@ -487,7 +487,9 @@ function renderAiTable(model,run){
       valueCell(t2,"t2m",1,false,false,
         p.temperature_2m_source==="hourly_interpolated"
           ?"AIGFS: eksik saatlik 2 m sıcaklığı komşu saatlerden doğrusal interpolasyonla tamamlandı."
-          :""),
+          :String(p.temperature_2m_source||"").includes("_near_surface_estimate")
+            ?"AIGFS: "+String(p.temperature_2m_source).split("hPa")[0]+" hPa sıcaklığından yükseklik farkı düzeltilerek türetilmiş yaklaşık yüzey sıcaklığı."
+            :""),
       valueCell(precip,"precip",1),
       windValueCell(wind10,tableNum(p.wind_direction_10m_deg),0),
       valueCell(t850,"t850",1,snowSetup),
