@@ -103,6 +103,15 @@ assert.equal(aigfsF3GapTable[0].temperature_2m_source, "hourly_interpolated",
 assert.ok(Number.isFinite(aigfsF3GapTable[0].temperature_2m_c));
 assert.ok(Number.isFinite(aigfsF3GapTable[0].humidity_2m_percent),
   "interpolated F003 surface temperature permits the RH2m and dependent wet-bulb value to be computed");
+const aigfsF3PressureTempDoc = doc(published, 240, 0);
+aigfsF3PressureTempDoc.hourly.relative_humidity_2m = aigfsF3PressureTempDoc.hourly.time.map(() => null);
+for (const hour of [2, 3, 4]) aigfsF3PressureTempDoc.hourly.temperature_2m[hour] = null;
+const aigfsF3PressureTempTable = tablePoints(aigfsF3PressureTempDoc, aigfsF3PressureTempDoc, published);
+assert.equal(aigfsF3PressureTempTable[0].temperature_2m_source, "1000hPa_near_surface_estimate",
+  "when F003 T2m and adjacent hourly T2m are unavailable, estimate surface temperature from 1000 hPa and elevation");
+assert.ok(Number.isFinite(aigfsF3PressureTempTable[0].temperature_2m_c));
+assert.ok(Number.isFinite(aigfsF3PressureTempTable[0].humidity_2m_percent),
+  "the pressure-level temperature estimate allows RH2m to be estimated for F003");
 assert.equal(table[0].snowln_source, "snowfall_height");
 assert.equal(aiCycleReadyAtF180({ forecast_3_hourly: table }), true,
   "a complete 60-row forecast through F180 is ready for the Telegram report");
