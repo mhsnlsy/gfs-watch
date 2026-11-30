@@ -47,8 +47,8 @@
     .rain-brief .delta-badge{margin-top:2px!important;white-space:normal;max-width:100%;line-height:1.35}
     .rain-brief div:empty{display:none}
     @media(max-width:560px){.rain-brief{gap:1px;margin-top:2px}.rain-brief .delta-badge{font-size:10px;padding:2px 7px!important}}
-    .dew-point{margin-top:5px;font-size:11px;color:#a8c4d0;letter-spacing:.01em}
-    .dew-point:empty{display:none}
+    .wet-bulb{margin-top:5px;font-size:11px;color:#a8c4d0;letter-spacing:.01em}
+    .wet-bulb:empty{display:none}
     .weather-stats .stat{transition:background .15s ease}
     .weather-stats .stat:hover{background:rgba(5,20,31,.38)}
     .stat .detail{font-size:9px;color:#8aa3b0;margin-top:2px;letter-spacing:.02em}

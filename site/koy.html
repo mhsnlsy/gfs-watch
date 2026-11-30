@@ -61,8 +61,8 @@
     .rain-brief .delta-badge{margin-top:2px!important;white-space:normal;max-width:100%;line-height:1.35}
     .rain-brief div:empty{display:none}
     @media(max-width:560px){.rain-brief{gap:1px;margin-top:2px}.rain-brief .delta-badge{font-size:10px;padding:2px 7px!important}}
-    .dew-point{margin-top:5px;font-size:11px;color:#a8c4d0;letter-spacing:.01em}
-    .dew-point:empty{display:none}
+    .wet-bulb{margin-top:5px;font-size:11px;color:#a8c4d0;letter-spacing:.01em}
+    .wet-bulb:empty{display:none}
     .weather-stats .stat{transition:background .15s ease}
     .weather-stats .stat:hover{background:rgba(5,20,31,.38)}
     .stat .detail{font-size:9px;color:#8aa3b0;margin-top:2px;letter-spacing:.02em}
@@ -1676,7 +1676,7 @@ html.ios12 .backdrop-filter{display:none}
   <div class="stat feels-like-stat"><div class="name">Hissedilen</div><div class="value" id="feels-like">—<span class="unit">°</span></div><div class="station-live-range-badge station-live-range-badge-feels" id="station-live-feels-range" hidden></div></div>
   <div class="stat"><div class="name">Rüzgâr</div><div class="value" id="wind">—<span class="unit">km/sa</span></div><div class="detail" id="wind-direction">—</div></div>
   <div class="stat"><div class="name">Nem</div><div class="value" id="humidity">—<span class="unit">%</span></div></div>
-  <div class="stat"><div class="name">Çiğ Noktası</div><div class="value" id="dewpoint-value">—<span class="unit">°</span></div></div>
+  <div class="stat"><div class="name">Wet-bulb</div><div class="value" id="wetbulb-value">—<span class="unit">°</span></div></div>
   <div class="stat station-rain-stat"><div class="name">Yağış</div><div class="value" id="rain">—<span class="unit">mm</span></div><div class="detail" id="rain-detail">Son 12 saat</div></div>
   <div class="stat"><div class="name">Basınç</div><div class="value" id="pressure">—<span class="unit">hPa</span></div><div class="detail" id="pressure-detail"></div></div>
 </div>
@@ -1738,7 +1738,7 @@ html.ios12 .backdrop-filter{display:none}
         <div class="meteopt-table-scroll" aria-label="GFS tahmin tablosu">
           <table class="meteopt-data-table koy-snowln-table">
             <thead><tr>
-              <th>Steps</th><th>Date/Hour (TSİ)</th><th>T.2m</th><th>Prec.</th><th>W.10m</th><th>T.850</th><th>W.850</th><th>RH.2m<br>(%)</th><th>Dew Point<br>(°C)</th><th>Snowln<br>(m)</th>
+              <th>Steps</th><th>Date/Hour (TSİ)</th><th>T.2m</th><th>Prec.</th><th>W.10m</th><th>T.850</th><th>W.850</th><th>RH.2m<br>(%)</th><th>Wet-bulb<br>(°C)</th><th>Snowln<br>(m)</th>
             </tr></thead>
             <tbody id="meteopt-table-body"><tr><td colspan="10" class="meteopt-table-empty">MeteoPT verisi yükleniyor…</td></tr></tbody>
           </table>

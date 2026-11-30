@@ -250,7 +250,7 @@ jobs:
             Number.isFinite(Number(point.humidity_2m_percent))
           );
           if (numericHumidityPoints.length !== f72Points.length) {
-            throw new Error("MeteoPT rh2m humidity is missing or non-numeric on one or more F72 steps; dew point column would be incomplete");
+            throw new Error("MeteoPT rh2m humidity is missing or non-numeric on one or more F72 steps; wet-bulb column would be incomplete");
           }
           console.log(JSON.stringify({
             run_id_utc: doc.run_id_utc,

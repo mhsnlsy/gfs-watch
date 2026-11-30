@@ -57,7 +57,8 @@ assert.equal(observation.temperature_2m_c, 11.2);
 assert.equal(observation.precipitation_1h_mm, null);
 assert.equal(observation.precipitation_daily_mm, null);
 assert.equal(observation.precipitation_source, null);
-assert.ok(observation.dew_point_c != null);
+assert.equal(observation.wet_bulb_c, 9.7);
+assert.equal("dew_point_c" in observation, false);
 assert.ok(observation.feels_like_c != null);
 
 const staleCamera = observationFromCameraReading(parsed, 20, Date.parse("2026-11-11T06:00:00.000Z"));

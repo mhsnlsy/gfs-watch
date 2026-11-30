@@ -160,11 +160,11 @@ function snowlnTextColor(value){
     [4000,[249,115,22]],[5000,[220,38,38]]
   ]);
 }
-function isSnowSetup(t850,dewpointValue,snowline){
-  return t850!==null&&dewpointValue!==null&&snowline!==null&&
-    t850>=-11&&t850<=-9&&dewpointValue>=-0.5&&dewpointValue<=0.5&&snowline>=0&&snowline<=100;
+function isSnowSetup(t850,wetbulbValue,snowline){
+  return t850!==null&&wetbulbValue!==null&&snowline!==null&&
+    t850>=-11&&t850<=-9&&wetbulbValue>=-0.5&&wetbulbValue<=0.5&&snowline>=0&&snowline<=100;
 }
-function dewpointTextColor(value){
+function wetBulbTextColor(value){
   const v=Number(value);
   if(!Number.isFinite(v))return "";
   if(v===0)return "rgb(168,85,247)";
@@ -205,7 +205,7 @@ function windTextColor(value){
 function metricTextColor(field,value){
   const v=Number(value);
   if(!Number.isFinite(v))return "";
-  if(field==="dewpoint")return dewpointTextColor(v);
+  if(field==="wetbulb")return wetBulbTextColor(v);
   if(field==="t850")return t850TextColor(v);
   if(field==="wind")return windTextColor(v);
   let min,max,hueStart,hueEnd;
@@ -217,20 +217,23 @@ function metricTextColor(field,value){
   const hue=hueStart+(hueEnd-hueStart)*t;
   return "hsl("+hue.toFixed(1)+" 78% 72%)";
 }
-function dewpoint(temp,humidity){
-  if(temp===null||humidity===null||humidity<=0||humidity>100)return null;
-  const a=17.62,b=243.12;
-  const gamma=Math.log(humidity/100)+(a*temp)/(b+temp);
-  const result=(b*gamma)/(a-gamma);
-  return Number.isFinite(result)?result:null;
+function wetbulb(tempC,humidityPercent){
+  if(!Number.isFinite(tempC)||!Number.isFinite(humidityPercent)||
+     tempC < -20 || tempC > 50 || humidityPercent < 5 || humidityPercent > 100)return null;
+  if(humidityPercent===100)return tempC;
+  const rh=Math.min(humidityPercent,99);
+  const value=tempC*Math.atan(0.151977*Math.sqrt(rh+8.313659))
+    +Math.atan(tempC+rh)-Math.atan(rh-1.676331)
+    +0.00391838*Math.pow(rh,1.5)*Math.atan(0.023101*rh)-4.686035;
+  return Number.isFinite(value)?Math.min(tempC,value):null;
 }
 function displayTable(value,digits=1){
   return value===null?"—":Number(value).toLocaleString("en-GB",{minimumFractionDigits:digits,maximumFractionDigits:digits});
 }
 function valueCell(value,field,digits=1,snowSetup=false,noPrecipitation=false){
   if(value===null)return '<span class="meteopt-value">—</span>';
-  const snowSetupField=field==="t850"||field==="dewpoint"||field==="snowln";
-  const noPrecipField=field==="dewpoint"||field==="snowln";
+  const snowSetupField=field==="t850"||field==="wetbulb"||field==="snowln";
+  const noPrecipField=field==="wetbulb"||field==="snowln";
   const textColor=noPrecipitation&&noPrecipField
     ?"rgb(156,163,175)"
     :(snowSetup&&snowSetupField
@@ -298,8 +301,8 @@ function renderAiTable(model,run){
     const wind850=tableNum(p.wind_speed_850hpa_kmh);
     const rh=tableNum(p.humidity_2m_percent);
     const snowline=tableNum(p.snowln_m);
-    const dp=dewpoint(t2,rh);
-    const snowSetup=isSnowSetup(t850,dp,snowline);
+    const wetBulb=wetbulb(t2,rh);
+    const snowSetup=isSnowSetup(t850,wetBulb,snowline);
     const noPrecipitation=precip!==null&&Number(precip.toFixed(1))===0;
     const values=[
       valueCell(t2,"t2m",1),
@@ -308,7 +311,7 @@ function renderAiTable(model,run){
       valueCell(t850,"t850",1,snowSetup),
       windValueCell(wind850,tableNum(p.wind_direction_850hpa_deg),0),
       valueCell(rh,"rh2m",0),
-      valueCell(dp,"dewpoint",1,snowSetup,noPrecipitation),
+      valueCell(wetBulb,"wetbulb",1,snowSetup,noPrecipitation),
       valueCell(snowline,"snowln",0,snowSetup,noPrecipitation)
     ];
     return '<tr>'+

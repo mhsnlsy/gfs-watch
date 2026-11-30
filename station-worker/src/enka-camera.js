@@ -348,13 +348,17 @@ function round1(value) {
   return Math.round(Number(value) * 10) / 10;
 }
 
-function dewPoint(temp, humidity) {
-  if (temp == null || humidity == null || humidity <= 0 || humidity > 100) return null;
-  const a = 17.27;
-  const b = 237.7;
-  const g = Math.log(humidity / 100) + (a * temp) / (b + temp);
-  const dp = (b * g) / (a - g);
-  return Number.isFinite(dp) ? round1(dp) : null;
+function wetBulbC(tempC, humidityPercent) {
+  if (!Number.isFinite(tempC) || !Number.isFinite(humidityPercent) ||
+      tempC < -20 || tempC > 50 || humidityPercent < 5 || humidityPercent > 100) return null;
+  if (humidityPercent === 100) return round(tempC, 1);
+  const rh = Math.min(humidityPercent, 99);
+  const value = tempC * Math.atan(0.151977 * Math.sqrt(rh + 8.313659))
+    + Math.atan(tempC + rh)
+    - Math.atan(rh - 1.676331)
+    + 0.00391838 * Math.pow(rh, 1.5) * Math.atan(0.023101 * rh)
+    - 4.686035;
+  return Number.isFinite(value) ? round(Math.min(tempC, value), 1) : null;
 }
 
 function feelsLike(tempC, humidity, windKmh) {
@@ -391,7 +395,7 @@ export function observationFromCameraReading(reading, staleAfterMinutes = 20, no
     wind_direction_cardinal: reading.wind_direction_cardinal,
     wind_direction_degrees: null,
     wind_direction_tr: null,
-    dew_point_c: dewPoint(reading.temperature_c, reading.humidity_percent),
+    wet_bulb_c: wetBulbC(reading.temperature_c, reading.humidity_percent),
     feels_like_c: feelsLike(reading.temperature_c, reading.humidity_percent, windKmh),
     precipitation_1h_mm: null,
     precipitation_10m_mm: null,

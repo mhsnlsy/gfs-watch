@@ -23,6 +23,8 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.acos
+import kotlin.math.atan
+import kotlin.math.sqrt
 import kotlin.math.max
 import kotlin.math.min
 
@@ -59,7 +61,7 @@ data class WeatherSnapshot(
     val wind: String,
     val windDirection: String,
     val humidity: String,
-    val dewPoint: String,
+    val wetBulb: String,
     val pressure: String,
     val stationName: String,
     val freshness: String,
@@ -87,6 +89,19 @@ data class WeatherSnapshot(
 )
 
 object WeatherRepository {
+    private fun wetBulbTemperature(tempC: Double?, humidityPercent: Double?): Double? {
+        if (tempC == null || humidityPercent == null ||
+            tempC < -20.0 || tempC > 50.0 ||
+            humidityPercent < 5.0 || humidityPercent > 100.0
+        ) return null
+        if (humidityPercent == 100.0) return tempC
+        val rh = min(humidityPercent, 99.0)
+        val value = tempC * atan(0.151977 * sqrt(rh + 8.313659)) +
+            atan(tempC + rh) - atan(rh - 1.676331) +
+            0.00391838 * Math.pow(rh, 1.5) * atan(0.023101 * rh) - 4.686035
+        return if (value.isFinite()) min(tempC, value) else null
+    }
+
     // Use real hostnames and the OS DNS resolver. Never pin Cloudflare anycast
     // IPs: a reachable IP can vary by network and Cloudflare routing.
     private const val WEB_GATEWAY = "https://gfs-watch-web.muhsin-ulusoy.workers.dev"
@@ -285,7 +300,7 @@ object WeatherRepository {
         val rain = number(station, "precipitation_1h_mm", "rain_1h_mm")
         val feels = number(station, "feels_like_c")
         val pressure = number(station, "actual_station_pressure_hpa", "station_pressure_hpa", "pressure_hpa")
-        val dewPoint = number(station, "dew_point_c")
+        val wetBulb = number(station, "wet_bulb_c") ?: wetBulbTemperature(temperature, humidity)
         val windCardinal = station.optString("wind_direction_cardinal")
         val windDirection = station.optString("wind_direction_tr").ifBlank { turkishWind(windCardinal) }
         val observedMillis = parseInstant(
@@ -394,7 +409,7 @@ object WeatherRepository {
             wind = if (fresh && windKmh != null) format(windKmh, 1) + " km/sa" else "— km/sa",
             windDirection = if (fresh && windDirection.isNotBlank()) windDirection else "—",
             humidity = if (fresh && humidity != null) format(humidity, 0) + "%" else "—%",
-            dewPoint = if (fresh && dewPoint != null) format(dewPoint, 1) + "°" else "—°",
+            wetBulb = if (fresh && wetBulb != null) format(wetBulb, 1) + "°" else "—°",
             pressure = if (fresh && pressure != null) format(pressure, 1) + " hPa" else "— hPa",
             stationName = stationName,
             freshness = if (fresh) "CANLI ÖLÇÜM" else "ÖLÇÜM ESKİ",

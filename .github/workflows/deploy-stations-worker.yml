@@ -218,7 +218,7 @@ jobs:
           const doc = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
           const samples = Array.isArray(doc.samples) ? doc.samples : [];
           const latest = samples[samples.length - 1];
-          const fields = ["temperature_c", "dew_point_c", "humidity_percent", "pressure_hpa",
+          const fields = ["temperature_c", "wet_bulb_c", "humidity_percent", "pressure_hpa",
             "wind_speed_kmh", "wind_direction", "rain_1h_mm", "rain_10m_mm",
             "rain_6h_mm", "rain_12h_mm", "rain_24h_mm", "rain_00_now_mm",
             "wind_chill_c", "heat_index_c", "latest_fetched_at_utc"];

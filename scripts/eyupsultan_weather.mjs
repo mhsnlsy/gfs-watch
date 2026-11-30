@@ -28,13 +28,17 @@ function mgmNumber(value) {
   return Number.isFinite(number) && number > -900 ? number : null;
 }
 
-function dewPoint(temp, humidity) {
-  if (temp == null || humidity == null || humidity <= 0 || humidity > 100) return null;
-  const a = 17.27;
-  const b = 237.7;
-  const gamma = Math.log(humidity / 100) + (a * temp) / (b + temp);
-  const point = (b * gamma) / (a - gamma);
-  return Number.isFinite(point) ? Math.round(point * 10) / 10 : null;
+function wetBulb(tempC, humidityPercent) {
+  if (!Number.isFinite(tempC) || !Number.isFinite(humidityPercent) ||
+      tempC < -20 || tempC > 50 || humidityPercent < 5 || humidityPercent > 100) return null;
+  if (humidityPercent === 100) return Math.round(tempC * 10) / 10;
+  const rh = Math.min(humidityPercent, 99);
+  const value = tempC * Math.atan(0.151977 * Math.sqrt(rh + 8.313659))
+    + Math.atan(tempC + rh)
+    - Math.atan(rh - 1.676331)
+    + 0.00391838 * Math.pow(rh, 1.5) * Math.atan(0.023101 * rh)
+    - 4.686035;
+  return Number.isFinite(value) ? Math.round(Math.min(tempC, value) * 10) / 10 : null;
 }
 
 async function requestMgm(url) {
@@ -147,7 +151,7 @@ async function fetchFromMgm() {
     precipitation_daily_mm: mgmNumber(row.yagis00Now),
     precipitation_source: "MGM 18101",
     humidity_percent: humidity,
-    dew_point_c: dewPoint(temp, humidity),
+    wet_bulb_c: wetBulb(temp, humidity),
     // Use the station's actual measured pressure. Do not substitute
     // mean-sea-level pressure for the live station-pressure field.
     station_pressure_hpa: stationP,

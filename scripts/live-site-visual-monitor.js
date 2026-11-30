@@ -126,7 +126,7 @@ const report = {
         const headers = [...document.querySelectorAll("#meteopt-gfs-table thead th")]
           .map(cell => cell.innerText.replace(/\s+/g, " ").trim());
         const humidityValues = rows.map(row => row.cells[7]?.innerText.trim() || "");
-        const dewPoints = rows.map(row => row.cells[8]?.innerText.trim() || "");
+        const wetBulbs = rows.map(row => row.cells[8]?.innerText.trim() || "");
         const snowlines = rows.map(row => row.cells[9]?.innerText.trim() || "");
         const hasInlineColour = cell => {
           const value = cell?.querySelector(".meteopt-value");
@@ -142,16 +142,16 @@ const report = {
           columns: document.querySelectorAll("#meteopt-gfs-table thead th").length,
           humidity_values: humidityValues,
           numeric_humidity_count: humidityValues.filter(value => value && value !== "—" && Number.isFinite(Number(value.replace(",", ".")))).length,
-          numeric_dew_point_count: dewPoints.filter(value => value && value !== "—" && Number.isFinite(Number(value.replace(",", ".")))).length,
+          numeric_wet_bulb_count: wetBulbs.filter(value => value && value !== "—" && Number.isFinite(Number(value.replace(",", ".")))).length,
           numeric_snowln_count: snowlines.filter(value => value && value !== "—" && Number.isFinite(Number(value.replace(",", ".")))).length,
           coloured_humidity_count: rows.filter(row => hasInlineColour(row.cells[7])).length,
-          coloured_dewpoint_count: rows.filter(row => hasInlineColour(row.cells[8])).length,
+          coloured_wet_bulb_count: rows.filter(row => hasInlineColour(row.cells[8])).length,
           coloured_snowline_count: rows.filter(row => hasInlineColour(row.cells[9])).length,
           wind10_arrows_count: rows.filter(row => row.cells[4]?.querySelector(".meteopt-wind-arrow")).length,
           wind850_arrows_count: rows.filter(row => row.cells[6]?.querySelector(".meteopt-wind-arrow")).length,
           wind10_first_arrow_transform: rows.find(row => row.cells[4]?.querySelector(".meteopt-wind-arrow"))?.cells[4]?.querySelector(".meteopt-wind-arrow")?.style.getPropertyValue("--wind-angle") || "",
           wind850_first_arrow_transform: rows.find(row => row.cells[6]?.querySelector(".meteopt-wind-arrow"))?.cells[6]?.querySelector(".meteopt-wind-arrow")?.style.getPropertyValue("--wind-angle") || "",
-          dew_point_values: dewPoints,
+          wet_bulb_values: wetBulbs,
           snowln_values: snowlines,
           humidity_scale_valid: rows.every(row => {
             const valueText = row.cells[7]?.querySelector(".meteopt-value")?.textContent.trim() || "";
@@ -211,7 +211,7 @@ const report = {
         const headers = [...document.querySelectorAll("#meteopt-gfs-table thead th")]
           .map(cell => cell.innerText.replace(/\s+/g, " ").trim());
         const humidityValues = rows.map(row => row.cells[7]?.innerText.trim() || "");
-        const dewPoints = rows.map(row => row.cells[8]?.innerText.trim() || "");
+        const wetBulbs = rows.map(row => row.cells[8]?.innerText.trim() || "");
         const hasInlineColour = cell => {
           const value = cell?.querySelector(".meteopt-value");
           return !!value && getComputedStyle(value).color.startsWith("rgb(");
@@ -227,14 +227,14 @@ const report = {
           humidity_values: humidityValues,
           numeric_humidity_count: humidityValues.filter(value => value && value !== "—" && Number.isFinite(Number(value.replace(",", ".")))).length,
           coloured_humidity_count: rows.filter(row => hasInlineColour(row.cells[7])).length,
-          coloured_dewpoint_count: rows.filter(row => hasInlineColour(row.cells[8])).length,
+          coloured_wet_bulb_count: rows.filter(row => hasInlineColour(row.cells[8])).length,
           humidity_scale_valid: rows.every(row => {
             const valueText = row.cells[7]?.querySelector(".meteopt-value")?.textContent.trim() || "";
             const value = Number(valueText.replace(",", "."));
             return Number.isFinite(value) && hasInlineColour(row.cells[7]);
           }),
-          dew_point_values: dewPoints,
-          numeric_dew_point_count: dewPoints.filter(value => value && value !== "—" && Number.isFinite(Number(value.replace(",", ".")))).length,
+          wet_bulb_values: wetBulbs,
+          numeric_wet_bulb_count: wetBulbs.filter(value => value && value !== "—" && Number.isFinite(Number(value.replace(",", ".")))).length,
           wind10_arrows_count: rows.filter(row => row.cells[4]?.querySelector(".meteopt-wind-arrow")).length,
           wind850_arrows_count: rows.filter(row => row.cells[6]?.querySelector(".meteopt-wind-arrow")).length,
           wind10_first_arrow_transform: rows.find(row => row.cells[4]?.querySelector(".meteopt-wind-arrow"))?.cells[4]?.querySelector(".meteopt-wind-arrow")?.style.getPropertyValue("--wind-angle") || "",
@@ -253,7 +253,7 @@ const report = {
     }
     const expectedIstanbulHeaders = [
       "Steps", "Date/Hour (TSİ)", "T.2m", "Prec.", "W.10m", "T.850",
-      "W.850", "RH.2m (%)", "Dew Point (°C)", "Snowln (m)"
+      "W.850", "RH.2m (%)", "Wet-bulb (°C)", "Snowln (m)"
     ];
     const expectedKoyHeaders = expectedIstanbulHeaders;
     for (const viewport of ["desktop", "mobile"]) {
@@ -261,22 +261,22 @@ const report = {
       if (!istanbul || istanbul.rows < 30 || istanbul.last_step < 180 || istanbul.columns !== 10 ||
           istanbul.numeric_humidity_count !== istanbul.rows || !istanbul.humidity_scale_valid ||
           istanbul.coloured_humidity_count !== istanbul.rows ||
-          istanbul.coloured_dewpoint_count !== istanbul.rows ||
+          istanbul.coloured_wet_bulb_count !== istanbul.rows ||
           istanbul.coloured_snowline_count !== istanbul.rows ||
-          istanbul.numeric_dew_point_count < Math.max(1, istanbul.rows - 1) || istanbul.numeric_snowln_count !== istanbul.rows ||
+          istanbul.numeric_wet_bulb_count < Math.max(1, istanbul.rows - 1) || istanbul.numeric_snowln_count !== istanbul.rows ||
           istanbul.wind10_arrows_count < 1 || istanbul.wind850_arrows_count < 1 ||
           JSON.stringify(istanbul.headers) !== JSON.stringify(expectedIstanbulHeaders)) {
-        throw new Error("The Istanbul GFS table must render the requested 10-column order and 24 RH.2m, Dew Point and Snowln values on " +
+        throw new Error("The Istanbul GFS table must render the requested 10-column order and 24 RH.2m, Wet-bulb and Snowln values on " +
           viewport + ": " + JSON.stringify(istanbul));
       }
       const koy = report.koy_viewports[viewport];
       if (!koy || koy.rows < 30 || koy.last_step < 180 || koy.columns !== 10 ||
           koy.numeric_humidity_count !== koy.rows || !koy.humidity_scale_valid ||
-          koy.coloured_humidity_count !== koy.rows || koy.coloured_dew_point_count !== koy.rows ||
-          koy.numeric_dew_point_count !== koy.rows ||
+          koy.coloured_humidity_count !== koy.rows || koy.coloured_wet_bulb_count !== koy.rows ||
+          koy.numeric_wet_bulb_count !== koy.rows ||
           koy.wind10_arrows_count < 1 || koy.wind850_arrows_count < 1 ||
           JSON.stringify(koy.headers) !== JSON.stringify(expectedKoyHeaders)) {
-        throw new Error("The Köy table must render the requested 10-column order, 24 RH.2m values and 24 dew points on " +
+        throw new Error("The Köy table must render the requested 10-column order, 24 RH.2m values and 24 wet-bulb values on " +
           viewport + ": " + JSON.stringify(koy));
       }
     }
