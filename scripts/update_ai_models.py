@@ -155,7 +155,7 @@ def fetch_upper(model: str, run_dt: datetime) -> list[dict]:
     doc = history.request_json(
         request_url(model, run_dt, RADIOSONDE_POINT, UPPER_HOURLY), retries=5)
     points = upper_points(doc, run_dt)
-    if not complete_series(points, ("geopotential_height_500hpa_m", "temperature_850hpa_c")):
+    if not complete_series(points, ("geopotential_height_500hpa_m", "temperature_500hpa_c", "temperature_850hpa_c")):
         raise history.RunUnavailable("Upper-air series does not reach F+240")
     return points
 
