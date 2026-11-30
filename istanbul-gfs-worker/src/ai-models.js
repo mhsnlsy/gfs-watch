@@ -50,6 +50,18 @@ const MAX_ATTEMPTS = 6;
 const iso = ms => new Date(ms).toISOString().replace(".000Z", "Z");
 const finite = value => (typeof value === "number" && Number.isFinite(value) ? value : null);
 
+const AIFS_FAST_WINDOWS = [[2, 5], [8, 11], [14, 17], [20, 23]];
+export function aifsRefreshIntervalMinutes(nowMs) {
+  const local = new Date(Number(nowMs) + 3 * HOUR_MS);
+  const hour = local.getUTCHours();
+  return AIFS_FAST_WINDOWS.some(([start, end]) => hour >= start && hour < end) ? 2 : 15;
+}
+
+export function isAifsRefreshDue(nowMs) {
+  const local = new Date(Number(nowMs) + 3 * HOUR_MS);
+  return local.getUTCMinutes() % aifsRefreshIntervalMinutes(nowMs) === 0;
+}
+
 export function candidateCycles(nowMs) {
   const latest = Math.floor((nowMs - EARLIEST_AGE_HOURS * HOUR_MS) / (STEP * HOUR_MS)) * STEP * HOUR_MS;
   const cycles = [];
@@ -576,9 +588,11 @@ export async function refreshAiRuns(env, nowMs = Date.now(), fetcher = fetch, op
   const previous = await readAiRuns(env, locationName);
   const forceTableEnrichment = options?.forceTableEnrichment === true;
   const cycles = candidateCycles(nowMs);
-  const models = {};
+  const selectedModels = Array.isArray(options?.models) ? new Set(options.models) : null;
+  const models = { ...(previous?.models || {}) };
   let added = 0;
   for (const [model, meta] of Object.entries(AI_MODELS)) {
+    if (selectedModels && !selectedModels.has(model)) continue;
     const kept = new Map((previous?.models?.[model]?.runs || []).map(run => [run.run_id_utc, run]));
     let attempts = 0;
     let addedForModel = 0;
