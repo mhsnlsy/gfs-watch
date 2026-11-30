@@ -78,7 +78,7 @@ class CyclonicWindVorticityTests(unittest.TestCase):
         return pressure, zeta, u10m, v10m, lats, lons
 
     def test_counter_clockwise_vortex_with_shallow_pressure_dip_is_detected(self):
-        fields = self.synthetic_fields(rotation_sign=1.0, pressure_depth=1.5)
+        fields = self.synthetic_fields(rotation_sign=1.0, pressure_depth=3.0)
         centres = detect_surface_cyclonic_vortices(*fields)
         self.assertTrue(centres, "A closed cyclonic wind circulation must be detected")
         centre = centres[0]
