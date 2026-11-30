@@ -1620,6 +1620,12 @@ html.ios12 .backdrop-filter{display:none}
   .climate-now-label{font-size:11px}
 }
 </style>
+<style id="koy-aifs-gfs-report-button">
+  .koy-aifs-gfs-report-action{display:flex;justify-content:flex-end;margin:12px 0 0}
+  .koy-aifs-gfs-report-action .notification-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:11px 16px;text-decoration:none}
+  #koy-gfs-comparison-container{scroll-margin-top:18px}
+  @media(max-width:560px){.koy-aifs-gfs-report-action{justify-content:stretch}.koy-aifs-gfs-report-action .notification-button{width:100%}}
+</style>
 </head>
 <body data-default-station="home">
   <script>
@@ -1722,6 +1728,9 @@ html.ios12 .backdrop-filter{display:none}
           </div>
         </div>
       </article>
+      <div class="koy-aifs-gfs-report-action">
+        <a class="notification-button" href="#koy-gfs-comparison-container" aria-label="Köy dört döngülü GFS karşılaştırma raporuna git">4'lü GFS raporunu aç <span aria-hidden="true">↓</span></a>
+      </div>
     </section>
 
     <section class="section" id="bildirimler">
