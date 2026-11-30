@@ -155,6 +155,7 @@ export function buildIstanbulInteractiveSvg(runs, options = {}) {
   const modelName = String(options.modelName || "GFS").toUpperCase();
   const modelSlug = modelName.toLowerCase();
   const locationName = String(options.locationName || "İstanbul");
+  const locationSlug = String(options.locationSlug || (locationName === "İstanbul" ? "istanbul" : "koy"));
   const sourceLabel = String(options.sourceLabel || ("MeteoPT GFS · " + locationName + " nokta tahmini"));
   const chart = buildSeries(runs);
   const { series, validKeys, pointsBySeries, localLabels, dates, offsets, invalidBySeries } = chart;
@@ -417,7 +418,7 @@ export function buildIstanbulInteractiveSvg(runs, options = {}) {
   if (body.length > 1800000) throw new Error("Generated Istanbul SVG exceeds the D1 publication row safety limit");
   const latest = series[series.length - 1].document;
   return {
-    key: "notifications/istanbul-" + modelSlug + "-" + runStamp(latest.run_id_utc) + "-comparison.svg",
+    key: "notifications/" + locationSlug + "-" + modelSlug + "-" + runStamp(latest.run_id_utc) + "-comparison.svg",
     run_id_utc: latest.run_id_utc,
     body,
     common_valid_time_count: validKeys.length,
@@ -439,6 +440,7 @@ export function buildIstanbulAifsInteractiveSvg(runs, options = {}) {
   return buildIstanbulInteractiveSvg(normalized, {
     modelName: "AIFS",
     locationName: options.locationName || "İstanbul",
+    locationSlug: options.locationSlug || "istanbul",
     sourceLabel: options.sourceLabel || "Open-Meteo Single Runs · ECMWF AIFS",
   });
 }
