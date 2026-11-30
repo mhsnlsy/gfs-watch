@@ -108,7 +108,7 @@ jobs:
           const doc = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
           const location = process.argv[3], model = process.argv[4], expectedDate = process.argv[5];
           const data = doc.data;
-          const expected = location === "istanbul" ? [41.090884, 28.943407] : [40.9557, 39.0065];
+          const expected = location === "istanbul" ? [41.090884, 28.943407] : [40.95568999978863, 39.00662467093394];
           if (doc.ok !== true || doc.location_key !== location || !data ||
               data.schema !== "koy-climate.v2" || data.model !== model ||
               data.location_key !== location || data.location?.key !== location) {
