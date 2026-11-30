@@ -111,7 +111,7 @@ jobs:
                   station_freshness:document.querySelector("#freshness")?.textContent||"",
                   horizontal_overflow_px:Math.max(0,document.documentElement.scrollWidth-window.innerWidth)
                 }));
-                if(result.rows!==60||result.last_step!==180||result.active_model!=="aifs"||!result.table_heading.includes("AIFS"))throw new Error(view.name+": default AIFS 3-hour table is incomplete ("+result.rows+" rows; last step F"+result.last_step+").");
+                if(result.rows!==60||result.last_step!==180||result.active_model!=="gfs"||!result.table_heading.includes("GFS"))throw new Error(view.name+": default GFS 3-hour table is incomplete ("+result.rows+" rows; last step F"+result.last_step+").");
                 if(result.horizontal_overflow_px>2)throw new Error(view.name+": horizontal overflow "+result.horizontal_overflow_px+"px.");
 
                 await page.locator("#meteopt-gfs-table").scrollIntoViewIfNeeded();
