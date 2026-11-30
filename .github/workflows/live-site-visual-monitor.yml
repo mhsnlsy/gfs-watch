@@ -49,6 +49,7 @@ jobs:
       - name: Preflight monitor script syntax
         run: |
           set -euo pipefail
+          test -s "$RUNNER_TEMP/live-site-monitor.js"
           node --check "$RUNNER_TEMP/live-site-monitor.js"
 
       - name: Open live site in desktop and mobile browsers
