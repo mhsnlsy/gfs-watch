@@ -48,6 +48,8 @@ def main() -> None:
     koy_html = read("site/koy.html")
     koy_client = read("site/koy.js")
     comparison_tooltip = read("site/gfs-comparison-tooltip.js")
+    homepage_app = read("site/home-app.js")
+    comparison_iframe = read("site/aifs-gfs-comparison.html")
     istanbul_svg_workflow = read(".github/workflows/rebuild-istanbul-gfs-images.yml")
     koy_deploy = read(".github/workflows/deploy-koy-gfs-worker.yml")
     poller = read("scripts/poll_istanbul_gfs_10min.py")
@@ -222,6 +224,14 @@ def main() -> None:
     assert 'walkJs(path.join(root, "site"))' in js_guards
     assert '"--check"' in js_guards
     assert (ROOT / "site/gfs-comparison-tooltip.js").is_file()
+    assert (ROOT / "site/aifs-gfs-comparison.html").is_file()
+    assert "aifs-gfs-comparison.html" in homepage_app
+    assert "aifs-gfs-iframe-height" in homepage_app
+    assert 'data-model="aifs"' in comparison_iframe
+    assert 'data-model="gfs"' in comparison_iframe
+    assert "/ai/comparison.svg" in comparison_iframe
+    assert "/gfs/comparison" in comparison_iframe
+    assert "/gfs/publication-asset/notifications/istanbul-gfs-" in comparison_iframe
     assert "matplotlib" not in koy_svg_workflow.lower()
     assert "workflow_run:" in platform_workflow
     assert 'workflows: ["GFS Pressure Centers"' in platform_workflow
