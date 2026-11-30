@@ -1998,17 +1998,36 @@ async function handleApi(request, env, ctx) {
         "SELECT run_id_utc, status, updated_at_utc, last_error " +
         "FROM gfs_report_publications ORDER BY run_id_utc DESC LIMIT 1"
       ).first();
+      const aifsPublicationStats = await env.GFS_DB.prepare(
+        "SELECT " +
+        "SUM(CASE WHEN status IN ('pending', 'partial', 'sending') AND attempts < 288 THEN 1 ELSE 0 END) AS pending, " +
+        "SUM(CASE WHEN status = 'sent' THEN 1 ELSE 0 END) AS sent, " +
+        "SUM(CASE WHEN attempts >= 288 AND status <> 'sent' THEN 1 ELSE 0 END) AS exhausted " +
+        "FROM ai_report_publications"
+      ).first();
+      const latestAifsPublication = await env.GFS_DB.prepare(
+        "SELECT run_id_utc, status, updated_at_utc, sent_at_utc, last_error " +
+        "FROM ai_report_publications ORDER BY run_id_utc DESC LIMIT 1"
+      ).first();
       return json({
         ok: true,
         service: "gfs-watch-istanbul-gfs",
         storage: "D1",
-        cron: "*/10 * * * *",
+        cron: "*/5 * * * *",
         latest_run_id_utc: current?.run_id_utc || null,
         latest_updated_at_utc: current?.updated_at_utc || null,
         archived_runs: Number(count?.count || 0),
         report_dispatch_configured: Boolean(env.GFS_DISPATCH_TOKEN),
         native_report_generation: true,
         telegram_configured: Boolean(env.TELEGRAM_TOKEN && env.TELEGRAM_CHAT_ID),
+        telegram_delivery_model: "ECMWF AIFS · F180",
+        aifs_telegram_delivery_enabled: true,
+        aifs_f180_trigger_hour: 180,
+        aifs_pending_report_publications: Number(aifsPublicationStats?.pending || 0),
+        aifs_sent_report_publications: Number(aifsPublicationStats?.sent || 0),
+        aifs_exhausted_report_publications: Number(aifsPublicationStats?.exhausted || 0),
+        latest_aifs_report_publication: latestAifsPublication || null,
+        gfs_telegram_image_delivery_enabled: false,
         station_service_configured: Boolean(env.STATIONS?.fetch),
         photo_archive_configured: Boolean(env.ECMWF_ARCHIVE),
         telegram_photo_mode: "sendPhoto/png",
