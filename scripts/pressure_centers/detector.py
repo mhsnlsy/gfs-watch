@@ -13,7 +13,7 @@ LOW_HPA = 1013.0
 HIGH_HPA = 1023.0
 
 # Bump this whenever the detection logic or its output contract changes.
-DETECTOR_VERSION = "2026-11-30-v13-one-centre-per-cyclone"
+DETECTOR_VERSION = "2026-11-30-v14-one-centre-per-cyclone"
 
 NEIGHBORHOOD_SCALES = (1, 2, 4, 6, 8)  # 3x3, 5x5, 9x9, 13x13 and 17x17
 MIN_PROMINENCE_HPA = 2.0
@@ -52,6 +52,23 @@ def haversine_km(lat1, lon1, lat2, lon2):
     dlon = math.radians(lon2 - lon1)
     a = math.sin(dlat / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dlon / 2) ** 2
     return 2 * r * math.asin(min(1.0, math.sqrt(a)))
+
+
+def deduplicate_center_candidates(candidates, min_separation_km=MIN_SEPARATION_KM):
+    """Keep one pressure centre per nearby physical system, without a global count cap."""
+    kept = []
+    for center in candidates:
+        if any(
+            center.get("type") == other.get("type")
+            and haversine_km(
+                float(center["latitude"]), float(center["longitude"]),
+                float(other["latitude"]), float(other["longitude"]),
+            ) < float(min_separation_km)
+            for other in kept
+        ):
+            continue
+        kept.append(center)
+    return kept
 
 
 def bearing_deg(lat1, lon1, lat2, lon2):
@@ -205,18 +222,7 @@ def detect_low_pressure_areas(values, lats, lons, threshold_hpa=LOW_BASIN_THRESH
     # Adjacent grid minima belonging to one coherent basin remain one system.
     basins.sort(key=lambda item: (item["pressure_hpa"], -item["prominence_hpa"], -item["gridpoint_count"]))
 
-    deduped = []
-    for basin in basins:
-        if any(
-            haversine_km(
-                basin["latitude"], basin["longitude"],
-                other["latitude"], other["longitude"]
-            ) < MIN_SEPARATION_KM
-            for other in deduped
-        ):
-            continue
-        deduped.append(basin)
-    return deduped
+    return deduplicate_center_candidates(basins)
 
 def detect_black_sea_low_pressure_areas(values, lats, lons):
     """Run the connected-basin detector on a Black Sea-only masked pressure field."""
@@ -403,12 +409,7 @@ def detect_surface_cyclonic_vortices(pressure, zeta, u10m, v10m, lats, lons):
             })
 
     candidates.sort(key=lambda c: (c["pressure_hpa"], -c["relative_vorticity_s1"], -c["mean_cyclonic_wind_ms"]))
-    kept = []
-    for candidate in candidates:
-        if any(haversine_km(candidate["latitude"], candidate["longitude"], other["latitude"], other["longitude"]) < MIN_SEPARATION_KM for other in kept):
-            continue
-        kept.append(candidate)
-    return kept
+    return deduplicate_center_candidates(candidates)
 
 
 def detect_centers(values, lats, lons):
@@ -476,7 +477,6 @@ def detect_centers(values, lats, lons):
         )
     ]
 
-    kept = []
     # Strongest pressure extrema first; use prominence as a tie-breaker.
     candidates.sort(
         key=lambda c: (
@@ -485,25 +485,15 @@ def detect_centers(values, lats, lons):
             -c["prominence_hpa"],
         )
     )
-    for center in candidates:
-        if any(
-            center["type"] == other["type"]
-            and haversine_km(
-                center["latitude"], center["longitude"],
-                other["latitude"], other["longitude"]
-            ) < MIN_SEPARATION_KM
-            for other in kept
-        ):
-            continue
+    # Keep spatially distinct centres regardless of how many stronger systems
+    # exist elsewhere in the search circle. This is the explicit replacement
+    # for the old global top-six cut that could erase the Black Sea cyclone.
+    kept = deduplicate_center_candidates(candidates)
+    for center in kept:
         bearing = bearing_deg(
             ISTANBUL_LAT, ISTANBUL_LON,
             center["latitude"], center["longitude"]
         )
         center["bearing_deg"] = round(bearing)
         center["direction"] = direction(bearing)
-        kept.append(center)
-
-    # Never apply a global top-six cap here. A deeper Mediterranean low must
-    # not suppress a separate, well-confirmed Black Sea cyclone. Spatial
-    # de-duplication above already keeps one centre per local system.
     return kept
