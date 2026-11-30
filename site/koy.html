@@ -1620,12 +1620,6 @@ html.ios12 .backdrop-filter{display:none}
   .climate-now-label{font-size:11px}
 }
 </style>
-<style id="koy-aifs-gfs-report-button">
-  .koy-aifs-gfs-report-action{display:flex;justify-content:flex-end;margin:12px 0 0}
-  .koy-aifs-gfs-report-action .notification-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:11px 16px;text-decoration:none}
-  #koy-gfs-comparison-container{scroll-margin-top:18px}
-  @media(max-width:560px){.koy-aifs-gfs-report-action{justify-content:stretch}.koy-aifs-gfs-report-action .notification-button{width:100%}}
-</style>
 </head>
 <body data-default-station="home">
   <script>
@@ -1712,28 +1706,38 @@ html.ios12 .backdrop-filter{display:none}
 
   <div class="dashboard-right">
     <div id="gfs-model-view">
-    <section class="section" id="koy-aifs-four-cycle" aria-label="Köy AIFS son dört döngü karşılaştırması">
+    <section class="section" id="koy-aifs-four-cycle" aria-label="Köy AIFS ve GFS son dört döngü karşılaştırması">
       <div class="section-head">
         <div>
-          <div class="section-kicker">ECMWF AIFS · DÖRT DÖNGÜ</div>
-          <h2>Köy AIFS dört döngülü karşılaştırma</h2>
-          <p class="section-note">Son dört AIFS çıktısı aynı geçerlilik saatlerinde karşılaştırılır · F003–F180 · TSİ</p>
+          <div class="section-kicker">DÖRT DÖNGÜ KARŞILAŞTIRMASI</div>
+          <h2>Köy model karşılaştırması</h2>
+          <p class="section-note">AIFS ve GFS arasında geçiş yapın · Son dört döngü · F003–F180 · TSİ</p>
         </div>
-        <div class="ecmwf-model-status" id="koy-aifs-comparison-status">AIFS döngüleri yükleniyor…</div>
       </div>
-      <article class="notification-card notification-chart-only koy-gfs-report-card koy-aifs-report-card">
-        <div class="notification-images koy-fullframe-images" id="koy-aifs-comparison-container" data-svg-src="">
-          <div class="notification-image-item">
-            <div class="gfs-chart-loading">Köy AIFS dört döngülü etkileşimli grafik bekleniyor…</div>
+      <div class="ai-model-switch koy-chart-model-switch" id="koy-chart-model-buttons" role="group" aria-label="Karşılaştırma grafiği modeli">
+        <button class="ai-model-button active" type="button" data-koy-chart-view="aifs" aria-pressed="true">AIFS</button>
+        <button class="ai-model-button" type="button" data-koy-chart-view="gfs" aria-pressed="false">GFS</button>
+      </div>
+      <div id="koy-aifs-panel" class="koy-comparison-panel" data-koy-chart-panel="aifs">
+        <div class="section-head">
+          <div>
+            <div class="section-kicker">ECMWF AIFS · DÖRT DÖNGÜ</div>
+            <h2>Köy AIFS dört döngülü karşılaştırma</h2>
+            <p class="section-note">Son dört AIFS çıktısı aynı geçerlilik saatlerinde karşılaştırılır · F003–F180 · TSİ</p>
           </div>
+          <div class="ecmwf-model-status" id="koy-aifs-comparison-status">AIFS döngüleri yükleniyor…</div>
         </div>
-      </article>
-      <div class="koy-aifs-gfs-report-action">
-        <a class="notification-button" href="#koy-gfs-comparison-container" aria-label="Köy dört döngülü GFS karşılaştırma raporuna git">4'lü GFS raporunu aç <span aria-hidden="true">↓</span></a>
+        <article class="notification-card notification-chart-only koy-gfs-report-card koy-aifs-report-card">
+          <div class="notification-images koy-fullframe-images" id="koy-aifs-comparison-container" data-svg-src="">
+            <div class="notification-image-item">
+              <div class="gfs-chart-loading">Köy AIFS dört döngülü etkileşimli grafik bekleniyor…</div>
+            </div>
+          </div>
+        </article>
       </div>
     </section>
 
-    <section class="section" id="bildirimler">
+    <section class="section" id="bildirimler" hidden>
       <div id="notifications-list" class="notification-list" aria-live="polite">
         <article class="notification-card notification-chart-only koy-gfs-report-card">
           <div class="notification-images koy-fullframe-images koy-gfs-svg-images" id="koy-gfs-comparison-container" data-svg-src="">
@@ -1929,6 +1933,57 @@ html.ios12 .backdrop-filter{display:none}
       }
     }
 </style>
+  <style id="koy-chart-model-switch-styles">
+    .koy-chart-model-switch{
+      display:flex;gap:6px;flex-wrap:wrap;margin:-3px 0 16px;padding:4px;
+      width:max-content;max-width:100%;border:1px solid rgba(125,211,215,.16);
+      border-radius:10px;background:rgba(5,20,31,.58)
+    }
+    .koy-chart-model-switch .ai-model-button{
+      appearance:none;border:1px solid rgba(125,211,215,.2);background:#0a1b29;
+      color:#a9bdc9;border-radius:8px;padding:8px 17px;
+      font:700 11px "DM Sans",sans-serif;line-height:1.2;cursor:pointer;
+      transition:background .15s,border-color .15s,color .15s
+    }
+    .koy-chart-model-switch .ai-model-button:hover{
+      border-color:rgba(125,211,215,.48);color:#e5fbf8
+    }
+    .koy-chart-model-switch .ai-model-button.active{
+      background:rgba(125,211,215,.15);border-color:rgba(125,211,215,.52);color:#d8f7f1
+    }
+    .koy-chart-model-switch .ai-model-button:focus-visible{
+      outline:2px solid var(--cyan);outline-offset:2px
+    }
+    .koy-comparison-panel[hidden],#bildirimler[hidden]{display:none!important}
+    @media(max-width:560px){
+      .koy-chart-model-switch{display:flex;width:100%;margin:-2px 0 13px}
+      .koy-chart-model-switch .ai-model-button{flex:1;min-height:40px}
+    }
+  </style>
+  <script id="koy-chart-model-switch">
+    (function(){
+      var buttons=document.querySelectorAll("[data-koy-chart-view]");
+      var aifsPanel=document.getElementById("koy-aifs-panel");
+      var gfsPanel=document.getElementById("bildirimler");
+      if(!buttons.length||!aifsPanel||!gfsPanel)return;
+      function selectView(view){
+        var showAifs=view==="aifs";
+        aifsPanel.hidden=!showAifs;
+        gfsPanel.hidden=showAifs;
+        Array.prototype.forEach.call(buttons,function(button){
+          var active=button.getAttribute("data-koy-chart-view")===view;
+          button.classList.toggle("active",active);
+          button.setAttribute("aria-pressed",active?"true":"false");
+        });
+      }
+      Array.prototype.forEach.call(buttons,function(button){
+        button.addEventListener("click",function(){
+          selectView(button.getAttribute("data-koy-chart-view"));
+        });
+      });
+      selectView("aifs");
+    })();
+  </script>
   <div id="pull-refresh-indicator" role="status" aria-live="polite"><span class="pull-refresh-icon">↓</span><span class="pull-refresh-label">Yenilemek için aşağı çek</span></div>
     <script src="./gfs-comparison-tooltip.js?v=20261109-mobile-legend-fix-2&app=1.6.1"></script>
     <script src="./gfs-cycle-theme.js?v=20261111-theme-fix-1&app=1.6.1"></script>
