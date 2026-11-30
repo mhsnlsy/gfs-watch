@@ -296,8 +296,9 @@ export function upperPoints(doc, runMs) {
   for (let lead = STEP; lead <= MAX_HOUR; lead += STEP) {
     const row = rows.get(lead) || {};
     const height = row.geopotential_height_500hPa ?? null;
-    const temperature = row.temperature_850hPa ?? null;
-    if (height === null && temperature === null) continue;
+    const temperature500 = row.temperature_500hPa ?? null;
+    const temperature850 = row.temperature_850hPa ?? null;
+    if (height === null && temperature500 === null && temperature850 === null) continue;
     points.push({
       forecast_hour: lead,
       valid_time_utc: iso(runMs + lead * HOUR_MS),
