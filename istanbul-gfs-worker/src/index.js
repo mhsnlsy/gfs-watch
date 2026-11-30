@@ -835,6 +835,7 @@ async function fetchEcmwfDocument(runDt, location = ECMWF_LOCATION) {
   const steps = rawSteps.filter(item => item.hour > 0);
   const temperature = ecmwfSeries(raw, "tmp2m");
   const geopotential500 = ecmwfSeries(raw, "hgt500mb");
+  const temperature500 = ecmwfSeries(raw, "tmp500mb");
   const temperature850 = ecmwfSeries(raw, "tmp850mb");
   const wind = ecmwfSeries(raw, "wind10m");
   const windDirection = ecmwfSeries(raw, "wind10mdir");
