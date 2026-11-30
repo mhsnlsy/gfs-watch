@@ -13,7 +13,7 @@ LOW_HPA = 1013.0
 HIGH_HPA = 1023.0
 
 # Bump this whenever the detection logic or its output contract changes.
-DETECTOR_VERSION = "2026-11-30-v9"
+DETECTOR_VERSION = "2026-11-30-v10"
 
 NEIGHBORHOOD_SCALES = (2, 4, 8)  # 5x5, 9x9 and 17x17 grid cells
 MIN_PROMINENCE_HPA = 2.0
@@ -26,7 +26,7 @@ LOW_BASIN_THRESHOLD_HPA = 1013.0
 LOW_BASIN_MIN_GRIDPOINTS = 5
 LOW_BASIN_MIN_PROMINENCE_HPA = 1.5
 
-# Northern Hemisphere cyclone confirmation from the 850 hPa wind field.
+# Northern Hemisphere cyclone confirmation from the 10 m surface-wind field.
 MIN_CYCLONIC_VORTICITY_S1 = 3.5e-5
 MIN_CYCLONIC_TANGENTIAL_WIND_MS = 3.0
 MIN_CYCLONE_PRESSURE_PROMINENCE_HPA = 0.5
@@ -200,16 +200,16 @@ def detect_low_pressure_areas(values, lats, lons, threshold_hpa=LOW_BASIN_THRESH
             break
     return deduped
 
-def relative_vorticity_850mb(u850, v850, lats, lons):
-    """Calculate 850 hPa relative vorticity on a regular lat/lon grid."""
-    u = np.asarray(u850, dtype=float)
-    v = np.asarray(v850, dtype=float)
+def relative_vorticity_10m(u10m, v10m, lats, lons):
+    """Calculate 10 m relative vorticity on a regular lat/lon grid."""
+    u = np.asarray(u10m, dtype=float)
+    v = np.asarray(v10m, dtype=float)
     la = np.asarray(lats, dtype=float)
     lo = np.asarray(lons, dtype=float)
     if u.shape != v.shape or u.shape != (len(la), len(lo)):
-        raise ValueError("850 hPa wind fields do not match the pressure grid")
+        raise ValueError("10 m surface-wind fields do not match the pressure grid")
     if len(la) < 3 or len(lo) < 3:
-        raise ValueError("850 hPa wind grid is too small for vorticity")
+        raise ValueError("10 m wind grid is too small for vorticity")
     radius = 6371008.8
     y = radius * np.radians(la)
     du_dy = np.gradient(u, y, axis=0, edge_order=2)
@@ -224,12 +224,12 @@ def relative_vorticity_850mb(u850, v850, lats, lons):
     return zeta
 
 
-def detect_cyclonic_vortices(pressure, zeta, u850, v850, lats, lons):
+def detect_surface_cyclonic_vortices(pressure, zeta, u10m, v10m, lats, lons):
     """Confirm NH cyclones with vorticity, counter-clockwise wind and MSLP dip."""
     p = np.asarray(pressure, dtype=float)
     vort = np.asarray(zeta, dtype=float)
-    u = np.asarray(u850, dtype=float)
-    v = np.asarray(v850, dtype=float)
+    u = np.asarray(u10m, dtype=float)
+    v = np.asarray(v10m, dtype=float)
     la = np.asarray(lats, dtype=float)
     lo = np.asarray(lons, dtype=float)
     shape = (len(la), len(lo))
@@ -308,8 +308,8 @@ def detect_cyclonic_vortices(pressure, zeta, u850, v850, lats, lons):
             bearing = bearing_deg(ISTANBUL_LAT, ISTANBUL_LON, clat, clon)
             candidates.append({
                 "type": "low",
-                "classification": "wind_confirmed_cyclonic_vortex",
-                "detection_method": "850mb_vorticity_ccw_wind_and_mslp_depression",
+                "classification": "surface_wind_confirmed_cyclonic_vortex",
+                "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
                 "pressure_hpa": round(pmin, 1),
                 "latitude": round(clat, 3),
                 "longitude": round(clon, 3),
@@ -320,7 +320,7 @@ def detect_cyclonic_vortices(pressure, zeta, u850, v850, lats, lons):
                 "relative_vorticity_s1": round(peak, 8),
                 "vorticity_prominence_s1": round(vort_prominence, 8),
                 "mean_cyclonic_wind_ms": round(mean_tangential, 1),
-                "wind_level_hpa": 850,
+                "wind_height_m": 10,
                 "center_within_search_radius": True,
                 "intersects_search_radius": True,
                 "bearing_deg": round(bearing),
