@@ -15,7 +15,7 @@ const API = "https://single-runs-api.open-meteo.com/v1/forecast";
 const SURFACE_POINT = [41.0901, 28.9436];
 const RADIOSONDE_POINT = [40.9113, 29.1558];
 const SURFACE_HOURLY = "temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,precipitation,rain,showers,snowfall_water_equivalent,snowfall_height,freezing_level_height,temperature_1000hPa,relative_humidity_1000hPa,geopotential_height_1000hPa,temperature_925hPa,relative_humidity_925hPa,geopotential_height_925hPa,temperature_850hPa,relative_humidity_850hPa,geopotential_height_850hPa,temperature_700hPa,relative_humidity_700hPa,geopotential_height_700hPa,temperature_600hPa,relative_humidity_600hPa,geopotential_height_600hPa,temperature_500hPa,relative_humidity_500hPa,geopotential_height_500hPa";
-const UPPER_HOURLY = "geopotential_height_850hPa,temperature_850hPa,wind_speed_850hPa,wind_direction_850hPa,geopotential_height_500hPa,temperature_500hPa";
+const UPPER_HOURLY = "geopotential_height_850hPa,temperature_850hPa,relative_humidity_850hPa,wind_speed_850hPa,wind_direction_850hPa,geopotential_height_700hPa,temperature_700hPa,relative_humidity_700hPa,geopotential_height_600hPa,temperature_600hPa,relative_humidity_600hPa,geopotential_height_500hPa,temperature_500hPa,relative_humidity_500hPa,geopotential_height_400hPa,temperature_400hPa,relative_humidity_400hPa";
 const MAX_HOUR = 240;
 const STEP = 6;
 const TABLE_STEP = 3;
@@ -154,9 +154,11 @@ function wetBulbC(temperature, relativeHumidity) {
   return Number.isFinite(value) ? value : null;
 }
 
-function wetBulbSnowline(surfaceDoc, surfaceRow) {
+function wetBulbSnowline(surfaceDoc, surfaceRow, upperRow) {
   const surfaceElevation = finite(surfaceDoc?.elevation);
   const profile = [];
+  let usedDryBulbFallback = false;
+
   const surfaceWetBulb = wetBulbC(
     surfaceRow?.temperature_2m,
     surfaceRow?.relative_humidity_2m,
@@ -165,28 +167,59 @@ function wetBulbSnowline(surfaceDoc, surfaceRow) {
     profile.push({ height: surfaceElevation, wetBulb: surfaceWetBulb });
   }
 
-  for (const level of [1000, 925, 850, 700, 600, 500]) {
-    const height = finite(surfaceRow?.["geopotential_height_" + level + "hPa"]);
-    const wetBulb = wetBulbC(
-      surfaceRow?.["temperature_" + level + "hPa"],
-      surfaceRow?.["relative_humidity_" + level + "hPa"],
-    );
-    if (height !== null && wetBulb !== null) profile.push({ height, wetBulb });
+  // Prefer the lower-troposphere profile at the same surface point when the
+  // provider supplies it; otherwise continue with the upper-air profile used
+  // for the table's T850/W850 columns.
+  const levels = [
+    { row: surfaceRow, level: 1000, fallbackHeight: 110 },
+    { row: surfaceRow, level: 925, fallbackHeight: 800 },
+    { row: surfaceRow, level: 850, fallbackHeight: 1500 },
+    { row: surfaceRow, level: 700, fallbackHeight: 3000 },
+    { row: surfaceRow, level: 600, fallbackHeight: 4200 },
+    { row: surfaceRow, level: 500, fallbackHeight: 5600 },
+    { row: upperRow, level: 850, fallbackHeight: 1500 },
+    { row: upperRow, level: 700, fallbackHeight: 3000 },
+    { row: upperRow, level: 600, fallbackHeight: 4200 },
+    { row: upperRow, level: 500, fallbackHeight: 5600 },
+    { row: upperRow, level: 400, fallbackHeight: 7200 },
+  ];
+
+  for (const item of levels) {
+    const row = item.row || {};
+    const temperature = finite(row["temperature_" + item.level + "hPa"]);
+    if (temperature === null) continue;
+    const humidity = finite(row["relative_humidity_" + item.level + "hPa"]);
+    const wetBulb = wetBulbC(temperature, humidity);
+    // When the model omits pressure-level humidity, dry-bulb temperature is
+    // a conservative fallback, explicitly marked in the data source label.
+    const value = wetBulb === null ? temperature : wetBulb;
+    if (wetBulb === null) usedDryBulbFallback = true;
+    const height = finite(row["geopotential_height_" + item.level + "hPa"]) ?? item.fallbackHeight;
+    if (height !== null) profile.push({ height, wetBulb: value });
   }
 
   profile.sort((a, b) => a.height - b.height);
   if (!profile.length) return null;
 
-  // Snow reaches the ground when the wet-bulb temperature at the surface
-  // is already at or below the 1.3 °C snow-limit threshold.
-  if (profile[0].wetBulb <= 1.3) return Math.round(profile[0].height);
+  // Snowfall-limit height: interpolate the first upward crossing of 1.3 °C
+  // wet-bulb temperature. If the whole near-surface column is colder, snow
+  // reaches the ground (site elevation); if no crossing is found, leave blank.
+  if (profile[0].wetBulb <= 1.3) {
+    return {
+      height: Math.round(profile[0].height),
+      source: usedDryBulbFallback ? "temperature_profile_fallback" : "wet_bulb_profile",
+    };
+  }
 
   for (let i = 1; i < profile.length; i += 1) {
     const lower = profile[i - 1];
     const upper = profile[i];
     if (lower.wetBulb > 1.3 && upper.wetBulb <= 1.3 && upper.height > lower.height) {
       const fraction = (lower.wetBulb - 1.3) / (lower.wetBulb - upper.wetBulb);
-      return Math.round(lower.height + fraction * (upper.height - lower.height));
+      return {
+        height: Math.round(lower.height + fraction * (upper.height - lower.height)),
+        source: usedDryBulbFallback ? "temperature_profile_fallback" : "wet_bulb_profile",
+      };
     }
   }
   return null;
@@ -218,8 +251,8 @@ export function tablePoints(surfaceDoc, upperDoc, runMs) {
     // field is absent, use the model's direct 0 °C freezing-level height.
     // Both are altitudes above mean sea level in metres; no 850/500 hPa
     // extrapolation is substituted here.
-    const profileSnowline = wetBulbSnowline(surfaceDoc, row);
-    const snowline = row.snowfall_height ?? row.freezing_level_height ?? profileSnowline;
+    const profileSnowline = wetBulbSnowline(surfaceDoc, row, upperRow);
+    const snowline = row.snowfall_height ?? row.freezing_level_height ?? profileSnowline?.height ?? null;
 
     points.push({
       forecast_hour: lead,
@@ -237,7 +270,7 @@ export function tablePoints(surfaceDoc, upperDoc, runMs) {
         ? "snowfall_height"
         : (row.freezing_level_height != null
           ? "freezing_level_height"
-          : (profileSnowline !== null ? "wet_bulb_profile" : null)),
+          : (profileSnowline?.source ?? null)),
     });
   }
   return points;
