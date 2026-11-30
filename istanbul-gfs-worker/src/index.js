@@ -928,6 +928,7 @@ async function fetchEcmwfDocument(runDt, location = ECMWF_LOCATION) {
     valid_time_utc: item.valid_time_utc,
     valid_time_istanbul: item.valid_time_istanbul,
     temperature_2m_c: item.temperature_2m_c,
+    temperature_500hpa_c: item.temperature_500hpa_c,
     temperature_850hpa_c: item.temperature_850hpa.mean_c,
     geopotential_height_500hpa_m: item.geopotential_height_500hpa_m,
     wind_speed_10m_kmh: item.wind_speed_10m_kmh,
