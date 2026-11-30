@@ -8,6 +8,7 @@ from detector import (
     CENTER_SCAN_RADIUS_KM,
     RADIUS_KM,
     detect_low_pressure_areas,
+    detect_black_sea_low_pressure_areas,
     relative_vorticity_10m,
     detect_surface_cyclonic_vortices,
     haversine_km,
@@ -54,6 +55,26 @@ class BufferedCycloneDetectionTests(unittest.TestCase):
         self.assertFalse(detect_low_pressure_areas(values, lats, lons))
 
 
+
+
+class BlackSeaSensitivityTests(unittest.TestCase):
+    def test_shallow_black_sea_low_is_detected_below_1015_hpa(self):
+        lats = np.arange(38.0, 51.01, 0.25)
+        lons = np.arange(24.0, 47.01, 0.25)
+        lat_grid = lats[:, None]
+        lon_grid = lons[None, :]
+        center_lat, center_lon = 43.5, 39.0
+
+        normalized = ((lat_grid - center_lat) / 1.0) ** 2 + ((lon_grid - center_lon) / 1.2) ** 2
+        values = 1016.2 - 1.8 * np.exp(-0.5 * normalized)
+
+        basins = detect_black_sea_low_pressure_areas(values, lats, lons)
+        self.assertTrue(basins, "The Black Sea regional filter must retain a shallow low")
+        cyclone = basins[0]
+        self.assertLessEqual(cyclone["pressure_hpa"], 1015.0)
+        self.assertAlmostEqual(cyclone["latitude"], center_lat, delta=0.25)
+        self.assertAlmostEqual(cyclone["longitude"], center_lon, delta=0.25)
+        self.assertEqual(cyclone["classification"], "black_sea_shallow_low")
 
 
 class CyclonicWindVorticityTests(unittest.TestCase):
