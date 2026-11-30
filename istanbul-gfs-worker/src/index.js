@@ -39,8 +39,8 @@ const RADIOSONDE_LOCATION = {
 };
 const KOY_ECMWF_LOCATION = {
   name: "Giresun / Çanakçı",
-  latitude: 40.955664,
-  longitude: 39.006648,
+  latitude: 40.95568999978863,
+  longitude: 39.00662467093394,
 };
 const ECMWF_SCHEMA = "gfs-watch.ecmwf-eps.v1";
 const ECMWF_MAX_FORECAST_HOURS = 360;
