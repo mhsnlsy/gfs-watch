@@ -2,7 +2,7 @@
 // Manual GFS reconciliation trigger marker: 2026-11-17 19:xx TSİ
 import { buildIstanbulInteractiveSvg, buildIstanbulAifsInteractiveSvg, buildIstanbulBriefingSvg, buildIstanbulReportText } from "./publication.js";
 import { METEOPT_ECMWF_API, METEOPT_ECMWF_WEB, METEOPT_GFS_API, METEOPT_SOURCE_POLICY, meteoptSourceMetadata } from "../../shared/meteopt-source.js";
-import { aiForceAllowed, aiTableNeedsEnrichment, readAiRuns, refreshAiRuns, viewAiRuns } from "./ai-models.js";
+import { aiCycleReadyAtF180, aiForceAllowed, aiTableNeedsEnrichment, readAiRuns, refreshAiRuns, viewAiRuns } from "./ai-models.js";
 import { loadIstanbulTelegramFont, renderIstanbulPhotoPng, renderIstanbulBriefingPhotoPng } from "./photo.js";
 // Istanbul GFS Worker: canonical MeteoPT collector + D1 event dispatcher
 const SITE_HOME_URL = "https://istanbulunhavasi.com/";
@@ -701,95 +701,157 @@ async function telegramApi(env, method, body, isForm = false) {
   return payload.result || {};
 }
 
-async function deliverPendingTelegram(env) {
-  if (!env.TELEGRAM_TOKEN || !env.TELEGRAM_CHAT_ID) return { configured:false, delivered:0, waiting:true };
-
-  const now=new Date().toISOString();
-  const leaseUntil=new Date(Date.now()+5*60*1000).toISOString();
-  const result=await env.GFS_DB.prepare(
-    "SELECT run_id_utc, report_text, svg_asset_key, png_asset_key, briefing_svg_asset_key, briefing_png_asset_key, status, attempts, text_message_id, photo_message_id, briefing_photo_message_id FROM gfs_report_publications " +
-    "WHERE attempts < 288 AND (status IN ('pending','partial') OR (status = 'sending' AND lease_until_utc < ?)) ORDER BY created_at_utc ASC LIMIT 1"
-  ).bind(now).all();
-  const p=(result.results||[])[0];
-  if(!p) return {configured:true,delivered:0};
-
-  const claimed=await env.GFS_DB.prepare(
-    "UPDATE gfs_report_publications SET status = 'sending', attempts=attempts+1, lease_until_utc=?, updated_at_utc=? WHERE run_id_utc=? AND attempts<288 AND (status IN ('pending','partial') OR (status = 'sending' AND lease_until_utc < ?))"
-  ).bind(leaseUntil,now,p.run_id_utc,now).run();
-  if(Number(claimed.meta?.changes||0)!==1) return {configured:true,delivered:0,claimed:false};
-
-  const failures=[];
-  const save=async(column,id)=>{
-    await env.GFS_DB.prepare("UPDATE gfs_report_publications SET "+column+"=?, updated_at_utc=? WHERE run_id_utc=? AND status = 'sending'")
-      .bind(String(id),new Date().toISOString(),p.run_id_utc).run();
-  };
-
-  if(!p.text_message_id){
-    try{
-      const m=await telegramApi(env,"sendMessage",{chat_id:env.TELEGRAM_CHAT_ID,text:p.report_text,disable_web_page_preview:true});
-      p.text_message_id=String(m.message_id); await save("text_message_id",p.text_message_id);
-    }catch(e){ failures.push("text: "+String(e?.message||e).slice(0,300)); }
+async function queueAifsF180TelegramPublication(env) {
+  if (!env.ECMWF_ARCHIVE) throw new Error("AIFS Telegram image archive binding is unavailable");
+  const document = await readAiRuns(env);
+  if (!document) return { queued: 0, waiting_for_aifs_archive: true };
+  const aifsRuns = (document.models?.aifs?.runs || [])
+    .filter(run => run?.run_id_utc && aiCycleReadyAtF180(run))
+    .slice()
+    .sort((a, b) => Date.parse(a.run_id_utc) - Date.parse(b.run_id_utc))
+    .slice(-4);
+  if (aifsRuns.length < 4) {
+    return { queued: 0, waiting_for_four_f180_cycles: true, available_cycles: aifsRuns.length };
   }
 
-  const sendImage=async(kind)=>{
-    const isBriefing=kind==="briefing";
-    const already=isBriefing?p.briefing_photo_message_id:p.photo_message_id;
-    if(already) return;
-    try{
-      const svgKey=String(isBriefing?p.briefing_svg_asset_key:p.svg_asset_key||"");
-      const pngKey=svgKey
-        ? "data/"+svgKey.replace(/^notifications\//,"notifications/").replace(/\.svg$/i,isBriefing?"-telegram-5day.png":"-telegram-home-4panel-v3.png")
-        : (isBriefing?p.briefing_png_asset_key:p.png_asset_key);
-      let object=pngKey?await env.ECMWF_ARCHIVE.get(pngKey):null;
-      let bytes;
-      if(object) bytes=new Uint8Array(await object.arrayBuffer());
-      else{
-        const asset=await getPublicationAsset(env,isBriefing?p.briefing_svg_asset_key:p.svg_asset_key);
-        if(!asset||typeof asset.body!=="string") throw new Error("Published "+(isBriefing?"five-day briefing":"comparison")+" SVG is missing");
-        const font=await loadIstanbulTelegramFont(env.ECMWF_ARCHIVE);
-        bytes=isBriefing?await renderIstanbulBriefingPhotoPng(asset.body,font):await renderIstanbulPhotoPng(asset.body,font);
-        await env.ECMWF_ARCHIVE.put(pngKey,bytes,{httpMetadata:{contentType:"image/png",cacheControl:"public,max-age=3600"}});
-        await env.GFS_DB.prepare(
-          "UPDATE gfs_report_publications SET "+(isBriefing?"briefing_png_asset_key":"png_asset_key")+"=?, updated_at_utc=? WHERE run_id_utc=? AND status = 'sending'"
-        ).bind(pngKey,new Date().toISOString(),p.run_id_utc).run();
-      }
-      const form=new FormData();
-      form.set("chat_id",env.TELEGRAM_CHAT_ID);
-      const caption = isBriefing
-        ? "🌦 İstanbul Havası · 5 günlük özet\n\n" +
-          '<a href="' + SITE_HOME_URL + '#briefing">5 günlük özet kutusunu aç</a>'
-        : "📊 İstanbul GFS · 4'lü döngü karşılaştırması\n\n" +
-          '<a href="' + SITE_HOME_URL + '#koy-gfs-comparison-container">GFS karşılaştırma kutusunu aç</a>';
-      form.set("caption",caption);
-      form.set("parse_mode","HTML");
-      form.set("photo",new Blob([bytes],{type:"image/png"}),isBriefing?"istanbul-havasi-5-gunluk-ozet.png":(pngKey.split("/").pop()||"istanbul-gfs-comparison.png"));
-      const m=await telegramApi(env,"sendPhoto",form,true);
-      const id=String(m.message_id);
-      if(isBriefing){p.briefing_photo_message_id=id;await save("briefing_photo_message_id",id);}
-      else{p.photo_message_id=id;await save("photo_message_id",id);}
-    }catch(e){ failures.push((isBriefing?"briefing_photo":"comparison_photo")+": "+String(e?.message||e).slice(0,300)); }
+  const target = aifsRuns[aifsRuns.length - 1];
+  const existing = await env.GFS_DB.prepare(
+    "SELECT status FROM ai_report_publications WHERE run_id_utc = ? LIMIT 1"
+  ).bind(target.run_id_utc).first();
+  if (existing) return { queued: 0, already_registered: true, status: existing.status, run_id_utc: target.run_id_utc };
+
+  const chart = buildIstanbulAifsInteractiveSvg(aifsRuns);
+  const pngAssetKey = "data/" + chart.key.replace(/^notifications\//, "notifications/")
+    .replace(/\.svg$/i, "-telegram-aifs-4panel.png");
+  const font = await loadIstanbulTelegramFont(env.ECMWF_ARCHIVE);
+  const pngBytes = await renderIstanbulPhotoPng(chart.body, font);
+  await putPublicationAsset(env, {
+    key: chart.key,
+    run_id_utc: chart.run_id_utc,
+    content_type: "image/svg+xml; charset=utf-8",
+    encoding: "utf8",
+    body: chart.body,
+  });
+  await env.ECMWF_ARCHIVE.put(pngAssetKey, pngBytes, {
+    httpMetadata: { contentType: "image/png", cacheControl: "public, max-age=3600" },
+  });
+
+  const now = new Date().toISOString();
+  await env.GFS_DB.prepare(
+    "INSERT OR IGNORE INTO ai_report_publications " +
+    "(run_id_utc, svg_asset_key, png_asset_key, status, attempts, created_at_utc, updated_at_utc) " +
+    "VALUES (?, ?, ?, 'pending', 0, ?, ?)"
+  ).bind(target.run_id_utc, chart.key, pngAssetKey, now, now).run();
+
+  const registered = await env.GFS_DB.prepare(
+    "SELECT status FROM ai_report_publications WHERE run_id_utc = ? LIMIT 1"
+  ).bind(target.run_id_utc).first();
+  console.log(JSON.stringify({
+    event: "istanbul_aifs_f180_telegram_queued",
+    run_id_utc: target.run_id_utc,
+    cycles: aifsRuns.length,
+    common_valid_time_count: chart.common_valid_time_count,
+    svg_asset_key: chart.key,
+  }));
+  return {
+    queued: 1,
+    run_id_utc: target.run_id_utc,
+    status: registered?.status || "pending",
+    common_valid_time_count: chart.common_valid_time_count,
   };
-
-  await sendImage("briefing");
-  await sendImage("comparison");
-
-  const complete=Boolean(p.text_message_id&&p.briefing_photo_message_id&&p.photo_message_id);
-  const at=new Date().toISOString();
-  if(complete){
-    await env.GFS_DB.prepare("UPDATE gfs_report_publications SET status='sent', lease_until_utc=NULL, updated_at_utc=?, sent_at_utc=?, last_error=NULL WHERE run_id_utc=? AND status = 'sending'")
-      .bind(at,at,p.run_id_utc).run();
-    await env.GFS_DB.prepare("UPDATE gfs_report_dispatch_queue SET status='completed', dispatched_at_utc=?, last_error=NULL WHERE run_id_utc=?")
-      .bind(at,p.run_id_utc).run();
-    console.log(JSON.stringify({event:"istanbul_telegram_report_delivered",run_id_utc:p.run_id_utc,text_message_id:p.text_message_id,briefing_photo_message_id:p.briefing_photo_message_id,photo_message_id:p.photo_message_id}));
-    return {configured:true,delivered:1,run_id_utc:p.run_id_utc,parts:{text:true,briefing_photo:true,comparison_photo:true}};
-  }
-
-  const err=(failures.length?failures.join(" | "):"Publication incomplete; successful parts retained").slice(0,1000);
-  await env.GFS_DB.prepare("UPDATE gfs_report_publications SET status='partial', lease_until_utc=NULL, updated_at_utc=?, last_error=? WHERE run_id_utc=? AND status = 'sending'")
-    .bind(at,err,p.run_id_utc).run();
-  console.error(JSON.stringify({event:"istanbul_telegram_delivery_partial",run_id_utc:p.run_id_utc,text_message_id:p.text_message_id||null,briefing_photo_message_id:p.briefing_photo_message_id||null,photo_message_id:p.photo_message_id||null,failures}));
-  return {configured:true,delivered:0,partial:true,run_id_utc:p.run_id_utc,parts:{text:Boolean(p.text_message_id),briefing_photo:Boolean(p.briefing_photo_message_id),comparison_photo:Boolean(p.photo_message_id)},failures};
 }
+
+async function deliverPendingTelegram(env) {
+  if (!env.TELEGRAM_TOKEN || !env.TELEGRAM_CHAT_ID) {
+    return { configured: false, delivered: 0, waiting: true, model: "ECMWF AIFS" };
+  }
+
+  const now = new Date().toISOString();
+  const leaseUntil = new Date(Date.now() + 5 * 60 * 1000).toISOString();
+  const result = await env.GFS_DB.prepare(
+    "SELECT run_id_utc, svg_asset_key, png_asset_key, status, attempts, telegram_message_id " +
+    "FROM ai_report_publications WHERE attempts < 288 AND " +
+    "(status IN ('pending', 'partial') OR (status = 'sending' AND lease_until_utc < ?)) " +
+    "ORDER BY created_at_utc ASC LIMIT 1"
+  ).bind(now).all();
+  const publication = (result.results || [])[0];
+  if (!publication) return { configured: true, delivered: 0, model: "ECMWF AIFS" };
+
+  const claimed = await env.GFS_DB.prepare(
+    "UPDATE ai_report_publications SET status = 'sending', attempts = attempts + 1, " +
+    "lease_until_utc = ?, updated_at_utc = ? WHERE run_id_utc = ? AND attempts < 288 AND " +
+    "(status IN ('pending', 'partial') OR (status = 'sending' AND lease_until_utc < ?))"
+  ).bind(leaseUntil, now, publication.run_id_utc, now).run();
+  if (Number(claimed.meta?.changes || 0) !== 1) {
+    return { configured: true, delivered: 0, claimed: false, model: "ECMWF AIFS" };
+  }
+
+  try {
+    let object = publication.png_asset_key
+      ? await env.ECMWF_ARCHIVE.get(publication.png_asset_key)
+      : null;
+    let bytes;
+    if (object) {
+      bytes = new Uint8Array(await object.arrayBuffer());
+    } else {
+      const asset = await getPublicationAsset(env, publication.svg_asset_key);
+      if (!asset || typeof asset.body !== "string") throw new Error("AIFS F180 comparison SVG is missing");
+      const font = await loadIstanbulTelegramFont(env.ECMWF_ARCHIVE);
+      bytes = await renderIstanbulPhotoPng(asset.body, font);
+      const pngKey = "data/" + publication.svg_asset_key.replace(/^notifications\//, "notifications/")
+        .replace(/\.svg$/i, "-telegram-aifs-4panel.png");
+      await env.ECMWF_ARCHIVE.put(pngKey, bytes, {
+        httpMetadata: { contentType: "image/png", cacheControl: "public, max-age=3600" },
+      });
+      await env.GFS_DB.prepare(
+        "UPDATE ai_report_publications SET png_asset_key = ?, updated_at_utc = ? WHERE run_id_utc = ? AND status = 'sending'"
+      ).bind(pngKey, new Date().toISOString(), publication.run_id_utc).run();
+      publication.png_asset_key = pngKey;
+    }
+
+    const form = new FormData();
+    form.set("chat_id", env.TELEGRAM_CHAT_ID);
+    form.set("caption",
+      "📊 İstanbul AIFS · son 4 döngü karşılaştırması · F180 tamamlandı\n\n" +
+      '<a href="' + SITE_HOME_URL + '">AIFS karşılaştırmasını aç</a>'
+    );
+    form.set("parse_mode", "HTML");
+    form.set("photo", new Blob([bytes], { type: "image/png" }),
+      (publication.png_asset_key.split("/").pop() || "istanbul-aifs-f180-comparison.png"));
+    const message = await telegramApi(env, "sendPhoto", form, true);
+    const at = new Date().toISOString();
+    await env.GFS_DB.prepare(
+      "UPDATE ai_report_publications SET status = 'sent', telegram_message_id = ?, " +
+      "lease_until_utc = NULL, updated_at_utc = ?, sent_at_utc = ?, last_error = NULL WHERE run_id_utc = ? AND status = 'sending'"
+    ).bind(String(message.message_id), at, at, publication.run_id_utc).run();
+    console.log(JSON.stringify({
+      event: "istanbul_aifs_f180_telegram_delivered",
+      run_id_utc: publication.run_id_utc,
+      message_id: message.message_id,
+    }));
+    return {
+      configured: true,
+      delivered: 1,
+      model: "ECMWF AIFS",
+      run_id_utc: publication.run_id_utc,
+      message_id: message.message_id,
+    };
+  } catch (error) {
+    const at = new Date().toISOString();
+    const message = String(error?.message || error).slice(0, 500);
+    await env.GFS_DB.prepare(
+      "UPDATE ai_report_publications SET status = 'partial', lease_until_utc = NULL, " +
+      "updated_at_utc = ?, last_error = ? WHERE run_id_utc = ? AND status = 'sending'"
+    ).bind(at, message, publication.run_id_utc).run();
+    console.error(JSON.stringify({
+      event: "istanbul_aifs_telegram_delivery_failed",
+      run_id_utc: publication.run_id_utc,
+      message,
+    }));
+    return { configured: true, delivered: 0, partial: true, model: "ECMWF AIFS", error: message };
+  }
+}
+
 function ecmwfRunCandidates(now = new Date(), limit = 2) {
   const hour = now.getUTCHours() >= 12 ? 12 : 0;
   const latest = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), hour));
