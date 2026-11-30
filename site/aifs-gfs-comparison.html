@@ -54,6 +54,15 @@
     const buttons=[...document.querySelectorAll(".model-toggle button")];
     const cache=new Map();
 
+    function notifyParentHeight(){
+      try{
+        const height=Math.max(document.documentElement.scrollHeight,document.body.scrollHeight);
+        if(window.parent!==window){
+          window.parent.postMessage({type:"aifs-gfs-iframe-height",height:height},window.location.origin);
+        }
+      }catch(_){}
+    }
+    window.addEventListener("resize",()=>setTimeout(notifyParentHeight,80));
     function apiBase(){
       return String(window.ISTANBUL_GFS_API_BASE||window.location.origin).replace(/\/+$/,"");
     }
@@ -98,12 +107,14 @@
         host.dataset.chartLabel="İstanbul "+model.toUpperCase()+" dört döngü karşılaştırması";
         if(typeof loadInteractiveGfsCharts==="function"){
           await loadInteractiveGfsCharts(document);
+          requestAnimationFrame(()=>requestAnimationFrame(notifyParentHeight));
         }else{
           throw new Error("Grafik etkileşim katmanı yüklenemedi");
         }
       }catch(error){
         console.error("[AIFS/GFS COMPARISON]",error);
         host.innerHTML='<div class="model-error">'+(model==="aifs"?"AIFS":"GFS")+' dört döngü karşılaştırması şu anda yüklenemiyor.<br><small>'+String(error&&error.message||error)+'</small></div>';
+        requestAnimationFrame(notifyParentHeight);
       }
     }
     buttons.forEach(button=>button.addEventListener("click",()=>loadModel(button.dataset.model)));
