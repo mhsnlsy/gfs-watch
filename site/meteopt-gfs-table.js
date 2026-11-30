@@ -1,6 +1,7 @@
 (() => {
   "use strict";
   const ROOT = "meteopt-gfs-table";
+  const MULTI_MODEL_TABLE = !!document.querySelector('[data-forecast-model-table="true"]');
   // The homepage MeteoPT table uses the canonical F180-ready payload.
   // This is the same MeteoPT GFS run, not a second forecast source.
   const API_BASE = () => String(window.ISTANBUL_GFS_API_BASE || window.location.origin || "").replace(/\/+$/, "");
@@ -288,6 +289,9 @@
   }
 
   function render(document) {
+    // The shared AIFS/AIGFS/GFS/ECMWF table owns the visible rows on both pages.
+    // This legacy fetch remains active only to publish the existing F72 rain event.
+    if (MULTI_MODEL_TABLE) return;
     const body = $("meteopt-table-body");
     if (!body) return;
 
@@ -443,6 +447,10 @@
         detail: { document, points: points72 }
       }));
     } catch (error) {
+      if (MULTI_MODEL_TABLE) {
+        console.warn("[METEOPT F72 EVENT]", error);
+        return;
+      }
       if (status) status.textContent = "MeteoPT tablosu yüklenemedi: " + error.message;
 
       const body = $("meteopt-table-body");
