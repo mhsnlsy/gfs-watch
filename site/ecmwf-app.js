@@ -762,12 +762,15 @@ function buildSvg(runs) {
     const result=(b*gamma)/(a-gamma);
     return Number.isFinite(result)?result:null;
   }
-  function tableValueCell(value, field, digits=1, snowSetup=false) {
+  function tableValueCell(value, field, digits=1, snowSetup=false, noPrecipitation=false) {
     if (value === null) return '<span class="meteopt-value">—</span>';
     const snowSetupField = field === "t850" || field === "dewpoint" || field === "snowln";
-    const textColor = snowSetup && snowSetupField
-      ? "rgb(168,85,247)"
-      : (field === "snowln" ? snowlnTextColor(value) : metricTextColor(field, value));
+    const noPrecipField = field === "dewpoint" || field === "snowln";
+    const textColor = noPrecipitation && noPrecipField
+      ? "rgb(156,163,175)"
+      : (snowSetup && snowSetupField
+        ? "rgb(168,85,247)"
+        : (field === "snowln" ? snowlnTextColor(value) : metricTextColor(field, value)));
     return '<span class="meteopt-value" style="color:'+textColor+'">'+tableDisplay(value,digits)+'</span>';
   }
   function tableWindCell(speed, direction, digits=0) {
@@ -807,17 +810,19 @@ function buildSvg(runs) {
       const temp=tableNumber(p.temperature_2m_c);
       const rh=tableNumber(p.humidity_2m_percent);
       const snow=tableNumber(p.snowln ?? p.snow_level_m);
+      const precip=tableNumber(p.precipitation_interval_mm ?? p.precipitation_6h_mm);
       const dewPointValue=tableDewpoint(temp,rh);
       const snowSetup=isSnowSetup(tableNumber(t850),dewPointValue,snow);
+      const noPrecipitation=precip!==null&&Number(precip.toFixed(1))===0;
       const vals=[
         tableValueCell(temp,"t2m"),
-        tableValueCell(tableNumber(p.precipitation_interval_mm ?? p.precipitation_6h_mm),"precip"),
+        tableValueCell(precip,"precip"),
         tableWindCell(tableNumber(p.wind_speed_10m_kmh),d10,0),
         tableValueCell(tableNumber(t850),"t850",1,snowSetup),
         tableWindCell(tableNumber(w850),d850,0),
         tableValueCell(rh,"rh2m",0),
-        tableValueCell(dewPointValue,"dewpoint",1,snowSetup),
-        tableValueCell(snow,"snowln",0,snowSetup)
+        tableValueCell(dewPointValue,"dewpoint",1,snowSetup,noPrecipitation),
+        tableValueCell(snow,"snowln",0,snowSetup,noPrecipitation)
       ];
       return '<tr><td>'+item.step+'</td><td>'+esc(ecmwfTableDateLabel(p,doc.run_id_utc,item.step))+'</td>'+vals.map(v=>'<td>'+v+'</td>').join("")+'</tr>';
     });
