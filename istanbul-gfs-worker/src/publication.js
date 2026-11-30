@@ -279,7 +279,17 @@ export function buildIstanbulInteractiveSvg(runs, options = {}) {
       let pathData = "";
       let open = false;
       plotValues.forEach((value, index) => {
-        if (value === null) { open = false; return; }
+        if (value === null) {
+          const lead = Number(pointsBySeries[seriesIndex][index]?.forecast_hour);
+          // AIFS rainfall is a native six-hour accumulation shown on a
+          // three-hour comparison timeline. F003/F009/... are deliberately
+          // blank but do not break the line between successive F006/F012
+          // values. A missing native six-hour endpoint still breaks the line.
+          const interpolatedRainSlot = modelName === "AIFS" &&
+            spec.id === "precipitation" && Number.isFinite(lead) && lead % 6 !== 0;
+          if (!interpolatedRainSlot) open = false;
+          return;
+        }
         pathData += (open ? " L " : " M ") + xPositions[index].toFixed(3) + " " + yPositions[index];
         open = true;
       });
