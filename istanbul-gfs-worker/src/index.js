@@ -884,6 +884,7 @@ async function fetchEcmwfDocument(runDt, location = ECMWF_LOCATION) {
       humidity_2m_percent: ecmwfNumber(humidity[sourceIndex]),
       snowln: ecmwfNumber(snowLevel[sourceIndex]),
       geopotential_height_500hpa_m: ecmwfNumber(geopotential500[sourceIndex]),
+      temperature_500hpa_c: ecmwfNumber(temperature500[sourceIndex]),
       wind_direction_850hpa_deg: ecmwfNumber(windDirection850[sourceIndex]) === null ? null : Math.round(((ecmwfNumber(windDirection850[sourceIndex]) % 360) + 360) % 360),
       temperature_2m_stddev_c: null,
       wind_speed_10m_kmh: Math.round(Math.max(0, values.wind) * 100) / 100,
