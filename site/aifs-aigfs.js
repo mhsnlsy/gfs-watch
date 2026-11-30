@@ -11,7 +11,8 @@ const VARS={
   tmp850:{label:"850 hPa sıcaklık",unit:"°C",field:"temperature_850hpa_c",digits:1,upper:true},
   hgt500:{label:"500 hPa yükseklik",unit:"m",field:"geopotential_height_500hpa_m",digits:0,upper:true}
 };
-const LEAD_LIMIT=240;\nconst TABLE_LIMIT=180;
+const LEAD_LIMIT=240;
+const TABLE_LIMIT=180;
 const state={
   aifs:"tmp2m",
   aigfs:"tmp2m",
@@ -143,7 +144,7 @@ function tableRuns(model){
   return latestFour(model).filter(run=>Array.isArray(run.forecast_3_hourly)&&run.forecast_3_hourly.length);
 }
 function tableNumber(v,d=1){
-  return v==null||!Number.isFinite(Number(v))?"—":Number(v).toLocaleString("tr-TR",{minimumFractionDigits:d,maximumFractionDigits:d});
+  return v==null||v===""||!Number.isFinite(Number(v))?"—":Number(v).toLocaleString("tr-TR",{minimumFractionDigits:d,maximumFractionDigits:d});
 }
 function tableDate(v){
   const d=new Date(v);
@@ -168,7 +169,7 @@ function renderAiTable(model,run){
       '<td class="step">F'+String(p.forecast_hour).padStart(3,"0")+'</td>'+
       '<td>'+tableDate(p.valid_time_utc)+'</td>'+
       '<td>'+tableNumber(p.temperature_2m_c,1)+' °C</td>'+
-      '<td>'+tableNumber(p.precipitation_6h_mm,1)+' mm</td>'+
+      '<td>'+tableNumber(p.precipitation_3h_mm,1)+' mm</td>'+
       '<td>'+tableNumber(p.wind_speed_10m_kmh,0)+' km/sa</td>'+
       '<td>'+tableNumber(p.temperature_850hpa_c,1)+' °C</td>'+
       '<td>'+tableNumber(p.wind_speed_850hpa_kmh,0)+' km/sa</td>'+
