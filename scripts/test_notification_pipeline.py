@@ -411,6 +411,15 @@ def main() -> None:
     assert "wind_direction_850hpa_deg: point.wind_direction_850hpa_deg" in gfs_worker
     assert 'location") === "koy"' in gfs_worker
     assert 'if($("meteopt-table-model-buttons"))return;' in koy_page
+    # Precipitation uses fixed 1/3/5 mm blue-purple-red thresholds on both tables.
+    for colour_file in ("site/meteopt-gfs-table.js", "site/koy.js"):
+        colour_source = read(colour_file)
+        assert "rgb(59,130,246)" in colour_source or "[59,130,246]" in colour_source
+        assert "rgb(168,85,247)" in colour_source or "[168,85,247]" in colour_source
+        assert "rgb(239,68,68)" in colour_source or "[239,68,68]" in colour_source
+        assert "v<=0" in colour_source or "v <= 0" in colour_source
+    assert "meteopt-gfs-table.js?v=20261130-precip-blue-purple-red-1" in index
+    assert "koy.js?v=20261130-precip-blue-purple-red-1" in koy_html
     assert "if (MULTI_MODEL_TABLE) return;" in read("site/meteopt-gfs-table.js")
 
     # Mutable notification manifests are served Worker-first from the Istanbul D1
