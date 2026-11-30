@@ -5,24 +5,24 @@
 
 export const AI_RUNS_KEY = "data/ai/model-runs.json";
 export const AI_KOY_RUNS_KEY = "data/ai/koy-model-runs.json";
-export const AI_RUNS_SCHEMA = "istanbul-ai-model-runs.v1";
+export const AI_RUNS_SCHEMA = "istanbul-ai-model-runs.v2";
 export const AI_MODELS = {
   aifs: { id: "ecmwf_aifs025_single", label: "ECMWF AIFS Single 0.25°" },
   aigfs: { id: "ncep_aigfs025", label: "NOAA NCEP AIGFS 0.25°" },
 };
 const API = "https://single-runs-api.open-meteo.com/v1/forecast";
-// Same points as scripts/update_ai_models.py: Eyupsultan station and the
-// Istanbul radiosonde site (TUM00017064).
-const SURFACE_POINT = [41.0901, 28.9436];
-const RADIOSONDE_POINT = [40.9113, 29.1558];
+// All Istanbul AIFS/AIGFS table fields use this one requested point.
+// The sounding observation station remains separate; model upper-air values
+// are deliberately fetched at the same point as surface values.
+const SURFACE_POINT = [41.09068801924453, 28.94343618192323];
 export const AI_LOCATIONS = {
   istanbul: {
     key: AI_RUNS_KEY,
     name: "İstanbul / Eyüpsultan",
-    latitude: 41.0901,
-    longitude: 28.9436,
+    latitude: 41.09068801924453,
+    longitude: 28.94343618192323,
     surfacePoint: SURFACE_POINT,
-    upperPoint: RADIOSONDE_POINT,
+    upperPoint: SURFACE_POINT,
   },
   koy: {
     key: AI_KOY_RUNS_KEY,
@@ -58,8 +58,8 @@ export function candidateCycles(nowMs) {
 
 function requestUrl(model, runMs, point, hourly) {
   return API + "?" + new URLSearchParams({
-    latitude: point[0].toFixed(4),
-    longitude: point[1].toFixed(4),
+    latitude: String(point[0]),
+    longitude: String(point[1]),
     run: new Date(runMs).toISOString().slice(0, 16),
     models: AI_MODELS[model].id,
     hourly,
