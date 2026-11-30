@@ -135,6 +135,7 @@ def upper_points(doc: dict, run_dt: datetime) -> list[dict]:
             "forecast_hour": lead,
             "valid_time_utc": history.iso_utc(run_dt + timedelta(hours=lead)),
             "geopotential_height_500hpa_m": height,
+            "temperature_500hpa_c": temperature500,
             "temperature_850hpa_c": temperature,
         })
     return points
