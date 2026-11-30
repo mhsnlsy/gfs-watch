@@ -485,8 +485,8 @@ function renderAiTable(model,run){
     const noPrecipitation=precip!==null&&Number(precip.toFixed(1))===0;
     const values=[
       valueCell(t2,"t2m",1,false,false,
-        p.temperature_2m_source==="hourly_interpolated"
-          ?"AIGFS: eksik saatlik 2 m sıcaklığı komşu saatlerden doğrusal interpolasyonla tamamlandı."
+        p.temperature_2m_source==="adjacent_hour_estimate"
+          ?"AIGFS: eksik 2 m sıcaklığı komşu geçerli model zamanlarından interpolasyonla veya en yakın geçerli adımla tamamlandı; doğrudan T.2m alanı değil."
           :String(p.temperature_2m_source||"").includes("_near_surface_estimate")
             ?"AIGFS: "+String(p.temperature_2m_source).split("hPa")[0]+" hPa sıcaklığından yükseklik farkı düzeltilerek türetilmiş yaklaşık yüzey sıcaklığı."
             :""),
