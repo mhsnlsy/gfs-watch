@@ -56,8 +56,8 @@ def _read_app_identity():
 APP_NAME, APP_VERSION = _read_app_identity()
 APP_LABEL = f"{APP_NAME} {APP_VERSION}"
 
-LAT = 41.014
-LON = 28.950
+LAT = 41.09068801924453
+LON = 28.94343618192323
 GRID_LAT = round(LAT * 4.0) / 4.0
 GRID_LON = round(LON * 4.0) / 4.0
 TR_TZ = ZoneInfo("Europe/Istanbul")  # İstanbul saat dilimi
@@ -2276,7 +2276,7 @@ def fetch_full_weather_data(run_id):
         cycle = run_dt.strftime("%H")
         # Required native GRIB2 messages are fetched from NOMADS, then the AWS S3 mirror.
         # Only retrieve the model grid cell nearest to the requested coordinate.
-        # For 41.014N, 28.950E this is the GFS 0.25-degree node at 41.000N, 29.000E.
+        # For the configured precise Istanbul point this is the GFS 0.25-degree node at 41.000N, 29.000E.
         points = {"Istanbul": (LAT, LON)}
         session = requests.Session()
         headers = {"User-Agent": "GFS-Watch/1.0"}
