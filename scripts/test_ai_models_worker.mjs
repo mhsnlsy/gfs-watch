@@ -210,7 +210,9 @@ assert.equal(aiTableNeedsEnrichment({ models: { aifs: { runs: [{
 const legacySplitRows = table.map(point => ({
   ...point,
   precipitation_3h_mm: 1.5,
-  precipitation_6h_mm: null,
+  // Simulate the actual legacy shape: fabricated 3h values at all 60 rows,
+  // while the correct six-hour total exists only on the native 6h endpoints.
+  precipitation_6h_mm: point.forecast_hour % 6 === 0 ? 3 : null,
 }));
 assert.equal(aiTableNeedsEnrichment({ models: { aifs: { runs: [{
   run_id_utc: "2026-11-29T06:00:00Z",
