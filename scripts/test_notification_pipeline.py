@@ -311,7 +311,16 @@ def main() -> None:
     api_config = read("site/gfs-api-config.js")
     index = read("site/index.html")
     home_app = read("site/home-app.js")
+    pressure_detector = read("scripts/pressure_centers/detector.py")
     koy_page = read("site/koy.js")
+    # Cyclone selection must not use a global top-six cut, and the live panel
+    # must retain the current centre before considering stronger future lows.
+    assert "MAX_CENTERS_PER_TYPE" not in pressure_detector
+    assert "deduplicate_center_candidates(candidates)" in pressure_detector
+    assert "const pressureForecastBasin=(center)=>" in home_app
+    assert "const lowByBasin=new Map(),highByBasin=new Map();" in home_app
+    assert "isCurrent&&!previous.isCurrent" in home_app
+    assert "home-app.js?v=20261130-one-center-per-basin-1" in index
     forecast_table = read("site/forecast-model-table.js")
     ai_models = read("istanbul-gfs-worker/src/ai-models.js")
     assert "AIFS_FAST_WINDOWS = [[2, 5], [8, 11], [14, 17], [20, 23]]" in ai_models
