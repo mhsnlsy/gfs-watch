@@ -810,7 +810,7 @@ export default {
         path === "/gfs/f72" || path === "/api/f72" ||
         path === "/ecmwf/latest" || path === "/api/ecmwf/latest" ||
         path === "/api/health" || path === "/gfs/verification" || path === "/ecmwf/verification" ||
-        path === "/ai/verification" || path === "/ai/comparison.svg" ||
+        path === "/ai/verification" || path === "/ai/koy-verification" || path === "/ai/comparison.svg" ||
         path === "/gfs/comparison" || path === "/api/comparison" ||
         path === "/ecmwf/comparison" || path === "/api/ecmwf/comparison") {
       const targetPath = path.startsWith("/gfs/") ? path : path;
