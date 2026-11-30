@@ -86,6 +86,28 @@ assert.ok(profileTable[0].snowln_m > 100 && profileTable[0].snowln_m < 1500,
 assert.equal(aiTableNeedsEnrichment({ models: { aifs: { runs: [{ forecast_3_hourly: [] }] } } }, NOW), true,
   "legacy cycles without table fields are scheduled for repair");
 
+const throttledEnv = { ECMWF_ARCHIVE: bucket() };
+const throttledSeed = {
+  schema: "istanbul-ai-model-runs.v1",
+  models: {
+    aifs: { runs: [{
+      run_id_utc: "2026-11-29T06:00:00Z",
+      table_enrichment_checked_at_utc: new Date(NOW).toISOString(),
+      forecast_3_hourly: [],
+    }] },
+    aigfs: { runs: [] },
+  },
+};
+await throttledEnv.ECMWF_ARCHIVE.put(AI_RUNS_KEY, JSON.stringify(throttledSeed));
+let forcedCalls = 0;
+await refreshAiRuns(throttledEnv, NOW, async url => {
+  forcedCalls += 1;
+  const run = Date.parse(new URL(url).searchParams.get("run") + "Z");
+  if (run !== Date.parse("2026-11-29T06:00:00Z")) return { ok: false, status: 400 };
+  return { ok: true, status: 200, json: async () => doc(run, 240, 0) };
+}, { forceTableEnrichment: true });
+assert.ok(forcedCalls > 0, "force option bypasses the normal 15-minute enrichment throttle");
+
 const env = { ECMWF_ARCHIVE: bucket() };
 for (let tick = 0; tick < 20; tick += 1) {
   const before = calls;
