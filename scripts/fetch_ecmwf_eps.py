@@ -78,6 +78,7 @@ def _validate_meteopt_document(document: dict, require_f360: bool = False) -> No
         if item["wind_speed_10m_kmh"] < 0 or item["precipitation_interval_mm"] < 0:
             raise ValueError("MeteoPT ECMWF wind or precipitation cannot be negative.")
         temperature = (item.get("temperature_850hpa") or {}).get("mean_c")
+        temperature500 = (item.get("temperature_500hpa") or {}).get("mean_c")
         wind = (item.get("wind_850hpa") or {}).get("mean_kmh")
         pressure = (item.get("mslp") or {}).get("mean_hpa")
         if not isinstance(temperature, (int, float)) or not (-80 <= temperature <= 40):
