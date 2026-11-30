@@ -14,8 +14,15 @@
   .ai-head{padding-top:26px}
   .ai-head h1{margin:7px 0 5px}
   .ai-intro{max-width:900px;color:#a9bdc9;font-size:12px;line-height:1.65}
-  .ai-grid{display:grid;gap:18px;margin-top:20px}
-  .ai-card{background:#0f2536;border:1px solid #29485b;border-radius:16px;padding:16px;overflow:hidden}
+  .ai-pair-section{margin-top:20px}
+  .ai-pair-grid{display:grid;gap:18px;margin-top:14px}
+  .ai-grid{display:grid;gap:18px;margin-top:14px}
+  .ai-card,.ai-pair-card{background:#0f2536;border:1px solid #29485b;border-radius:16px;padding:16px;overflow:hidden}
+  .ai-subhead{margin-top:26px}
+  .ai-subhead h2{margin:5px 0 4px;font-size:19px;color:#fff}
+  .ai-subhead p{max-width:920px;margin:0;color:#91a9b7;font-size:11px;line-height:1.6}
+  .ai-pair-card{border-color:#376174;background:linear-gradient(180deg,#112b3c,#0f2536)}
+  .ai-pair-note{margin-top:10px;color:#9ab0bd;font-size:11px;line-height:1.55}
   .ai-card-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;margin-bottom:12px}
   .ai-kicker{font-size:10px;letter-spacing:.14em;color:#7dd3d7;font-weight:800}
   .ai-card h2{margin:5px 0 3px;font-size:20px;color:#fff}
@@ -32,8 +39,8 @@
   .ai-note{margin-top:10px;color:#8299a7;font-size:11px;line-height:1.55}
   .ai-error{padding:28px 12px;text-align:center;color:#ffb4b4;font-size:12px}
   @media(min-width:900px){
-    .ai-grid{grid-template-columns:1fr 1fr;align-items:start}
-    .ai-card{min-width:0}
+    .ai-grid,.ai-pair-grid{grid-template-columns:1fr 1fr;align-items:start}
+    .ai-card,.ai-pair-card{min-width:0}
   }
   @media(max-width:560px){
     .ai-card{padding:12px}
@@ -65,13 +72,58 @@
       <div>
         <div class="section-kicker">ECMWF AIFS ↔ NOAA AIGFS · SON 4 DÖNGÜ</div>
         <h1>Yapay zekâ modelleri karşılaştırması</h1>
-        <p class="ai-intro">AIFS ve AIGFS için son dört tahmin döngüsü ayrı ayrı gösterilir. Aynı geçerlilik saatlerindeki tahminler üst üste çizilir; böylece her modelin döngüden döngüye ne kadar değiştiği ve tahmin çizgisinin nasıl evrildiği doğrudan görülebilir.</p>
+        <p class="ai-intro">Önce AIFS–ECMWF ve AIGFS–GFS modellerinin en güncel tahminleri aynı grafik üzerinde, ortak geçerlilik saatlerine hizalanarak karşılaştırılır. Ayrıca her modelin son dört tahmin döngüsünü gösteren mevcut grafikler korunur; böylece hem modeller arası fark hem de döngüden döngüye değişim izlenebilir.</p>
       </div>
       <div class="section-note">Open-Meteo Single Runs<br>İstanbul · 41.0901°N, 28.9436°E</div>
     </div>
   </section>
 
-  <section class="ai-grid" aria-label="AIFS ve AIGFS karşılaştırmaları">
+  <section class="ai-pair-section" aria-label="Doğrudan model kıyasları">
+    <div class="ai-subhead">
+      <div class="ai-kicker">AYNI GRAFİKTE MODEL KIYASI</div>
+      <h2>AIFS ↔ ECMWF · AIGFS ↔ GFS</h2>
+      <p>Her grafikte iki modelin en güncel döngüsü aynı zaman ekseninde gösterilir. Yalnızca iki tahminde de bulunan ortak geçerlilik saatleri çizilir; böylece farklı başlangıç saatleri kıyası yanıltmaz.</p>
+    </div>
+    <div class="ai-pair-grid">
+      <article class="ai-pair-card" id="aifs-ecmwf-card">
+        <div class="ai-card-head">
+          <div>
+            <div class="ai-kicker">ECMWF AIFS ↔ ECMWF IFS</div>
+            <h2>AIFS ile ECMWF kıyası</h2>
+          </div>
+          <div class="ai-status" id="aifsEcmwf-status">Veriler yükleniyor…</div>
+        </div>
+        <div class="ai-tabs" id="aifsEcmwf-tabs"></div>
+        <div class="ai-legend" id="aifsEcmwf-legend"></div>
+        <div class="ai-chart" id="aifsEcmwf-chart"><div class="gfs-chart-loading" style="padding:40px 12px;color:#E7F2F6">Veriler yükleniyor…</div></div>
+        <div class="ai-readout" id="aifsEcmwf-readout">Grafiğin üzerinde gezinin; aynı geçerlilik saatindeki iki model değeri birlikte gösterilir.</div>
+        <div class="ai-pair-note">Mor çizgi AIFS, turkuaz çizgi ECMWF IFS modelidir. Kıyas, her iki modelde de mevcut ortak geçerlilik saatleriyle sınırlıdır.</div>
+      </article>
+
+      <article class="ai-pair-card" id="aigfs-gfs-card">
+        <div class="ai-card-head">
+          <div>
+            <div class="ai-kicker">NOAA AIGFS ↔ NOAA GFS</div>
+            <h2>AIGFS ile GFS kıyası</h2>
+          </div>
+          <div class="ai-status" id="aigfsGfs-status">Veriler yükleniyor…</div>
+        </div>
+        <div class="ai-tabs" id="aigfsGfs-tabs"></div>
+        <div class="ai-legend" id="aigfsGfs-legend"></div>
+        <div class="ai-chart" id="aigfsGfs-chart"><div class="gfs-chart-loading" style="padding:40px 12px;color:#E7F2F6">Veriler yükleniyor…</div></div>
+        <div class="ai-readout" id="aigfsGfs-readout">Grafiğin üzerinde gezinin; aynı geçerlilik saatindeki iki model değeri birlikte gösterilir.</div>
+        <div class="ai-pair-note">Turuncu çizgi AIGFS, altın sarısı çizgi GFS modelidir. Kıyas, her iki modelde de mevcut ortak geçerlilik saatleriyle sınırlıdır.</div>
+      </article>
+    </div>
+  </section>
+
+  <section class="ai-history-section" aria-label="Modellerin son dört döngü grafikleri">
+    <div class="ai-subhead">
+      <div class="ai-kicker">DÖNGÜDEN DÖNGÜYE DEĞİŞİM</div>
+      <h2>Son dört çıktı grafikleri</h2>
+      <p>Doğrudan model kıyaslarının altında, AIFS ve AIGFS için ayrı ayrı son dört tahmin döngüsünü gösteren mevcut grafikler korunmuştur. Kalın çizgi en yeni döngüdür.</p>
+    </div>
+  <section class="ai-grid" aria-label="AIFS ve AIGFS son dört tahmin döngüsü">
     <article class="ai-card" id="aifs-card">
       <div class="ai-card-head">
         <div>
@@ -101,6 +153,7 @@
       <div class="ai-readout" id="aigfs-readout">Grafiğin üzerinde gezinin.</div>
       <div class="ai-note">Dört çizgi aynı modelin son dört başlangıç döngüsüdür. En yeni döngü kalın çizgiyle gösterilir.</div>
     </article>
+
   </section>
 </main>
 
@@ -109,6 +162,7 @@
   <span>Veri kaynağı: Open-Meteo Single Runs API · ECMWF AIFS · NOAA NCEP AIGFS</span>
 </footer>
 
-<script src="/aifs-aigfs.js?v=20261130-v1" defer></script>
+<script src="/gfs-api-config.js"></script>
+<script src="/aifs-aigfs.js?v=20261130-v2" defer></script>
 </body>
 </html>
