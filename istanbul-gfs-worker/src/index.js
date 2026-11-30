@@ -2161,10 +2161,22 @@ async function handleApi(request, env, ctx) {
       const rows = await env.GFS_DB.prepare("SELECT payload_json FROM ecmwf_runs ORDER BY run_id_utc DESC LIMIT 4").all();
       const runs = (rows.results || []).map(row => {
         const archived = JSON.parse(row.payload_json);
+        const details = new Map((Array.isArray(archived.forecasts) ? archived.forecasts : [])
+          .map(point => [Number(point.forecast_hour), point]));
+        const forecast = (Array.isArray(archived.forecast_6_hourly) ? archived.forecast_6_hourly : [])
+          .map(point => {
+            const detail = details.get(Number(point.forecast_hour)) || {};
+            return {
+              ...point,
+              humidity_2m_percent: point.humidity_2m_percent ?? detail.humidity_2m_percent ?? null,
+              snowln: point.snowln ?? detail.snowln ?? null,
+              wind_direction_850hpa_deg: point.wind_direction_850hpa_deg ?? detail.wind_direction_850hpa_deg ?? null,
+            };
+          });
         return {
           run_id_utc: archived.run_id_utc,
           updated_at_utc: archived.updated_at_utc,
-          forecast_6_hourly: Array.isArray(archived.forecast_6_hourly) ? archived.forecast_6_hourly : [],
+          forecast_6_hourly: forecast,
           radiosonde_forecast_6_hourly: Array.isArray(archived.radiosonde_forecast_6_hourly)
             ? archived.radiosonde_forecast_6_hourly : [],
         };
