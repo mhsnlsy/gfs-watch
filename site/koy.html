@@ -1719,31 +1719,38 @@ html.ios12 .backdrop-filter{display:none}
     </section>
 
     <div class="water-gfs-layout">
-    <section class="section gfs-table-section" id="meteopt-gfs-table" aria-label="MeteoPT GFS ham model tablosu">
+    <section class="section gfs-table-section" id="meteopt-gfs-table" data-forecast-model-table="true" data-model-table-location="koy" aria-label="AIFS, AIGFS, GFS ve ECMWF Köy 180 saatlik tahmin tablosu">
       <article class="meteopt-table-card">
         <div class="meteopt-table-panel-head">
           <div class="meteopt-table-title">
-            <div class="section-kicker">METEOPT GFS</div>
-            <h2>GFS · Önümüzdeki 180 saat</h2>
+            <div class="section-kicker">3 SAATLİK TAHMİN TABLOSU · ÇANAKÇI</div>
+            <h2 id="meteopt-table-heading">AIFS · Önümüzdeki 180 saat</h2>
           </div>
           <div class="meteopt-table-cycle">
             <span id="meteopt-table-run">Model döngüsü bekleniyor</span>
             <span id="meteopt-table-updated">Veri bekleniyor</span>
           </div>
         </div>
-        <div class="meteopt-table-toolbar">
-          <span class="meteopt-table-source"><span class="meteopt-table-dot"></span> Kaynak: MeteoPT GFS</span>
-          <span id="meteopt-table-status" role="status" aria-live="polite">Veri yükleniyor…</span>
+        <div class="ai-model-switch" id="meteopt-table-model-buttons" role="group" aria-label="Tahmin modeli">
+          <button class="ai-model-button active" data-model="aifs" type="button" aria-pressed="true">AIFS</button>
+          <button class="ai-model-button" data-model="aigfs" type="button" aria-pressed="false">AIGFS</button>
+          <button class="ai-model-button" data-model="gfs" type="button" aria-pressed="false">GFS</button>
+          <button class="ai-model-button" data-model="ecmwf" type="button" aria-pressed="false">ECMWF</button>
         </div>
-        <div class="meteopt-table-scroll" aria-label="GFS tahmin tablosu">
-          <table class="meteopt-data-table">
+        <div class="meteopt-table-toolbar">
+          <span class="meteopt-table-source"><span class="meteopt-table-dot"></span> <span id="meteopt-table-source-label">Kaynak: Open-Meteo Single Runs · ECMWF AIFS</span></span>
+          <span id="meteopt-table-status" role="status" aria-live="polite">AIFS verisi yükleniyor…</span>
+        </div>
+        <div class="ai-cycle-buttons" id="meteopt-table-cycle-buttons" role="group" aria-label="Tahmin döngüsü"></div>
+        <div class="meteopt-table-scroll" aria-label="Seçili modelin Çanakçı üç saatlik tahmin tablosu">
+          <table class="meteopt-data-table koy-snowln-table">
             <thead><tr>
               <th>Steps</th><th>Date/Hour (TSİ)</th><th>T.2m</th><th>Prec.</th><th>W.10m</th><th>T.850</th><th>W.850</th><th>RH.2m<br>(%)</th><th>Wet-bulb<br>(°C)</th><th>Snowln<br>(m)</th>
             </tr></thead>
-            <tbody id="meteopt-table-body"><tr><td colspan="10" class="meteopt-table-empty">MeteoPT verisi yükleniyor…</td></tr></tbody>
+            <tbody id="meteopt-table-body"><tr><td colspan="10" class="meteopt-table-empty">AIFS verisi yükleniyor…</td></tr></tbody>
           </table>
         </div>
-
+        <p class="ai-note">Model düğmeleri aynı tabloyu seçilen kaynağın son dört döngüsüyle günceller. Satırlar F003–F180 arasında üç saatlik geçerlilik zamanlarıdır.</p>
       </article>
     </section>
     </div>
