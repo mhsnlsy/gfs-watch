@@ -229,6 +229,9 @@ def main() -> None:
     assert "aifs-gfs-iframe-height" in homepage_app
     assert 'data-model="aifs"' in comparison_iframe
     assert 'data-model="gfs"' in comparison_iframe
+    assert 'class="model-toolbar"' in comparison_iframe
+    assert ".model-toolbar{position:relative" in comparison_iframe
+    assert "position:absolute;top:72px" not in comparison_iframe
     assert "/ai/comparison.svg" in comparison_iframe
     assert "/gfs/comparison" in comparison_iframe
     assert "/gfs/publication-asset/notifications/istanbul-gfs-" in comparison_iframe
