@@ -2,7 +2,7 @@
 // Manual GFS reconciliation trigger marker: 2026-11-17 19:xx TSİ
 import { buildIstanbulInteractiveSvg, buildIstanbulAifsInteractiveSvg, buildIstanbulBriefingSvg, buildIstanbulReportText } from "./publication.js";
 import { METEOPT_ECMWF_API, METEOPT_ECMWF_WEB, METEOPT_GFS_API, METEOPT_SOURCE_POLICY, meteoptSourceMetadata } from "../../shared/meteopt-source.js";
-import { AI_LOCATIONS, aiCycleReadyAtF180, aiForceAllowed, aiTableNeedsEnrichment, readAiRuns, refreshAiRuns, viewAiRuns } from "./ai-models.js";
+import { AI_LOCATIONS, aifsRefreshIntervalMinutes, aiCycleReadyAtF180, aiForceAllowed, aiTableNeedsEnrichment, isAifsRefreshDue, readAiRuns, refreshAiRuns, viewAiRuns } from "./ai-models.js";
 import { loadIstanbulTelegramFont, renderIstanbulPhotoPng, renderIstanbulBriefingPhotoPng } from "./photo.js";
 // Istanbul GFS Worker: canonical MeteoPT collector + D1 event dispatcher
 const SITE_HOME_URL = "https://istanbulunhavasi.com/";
@@ -2120,7 +2120,11 @@ async function handleApi(request, env, ctx) {
         ok: true,
         service: "gfs-watch-istanbul-gfs",
         storage: "D1",
-        cron: "*/5 * * * *",
+        cron: "* * * * *",
+        gfs_collection_cron: "*/5 * * * *",
+        aifs_refresh_timezone: "Europe/Istanbul",
+        aifs_refresh_windows_tsi: ["02:00-05:00", "08:00-11:00", "14:00-17:00", "20:00-23:00"],
+        aifs_refresh_interval_minutes: { high_frequency: 2, default: 15 },
         latest_run_id_utc: current?.run_id_utc || null,
         latest_updated_at_utc: current?.updated_at_utc || null,
         archived_runs: Number(count?.count || 0),
@@ -2354,44 +2358,84 @@ export default {
   },
 
   async scheduled(controller, env, ctx) {
-    // AIFS/AIGFS: look for a new cycle every 15 minutes. Isolated so that a
-    // provider problem can never delay or break the GFS/ECMWF collection.
-    if (new Date(controller.scheduledTime).getUTCMinutes() % 15 === 0) {
+    const scheduledAt = new Date(controller.scheduledTime);
+    const utcMinute = scheduledAt.getUTCMinutes();
+    const aifsDue = isAifsRefreshDue(controller.scheduledTime);
+    const aigfsDue = utcMinute % 15 === 0;
+
+    // The Worker wakes every minute, but only the selected model(s) are fetched
+    // on each cadence. AIFS uses TSİ windows; AIGFS and Köy stay at 15 minutes.
+    if (aifsDue || aigfsDue) {
+      const selectedModels = [
+        ...(aifsDue ? ["aifs"] : []),
+        ...(aigfsDue ? ["aigfs"] : []),
+      ];
       ctx.waitUntil((async () => {
-        try {
-          const refreshed = await Promise.allSettled([
-            refreshAiRuns(env, controller.scheduledTime),
-            refreshAiRuns(env, controller.scheduledTime, fetch, { location: "koy" }),
-          ]);
-          const publication = await queueAifsF180TelegramPublication(env);
-          const delivery = await deliverPendingTelegram(env);
-          console.log(JSON.stringify({
-            event: "aifs_f180_cron_check",
-            scheduled_time_utc: new Date(controller.scheduledTime).toISOString(),
-            refreshed: refreshed.map((item, index) => ({
-              location: index === 0 ? "istanbul" : "koy",
-              status: item.status,
-              result: item.status === "fulfilled" ? item.value : String(item.reason?.message || item.reason),
-            })),
-            publication,
-            telegram_delivery: delivery,
-          }));
-        } catch (error) {
-          console.error(JSON.stringify({
-            event: "ai_models_cron_error",
-            message: String(error?.message || error),
-          }));
+        const refreshed = await Promise.allSettled([
+          refreshAiRuns(env, controller.scheduledTime, fetch, { models: selectedModels }),
+        ]);
+        let publication = null;
+        let delivery = null;
+        if (aifsDue) {
+          try {
+            publication = await queueAifsF180TelegramPublication(env);
+            delivery = await deliverPendingTelegram(env);
+          } catch (error) {
+            console.error(JSON.stringify({
+              event: "aifs_telegram_cron_error",
+              message: String(error?.message || error),
+            }));
+          }
         }
-      })());
-    }
-    ctx.waitUntil(
-      collect(env).catch(error => {
-        console.error(JSON.stringify({
-          event: "istanbul_gfs_cron_error",
-          message: String(error?.message || error),
-          scheduled_time: new Date(controller.scheduledTime).toISOString(),
+        console.log(JSON.stringify({
+          event: aifsDue ? "aifs_f180_cron_check" : "aigfs_cron_check",
+          schedule_timezone: "Europe/Istanbul",
+          scheduled_time_utc: scheduledAt.toISOString(),
+          scheduled_time_istanbul: new Date(scheduledAt.getTime() + UTC_OFFSET_MS).toISOString().slice(0, 19) + "+03:00",
+          aifs_refresh_interval_minutes: aifsRefreshIntervalMinutes(controller.scheduledTime),
+          refreshed_models: selectedModels,
+          refreshed: refreshed.map(item => ({
+            status: item.status,
+            result: item.status === "fulfilled" ? item.value : String(item.reason?.message || item.reason),
+          })),
+          publication,
+          telegram_delivery: delivery,
         }));
-      })
-    );
+      })().catch(error => {
+        console.error(JSON.stringify({
+          event: "ai_models_cron_error",
+          scheduled_time_utc: scheduledAt.toISOString(),
+          message: String(error?.message || error),
+        }));
+      }));
+    }
+
+    // Keep the Köy archive on its existing 15-minute cadence.
+    if (aigfsDue) {
+      ctx.waitUntil(refreshAiRuns(env, controller.scheduledTime, fetch, { location: "koy" })
+        .then(refreshed => console.log(JSON.stringify({
+          event: "koy_ai_models_cron_check",
+          scheduled_time_utc: scheduledAt.toISOString(),
+          refreshed,
+        })))
+        .catch(error => console.error(JSON.stringify({
+          event: "koy_ai_models_cron_error",
+          message: String(error?.message || error),
+        }))));
+    }
+
+    // GFS / ECMWF, station collection and the rest of the existing collector
+    // continue on the original five-minute cadence.
+    if (utcMinute % 5 === 0) {
+      ctx.waitUntil(
+        collect(env).catch(error => {
+          console.error(JSON.stringify({
+            event: "istanbul_gfs_cron_error",
+            message: String(error?.message || error),
+            scheduled_time: scheduledAt.toISOString(),
+          }));
+        })
+      );
+    }
   },
 };
