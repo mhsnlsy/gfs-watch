@@ -52,7 +52,7 @@ def main() -> None:
         'localStorage.getItem("istanbul-hava-model-view")',
         'document.forecasts.length<8',
         'MeteoPT ECMWF',
-        'İstanbul ECMWF noktası 41.0901°N 28.9436°E',
+        'İstanbul ECMWF noktası 41.09068801924453°N 28.94343618192323°E',
         'Ensemble sapması bu kaynakta yok.',
         'function renderDaily(items,targetId="daily-grid")',
         'function renderChart(metric,targetId,sourceData=forecastData)',
@@ -66,7 +66,7 @@ def main() -> None:
         'class="gfs-interactive-chart gfs-clone-svg"',
         'id="meteopt-table-body"',
         '<th>Steps</th><th>Date/Hour (TSİ)</th><th>T.2m</th><th>Prec.</th><th>W.10m</th><th>T.850</th><th>W.850</th><th>RH.2m',
-        '41.0901°N 28.9436°E',
+        '41.09068801924453°N 28.94343618192323°E',
         'Veri kaynağı: MeteoPT ECMWF',
     )
     missing_ecmwf = [item for item in ecmwf_required if item not in ecmwf_page]
