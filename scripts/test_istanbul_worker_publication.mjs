@@ -135,6 +135,16 @@ assert.ok(aifsChart.body.includes("AIFS · İSTANBUL"));
 assert.ok(aifsChart.body.includes("Son AIFS raporu · 4 döngü karşılaştırması"));
 assert.ok(aifsChart.body.includes("mm / 3 saat"), "the existing rainfall panel keeps its three-hour unit");
 assert.ok(aifsChart.body.includes("cloudflare-js-v4"), "AIFS keeps the original homepage SVG interaction renderer");
+const koyAifsChart = buildIstanbulAifsInteractiveSvg(aifsRuns, {
+  locationName: "Giresun / Çanakçı",
+  locationSlug: "koy",
+  sourceLabel: "Open-Meteo Single Runs · ECMWF AIFS",
+});
+assert.equal(koyAifsChart.key, "notifications/koy-aifs-20261101T18Z-comparison.svg");
+assert.ok(koyAifsChart.body.includes("Giresun / Çanakçı AIFS"),
+  "the Köy four-cycle chart must identify its own forecast location");
+assert.ok(koyAifsChart.body.includes("AIFS · GİRESUN / ÇANAKÇI"));
+assert.ok(koyAifsChart.body.includes("Open-Meteo Single Runs · ECMWF AIFS"));
 
 const fontCache = new Map();
 const fontArchive = {
