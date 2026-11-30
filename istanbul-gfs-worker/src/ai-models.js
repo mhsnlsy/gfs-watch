@@ -14,8 +14,8 @@ const API = "https://single-runs-api.open-meteo.com/v1/forecast";
 // Istanbul radiosonde site (TUM00017064).
 const SURFACE_POINT = [41.0901, 28.9436];
 const RADIOSONDE_POINT = [40.9113, 29.1558];
-const SURFACE_HOURLY = "temperature_2m,wind_speed_10m,precipitation";
-const UPPER_HOURLY = "geopotential_height_500hPa,temperature_850hPa";
+const SURFACE_HOURLY = "temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,precipitation,freezing_level_height";
+const UPPER_HOURLY = "geopotential_height_500hPa,temperature_850hPa,wind_speed_850hPa,wind_direction_850hPa";
 const MAX_HOUR = 240;
 const STEP = 6;
 const HOUR_MS = 3600000;
@@ -84,8 +84,37 @@ export function surfacePoints(doc, runMs) {
       forecast_hour: lead,
       valid_time_utc: iso(runMs + lead * HOUR_MS),
       temperature_2m_c: temperature,
+      humidity_2m_percent: row.relative_humidity_2m ?? null,
       wind_speed_10m_kmh: wind,
+      wind_direction_10m_deg: row.wind_direction_10m ?? null,
       precipitation_6h_mm: total,
+      snowln_m: row.freezing_level_height ?? null,
+    });
+  }
+  return points;
+}
+
+export function tablePoints(doc, runMs) {
+  const rows = hourlyRows(doc, runMs);
+  const points = [];
+  if (!rows) return points;
+  for (let lead = TABLE_STEP; lead <= TABLE_MAX_HOUR; lead += TABLE_STEP) {
+    const row = rows.get(lead) || {};
+    const rain = [];
+    for (let hour = lead - 5; hour <= lead; hour += 1) {
+      rain.push(rows.get(hour)?.precipitation ?? null);
+    }
+    const total = rain.includes(null) ? null : Math.round(rain.reduce((a,b)=>a+b,0)*100)/100;
+    if (row.temperature_2m == null && row.wind_speed_10m == null && total == null) continue;
+    points.push({
+      forecast_hour: lead,
+      valid_time_utc: iso(runMs + lead * HOUR_MS),
+      temperature_2m_c: row.temperature_2m ?? null,
+      humidity_2m_percent: row.relative_humidity_2m ?? null,
+      wind_speed_10m_kmh: row.wind_speed_10m ?? null,
+      wind_direction_10m_deg: row.wind_direction_10m ?? null,
+      precipitation_6h_mm: total,
+      snowln_m: row.freezing_level_height ?? null,
     });
   }
   return points;
@@ -138,7 +167,7 @@ async function fetchCycle(fetcher, model, runMs) {
   if (!completeSeries(upper, ["geopotential_height_500hpa_m", "temperature_850hpa_c"])) {
     throw new NotReady("upper-air series does not reach F+240");
   }
-  return { run_id_utc: iso(runMs), forecast_6_hourly: surface, radiosonde_forecast_6_hourly: upper };
+  const table = tablePoints(await getJson(fetcher, requestUrl(model, runMs, SURFACE_POINT, SURFACE_HOURLY)), runMs);\n  return { run_id_utc: iso(runMs), forecast_6_hourly: surface, forecast_3_hourly: table, radiosonde_forecast_6_hourly: upper };
 }
 
 export async function readAiRuns(env) {
