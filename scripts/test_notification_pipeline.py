@@ -304,7 +304,7 @@ def main() -> None:
         assert "forecast-model-table.js" in page
         positions = [page.index('data-model="' + model + '"') for model in ("aifs", "aigfs", "gfs", "ecmwf")]
         assert positions == sorted(positions), "model button order must be AIFS, AIGFS, GFS, ECMWF"
-        assert 'data-model="aifs" class="ai-model-button active"' in page
+        assert 'class="ai-model-button active" data-model="aifs"' in page
     assert 'const MODELS = ["aifs", "aigfs", "gfs", "ecmwf"]' in forecast_table
     assert 'return "/ai/koy-verification?runs=4"' in forecast_table
     assert 'return "/api/koy-gfs/comparison"' in forecast_table
