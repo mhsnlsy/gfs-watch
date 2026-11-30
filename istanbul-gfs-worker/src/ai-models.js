@@ -188,7 +188,9 @@ function interpolateHourlyValue(rows, forecastHour, field) {
   if (exact !== null) return exact;
   let lower = null;
   let upper = null;
-  for (let offset = 1; offset <= 2; offset += 1) {
+  // AIGFS may expose native six-hour values. At a missing 3-hour
+  // midpoint, bracket it with the adjacent six-hour endpoints (±3 h).
+  for (let offset = 1; offset <= 3; offset += 1) {
     if (lower === null) {
       const value = finite(rows?.get(forecastHour - offset)?.[field]);
       if (value !== null) lower = { hour: forecastHour - offset, value };
@@ -204,12 +206,15 @@ function interpolateHourlyValue(rows, forecastHour, field) {
   return lower.value + (upper.value - lower.value) * fraction;
 }
 
-function nearSurfaceTemperatureFromPressureLevel(surfaceDoc, row, level) {
-  const levelTemp = finite(row?.["temperature_" + level + "hPa"]);
+function nearSurfaceTemperatureFromPressureLevel(surfaceDoc, rows, row, forecastHour, level) {
+  const tempField = "temperature_" + level + "hPa";
+  const heightField = "geopotential_height_" + level + "hPa";
+  const levelTemp = finite(row?.[tempField]) ?? interpolateHourlyValue(rows, forecastHour, tempField);
   if (levelTemp === null) return null;
   const surfaceElevation = finite(surfaceDoc?.elevation) ?? 40;
   const fallbackHeights = { 1000: 110, 925: 800 };
-  const levelHeight = finite(row?.["geopotential_height_" + level + "hPa"]) ??
+  const levelHeight = finite(row?.[heightField]) ??
+    interpolateHourlyValue(rows, forecastHour, heightField) ??
     fallbackHeights[level];
   if (!Number.isFinite(levelHeight)) return null;
   // Standard lower-troposphere lapse-rate approximation: move the pressure
@@ -365,7 +370,7 @@ export function tablePoints(surfaceDoc, upperDoc, runMs) {
       // on either side, estimate it from the nearest available pressure
       // level, correcting for the height difference to the model surface.
       for (const level of [1000, 925]) {
-        const candidate = nearSurfaceTemperatureFromPressureLevel(surfaceDoc, row, level);
+        const candidate = nearSurfaceTemperatureFromPressureLevel(surfaceDoc, rows, row, lead, level);
         if (candidate !== null) {
           pressureLevelTemperature = candidate;
           pressureLevelTemperatureSource = level + "hPa_near_surface_estimate";
@@ -382,10 +387,14 @@ export function tablePoints(surfaceDoc, upperDoc, runMs) {
       // If it is absent at an individual AIGFS lead, fall back to 925 hPa
       // instead of leaving a single isolated RH.2m / Wet-bulb gap.
       for (const level of [1000, 925]) {
+        const levelTemp = finite(row["temperature_" + level + "hPa"]) ??
+          interpolateHourlyValue(rows, lead, "temperature_" + level + "hPa");
+        const levelHumidity = finite(row["relative_humidity_" + level + "hPa"]) ??
+          interpolateHourlyValue(rows, lead, "relative_humidity_" + level + "hPa");
         const candidate = nearSurfaceHumidityFrom1000hPa(
           temperature2m,
-          row["temperature_" + level + "hPa"],
-          row["relative_humidity_" + level + "hPa"],
+          levelTemp,
+          levelHumidity,
         );
         if (candidate !== null) {
           estimatedHumidity = candidate;
