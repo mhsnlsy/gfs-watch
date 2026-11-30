@@ -129,7 +129,7 @@ const aifsRuns = runs.map((run, cycle) => ({
   }),
 }));
 const aifsChart = buildIstanbulAifsInteractiveSvg(aifsRuns);
-assert.match(aifsChart.key, /^notifications\\/istanbul-aifs-20261101T18Z-comparison\\.svg$/);
+assert.equal(aifsChart.key, "notifications/istanbul-aifs-20261101T18Z-comparison.svg");
 assert.ok(aifsChart.common_valid_time_count >= 40, "AIFS native 3-hour valid times should align across all four cycles");
 assert.ok(aifsChart.body.includes("AIFS · İSTANBUL"));
 assert.ok(aifsChart.body.includes("Son AIFS raporu · 4 döngü karşılaştırması"));
