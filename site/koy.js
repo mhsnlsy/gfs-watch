@@ -806,7 +806,7 @@ async function renderKoyAifsFourCycle(force=false){
  aifsComparisonLastAt=Date.now();
  const status=$("koy-aifs-comparison-status");
  const expectedLat=KOY_LAT_REMOVED,expectedLon=KOY_LON_REMOVED;
- const configured=String(window.ISTANBUL_GFS_API_BASE||window.GFS_WATCH_API_BASE||window.location.origin).replace(/\\/+$/,"");
+ const configured=String(window.ISTANBUL_GFS_API_BASE||window.GFS_WATCH_API_BASE||window.location.origin).replace(/\/+$/,"");
  const bases=[configured,"https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev"]
   .filter((value,index,array)=>value&&array.indexOf(value)===index);
  let lastError=null;
