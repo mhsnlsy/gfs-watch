@@ -250,8 +250,9 @@ export function tablePoints(surfaceDoc, upperDoc, runMs) {
       ? null
       : Math.round(rain.reduce((a, b) => a + b, 0) * 100) / 100;
 
-    if (row.temperature_2m == null && row.wind_speed_10m == null &&
-        total == null && row.snowfall_height == null && row.freezing_level_height == null) continue;
+    // Preserve every requested 3-hour forecast step. If the provider has no
+    // value for this valid time, render an explicit em dash instead of
+    // collapsing the table to 59 rows and shifting the forecast sequence.
 
     // Use the model's direct snowfall-limit height for Snowln. If that
     // field is absent, use the model's direct 0 °C freezing-level height.
