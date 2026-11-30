@@ -14,8 +14,8 @@ const API = "https://single-runs-api.open-meteo.com/v1/forecast";
 // Istanbul radiosonde site (TUM00017064).
 const SURFACE_POINT = [41.0901, 28.9436];
 const RADIOSONDE_POINT = [40.9113, 29.1558];
-const SURFACE_HOURLY = "temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,precipitation,freezing_level_height";
-const UPPER_HOURLY = "geopotential_height_500hPa,temperature_850hPa,wind_speed_850hPa,wind_direction_850hPa";
+const SURFACE_HOURLY = "temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,precipitation";
+const UPPER_HOURLY = "geopotential_height_850hPa,temperature_850hPa,wind_speed_850hPa,wind_direction_850hPa,geopotential_height_500hPa,temperature_500hPa";
 const MAX_HOUR = 240;
 const STEP = 6;
 const TABLE_STEP = 3;
@@ -96,12 +96,25 @@ export function surfacePoints(doc, runMs) {
   return points;
 }
 
-export function tablePoints(doc, runMs) {
-  const rows = hourlyRows(doc, runMs);
+export function tablePoints(surfaceDoc, upperDoc, runMs) {
+  const rows = hourlyRows(surfaceDoc, runMs);
+  const upper = hourlyRows(upperDoc, runMs);
   const points = [];
   if (!rows) return points;
+  const snowline = row => {
+    if (!upper) return null;
+    const t850 = row?.temperature_850hPa;
+    const t500 = row?.temperature_500hPa;
+    const z850 = row?.geopotential_height_850hPa;
+    const z500 = row?.geopotential_height_500hPa;
+    if (![t850,t500,z850,z500].every(Number.isFinite) || t850 === t500) return null;
+    if ((t850 > 0 && t500 > 0) || (t850 < 0 && t500 < 0)) return null;
+    const z = z850 + (0 - t850) * (z500 - z850) / (t500 - t850);
+    return Number.isFinite(z) ? Math.round(z) : null;
+  };
   for (let lead = TABLE_STEP; lead <= TABLE_MAX_HOUR; lead += TABLE_STEP) {
     const row = rows.get(lead) || {};
+    const upperRow = upper?.get(lead) || {};
     const rain = [];
     for (let hour = lead - 5; hour <= lead; hour += 1) {
       rain.push(rows.get(hour)?.precipitation ?? null);
@@ -116,7 +129,10 @@ export function tablePoints(doc, runMs) {
       wind_speed_10m_kmh: row.wind_speed_10m ?? null,
       wind_direction_10m_deg: row.wind_direction_10m ?? null,
       precipitation_6h_mm: total,
-      snowln_m: row.freezing_level_height ?? null,
+      temperature_850hpa_c: upperRow.temperature_850hPa ?? null,
+      wind_speed_850hpa_kmh: upperRow.wind_speed_850hPa ?? null,
+      wind_direction_850hpa_deg: upperRow.wind_direction_850hPa ?? null,
+      snowln_m: snowline(upperRow),
     });
   }
   return points;
@@ -169,7 +185,8 @@ async function fetchCycle(fetcher, model, runMs) {
   if (!completeSeries(upper, ["geopotential_height_500hpa_m", "temperature_850hpa_c"])) {
     throw new NotReady("upper-air series does not reach F+240");
   }
-  const table = tablePoints(await getJson(fetcher, requestUrl(model, runMs, SURFACE_POINT, SURFACE_HOURLY)), runMs);
+  const surfaceDoc = await getJson(fetcher, requestUrl(model, runMs, SURFACE_POINT, SURFACE_HOURLY));
+  const table = tablePoints(surfaceDoc, await getJson(fetcher, requestUrl(model, runMs, RADIOSONDE_POINT, UPPER_HOURLY)), runMs);
   return { run_id_utc: iso(runMs), forecast_6_hourly: surface, forecast_3_hourly: table, radiosonde_forecast_6_hourly: upper };
 }
 
@@ -211,8 +228,10 @@ export async function refreshAiRuns(env, nowMs = Date.now(), fetcher = fetch) {
     for (const run of orderedRuns.slice(0, 4)) {
       if (Array.isArray(run.forecast_3_hourly) && run.forecast_3_hourly.length) continue;
       try {
-        const tableDoc = await getJson(fetcher, requestUrl(model, Date.parse(run.run_id_utc), SURFACE_POINT, SURFACE_HOURLY));
-        run.forecast_3_hourly = tablePoints(tableDoc, Date.parse(run.run_id_utc));
+        const runMs = Date.parse(run.run_id_utc);
+        const tableDoc = await getJson(fetcher, requestUrl(model, runMs, SURFACE_POINT, SURFACE_HOURLY));
+        const upperDoc = await getJson(fetcher, requestUrl(model, runMs, RADIOSONDE_POINT, UPPER_HOURLY));
+        run.forecast_3_hourly = tablePoints(tableDoc, upperDoc, runMs);
       } catch (error) {
         lastError = String(error?.message || error).slice(0, 200);
       }
