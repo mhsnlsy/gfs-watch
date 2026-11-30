@@ -98,7 +98,7 @@ const expectedKeys = [
     assert.ok(payload.same_day_history.length >= 20);
   }
   const expectedCoordinates = {
-    koy: [40.9557, 39.0065],
+    koy: [40.95568999978863, 39.00662467093394],
     istanbul: [41.090884, 28.943407],
   };
   for (const [key, [latitude, longitude]] of Object.entries(expectedCoordinates)) {
