@@ -825,9 +825,9 @@ async function renderKoyAifsFourCycle(force=false){
     const ready=runs.filter(run=>Array.isArray(run.forecast_3_hourly)&&
       run.forecast_3_hourly.length===60&&
       Number(run.forecast_3_hourly[0]?.forecast_hour)===3&&
-      Number(run.forecast_3_hourly.at(-1)?.forecast_hour)===180);
+      Number(run.forecast_3_hourly[run.forecast_3_hourly.length-1]?.forecast_hour)===180);
     if(ready.length<4)throw Error("Dört tam AIFS F180 döngüsü bekleniyor ("+ready.length+"/4)");
-    const latest=ready.at(-1);
+    const latest=ready[ready.length-1];
     const version=encodeURIComponent((doc.checked_at_utc||latest.run_id_utc)+"|koy-aifs-four-cycle-v1");
     const svgUrl=base+"/ai/comparison.svg?location=koy&v="+version;
     if(host.dataset.svgSrc!==svgUrl||!host.querySelector(".gfs-interactive-chart")){
