@@ -75,10 +75,10 @@ def synthetic_document(run_dt: datetime) -> dict:
         "forecast_valid_until_utc": (run_dt + timedelta(hours=360)).isoformat(timespec="seconds"),
         "location": {
             "name": "İstanbul",
-            "latitude": 41.0901,
-            "longitude": 28.9436,
-            "nearest_grid_latitude": 41.0901,
-            "nearest_grid_longitude": 28.9436,
+            "latitude": 41.09068801924453,
+            "longitude": 28.94343618192323,
+            "nearest_grid_latitude": 41.09068801924453,
+            "nearest_grid_longitude": 28.94343618192323,
         },
         "units": {
             "temperature_850hpa": "°C",
@@ -89,7 +89,7 @@ def synthetic_document(run_dt: datetime) -> dict:
         "attribution": "ECMWF nokta serisi MeteoPT üzerinden alınır.",
         "license": "MeteoPT",
         "license_url": "https://www.meteopt.com/modelos/ecmwf",
-        "source_url": "https://www.meteopt.com/modelos/ecmwf?lat=41.0901&lon=28.9436",
+        "source_url": "https://www.meteopt.com/modelos/ecmwf?lat=41.09068801924453&lon=28.94343618192323",
         "notes": [
             "Sıcaklık, rüzgâr, yağış, 850 hPa ve basınç aynı MeteoPT ECMWF noktasından gelir.",
             "Seri 3 saatte bir. Ensemble sapması ve bölgesel basınç merkezi bu kaynakta yok.",
@@ -129,8 +129,8 @@ def run_offline_tests() -> None:
     _validate_meteopt_document(document, require_f360=True)
     assert document["schema"] == SCHEMA
     assert document["forecast_source"] == "meteopt"
-    assert document["location"]["latitude"] == 41.0901
-    assert document["location"]["longitude"] == 28.9436
+    assert document["location"]["latitude"] == 41.09068801924453
+    assert document["location"]["longitude"] == 28.94343618192323
     assert len(document["forecasts"]) == 84
     assert document["forecasts"][-1]["forecast_hour"] == 360
     assert document["f360"]["available"] is True
