@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <title>İstanbul Havası · AIFS / GFS dört döngü karşılaştırması</title>
+  <title>İstanbul Havası · GFS / AIFS dört döngü karşılaştırması</title>
   <link rel="stylesheet" href="./home.css?v=20261130-aifs-gfs-toggle-1">
   <style>
     :root{color-scheme:dark}
@@ -30,27 +30,27 @@
   </style>
 </head>
 <body>
-  <main class="comparison-frame" aria-label="AIFS ve GFS dört döngü karşılaştırması">
+  <main class="comparison-frame" aria-label="GFS ve AIFS dört döngü karşılaştırması">
     <div class="model-toolbar" aria-label="Dört döngü grafik kontrolleri">
-      <div class="model-status" id="model-status" aria-live="polite">AIFS · 4 döngü</div>
+      <div class="model-status" id="model-status" aria-live="polite">GFS · 4 döngü</div>
       <div class="model-toggle" role="group" aria-label="Karşılaştırma modeli">
-        <button type="button" data-model="aifs" class="active" aria-pressed="true">AIFS</button>
-        <button type="button" data-model="gfs" aria-pressed="false">GFS</button>
+        <button type="button" data-model="gfs" class="active" aria-pressed="true">GFS</button>
+        <button type="button" data-model="aifs" aria-pressed="false">AIFS</button>
       </div>
     </div>
     <section class="comparison-chart" id="comparison-chart">
       <article class="notification-card notification-chart-only koy-gfs-report-card">
         <div class="notification-images koy-fullframe-images koy-gfs-svg-images">
           <div class="notification-image-item">
-            <div class="gfs-interactive-chart" id="comparison-host" data-chart-label="İstanbul AIFS dört döngü karşılaştırması">
-              <div class="gfs-chart-loading">AIFS dört döngülü etkileşimli grafik yükleniyor…</div>
+            <div class="gfs-interactive-chart" id="comparison-host" data-chart-label="İstanbul GFS dört döngü karşılaştırması">
+              <div class="gfs-chart-loading">GFS dört döngülü etkileşimli grafik yükleniyor…</div>
             </div>
           </div>
         </div>
       </article>
     </section>
   </main>
-  <script src="./gfs-comparison-tooltip.js?v=20261130-aifs-gfs-toggle-1"></script>
+  <script src="./gfs-comparison-tooltip.js?v=20261130-home-gfs-default-1"></script>
   <script>
   (() => {
     const host=document.getElementById("comparison-host");
@@ -122,7 +122,7 @@
       }
     }
     buttons.forEach(button=>button.addEventListener("click",()=>loadModel(button.dataset.model)));
-    loadModel("aifs");
+    loadModel("gfs");
   })();
   </script>
 </body>
