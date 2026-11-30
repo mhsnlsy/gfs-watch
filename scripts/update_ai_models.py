@@ -6,8 +6,11 @@ sites without ads or subscriptions). GFS/ECMWF production data stays on MeteoPT;
 this file only covers the two AI models.
 
 Two incrementally maintained outputs:
-  site/data/ai-model-runs.json      recent 00Z/12Z cycles (surface + radiosonde point)
+  site/data/ai-model-runs.json      recent 00/06/12/18Z cycles (surface + radiosonde point)
   site/data/ai-score-backfill.json  500/850 hPa pairs for older, fully verified cycles
+
+The newest cycles also reach the site within minutes through
+istanbul-gfs-worker/src/ai-models.js (GitHub schedules are often hours late).
 """
 from __future__ import annotations
 
@@ -168,13 +171,13 @@ def fetch_recent_run(model: str, run_dt: datetime) -> dict:
 
 
 def cycles(start: datetime, end: datetime) -> list[datetime]:
-    """All 00Z/12Z cycles in [start, end]."""
+    """All 00/06/12/18Z cycles in [start, end]."""
     current = start.replace(hour=0, minute=0, second=0, microsecond=0)
     result = []
     while current <= end:
         if current >= start:
             result.append(current)
-        current += timedelta(hours=12)
+        current += timedelta(hours=6)
     return result
 
 

@@ -1,4 +1,4 @@
-/* GFS / ECMWF forecast verification.
+/* ECMWF / AIFS / GFS / AIGFS forecast verification.
  * Upper air: independent NOAA IGRA radiosonde observations + 1991-2020 climatology.
  * Surface: independent Eyupsultan station observations.
  */
@@ -7,13 +7,16 @@
   var root = document.getElementById("model-score-panel");
   if (!root) return;
 
-  var COLORS = { gfs: "#F1C98B", ecmwf: "#7DD3D7" };
-  var NAMES = { gfs: "GFS", ecmwf: "ECMWF IFS" };
+  // Validated as a set for colour-vision deficiency on the panel surface; the
+  // AI models are also dashed so colour is never the only cue.
+  var MODELS = ["ecmwf", "aifs", "gfs", "aigfs"];
+  var COLORS = { ecmwf: "#2BA7C4", aifs: "#7C6CF0", gfs: "#C98500", aigfs: "#C2410C" };
+  var NAMES = { ecmwf: "ECMWF IFS", aifs: "ECMWF AIFS", gfs: "GFS", aigfs: "AIGFS" };
+  var SHORT = { ecmwf: "ECMWF", aifs: "AIFS", gfs: "GFS", aigfs: "AIGFS" };
+  var DASH = { aifs: "7 5", aigfs: "7 5" };
+  var REFRESH_MS = 15 * 60 * 1000;
   var LEADS = [24, 48, 72, 96, 120, 144, 168, 192, 216, 240];
-  var ALL_LEADS = [0].concat(LEADS);
-  var PANELS = [
-    { id: "all", title: "Tahmin vadesi · F+0–F+240", leads: ALL_LEADS }
-  ];
+  var PANELS = [{ id: "all", title: "Tahmin vadesi · F+24–F+240" }];
   var VARIABLES = {
     hgt500mb: {
       plain: "500 hPa yaklaşık 5,5 km yükseklik: büyük hava sistemlerinin (sırt ve oluk) gidişatını gösterir.",
@@ -48,7 +51,7 @@
   var OBSERVATION_MATCH_MS = 45 * 60 * 1000;
   var RADIOSONDE_MATCH_MS = 90 * 60 * 1000;
   var HOUR_MS = 60 * 60 * 1000;
-  var state = { variable: "hgt500mb", data: null };
+  var state = { variable: "hgt500mb", lead: 120, data: null };
 
   function finite(value) {
     if (value === null || value === undefined || value === "" || typeof value === "boolean") return null;
@@ -243,12 +246,13 @@
     LEADS.forEach(function (lead) {
       var extras = historicalPairs && historicalPairs[String(lead)];
       if (!Array.isArray(extras) || !extras.length) return;
+      // One pair per sounding: GTS and IGRA may stamp the same sounding differently.
       var seen = new Set(byLead[lead].map(function (pair) {
-        return String(pair.referenceRun || "") + "|" + String(pair.validTime || "");
+        return String(pair.referenceRun || "");
       }));
       extras.forEach(function (pair) {
         if (!pair || !pair.referenceRun || !pair.validTime) return;
-        var key = String(pair.referenceRun) + "|" + String(pair.validTime);
+        var key = String(pair.referenceRun);
         if (seen.has(key)) return;
         if (finite(pair.forecast) === null || finite(pair.reference) === null ||
             finite(pair.forecastAnomaly) === null || finite(pair.referenceAnomaly) === null) return;
@@ -257,21 +261,7 @@
       });
     });
 
-    var scores = {};
-    LEADS.forEach(function (lead) {
-      scores[lead] = statsForPairs(byLead[lead], MIN_SAMPLES);
-    });
-    scores[0] = {
-      n: 0, acc: 1, mae: null, rmse: null, bias: null, accuracy: null,
-      referenceLeadAvg: null, referenceRuns: 0, baseline: true
-    };
-    return {
-      scores: scores,
-      matched: LEADS.reduce(function (sum, lead) { return sum + byLead[lead].length; }, 0),
-      fallback: LEADS.reduce(function (sum, lead) {
-        return sum + byLead[lead].filter(function (pair) { return pair.fallback; }).length;
-      }, 0)
-    };
+    return byLead;
   }
 
   // Surface "climatology": mean observed value per UTC hour over the observation
@@ -324,43 +314,82 @@
           forecastAnomaly: normal === undefined ? null : forecast - normal,
           referenceAnomaly: normal === undefined ? null : actual - normal,
           referenceRun: "station:" + (actualSample.observed_at_utc || actualSample.source_observed_at_utc || ""),
+          // Same lead + same valid time means the same model cycle for everyone.
+          matchKey: String(targetMs),
           hit: variable === "rain6h" ? (forecast >= 0.2) === (actual >= 0.2) :
             variable === "tmp2m" ? Math.abs(forecast - actual) <= 1 : undefined
         });
       });
     });
-    var scores = {};
-    LEADS.forEach(function (lead) { scores[lead] = statsForPairs(byLead[lead], MIN_SAMPLES); });
-    return { scores: scores, matched: LEADS.reduce(function (sum, lead) {
-      return sum + byLead[lead].length;
-    }, 0) };
+    return byLead;
   }
-  function buildData(history, gfsDocument, ecmwfDocument, radiosondeDocument, backfillDocument) {
+  // Score every model on exactly the same observations at each lead. A model
+  // with too few matches at a lead is left out of that lead instead of
+  // shrinking everyone else's sample to nothing.
+  function alignedScores(pairsByModel) {
+    var scores = {}, kept = {};
+    MODELS.forEach(function (model) { scores[model] = {}; kept[model] = []; });
+    LEADS.forEach(function (lead) {
+      var keyOf = function (pair) { return String(pair.matchKey || pair.referenceRun); };
+      var taking = MODELS.filter(function (model) {
+        return pairsByModel[model][lead].length >= MIN_SAMPLES;
+      });
+      var sets = taking.map(function (model) { return new Set(pairsByModel[model][lead].map(keyOf)); });
+      MODELS.forEach(function (model) {
+        var pairs = taking.indexOf(model) < 0 ? [] : pairsByModel[model][lead].filter(function (pair) {
+          return sets.every(function (set) { return set.has(keyOf(pair)); });
+        });
+        scores[model][lead] = statsForPairs(pairs, MIN_SAMPLES);
+        kept[model] = kept[model].concat(pairs);
+      });
+    });
+    return { scores: scores, kept: kept };
+  }
+  function mergeRuns() {
+    var byId = new Map();
+    Array.prototype.slice.call(arguments).forEach(function (list) {
+      (Array.isArray(list) ? list : []).forEach(function (run) {
+        if (run && run.run_id_utc) byId.set(run.run_id_utc, run); // later lists win
+      });
+    });
+    return readRuns({ runs: Array.from(byId.values()) }, "runs");
+  }
+  function buildData(history, gfsDocument, ecmwfDocument, radiosondeDocument, backfillDocument,
+      aiRunsDocument, aiLiveDocument, aiBackfillDocument) {
     var observations = prepareObservations(history.samples);
-    var historicalPairs = backfillDocument &&
-      (backfillDocument.status === "complete" || backfillDocument.status === "partial") &&
-      backfillDocument.pairs || {};
+    var historicalPairs = Object.assign({},
+      backfillDocument &&
+        (backfillDocument.status === "complete" || backfillDocument.status === "partial") &&
+        backfillDocument.pairs || {},
+      aiBackfillDocument && aiBackfillDocument.pairs || {});
+    function aiRuns(document, model) {
+      return document && document.models && document.models[model] && document.models[model].runs;
+    }
     var runs = {
       gfs: readRuns(gfsDocument, "comparison_runs"),
-      ecmwf: readRuns(ecmwfDocument, "runs")
+      ecmwf: readRuns(ecmwfDocument, "runs"),
+      // Repository history plus the newest cycles collected by the worker.
+      aifs: mergeRuns(aiRuns(aiRunsDocument, "aifs"), aiRuns(aiLiveDocument, "aifs")),
+      aigfs: mergeRuns(aiRuns(aiRunsDocument, "aigfs"), aiRuns(aiLiveDocument, "aigfs"))
     };
     var models = {}, matched = {}, fallback = {};
     Object.keys(VARIABLES).forEach(function (variable) {
-      var gfsResult = VARIABLES[variable].method === "radiosonde"
-        ? collectRadiosondeVerifiedModel(
-            runs.gfs, radiosondeDocument, variable,
-            historicalPairs.gfs && historicalPairs.gfs[variable]
-          )
-        : collectStationVerifiedModel(runs.gfs, observations, variable, "gfs");
-      var ecmwfResult = VARIABLES[variable].method === "radiosonde"
-        ? collectRadiosondeVerifiedModel(
-            runs.ecmwf, radiosondeDocument, variable,
-            historicalPairs.ecmwf && historicalPairs.ecmwf[variable]
-          )
-        : collectStationVerifiedModel(runs.ecmwf, observations, variable, "ecmwf");
-      models[variable] = { gfs: gfsResult.scores, ecmwf: ecmwfResult.scores };
-      matched[variable] = { gfs: gfsResult.matched, ecmwf: ecmwfResult.matched };
-      fallback[variable] = { gfs: gfsResult.fallback || 0, ecmwf: ecmwfResult.fallback || 0 };
+      var pairsByModel = {};
+      MODELS.forEach(function (model) {
+        pairsByModel[model] = VARIABLES[variable].method === "radiosonde"
+          ? collectRadiosondeVerifiedModel(
+              runs[model], radiosondeDocument, variable,
+              historicalPairs[model] && historicalPairs[model][variable])
+          : collectStationVerifiedModel(runs[model], observations, variable, model);
+      });
+      var aligned = alignedScores(pairsByModel);
+      models[variable] = aligned.scores;
+      matched[variable] = {};
+      fallback[variable] = {};
+      MODELS.forEach(function (model) {
+        matched[variable][model] = aligned.kept[model].length;
+        fallback[variable][model] = aligned.kept[model].filter(function (pair) { return pair.fallback; }).length;
+      });
     });
     return {
       models: models,
@@ -376,33 +405,12 @@
       radiosondeSourceCounts: radiosondeDocument && radiosondeDocument.source_counts || {},
       latest500Observation: radiosondeDocument && radiosondeDocument.latest_500hpa_observation_utc || null,
       latest850Observation: radiosondeDocument && radiosondeDocument.latest_850hpa_observation_utc || null,
-      radiosondeModelRuns: {
-        gfs: runs.gfs.filter(function (run) {
-          return Array.isArray(run.radiosonde_forecast_6_hourly) && run.radiosonde_forecast_6_hourly.length > 0;
-        }).length,
-        ecmwf: runs.ecmwf.filter(function (run) {
-          return Array.isArray(run.radiosonde_forecast_6_hourly) && run.radiosonde_forecast_6_hourly.length > 0;
-        }).length
-      },
       runs: runs,
-      gfsRuns: runs.gfs.length,
-      ecmwfRuns: runs.ecmwf.length,
-      historicalBackfill: {
-        status: backfillDocument && backfillDocument.status || "not_published",
-        historyWindow: backfillDocument && backfillDocument.history_window || {},
-        pairCounts: backfillDocument && backfillDocument.pair_counts || {},
-        generatedAt: backfillDocument && backfillDocument.generated_at_utc || null
-      },
+      historicalBackfill: { status: backfillDocument && backfillDocument.status || "not_published" },
       updatedAt: history.updated_at_utc || null
     };
   }
   function entry(model, lead) {
-    if (lead === 0) {
-      return {
-        n: 0, acc: 1, mae: null, rmse: null, bias: null, accuracy: null,
-        referenceLeadAvg: null, referenceRuns: 0, baseline: true
-      };
-    }
     return state.data.models[state.variable][model][lead] ||
       { n: 0, acc: null, mae: null, rmse: null, bias: null,
         accuracy: null, referenceLeadAvg: null, referenceRuns: 0 };
@@ -412,46 +420,59 @@
     { id: "mid", label: "Orta vade", range: "F+96–168", leads: [96, 120, 144, 168] },
     { id: "long", label: "Uzun vade", range: "F+192–240", leads: [192, 216, 240] }
   ];
-  // "Bugün hangi modele bakayım?" summary: average ACC per lead bucket, per
-  // model, using only leads where both models cleared MIN_SAMPLES. A plain
-  // historical score chart answers "how skillful is each model", this
-  // answers the more immediately useful question before reading the chart.
+  // Historical ranking per lead bucket: average ACC over the leads that every
+  // ranked model has. Models within 0.03 of the best are listed together.
+  var TIE_MARGIN = 0.03;
   function verdictFor(bucket) {
-    var gfsTotal = 0, ecmwfTotal = 0, count = 0;
-    bucket.leads.forEach(function (lead) {
-      var g = entry("gfs", lead), e = entry("ecmwf", lead);
-      if (g.acc === null || e.acc === null) return;
-      gfsTotal += g.acc; ecmwfTotal += e.acc; count += 1;
+    var ranked = MODELS.filter(function (model) {
+      return bucket.leads.some(function (lead) { return entry(model, lead).acc !== null; });
     });
-    if (!count) return { state: "none" };
-    var gfsAvg = gfsTotal / count, ecmwfAvg = ecmwfTotal / count;
-    var diff = gfsAvg - ecmwfAvg;
-    if (Math.abs(diff) < 0.03) return { state: "tie", gfsAvg: gfsAvg, ecmwfAvg: ecmwfAvg, count: count };
-    return {
-      state: "win", winner: diff > 0 ? "gfs" : "ecmwf",
-      gfsAvg: gfsAvg, ecmwfAvg: ecmwfAvg, count: count
-    };
+    var leads = bucket.leads.filter(function (lead) {
+      return ranked.every(function (model) { return entry(model, lead).acc !== null; });
+    });
+    if (ranked.length < 2 || !leads.length) return { state: "none" };
+    var average = {};
+    ranked.forEach(function (model) {
+      average[model] = leads.reduce(function (sum, lead) { return sum + entry(model, lead).acc; }, 0) / leads.length;
+    });
+    var top = Math.max.apply(null, ranked.map(function (model) { return average[model]; }));
+    var best = ranked.filter(function (model) { return top - average[model] < TIE_MARGIN; })
+      .sort(function (a, b) { return average[b] - average[a]; });
+    return { state: "ranked", best: best, ranked: ranked, average: average };
   }
-  // Agreement between the two latest runs. Both runs are compared at the SAME
+  // Agreement between the latest runs. Runs are compared pairwise at the SAME
   // VALID TIME: runs may start hours apart, so equal forecast_hour does not
   // mean equal moment. Windows are counted from the newer run.
   var AGREE_MATCH_MS = 90 * 60 * 1000;
-  // Upper-air comparison needs the radiosonde-point series, which the server
-  // builds only for 00Z/12Z cycles. Use the newest run that actually has data
-  // for the selected variable, not simply the newest run.
+  // Use each model's newest run that has data for the selected variable (the
+  // GFS/ECMWF radiosonde-point series exists only for 00Z/12Z cycles).
   function latestRuns() {
     var info = VARIABLES[state.variable];
-    function newest(runs) {
+    var latest = {};
+    MODELS.forEach(function (model) {
+      var runs = state.data.runs[model];
       for (var i = runs.length - 1; i >= 0; i--) {
         var points = info.method === "radiosonde"
           ? runs[i].radiosonde_forecast_6_hourly : runs[i].forecast_6_hourly;
         if ((points || []).some(function (point) { return finite(point[info.field]) !== null; })) {
-          return runs[i];
+          latest[model] = runs[i];
+          break;
         }
       }
-      return undefined;
-    }
-    return { gfs: newest(state.data.runs.gfs), ecmwf: newest(state.data.runs.ecmwf) };
+    });
+    return latest;
+  }
+  function anchorTime(runs) {
+    var times = Object.keys(runs).map(function (model) { return runTime(runs[model]); });
+    return times.length ? Math.max.apply(null, times) : null;
+  }
+  // A run more than a day behind the newest one is stale and is not compared.
+  var STALE_RUN_MS = 24 * 60 * 60 * 1000;
+  function currentModels(runs) {
+    var anchor = anchorTime(runs);
+    return MODELS.filter(function (model) {
+      return runs[model] && anchor - runTime(runs[model]) <= STALE_RUN_MS;
+    });
   }
   function pointAt(run, info, targetMs) {
     var points = info.method === "radiosonde"
@@ -479,30 +500,42 @@
     var a = entry(model, lower)[key], b = entry(model, upper)[key];
     return a + (b - a) * (lead - lower) / (upper - lower);
   }
+  // Mean over all model pairs of |difference| / that pair's typical error.
   function agreementFor(bucket) {
     var info = VARIABLES[state.variable];
     var runs = latestRuns();
-    if (!runs.gfs || !runs.ecmwf) return { state: "none" };
-    var anchor = Math.max(runTime(runs.gfs), runTime(runs.ecmwf));
+    var current = currentModels(runs);
+    if (current.length < 2) return { state: "none" };
+    var anchor = anchorTime(runs);
     var key = info.method === "radiosonde" ? "rmse" : "mae";
-    var ratios = [];
+    var ratios = [], used = new Set();
     bucket.leads.forEach(function (lead) {
       var target = anchor + lead * HOUR_MS;
-      var g = pointAt(runs.gfs, info, target), e = pointAt(runs.ecmwf, info, target);
-      if (!g || !e || Math.abs(validTime(g) - validTime(e)) > 60 * 1000) return;
-      var a = typicalError("gfs", (target - runTime(runs.gfs)) / HOUR_MS, key);
-      var b = typicalError("ecmwf", (target - runTime(runs.ecmwf)) / HOUR_MS, key);
-      if (a === null || b === null || !(a + b > 0)) return;
-      ratios.push(Math.abs(finite(g[info.field]) - finite(e[info.field])) / ((a + b) / 2));
+      var values = [];
+      current.forEach(function (model) {
+        var point = pointAt(runs[model], info, target);
+        var error = typicalError(model, (target - runTime(runs[model])) / HOUR_MS, key);
+        if (point && error !== null) {
+          values.push({ model: model, value: finite(point[info.field]), error: error, at: validTime(point) });
+        }
+      });
+      for (var i = 0; i < values.length; i++) {
+        for (var j = i + 1; j < values.length; j++) {
+          var a = values[i], b = values[j];
+          if (Math.abs(a.at - b.at) > 60 * 1000 || !(a.error + b.error > 0)) continue;
+          ratios.push(Math.abs(a.value - b.value) / ((a.error + b.error) / 2));
+          used.add(a.model); used.add(b.model);
+        }
+      }
     });
     if (!ratios.length) return { state: "none" };
     var avg = ratios.reduce(function (sum, r) { return sum + r; }, 0) / ratios.length;
-    return { state: "ratio", ratio: avg, level: avg < 0.7 ? "good" : avg < 1.3 ? "mid" : "low", n: ratios.length };
+    return { state: "ratio", ratio: avg, level: avg < 0.7 ? "good" : avg < 1.3 ? "mid" : "low",
+      models: used.size };
   }
   function dateRange(bucket) {
-    var runs = latestRuns();
-    if (!runs.gfs || !runs.ecmwf) return "";
-    var anchor = Math.max(runTime(runs.gfs), runTime(runs.ecmwf));
+    var anchor = anchorTime(latestRuns());
+    if (anchor === null) return "";
     function day(lead) {
       return new Date(anchor + lead * HOUR_MS).toLocaleDateString("tr-TR",
         { timeZone: "Europe/Istanbul", day: "numeric", month: "short" });
@@ -513,24 +546,38 @@
     return acc >= 0.9 ? "çok yüksek" : acc >= 0.8 ? "yüksek" : acc >= 0.6 ? "orta" : "zayıf";
   }
   var AGREE_TEXT = { good: "Uyumlu", mid: "Biraz farklı", low: "Çok farklı" };
+  function dot(model) {
+    return '<i style="background:' + COLORS[model] + '"></i>';
+  }
+  function historyCell(verdict) {
+    if (verdict.state === "none") return "Veri yok";
+    var count = verdict.ranked.length;
+    var note = count < MODELS.length ? '<small>' + count + " model</small>" : "";
+    if (verdict.best.length === count) {
+      return (count === MODELS.length ? "Dördü benzer" : "Benzer") + note;
+    }
+    return verdict.best.map(function (model) {
+      return '<span class="ms-best">' + dot(model) + SHORT[model] + "</span>";
+    }).join(" ") + note;
+  }
   function renderCards() {
     root.querySelector(".ms-rows").innerHTML = VERDICT_BUCKETS.map(function (bucket) {
-      var v = verdictFor(bucket), a = agreementFor(bucket);
+      var a = agreementFor(bucket);
       var level = a.state === "none" ? "none" : a.level;
-      var history = v.state === "none" ? "Veri yok"
-        : v.state === "tie" ? "Benzer" : v.winner === "gfs" ? "GFS" : "ECMWF";
+      var note = a.state !== "none" && a.models < MODELS.length ? '<small>' + a.models + " model</small>" : "";
       return '<tr><th scope="row">' + dateRange(bucket) + '<small>' + bucket.leads[0] / 24 + "–" +
         bucket.leads[bucket.leads.length - 1] / 24 + '. gün</small></th>' +
-        '<td><span class="ms-dot ms-dot-' + level + '"></span>' + (AGREE_TEXT[level] || "Veri yok") + '</td>' +
-        '<td>' + history + '</td></tr>';
+        '<td><span class="ms-dot ms-dot-' + level + '"></span>' + (AGREE_TEXT[level] || "Veri yok") + note + '</td>' +
+        '<td>' + historyCell(verdictFor(bucket)) + '</td></tr>';
     }).join("");
     var runs = latestRuns();
-    function stamp(run) {
-      return run ? new Date(run.run_id_utc).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul",
-        day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "yok";
-    }
-    root.querySelector(".ms-runs").textContent = "Son model çalışmaları: GFS " +
-      stamp(runs.gfs) + " · ECMWF " + stamp(runs.ecmwf) + " (İstanbul saati)";
+    root.querySelector(".ms-runs").innerHTML = "<span>Son çalışma (İstanbul saati)</span>" +
+      MODELS.map(function (model) {
+        var run = runs[model];
+        var text = run ? new Date(run.run_id_utc).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul",
+          day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "yok";
+        return "<span>" + dot(model) + "<b>" + SHORT[model] + "</b> " + text + "</span>";
+      }).join("");
   }
   function activePanels() {
     // One continuous F+0–F+240 axis for every variable.
@@ -553,13 +600,12 @@
       width < 520 ? 256 : Math.max(304, Math.min(460, Math.round(width * 0.52)));
     var margin = { left: 38, right: 12, top: 12, bottom: 52 };
     var info = VARIABLES[state.variable];
-    // F+0 is the ideal reference (ACC = 1) for every variable.
-    var leads = ALL_LEADS;
+    var leads = LEADS;
     var values = [];
     leads.forEach(function (lead) {
-      ["gfs", "ecmwf"].forEach(function (model) {
+      MODELS.forEach(function (model) {
         var value = entry(model, lead)[info.metric];
-        if (value !== null && lead !== 0) values.push(value);
+        if (value !== null) values.push(value);
       });
     });
     host.innerHTML = "";
@@ -574,7 +620,7 @@
         fill: "#9bb1bf", "font-size": 12
       }, info.method === "radiosonde"
         ? "Bu vadede en az " + MIN_SAMPLES + " eşleşme yok · " +
-          "tarihsel GFS/ECMWF tekil döngü arşivi 2 Nis 2026'dan itibaren eşleştiriliyor"
+          "tahmin arşivi Nisan 2026'dan itibaren eşleştiriliyor"
         : state.variable === "rain6h"
           ? "En az " + MIN_SAMPLES + " eşleşme yok ya da pencerede yağış çeşitliliği yok · ACC hesaplanamıyor"
           : "Bu vadeler için en az " + MIN_SAMPLES + " eşleşme henüz yok");
@@ -621,35 +667,26 @@
             appendSvgNode(svg, "text", {
         x: x(lead), y: height - margin.bottom + 22, "text-anchor": "middle",
         fill: "#e7f2f6", "font-size": 13
-      }, lead === 0 ? "0" : String(lead / 24));
+      }, String(lead / 24));
     });
     appendSvgNode(svg, "text", {
       x: (margin.left + width - margin.right) / 2, y: height - 5,
       "text-anchor": "middle", fill: "#b7cad3", "font-size": 13
     }, "Kaç gün sonrası?");
-    ["gfs", "ecmwf"].forEach(function (model) {
-      var path = "", active = false, points = [];
+    MODELS.forEach(function (model) {
+      var path = "", active = false;
       leads.forEach(function (lead) {
-        var stats = entry(model, lead);
-        var value = stats[info.metric];
+        var value = entry(model, lead)[info.metric];
         if (value === null) { active = false; return; }
-        var point = { lead: lead, x: x(lead), y: y(value), value: value, stats: stats };
-        points.push(point);
-        path += (active ? "L" : "M") + point.x.toFixed(1) + " " + point.y.toFixed(1) + " ";
+        path += (active ? "L" : "M") + x(lead).toFixed(1) + " " + y(value).toFixed(1) + " ";
         active = true;
       });
       if (path) {
-        appendSvgNode(svg, "path", {
-          d: path.trim(), fill: "none", stroke: COLORS[model],
-          "stroke-width": 3.2, "stroke-linecap": "round", "stroke-linejoin": "round"
-        });
+        var attributes = { d: path.trim(), fill: "none", stroke: COLORS[model],
+          "stroke-width": 2.6, "stroke-linecap": "butt", "stroke-linejoin": "round" };
+        if (DASH[model]) attributes["stroke-dasharray"] = DASH[model];
+        appendSvgNode(svg, "path", attributes);
       }
-      points.forEach(function (point) {
-        appendSvgNode(svg, "circle", {
-          cx: point.x, cy: point.y, r: 5, fill: COLORS[model],
-          stroke: "#0d2130", "stroke-width": 1.5
-        });
-      });
     });
     attachTooltip(svg, host, leads, x, y, width, height, margin, info);
   }
@@ -658,20 +695,35 @@
       y1: margin.top, y2: height - margin.bottom, stroke: "rgba(204,225,239,.45)",
       "stroke-dasharray": "3 3", visibility: "hidden"
     });
+    var markers = {};
+    MODELS.forEach(function (model) {
+      markers[model] = appendSvgNode(svg, "circle", {
+        r: 5, fill: COLORS[model], stroke: "#0f2536", "stroke-width": 2, visibility: "hidden"
+      });
+    });
+    // Values sit above the plot so a finger on the chart never hides them.
     var tip = document.createElement("div");
     tip.className = "ms-readout";
     tip.setAttribute("aria-live", "polite");
-    host.appendChild(tip);
+    host.insertBefore(tip, svg);
     function line(model, lead) {
-      var e = entry(model, lead), v = e[info.metric];
-      return '<div><span><i style="background:' + COLORS[model] + '"></i>' + (model === "gfs" ? "GFS" : "ECMWF") +
-        '</span><b>' + (v === null ? "—" : fmt(v, 2)) + '</b></div>';
+      var v = entry(model, lead)[info.metric];
+      return '<div><span>' + dot(model) + SHORT[model] + '</span><b>' +
+        (v === null ? "—" : fmt(v, 2)) + '</b></div>';
     }
     function select(best) {
+      state.lead = best;
       cross.setAttribute("x1", x(best)); cross.setAttribute("x2", x(best));
       cross.setAttribute("visibility", "visible");
-      tip.innerHTML = '<strong>' + (best ? best / 24 + ". gün isabeti" : "Başlangıç (referans)") +
-        '<small>Başka gün için grafiğe dokun</small></strong>' + line("gfs", best) + line("ecmwf", best);
+      MODELS.forEach(function (model) {
+        var v = entry(model, best)[info.metric];
+        if (v === null) { markers[model].setAttribute("visibility", "hidden"); return; }
+        markers[model].setAttribute("cx", x(best)); markers[model].setAttribute("cy", y(v));
+        markers[model].setAttribute("visibility", "visible");
+      });
+      tip.innerHTML = '<strong>' + best / 24 + ". gün isabeti" +
+        '<small>Başka gün için grafiğe dokun</small></strong>' +
+        MODELS.map(function (model) { return line(model, best); }).join("");
     }
     function show(event) {
       var box = svg.getBoundingClientRect();
@@ -680,7 +732,7 @@
       leads.forEach(function (lead) { if (Math.abs(x(lead) - px) < Math.abs(x(best) - px)) best = lead; });
       select(best);
     }
-    select(120);
+    select(state.lead);
     svg.addEventListener("pointermove", show);
     svg.addEventListener("pointerdown", show);
   }
@@ -690,7 +742,7 @@
     function value(row, key, digits) {
       return row[key] === null ? '<span class="muted">—</span>' : fmt(row[key], digits);
     }
-    root.querySelector(".ms-tables").innerHTML = ["gfs", "ecmwf"].map(function (model) {
+    root.querySelector(".ms-tables").innerHTML = MODELS.map(function (model) {
       return '<div><table class="ms-table"><caption>' + NAMES[model] + " · hata ve sapma: " + info.unit +
         '</caption><thead><tr><th>Gün</th><th>ACC</th><th>' + (upperAir ? "RMSE" : "MAE") +
         '</th><th>Sapma</th><th>N</th></tr></thead><tbody>' + LEADS.map(function (lead) {
@@ -724,22 +776,25 @@
     renderCards();
     renderTable();
     var matched = state.data.matched[state.variable];
+    var matched = state.data.matched[state.variable];
+    function perModel(count) {
+      return MODELS.map(function (model) { return SHORT[model] + " " + count(model); }).join(", ");
+    }
+    var fallbackTotal = MODELS.reduce(function (sum, model) {
+      return sum + state.data.fallback[state.variable][model];
+    }, 0);
     root.querySelector(".ms-status").textContent =
-      "Arşiv: GFS " + state.data.gfsRuns + " döngü · ECMWF " + state.data.ecmwfRuns +
-      " döngü · Eşleşme: GFS " + matched.gfs + ", ECMWF " + matched.ecmwf +
+      "Tahmin döngüsü: " + perModel(function (model) { return state.data.runs[model].length; }) +
+      " · Skora giren eşleşme: " + perModel(function (model) { return matched[model]; }) +
       (info.method === "radiosonde"
         ? " · radiosonde sounding: " + state.data.radiosondeSoundings +
           " · NWSTG/GTS: " + (gtsCounts.soundings || 0) +
           " · IGRA yedek: " + (igraCounts.soundings || 0) +
           " · canlı akış: " + (radiosondeLiveFeed.status || "bilinmiyor") +
-          " · istasyon noktası tahmin arşivi GFS " + state.data.radiosondeModelRuns.gfs + "/" + state.data.gfsRuns +
-          ", ECMWF " + state.data.radiosondeModelRuns.ecmwf + "/" + state.data.ecmwfRuns +
-          " · gerçekleşme 45 gün / tahmin arşivi 56 gün" +
-          " · tek seferlik tarihsel arşiv: " + (state.data.historicalBackfill.status || "yok") +
+          " · GFS/ECMWF tek seferlik tarihsel arşiv: " + (state.data.historicalBackfill.status || "yok") +
           " · ölçüm eşleştirme ±90 dk" +
-          (state.variable === "tmp850mb" && (state.data.fallback.tmp850mb.gfs + state.data.fallback.tmp850mb.ecmwf) > 0
-            ? " · 850 hPa eşleşmelerinin GFS " + state.data.fallback.tmp850mb.gfs + ", ECMWF " +
-              state.data.fallback.tmp850mb.ecmwf + " tanesi istasyon-noktası serisi olmayan eski döngülerde Eyüpsultan noktası serisinden alındı (≈20–25 km fark; iki model için aynı yöntem)"
+          (state.variable === "tmp850mb" && fallbackTotal > 0
+            ? " · " + fallbackTotal + " eşleşme, radiosonde noktası serisi olmayan eski döngülerde yüzey noktası serisinden alındı"
             : "")
         : " · yüzey istasyonu: " + state.data.observations + " ölçüm, ±45 dk tolerans") + ".";
     root.querySelector(".ms-meta").textContent = info.method === "radiosonde"
@@ -761,24 +816,30 @@
   }
 
   root.innerHTML =
-    '<h2>GFS ve ECMWF</h2>' +
+    '<h2>Dört model karşılaştırması</h2>' +
     '<div class="ms-tabs" role="tablist" aria-label="Doğrulanan değişken"></div>' +
     '<table class="ms-summary"><thead><tr><th scope="col">Tarih</th><th scope="col">Modeller şu an</th>' +
-      '<th scope="col">Geçmişte daha iyi</th></tr></thead><tbody class="ms-rows"></tbody></table>' +
-    '<div class="ms-cell" data-panel="all"><h3></h3><p class="ms-help">Yukarıdaki çizgi daha isabetli. 1 = kusursuz uyum.</p>' +
-      '<div class="ms-legend"><span><i style="background:' + COLORS.gfs + '"></i>GFS</span><span><i style="background:' + COLORS.ecmwf + '"></i>ECMWF</span></div>' +
+      '<th scope="col">Geçmişte en iyi</th></tr></thead><tbody class="ms-rows"></tbody></table>' +
+    '<p class="ms-runs"></p>' +
+    '<div class="ms-cell" data-panel="all"><h3></h3><p class="ms-help">Yukarıdaki çizgi daha isabetli. 1 = kusursuz uyum. Kesikli çizgiler yapay zekâ modelleri.</p>' +
+      '<div class="ms-legend">' + MODELS.map(function (model) {
+        return '<span><svg width="22" height="8" aria-hidden="true"><line x1="0" x2="22" y1="4" y2="4" stroke="' + COLORS[model] +
+          '" stroke-width="3"' + (DASH[model] ? ' stroke-dasharray="6 4"' : "") + '/></svg>' + SHORT[model] + '</span>';
+      }).join("") + '</div>' +
       '<div class="ms-chart"></div></div>' +
+    '<p class="ms-credit">AIFS, AIGFS ve geçmiş tahmin arşivi: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0)</p>' +
     '<details><summary>Nasıl okunur?</summary><div class="ms-explain">' +
-      '<p class="ms-intro"></p><p class="ms-runs"></p>' +
+      '<p class="ms-intro"></p>' +
       '<p>Grafikte 1 kusursuz uyumdur; çizgi yukarıdaysa isabet yüksektir. Bu bir yüzde değildir.</p>' +
-      '<p><b>Geçmiş isabet:</b> Arşivdeki eski tahminlerden hangisi ölçümlere daha çok uymuş? Bugünkü havada kimin haklı çıkacağını garanti etmez. İki ortalama arasındaki fark 0,03\'ten azsa "benzer" denir.</p>' +
-      '<p><b>Şu anki uyum:</b> İki modelin son tahminleri aynı an için birbirine ne kadar yakın? Aradaki fark, modellerin o uzaklıktaki tipik hatasının 0,7 katından azsa "uyumlu", 1,3 katından azsa "biraz farklı", daha büyükse "çok farklı". Uyum, tahminin doğru olduğunu kanıtlamaz; ikisi birlikte de yanılabilir.</p>' +
+      '<p><b>Geçmişte en iyi:</b> Arşivdeki eski tahminlerden hangisi ölçümlere daha çok uymuş? Her tahmin gününde modeller birebir aynı ölçümlerle puanlanır. En yüksek ortalamaya 0,03\'ten yakın olanların hepsi yazılır. Bugünkü havada kimin haklı çıkacağını garanti etmez.</p>' +
+      '<p><b>Modeller şu an:</b> Son tahminler aynı an için birbirine ne kadar yakın? Tüm model çiftlerinin ortalama farkı, o uzaklıktaki tipik hatanın 0,7 katından azsa "uyumlu", 1,3 katından azsa "biraz farklı", daha büyükse "çok farklı". Tek bir modelin ayrışması ortalamada yumuşayabilir. Uyum, tahminin doğru olduğunu kanıtlamaz; hepsi birlikte de yanılabilir.</p>' +
       '<p><b>ACC (anomali korelasyonu):</b> "Normalden farkı" ne kadar doğru takip ettiğini ölçer. Örneğin model normalden soğuk günleri soğuk, sıcak günleri sıcak gösterebiliyor mu? 1 en iyisi, 0 ilişki yok demektir. 500 ve 850 hPa için "normal", 1991–2020 ortalamasıdır (aynı ay, aynı ölçüm saati). Yer seviyesinde ise son ölçüm penceresinde aynı saatin ortalamasıdır. Burada tek bir noktada zaman içindeki eşleşmelerden hesaplanır; meteoroloji merkezlerinin harita üzerinden hesapladığı ACC ile doğrudan kıyaslanmaz. "Çok yüksek / yüksek / orta / zayıf" sözleri bu sayfanın kaba sınıflamasıdır.</p>' +
       '<p><b>RMSE / MAE:</b> Tipik hata büyüklüğü; küçük olan iyidir. <b>Sapma (bias):</b> tahmin eksi ölçüm; artı değer modelin fazla, eksi değer az tahmin ettiğini gösterir. <b>N:</b> eşleşme sayısı.</p>' +
     '</div></details>' +
     '<details><summary>Sayılar</summary><div class="ms-tables"></div></details>' +
     '<details><summary>Yöntem ve veri kaynakları</summary><div class="ms-explain">' +
-      '<p>500 ve 850 hPa ölçümleri önce NOAA NWSTG/GTS radiosonde TEMP raporlarından, rapor yoksa NOAA IGRA 2.2 arşivinden alınır (istasyon TUM00017064 İstanbul Bölge). Yalnızca 00Z ve 12Z model çalışmaları kullanılır; ölçüme en yakın tahmin (en çok ±90 dk) seçilir. Grafikteki 0. gün ölçüm değil, 1,00 referans noktasıdır.</p>' +
+      '<p>500 ve 850 hPa ölçümleri önce NOAA NWSTG/GTS radiosonde TEMP raporlarından, rapor yoksa NOAA IGRA 2.2 arşivinden alınır (istasyon TUM00017064 İstanbul Bölge). 500 ve 850 hPa puanında yalnızca 00Z ve 12Z çalışmaları kullanılır; ölçüme en yakın tahmin (en çok ±90 dk) seçilir. Yeni balon ölçümü günde iki kez geldiği için bu puanlar her model çalışmasında değişmeyebilir.</p>' +
+      '<p>Model verileri: GFS ve ECMWF güncel tahminleri MeteoPT; AIFS (ECMWF) ve AIGFS (NOAA) tahminleri ile geçmiş arşiv Open-Meteo Single Runs API (CC BY 4.0). Yer ölçümü karşılaştırmasında ECMWF, AIFS ve AIGFS Eyüpsultan noktasından, GFS kendi İstanbul noktasından alınır. Sayfa açık kaldığında veriler 15 dakikada bir yenilenir.</p>' +
       '<p class="ms-status">Tahmin ve gözlem arşivleri yükleniyor…</p><p class="ms-meta"></p></div></details>';
 
   root.addEventListener("click", function (event) {
@@ -789,50 +850,64 @@
     }
   });
 
-  Promise.all([
-    fetch("/api/history/eyupsultan?hours=384", { cache: "no-store" }).then(function (response) {
-      if (!response.ok) throw new Error("Eyüpsultan ölçüm arşivi HTTP " + response.status);
+  // AI sources are optional: if one is unavailable the panel still shows the rest.
+  function optionalJson(url) {
+    return fetch(url, { cache: "no-store" }).then(function (response) {
+      return response.ok ? response.json() : null;
+    }).catch(function () { return null; });
+  }
+  function required(url, label) {
+    return fetch(url, { cache: "no-store" }).then(function (response) {
+      if (!response.ok) throw new Error(label + " HTTP " + response.status);
       return response.json();
-    }),
-    fetch("/gfs/verification", { cache: "no-store" }).then(function (response) {
-      if (!response.ok) throw new Error("GFS tahmin arşivi HTTP " + response.status);
-      return response.json();
-    }),
-    fetch("/ecmwf/verification", { cache: "no-store" }).then(function (response) {
-      if (!response.ok) throw new Error("ECMWF tahmin arşivi HTTP " + response.status);
-      return response.json();
-    }),
-    fetch("/data/radiosonde-observations.json", { cache: "no-store" }).then(function (response) {
-      if (response.ok) return response.json();
-      // Keep the previous IGRA-only deployment readable during the first rollout.
-      return fetch("/data/igra-observations.json", { cache: "no-store" }).then(function (fallback) {
-        if (!fallback.ok) {
-          return {
-            error: "Birleşik radiosonde ve IGRA arşivi yayımlanmadı",
-            soundings: [],
-            climatology: { groups: {} }
-          };
-        }
-        return fallback.json();
-      });
-    }),
-    fetch("/data/model-score-backfill.json", { cache: "no-store" }).then(function (response) {
-      if (!response.ok) return { status: "not_published", pairs: {} };
-      return response.json();
-    }).catch(function () {
-      return { status: "not_published", pairs: {} };
-    })
-  ]).then(function (results) {
-    if (results.some(function (document) { return document && document.ok === false; })) {
-      throw new Error("Arşiv servislerinden biri doğrulama verisi döndürmedi");
-    }
-    state.data = buildData(results[0], results[1], results[2], results[3], results[4]);
-    render();
-  }).catch(function (error) {
-    var rows = root.querySelector(".ms-rows");
-    if (rows) rows.innerHTML = '<tr><td colspan="3"></td></tr>';
-    if (rows) rows.querySelector("td").textContent = "Doğrulama verisi yüklenemedi: " + (error.message || error);
-  });
+    });
+  }
+  function load() {
+    return Promise.all([
+      required("/api/history/eyupsultan?hours=384", "Eyüpsultan ölçüm arşivi"),
+      required("/gfs/verification", "GFS tahmin arşivi"),
+      required("/ecmwf/verification", "ECMWF tahmin arşivi"),
+      fetch("/data/radiosonde-observations.json", { cache: "no-store" }).then(function (response) {
+        if (response.ok) return response.json();
+        // Keep the previous IGRA-only deployment readable during the first rollout.
+        return fetch("/data/igra-observations.json", { cache: "no-store" }).then(function (fallback) {
+          if (!fallback.ok) {
+            return {
+              error: "Birleşik radiosonde ve IGRA arşivi yayımlanmadı",
+              soundings: [],
+              climatology: { groups: {} }
+            };
+          }
+          return fallback.json();
+        });
+      }),
+      optionalJson("/data/model-score-backfill.json"),
+      optionalJson("/data/ai-model-runs.json"),
+      optionalJson("/ai/verification"),
+      optionalJson("/data/ai-score-backfill.json")
+    ]).then(function (results) {
+      if (results.slice(0, 4).some(function (document) { return document && document.ok === false; })) {
+        throw new Error("Arşiv servislerinden biri doğrulama verisi döndürmedi");
+      }
+      state.data = buildData(results[0], results[1], results[2], results[3],
+        results[4] || { status: "not_published", pairs: {} }, results[5], results[6], results[7]);
+      render();
+    }).catch(function (error) {
+      if (state.data) return; // keep the last good view if a refresh fails
+      var rows = root.querySelector(".ms-rows");
+      if (rows) rows.innerHTML = '<tr><td colspan="3"></td></tr>';
+      if (rows) rows.querySelector("td").textContent = "Doğrulama verisi yüklenemedi: " + (error.message || error);
+    });
+  }
+  var loadedAt = Date.now();
+  load();
+  function refreshIfDue() {
+    if (document.hidden || Date.now() - loadedAt < REFRESH_MS) return;
+    loadedAt = Date.now();
+    load();
+  }
+  setInterval(refreshIfDue, 60 * 1000);
+  document.addEventListener("visibilitychange", refreshIfDue);
 
   var lastWidth = window.innerWidth;
   window.addEventListener("resize", function () {

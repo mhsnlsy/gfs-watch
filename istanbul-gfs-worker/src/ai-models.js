@@ -1,0 +1,196 @@
+// Fresh ECMWF AIFS and NOAA AIGFS cycles for the model comparison panel.
+// Source: Open-Meteo Single Runs API (CC BY 4.0, non-commercial free tier).
+// Only the newest few cycles live here; scripts/update_ai_models.py keeps the
+// longer history. The parsing rules must match that script.
+
+export const AI_RUNS_KEY = "data/ai/model-runs.json";
+export const AI_RUNS_SCHEMA = "istanbul-ai-model-runs.v1";
+export const AI_MODELS = {
+  aifs: { id: "ecmwf_aifs025_single", label: "ECMWF AIFS Single 0.25°" },
+  aigfs: { id: "ncep_aigfs025", label: "NOAA NCEP AIGFS 0.25°" },
+};
+const API = "https://single-runs-api.open-meteo.com/v1/forecast";
+// Same points as scripts/update_ai_models.py: Eyupsultan station and the
+// Istanbul radiosonde site (TUM00017064).
+const SURFACE_POINT = [41.0901, 28.9436];
+const RADIOSONDE_POINT = [40.9113, 29.1558];
+const SURFACE_HOURLY = "temperature_2m,wind_speed_10m,precipitation";
+const UPPER_HOURLY = "geopotential_height_500hPa,temperature_850hPa";
+const MAX_HOUR = 240;
+const STEP = 6;
+const HOUR_MS = 3600000;
+const WINDOW_HOURS = 72;
+const KEEP_RUNS = 12;
+const EARLIEST_AGE_HOURS = 3;
+// Bounds subrequests per cron tick: at most 3 cycles x 2 requests per model.
+const MAX_ATTEMPTS = 3;
+
+const iso = ms => new Date(ms).toISOString().replace(".000Z", "Z");
+const finite = value => (typeof value === "number" && Number.isFinite(value) ? value : null);
+
+export function candidateCycles(nowMs) {
+  const latest = Math.floor((nowMs - EARLIEST_AGE_HOURS * HOUR_MS) / (STEP * HOUR_MS)) * STEP * HOUR_MS;
+  const cycles = [];
+  for (let at = latest; at >= nowMs - WINDOW_HOURS * HOUR_MS; at -= STEP * HOUR_MS) cycles.push(at);
+  return cycles;
+}
+
+function requestUrl(model, runMs, point, hourly) {
+  return API + "?" + new URLSearchParams({
+    latitude: point[0].toFixed(4),
+    longitude: point[1].toFixed(4),
+    run: new Date(runMs).toISOString().slice(0, 16),
+    models: AI_MODELS[model].id,
+    hourly,
+    forecast_hours: String(MAX_HOUR + 1),
+    wind_speed_unit: "kmh",
+    timezone: "GMT",
+    timeformat: "iso8601",
+  });
+}
+
+function hourlyRows(doc, runMs) {
+  const hourly = doc?.hourly || {};
+  const times = Array.isArray(hourly.time) ? hourly.time : [];
+  const stamp = raw => Date.parse(String(raw).endsWith("Z") ? raw : raw + "Z");
+  if (!times.length || stamp(times[0]) !== runMs) return null; // mislabelled cycle
+  const rows = new Map();
+  times.forEach((raw, index) => {
+    const row = {};
+    for (const [key, values] of Object.entries(hourly)) {
+      if (key !== "time") row[key] = finite(values?.[index]);
+    }
+    rows.set(Math.round((stamp(raw) - runMs) / HOUR_MS), row);
+  });
+  return rows;
+}
+
+export function surfacePoints(doc, runMs) {
+  const rows = hourlyRows(doc, runMs);
+  const points = [];
+  if (!rows) return points;
+  for (let lead = STEP; lead <= MAX_HOUR; lead += STEP) {
+    const row = rows.get(lead) || {};
+    const rain = [];
+    for (let hour = lead - STEP + 1; hour <= lead; hour += 1) {
+      rain.push(rows.get(hour)?.precipitation ?? null);
+    }
+    // A missing hour means no 6 h total, never a partial one.
+    const total = rain.includes(null) ? null : Math.round(rain.reduce((a, b) => a + b, 0) * 100) / 100;
+    const temperature = row.temperature_2m ?? null;
+    const wind = row.wind_speed_10m ?? null;
+    if (temperature === null && wind === null && total === null) continue;
+    points.push({
+      forecast_hour: lead,
+      valid_time_utc: iso(runMs + lead * HOUR_MS),
+      temperature_2m_c: temperature,
+      wind_speed_10m_kmh: wind,
+      precipitation_6h_mm: total,
+    });
+  }
+  return points;
+}
+
+export function upperPoints(doc, runMs) {
+  const rows = hourlyRows(doc, runMs);
+  const points = [];
+  if (!rows) return points;
+  for (let lead = STEP; lead <= MAX_HOUR; lead += STEP) {
+    const row = rows.get(lead) || {};
+    const height = row.geopotential_height_500hPa ?? null;
+    const temperature = row.temperature_850hPa ?? null;
+    if (height === null && temperature === null) continue;
+    points.push({
+      forecast_hour: lead,
+      valid_time_utc: iso(runMs + lead * HOUR_MS),
+      geopotential_height_500hpa_m: height,
+      temperature_850hpa_c: temperature,
+    });
+  }
+  return points;
+}
+
+export function completeSeries(points, fields) {
+  return fields.every(field =>
+    points.some(point => point.forecast_hour === MAX_HOUR && point[field] !== null));
+}
+
+class NotReady extends Error {}
+
+async function getJson(fetcher, url) {
+  const response = await fetcher(url, {
+    headers: { "User-Agent": "Istanbul-Havasi/1.0 model comparison" },
+    signal: AbortSignal.timeout(20000),
+  });
+  if (response.status === 400 || response.status === 404) throw new NotReady("cycle not published");
+  if (!response.ok) throw new Error("Open-Meteo HTTP " + response.status);
+  return response.json();
+}
+
+async function fetchCycle(fetcher, model, runMs) {
+  const surface = surfacePoints(
+    await getJson(fetcher, requestUrl(model, runMs, SURFACE_POINT, SURFACE_HOURLY)), runMs);
+  if (!completeSeries(surface, ["temperature_2m_c", "wind_speed_10m_kmh", "precipitation_6h_mm"])) {
+    throw new NotReady("surface series does not reach F+240");
+  }
+  const upper = upperPoints(
+    await getJson(fetcher, requestUrl(model, runMs, RADIOSONDE_POINT, UPPER_HOURLY)), runMs);
+  if (!completeSeries(upper, ["geopotential_height_500hpa_m", "temperature_850hpa_c"])) {
+    throw new NotReady("upper-air series does not reach F+240");
+  }
+  return { run_id_utc: iso(runMs), forecast_6_hourly: surface, radiosonde_forecast_6_hourly: upper };
+}
+
+export async function readAiRuns(env) {
+  const object = await env.ECMWF_ARCHIVE?.get(AI_RUNS_KEY);
+  if (!object) return null;
+  const doc = await object.json();
+  return doc?.schema === AI_RUNS_SCHEMA ? doc : null;
+}
+
+export async function refreshAiRuns(env, nowMs = Date.now(), fetcher = fetch) {
+  if (!env.ECMWF_ARCHIVE) return null;
+  const previous = await readAiRuns(env);
+  const cycles = candidateCycles(nowMs);
+  const models = {};
+  let added = 0;
+  for (const [model, meta] of Object.entries(AI_MODELS)) {
+    const kept = new Map((previous?.models?.[model]?.runs || []).map(run => [run.run_id_utc, run]));
+    let attempts = 0;
+    let lastError = null;
+    for (const runMs of cycles) {
+      if (kept.has(iso(runMs))) continue;
+      if (attempts >= MAX_ATTEMPTS) break;
+      attempts += 1;
+      try {
+        kept.set(iso(runMs), await fetchCycle(fetcher, model, runMs));
+        added += 1;
+        break; // one new cycle per model per tick; older gaps fill on later ticks
+      } catch (error) {
+        if (error instanceof NotReady) continue;
+        lastError = String(error?.message || error).slice(0, 200);
+        break; // provider trouble: stop and retry on the next tick
+      }
+    }
+    models[model] = {
+      label: meta.label,
+      provider_model_id: meta.id,
+      last_error: lastError,
+      runs: [...kept.values()]
+        .sort((a, b) => Date.parse(a.run_id_utc) - Date.parse(b.run_id_utc))
+        .slice(-KEEP_RUNS),
+    };
+  }
+  const doc = {
+    schema: AI_RUNS_SCHEMA,
+    checked_at_utc: iso(Math.floor(nowMs / 1000) * 1000),
+    generated_at_utc: added || !previous
+      ? iso(Math.floor(nowMs / 1000) * 1000) : previous.generated_at_utc,
+    attribution: { provider: "Open-Meteo Single Runs API", url: "https://open-meteo.com/", licence: "CC BY 4.0" },
+    models,
+  };
+  await env.ECMWF_ARCHIVE.put(AI_RUNS_KEY, JSON.stringify(doc), {
+    httpMetadata: { contentType: "application/json; charset=utf-8" },
+  });
+  return { added };
+}
