@@ -188,8 +188,11 @@ function interpolateHourlyValue(rows, forecastHour, field) {
   if (exact !== null) return exact;
   let lower = null;
   let upper = null;
-  // AIGFS may expose native six-hour values. At a missing 3-hour
-  // midpoint, bracket it with the adjacent six-hour endpoints (±3 h).
+  // AIGFS may expose native six-hour values or sparse data at the
+  // beginning of a cycle. At a missing three-hour midpoint, use values
+  // bracketed by adjacent endpoints (±3 h), or the sole nearest valid
+  // endpoint when only one side is available. These remain derived values,
+  // never direct 2 m model output.
   for (let offset = 1; offset <= 3; offset += 1) {
     if (lower === null) {
       const value = finite(rows?.get(forecastHour - offset)?.[field]);
