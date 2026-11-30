@@ -8,7 +8,7 @@
 // so that panel alone widens to a step of 2.
 
 export function isTemperatureField(field) {
-  return field === "temperature_2m_c" || field === "temperature_850hpa_c";
+  return field === "temperature_2m_c" || field === "temperature_850hpa_c" || field === "temperature_500hpa_c";
 }
 
 export function axisStep(field, maxValue) {
