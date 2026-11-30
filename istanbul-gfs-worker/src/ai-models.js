@@ -5,6 +5,16 @@
 
 export const AI_RUNS_KEY = "data/ai/model-runs.json";
 export const AI_KOY_RUNS_KEY = "data/ai/koy-model-runs.json";
+export const AI_RUNS_SCHEMA = "istanbul-ai-model-runs.v1";
+export const AI_MODELS = {
+  aifs: { id: "ecmwf_aifs025_single", label: "ECMWF AIFS Single 0.25°" },
+  aigfs: { id: "ncep_aigfs025", label: "NOAA NCEP AIGFS 0.25°" },
+};
+const API = "https://single-runs-api.open-meteo.com/v1/forecast";
+// Same points as scripts/update_ai_models.py: Eyupsultan station and the
+// Istanbul radiosonde site (TUM00017064).
+const SURFACE_POINT = [41.0901, 28.9436];
+const RADIOSONDE_POINT = [40.9113, 29.1558];
 export const AI_LOCATIONS = {
   istanbul: {
     key: AI_RUNS_KEY,
@@ -23,16 +33,6 @@ export const AI_LOCATIONS = {
     upperPoint: [40.955664, 39.006648],
   },
 };
-export const AI_RUNS_SCHEMA = "istanbul-ai-model-runs.v1";
-export const AI_MODELS = {
-  aifs: { id: "ecmwf_aifs025_single", label: "ECMWF AIFS Single 0.25°" },
-  aigfs: { id: "ncep_aigfs025", label: "NOAA NCEP AIGFS 0.25°" },
-};
-const API = "https://single-runs-api.open-meteo.com/v1/forecast";
-// Same points as scripts/update_ai_models.py: Eyupsultan station and the
-// Istanbul radiosonde site (TUM00017064).
-const SURFACE_POINT = [41.0901, 28.9436];
-const RADIOSONDE_POINT = [40.9113, 29.1558];
 const SURFACE_HOURLY = "temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,precipitation,rain,showers,snowfall_water_equivalent,snowfall_height,freezing_level_height,temperature_1000hPa,relative_humidity_1000hPa,geopotential_height_1000hPa,temperature_925hPa,relative_humidity_925hPa,geopotential_height_925hPa,temperature_850hPa,relative_humidity_850hPa,geopotential_height_850hPa,temperature_700hPa,relative_humidity_700hPa,geopotential_height_700hPa,temperature_600hPa,relative_humidity_600hPa,geopotential_height_600hPa,temperature_500hPa,relative_humidity_500hPa,geopotential_height_500hPa";
 const UPPER_HOURLY = "geopotential_height_850hPa,temperature_850hPa,relative_humidity_850hPa,wind_speed_850hPa,wind_direction_850hPa,geopotential_height_700hPa,temperature_700hPa,relative_humidity_700hPa,geopotential_height_600hPa,temperature_600hPa,relative_humidity_600hPa,geopotential_height_500hPa,temperature_500hPa,relative_humidity_500hPa,geopotential_height_400hPa,temperature_400hPa,relative_humidity_400hPa";
 const MAX_HOUR = 240;
