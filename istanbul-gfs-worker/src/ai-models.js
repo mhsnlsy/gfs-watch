@@ -636,7 +636,7 @@ export async function refreshAiRuns(env, nowMs = Date.now(), fetcher = fetch, op
       const checkedAt = Date.parse(run.table_enrichment_checked_at_utc || "");
       const hasLegacySplitRain = Array.isArray(run.forecast_3_hourly) &&
         run.forecast_3_hourly.some(point => finite(point?.precipitation_3h_mm) !== null) &&
-        run.forecast_3_hourly.some(point => finite(point?.precipitation_6h_mm) === null);
+        !run.forecast_3_hourly.some(point => finite(point?.precipitation_6h_mm) !== null);
       if (!forceTableEnrichment && !hasLegacySplitRain &&
           Number.isFinite(checkedAt) && nowMs - checkedAt < 15 * 60 * 1000) continue;
       try {
