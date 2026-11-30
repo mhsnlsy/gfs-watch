@@ -575,3 +575,35 @@ jobs:
             latest_run_id_utc: ready[0].run_id_utc
           }));
           NODE
+
+      - name: Verify Köy AIFS four-cycle SVG uses the Çanakçı model point
+        env:
+          ISTANBUL_GFS_API: https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev
+        run: |
+          set -euo pipefail
+          svg_ok=0
+          for attempt in $(seq 1 3); do
+            if curl --silent --show-error --fail --max-time 90 \
+              "$ISTANBUL_GFS_API/ai/comparison.svg?location=koy&verify=$(date +%s)" \
+              -o "$RUNNER_TEMP/koy-aifs-four-cycle.svg"; then
+              if node - "$RUNNER_TEMP/koy-aifs-four-cycle.svg" <<'NODE'
+          const fs = require("fs");
+          const svg = fs.readFileSync(process.argv[2], "utf8");
+          if (!svg.includes("Giresun / Çanakçı AIFS") ||
+              !svg.includes("AIFS · GİRESUN / ÇANAKÇI") ||
+              !svg.includes("Open-Meteo Single Runs · ECMWF AIFS") ||
+              !svg.includes("cloudflare-js-v4")) {
+            throw new Error("Köy AIFS four-cycle SVG has the wrong location/model label or renderer");
+          }
+          console.log(JSON.stringify({
+            location: "Giresun / Çanakçı",
+            model: "AIFS",
+            cycles: (svg.match(/döngüsü karşılaştırılıyor/g) || []).length,
+            interactive: svg.includes("gfs-interaction-layer")
+          }));
+          NODE
+              then svg_ok=1; break; fi
+            fi
+            sleep 10
+          done
+          test "$svg_ok" -eq 1 || { echo "::error::Köy AIFS four-cycle SVG validation failed."; cat "$RUNNER_TEMP/koy-aifs-four-cycle.svg" 2>/dev/null || true; exit 1; }
