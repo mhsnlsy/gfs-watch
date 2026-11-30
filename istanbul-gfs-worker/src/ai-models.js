@@ -204,6 +204,21 @@ function interpolateHourlyValue(rows, forecastHour, field) {
   return lower.value + (upper.value - lower.value) * fraction;
 }
 
+function nearSurfaceTemperatureFromPressureLevel(surfaceDoc, row, level) {
+  const levelTemp = finite(row?.["temperature_" + level + "hPa"]);
+  if (levelTemp === null) return null;
+  const surfaceElevation = finite(surfaceDoc?.elevation) ?? 40;
+  const fallbackHeights = { 1000: 110, 925: 800 };
+  const levelHeight = finite(row?.["geopotential_height_" + level + "hPa"]) ??
+    fallbackHeights[level];
+  if (!Number.isFinite(levelHeight)) return null;
+  // Standard lower-troposphere lapse-rate approximation: move the pressure
+  // level temperature down to the model grid's surface elevation.
+  const estimate = levelTemp + 0.0065 * (levelHeight - surfaceElevation);
+  if (!Number.isFinite(estimate) || estimate < -80 || estimate > 60) return null;
+  return Math.round(estimate * 10) / 10;
+}
+
 function nearSurfaceHumidityFrom1000hPa(surfaceTemp, levelTemp, levelRh) {
   const t2 = finite(surfaceTemp);
   const t1000 = finite(levelTemp);
@@ -340,10 +355,25 @@ export function tablePoints(surfaceDoc, upperDoc, runMs) {
     const profileSnowline = wetBulbSnowline(surfaceDoc, row, upperRow);
     const snowline = row.snowfall_height ?? row.freezing_level_height ?? profileSnowline?.height ?? null;
     const directTemperature = finite(row.temperature_2m);
-    const estimatedTemperature = directTemperature === null
+    const interpolatedTemperature = directTemperature === null
       ? interpolateHourlyValue(rows, lead, "temperature_2m")
       : null;
-    const temperature2m = directTemperature ?? estimatedTemperature;
+    let pressureLevelTemperature = null;
+    let pressureLevelTemperatureSource = null;
+    if (directTemperature === null && interpolatedTemperature === null) {
+      // If the first AIGFS forecast hour has no surface-temperature values
+      // on either side, estimate it from the nearest available pressure
+      // level, correcting for the height difference to the model surface.
+      for (const level of [1000, 925]) {
+        const candidate = nearSurfaceTemperatureFromPressureLevel(surfaceDoc, row, level);
+        if (candidate !== null) {
+          pressureLevelTemperature = candidate;
+          pressureLevelTemperatureSource = level + "hPa_near_surface_estimate";
+          break;
+        }
+      }
+    }
+    const temperature2m = directTemperature ?? interpolatedTemperature ?? pressureLevelTemperature;
     const directHumidity = finite(row.relative_humidity_2m);
     let estimatedHumidity = null;
     let estimatedHumiditySource = null;
@@ -372,7 +402,9 @@ export function tablePoints(surfaceDoc, upperDoc, runMs) {
       temperature_2m_c: temperature2m,
       temperature_2m_source: directTemperature !== null
         ? "direct_2m"
-        : (estimatedTemperature !== null ? "hourly_interpolated" : null),
+        : (interpolatedTemperature !== null
+          ? "hourly_interpolated"
+          : pressureLevelTemperatureSource),
       humidity_2m_percent: humidity,
       humidity_2m_source: directHumidity !== null
         ? "direct_2m"
