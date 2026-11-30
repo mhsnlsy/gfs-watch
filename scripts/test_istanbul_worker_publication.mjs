@@ -111,30 +111,56 @@ assert.ok(chart.body.includes("fill: #102a3a"));
 assert.ok(!chart.body.includes('data-latest-peak="true"'), "Y-axis ticks must not be bound to the latest-cycle peak");
 assert.ok(chart.body.includes('class="gfs-latest-peak-marker"'), "latest-cycle peak should be marked on the series");
 
-const aifsRuns = runs.map((run, cycle) => ({
-  run_id_utc: run.run_id_utc,
-  forecast_3_hourly: Array.from({ length: 60 }, (_, index) => {
+const aifsRuns = runs.map((run, cycle) => {
+  const forecast3 = Array.from({ length: 60 }, (_, index) => {
     const lead = (index + 1) * 3;
     const valid = new Date(Date.parse(run.run_id_utc) + lead * 3600000);
-    const localHour = (valid.getUTCHours() + 3) % 24;
     return {
       forecast_hour: lead,
       valid_time_utc: valid.toISOString(),
       temperature_2m_c: 12 + Math.sin(lead / 18) * 5 + cycle * 0.4,
       temperature_850hpa_c: -2 + Math.cos(lead / 20) * 4 + cycle * 0.2,
-      precipitation_3h_mm: localHour >= 12 && localHour <= 18 ? 0.6 + cycle * 0.05 : 0,
+      precipitation_6h_mm: lead % 6 === 0 ? 1.2 + cycle * 0.1 : null,
+      precipitation_interval_hours: 6,
       wind_speed_10m_kmh: 15 + Math.abs(Math.sin(lead / 12)) * 18 + cycle,
       wind_direction_10m_deg: (210 + lead + cycle * 8) % 360,
     };
-  }),
-}));
+  });
+  const forecast6 = Array.from({ length: 30 }, (_, index) => {
+    const lead = (index + 1) * 6;
+    const valid = new Date(Date.parse(run.run_id_utc) + lead * 3600000);
+    return {
+      forecast_hour: lead,
+      valid_time_utc: valid.toISOString(),
+      precipitation_6h_mm: 1.2 + cycle * 0.1,
+      precipitation_interval_hours: 6,
+    };
+  });
+  return {
+    run_id_utc: run.run_id_utc,
+    forecast_3_hourly: forecast3,
+    forecast_6_hourly: forecast6,
+  };
+});
 const aifsChart = buildIstanbulAifsInteractiveSvg(aifsRuns);
 assert.equal(aifsChart.key, "notifications/istanbul-aifs-20261101T18Z-comparison.svg");
-assert.ok(aifsChart.common_valid_time_count >= 40, "AIFS native 3-hour valid times should align across all four cycles");
+assert.ok(aifsChart.common_valid_time_count >= 40, "AIFS surface/upper-air values retain the three-hour comparison timeline");
 assert.ok(aifsChart.body.includes("AIFS · İSTANBUL"));
 assert.ok(aifsChart.body.includes("Son AIFS raporu · 4 döngü karşılaştırması"));
-assert.ok(aifsChart.body.includes("mm / 3 saat"), "the existing rainfall panel keeps its three-hour unit");
-assert.ok(aifsChart.body.includes("cloudflare-js-v4"), "AIFS keeps the original homepage SVG interaction renderer");
+assert.ok(aifsChart.body.includes("mm / 6 saat"), "AIFS rainfall uses its native six-hour accumulation");
+assert.ok(!aifsChart.body.includes("mm / 3 saat"), "AIFS rain is not labelled as a three-hour total");
+assert.ok(aifsChart.body.includes("cloudflare-js-v4"), "AIFS keeps the original homepage 2x2 SVG interaction renderer");
+const aifsMetadata = aifsChart.body.match(/<metadata id="gfs-interactive-data"><!\\[CDATA\\[([\\s\\S]*?)\\]\\]><\\/metadata>/);
+assert.ok(aifsMetadata, "AIFS chart exposes its interactive point metadata");
+const aifsChartData = JSON.parse(aifsMetadata[1]);
+const rainPanel = aifsChartData.panels.find(panel => panel.id === "precipitation");
+assert.equal(rainPanel.unit, "mm / 6 saat");
+assert.ok(rainPanel.series.every(series =>
+  series.values.filter(value => value !== null).length === 30
+), "only the 30 native six-hour endpoints carry AIFS precipitation values");
+assert.ok(rainPanel.series.every(series =>
+  series.values.filter((value, index) => index % 2 === 0 && value !== null).length === 0
+), "intermediate three-hour AIFS points stay empty rather than receiving half-totals");
 const koyAifsChart = buildIstanbulAifsInteractiveSvg(aifsRuns, {
   locationName: "Giresun / Çanakçı",
   locationSlug: "koy",
