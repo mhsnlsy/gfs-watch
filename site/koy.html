@@ -1929,8 +1929,9 @@ html.ios12 .backdrop-filter{display:none}
 </style>
   <style id="koy-chart-model-switch-styles">
     /* Compact model tabs sit in the heading row, never in the chart/media flow. */
-    .koy-model-switch-head{align-items:center!important;gap:18px!important}
-    .koy-model-switch-tools{display:flex;flex:0 0 auto;flex-direction:column;align-items:flex-end;gap:5px}
+    .koy-model-switch-head{align-items:flex-start!important;gap:18px!important}
+    .koy-model-switch-head>div:first-child{flex:1 1 auto;min-width:0}
+    .koy-model-switch-tools{display:flex;flex:0 0 auto;flex-direction:column;align-items:flex-end;gap:5px;padding-top:2px}
     .koy-chart-model-switch{
       display:inline-flex;align-items:center;gap:3px;flex-wrap:nowrap;
       width:max-content;max-width:100%;margin:0;padding:2px;
@@ -1963,13 +1964,22 @@ html.ios12 .backdrop-filter{display:none}
       display:block!important;width:100%!important;max-width:100%!important;
       min-width:0!important;margin:0!important;background:transparent!important
     }
+    /* AIFS uses exactly the same chart geometry as the GFS comparison card. */
     .koy-aifs-report-card .notification-image-item{
-      display:flex!important;align-items:center!important;justify-content:center!important;
-      width:100%!important;max-width:100%!important;min-width:0!important;margin:0!important
+      display:block!important;width:100%!important;max-width:100%!important;
+      min-width:0!important;margin:0!important;padding:0!important
+    }
+    .koy-aifs-report-card .notification-images{
+      margin-top:10px!important
     }
     .koy-aifs-report-card .gfs-interactive-chart,
     .koy-aifs-report-card .gfs-mobile-panel-stack{
-      width:90%!important;max-width:90%!important;margin-left:auto!important;margin-right:auto!important
+      display:block!important;width:100%!important;max-width:100%!important;
+      margin-left:0!important;margin-right:0!important
+    }
+    .koy-aifs-report-card .gfs-interactive-svg{
+      display:block!important;width:100%!important;max-width:100%!important;
+      height:auto!important;margin:0 auto!important
     }
     /* The Share control is an overlay in the card corner; it must not add a toolbar row. */
     .koy-comparison-panel .notification-chart-only{position:relative!important}
@@ -2024,8 +2034,8 @@ html.ios12 .backdrop-filter{display:none}
     <script src="./gfs-comparison-tooltip.js?v=20261109-mobile-legend-fix-2&app=1.6.1"></script>
     <script src="./gfs-cycle-theme.js?v=20261111-theme-fix-1&app=1.6.1"></script>
     <script src="./gfs-api-config.js?v=20261111-api-config-1&app=1.6.1"></script>
-    <script src="./koy.js?v=20261130-home-gfs-parity-1&app=1.6.1" defer></script>
-    <script src="./forecast-model-table.js?v=20261130-four-model-table-one-koy-point-1&app=1.6.1" defer></script>
+    <script src="./koy.js?v=20261130-model-switch-balance-2&app=1.6.1" defer></script>
+    <script src="./forecast-model-table.js?v=20261130-four-model-table-one-koy-point-2&app=1.6.1" defer></script>
     <script src="./koy-observation-history.js?v=20261127-precip-fix-1&app=1.6.1" defer></script>
     <script src="./koy-climate.js?v=20261126-mean-2dp-1&app=1.6.1" defer></script>
 <script id="koy-app-version">fetch("./version.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(v=>{if(v&&v.version)document.querySelectorAll("[data-app-version]").forEach(e=>e.textContent=String(v.version));}).catch(()=>{});</script>
