@@ -201,7 +201,13 @@ function interpolateHourlyValue(rows, forecastHour, field) {
     }
     if (lower && upper) break;
   }
-  if (!lower || !upper) return null;
+  if (!lower && !upper) return null;
+  // A provider can omit one side of the first forecast interval. In that
+  // case, use the nearest available model value within three hours rather
+  // than leaving the F003 row blank. The caller records that the value is
+  // derived; it is not labelled as a direct 2 m model field.
+  if (!lower) return upper.value;
+  if (!upper) return lower.value;
   const fraction = (forecastHour - lower.hour) / (upper.hour - lower.hour);
   return lower.value + (upper.value - lower.value) * fraction;
 }
