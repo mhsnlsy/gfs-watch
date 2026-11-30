@@ -417,7 +417,7 @@ jobs:
           done
           test "$ecmwf_ok" -eq 1 || { echo "::error::MeteoPT ECMWF API did not return a validated live forecast."; cat "$RUNNER_TEMP/ecmwf-latest.json" 2>/dev/null || true; exit 1; }
 
-      - name: Verify live AIFS/AIGFS three-hour precipitation and Snowln
+      - name: Verify live AIFS/AIGFS native six-hour precipitation and Snowln
         env:
           ISTANBUL_GFS_API: https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev
         run: |
@@ -438,7 +438,7 @@ jobs:
               const numeric = field => rows.filter(point =>
                 typeof point[field] === "number" && Number.isFinite(point[field])
               ).length;
-              const rain = numeric("precipitation_3h_mm");
+              const rain = numeric("precipitation_6h_mm");
               const temperature = numeric("temperature_2m_c");
               const humidity = numeric("humidity_2m_percent");
               const wetBulb = rows.filter(point => {
@@ -494,7 +494,7 @@ jobs:
                   return counts;
                 }, {}),
                 precipitation_numeric_rows: rain,
-                precipitation_missing_steps: rows.filter(point => typeof point.precipitation_3h_mm !== "number").map(point => point.forecast_hour),
+                precipitation_missing_steps: rows.filter(point => typeof point.precipitation_6h_mm !== "number").map(point => point.forecast_hour),
                 snowln_numeric_rows: snowline,
                 snowln_missing_steps: rows.filter(point => typeof point.snowln_m !== "number").map(point => point.forecast_hour),
                 snowln_source: rows.find(point => point.snowln_source)?.snowln_source || "model field"
@@ -528,7 +528,7 @@ jobs:
               return rows.length === 60 &&
                 Number(rows[0]?.forecast_hour) === 3 &&
                 Number(rows.at(-1)?.forecast_hour) === 180 &&
-                rows.filter(point => typeof point.precipitation_3h_mm === "number").length >= 20 &&
+                rows.filter(point => typeof point.precipitation_6h_mm === "number").length >= 20 &&
                 rows.filter(point => typeof point.snowln_m === "number").length >= 20;
             });
             if (!ready.length) throw new Error("Köy " + model + " has no complete 3-hour F180 run");
@@ -545,7 +545,7 @@ jobs:
             fi
             sleep 10
           done
-          test "$koy_ok" -eq 1 || { echo "::error::Köy AIFS/AIGFS 3-hour F180 archive validation failed."; cat "$RUNNER_TEMP/ai-koy-tables.json" 2>/dev/null || true; exit 1; }
+          test "$koy_ok" -eq 1 || { echo "::error::Köy AIFS/AIGFS six-hour-rain F180 archive validation failed."; cat "$RUNNER_TEMP/ai-koy-tables.json" 2>/dev/null || true; exit 1; }
 
       - name: Verify Köy ECMWF comparison is served from the Çanakçı point
         env:
