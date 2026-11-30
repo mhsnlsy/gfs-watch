@@ -56,8 +56,9 @@ Canlı web arayüzü, API geçidi ve veri toplama Cloudflare üzerinde çalış�
 - Worker 00Z, 06Z, 12Z ve 18Z seçicilerini kontrol eder; kullanılabilir döngüleri D1'e arşivler.
 - F72 güncel paketi ve F180 tamamlanmış döngü arşivi D1'de tutulur.
 - API: `/gfs/f72` en yeni kullanılabilir 72 saatlik döngü; `/gfs/latest` en yeni döngü, F180 dolmadan da; `/gfs/comparison` dört F180 arşivi; `/api/health` sağlık.
-- Ana sayfa tablosu `/gfs/latest` ile dolar. Ufuk uzadıkça satırlar eklenir. F180 raporu, dört panelli SVG ve Telegram, F180 tamamlanınca aynı Cron içinde üretilir.
-- SVG D1 `gfs_publication_assets` içine yazılır. Aynı SVG Worker içinde PNG'ye çevrilir, R2'ye konur ve Telegram'a metin + fotoğraf (`sendPhoto`) olarak gider. Outbox `gfs_report_publications`; yarım kalan gönderi kaldığı adımdan sürer, en fazla 288 deneme.
+- Ana sayfa GFS tablosu `/gfs/latest` ile dolar. GFS dört döngü SVG'si arşivde tutulur; bu GFS görseli artık Telegram'a gönderilmez.
+- Telegram karşılaştırma bildirimi ECMWF AIFS'in son dört döngüsünden üretilir. AIFS'in 60 adet 3 saatlik satırı F003–F180 aralığını tamamlayıp F180 noktasında 2 m sıcaklık, 850 hPa sıcaklık, 3 saatlik yağış ve 10 m rüzgârı sayısal olduğunda aynı 2×2 SVG tasarımı PNG'ye çevrilerek `sendPhoto` ile gönderilir.
+- AIFS bildirimi `ai_report_publications` D1 kuyruğunda döngü kimliğine göre tekilleştirilir; böylece aynı 00Z/06Z/12Z/18Z saatini paylaşan GFS ve AIFS kayıtları çakışmaz. Eksik gönderimler otomatik yeniden denenir; GFS fotoğraf gönderimi kapalıdır.
 - Grafik ekseni `shared/gfs-chart-axis.js` ile ortaktır. Sıcaklık ve 850 hPa adımı 5, rüzgâr 10, yağış 1'dir. Yağışın döngüler arasındaki en yüksek değeri 16'yı aşarsa o panelin adımı 2 olur. Son döngünün tepe değeri kalın çizgide tr-TR etiketidir; eksen çizgisi yapılmaz.
 - `POST /internal/regenerate-latest-chart` son dört arşiv döngüsünden SVG'yi yeniden yazar. `Authorization: Bearer` ve Worker secret `GFS_DISPATCH_TOKEN` gerekir. İstanbul deploy işi bu ucu dağıtımdan sonra çağırır.
 - `POST /internal/reconcile` aynı token ile toplama çalıştırır. Guardian bunu kullanır.
