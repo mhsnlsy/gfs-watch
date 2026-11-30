@@ -385,24 +385,54 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       const bestAt=(step,type)=>{
         if(!step)return null;
         const hour=Number(step.forecast_hour);
-        const matches=[];
-        tracks.filter(track=>track.type===type&&Array.isArray(track.points)).forEach(track=>{
-          const point=track.points.find(item=>Number(item.forecast_hour)===hour);
-          if(!point)return;
-          // Match the displayed centre to the exact tracked point at this
-          // forecast hour. Never borrow lifecycle from a nearby different low.
-          const center=(step.centers||[]).find(item=>
-            item.type===type
-            &&Math.abs(Number(item.latitude)-Number(point.latitude))<0.01
-            &&Math.abs(Number(item.longitude)-Number(point.longitude))<0.01
-          );
-          if(center)matches.push({center,point,track});
+        const centers=(step.centers||[]).filter(item=>item&&item.type===type);
+        if(!centers.length)return null;
+
+        // The pressure detector is authoritative for the displayed forecast
+        // step. Tracking is supplementary: the old implementation required an
+        // exact track-point match, which made a real cyclone disappear whenever
+        // the tracker skipped that 3/6-hour step or changed its identity.
+        const candidates=centers.map(center=>{
+          let point=null,track=null;
+          tracks.filter(t=>t.type===type&&Array.isArray(t.points)).forEach(t=>{
+            const nearby=t.points
+              .filter(p=>p&&Number.isFinite(Number(p.forecast_hour)))
+              .map(p=>({p,diff:Math.abs(Number(p.forecast_hour)-hour)}))
+              .filter(x=>x.diff<=6)
+              .sort((a,b)=>a.diff-b.diff);
+            const candidate=nearby[0];
+            if(!candidate)return;
+            const distance=haversineKmForPressureUI(
+              Number(center.latitude),Number(center.longitude),
+              Number(candidate.p.latitude),Number(candidate.p.longitude)
+            );
+            if(distance<=180 && (!point || candidate.diff<Math.abs(Number(point.forecast_hour)-hour))){
+              point=candidate.p;
+              track=t;
+            }
+          });
+          return {
+            center,
+            point:point||{
+              forecast_hour:hour,
+              pressure_hpa:center.pressure_hpa,
+              latitude:center.latitude,
+              longitude:center.longitude,
+              lifecycle:"veri yetersiz"
+            },
+            track
+          };
         });
-        if(!matches.length)return null;
-        matches.sort((a,b)=>type==="low"
+        candidates.sort((a,b)=>type==="low"
           ?Number(a.point.pressure_hpa)-Number(b.point.pressure_hpa)
           :Number(b.point.pressure_hpa)-Number(a.point.pressure_hpa));
-        return matches[0];
+        return candidates[0]||null;
+      };
+      const haversineKmForPressureUI=(lat1,lon1,lat2,lon2)=>{
+        const r=6371.0088, p1=lat1*Math.PI/180, p2=lat2*Math.PI/180;
+        const dlat=(lat2-lat1)*Math.PI/180, dlon=(lon2-lon1)*Math.PI/180;
+        const a=Math.sin(dlat/2)**2+Math.cos(p1)*Math.cos(p2)*Math.sin(dlon/2)**2;
+        return 2*r*Math.asin(Math.min(1,Math.sqrt(a)));
       };
       const validDayLabel=(step)=>{
         if(!step||!step.valid_time_utc)return "—";
@@ -462,11 +492,11 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         const dateLabel=(isCurrent?"GÜNCEL · ":"")+validDayLabel(step)+" · "+validClockLabel(step);
         const low=bestAt(step,"low"), high=bestAt(step,"high");
         if(low){
-          const systemNumber=String(low.track.id||"").replace(/^low-/,"");
+          const systemNumber=String(low.track&&low.track.id||"").replace(/^low-/,"")||"—";
           lowRows.push("<li><span style='display:block;flex:1;min-width:0'><strong>"+dateLabel+" · Siklon "+esc(systemNumber)+"</strong> · <strong>"+esc(region(low.center))+"</strong><br><span style='display:block;margin:3px 0;color:#9fb5c1;font-size:10px;line-height:1.5'>"+esc(pressureLocationDetails(low.center))+"</span><span>~"+Number(low.point.pressure_hpa).toFixed(0)+" hPa "+lifecycleBadge(low)+"</span></span></li>");
         }
         if(high){
-          const systemNumber=String(high.track.id||"").replace(/^high-/,"");
+          const systemNumber=String(high.track&&high.track.id||"").replace(/^high-/,"")||"—";
           highRows.push("<li><span style='display:block;flex:1;min-width:0'><strong>"+dateLabel+" · Yüksek basınç "+esc(systemNumber)+"</strong> · <strong>"+esc(region(high.center))+"</strong><br><span style='display:block;margin:3px 0;color:#9fb5c1;font-size:10px;line-height:1.5'>"+esc(pressureLocationDetails(high.center))+"</span><span>~"+Number(high.point.pressure_hpa).toFixed(0)+" hPa "+lifecycleBadge(high)+"</span></span></li>");
         }
       });
