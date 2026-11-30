@@ -378,8 +378,10 @@ const report = {
 
     if (report.viewports.desktop.rows !== 60 || report.viewports.mobile.rows !== 60 ||
         report.viewports.desktop.last_step !== 180 || report.viewports.mobile.last_step !== 180 ||
-        report.viewports.desktop.active_model !== "aifs" || report.viewports.mobile.active_model !== "aifs") {
-      throw new Error("The homepage must open on the complete 60-row AIFS F180 table on desktop and mobile.");
+        report.viewports.desktop.active_model !== homepageDefaultModel ||
+        report.viewports.mobile.active_model !== homepageDefaultModel) {
+      throw new Error("The homepage must open on the complete 60-row " +
+        homepageDefaultModel.toUpperCase() + " F180 table on desktop and mobile.");
     }
     const expectedIstanbulHeaders = [
       "Steps", "Date/Hour (TSİ)", "T.2m", "Prec.", "W.10m", "T.850",
@@ -389,7 +391,8 @@ const report = {
     for (const viewport of ["desktop", "mobile"]) {
       const istanbul = report.viewports[viewport];
       if (!istanbul || istanbul.rows !== 60 || istanbul.last_step !== 180 || istanbul.columns !== 10 ||
-          istanbul.active_model !== "aifs" || !istanbul.table_heading.includes("AIFS") ||
+          istanbul.active_model !== homepageDefaultModel ||
+          !istanbul.table_heading.toUpperCase().includes(homepageDefaultModel.toUpperCase()) ||
           istanbul.numeric_humidity_count !== istanbul.rows || !istanbul.humidity_scale_valid ||
           istanbul.coloured_humidity_count !== istanbul.rows ||
           istanbul.coloured_wet_bulb_count !== istanbul.rows ||
