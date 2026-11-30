@@ -341,9 +341,16 @@ def main() -> None:
     assert 'id="koy-chart-model-buttons"' in koy_html
     assert 'data-koy-chart-view="aifs"' in koy_html and 'data-koy-chart-view="gfs"' in koy_html
     assert 'id="koy-aifs-panel"' in koy_html
-    assert '<section class="section" id="bildirimler" hidden>' in koy_html
+    assert '<section class="section koy-comparison-panel" id="bildirimler" hidden>' in koy_html
     assert 'selectView("aifs")' in koy_html
     assert 'gfsPanel.hidden=showAifs' in koy_html and 'aifsPanel.hidden=!showAifs' in koy_html
+    assert 'class="notification-card notification-chart-only koy-aifs-report-card"' in koy_html
+    assert 'notification-chart-only koy-gfs-report-card koy-aifs-report-card' not in koy_html
+    assert '.koy-aifs-report-card .gfs-interactive-chart' in koy_html
+    assert '.koy-comparison-panel .notification-chart-only .gfs-chart-share-toolbar' in koy_html
+    assert 'position:absolute!important;top:8px!important;right:10px!important' in koy_html
+    assert 'class="section-head koy-model-switch-head"' in koy_html
+    assert 'id="koy-aifs-comparison-status"' in koy_html and 'if(aifsStatus)aifsStatus.hidden=!showAifs' in koy_html
     assert koy_html.index('data-koy-chart-view="aifs"') < koy_html.index('data-koy-chart-view="gfs"')
     assert 'async function renderKoyAifsFourCycle' in koy_page
     assert 'ai/comparison.svg?location=koy' in koy_page
