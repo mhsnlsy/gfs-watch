@@ -230,12 +230,15 @@
     return Number.isFinite(result) ? result : null;
   }
 
-  function valueCell(value, field, digits = 1, snowSetup = false) {
+  function valueCell(value, field, digits = 1, snowSetup = false, noPrecipitation = false) {
     if (value === null) return '<span class="meteopt-value">—</span>';
     const snowSetupField = field === "t850" || field === "dewpoint" || field === "snowln";
-    const textColor = snowSetup && snowSetupField
-      ? "rgb(168,85,247)"
-      : (field === "snowln" ? snowlnTextColor(value) : metricTextColor(field, value));
+    const noPrecipField = field === "dewpoint" || field === "snowln";
+    const textColor = noPrecipitation && noPrecipField
+      ? "rgb(156,163,175)"
+      : (snowSetup && snowSetupField
+        ? "rgb(168,85,247)"
+        : (field === "snowln" ? snowlnTextColor(value) : metricTextColor(field, value)));
     return '<span class="meteopt-value" style="color:' + textColor + '">' + display(value, digits) + '</span>';
   }
 
@@ -315,6 +318,7 @@
       const snowln = point ? number(point.snowln) : null;
       const dewPointValue = dewpoint(temp2, rh2m);
       const snowSetup = isSnowSetup(temp850, dewPointValue, snowln);
+      const noPrecipitation = precip !== null && Number(precip.toFixed(1)) === 0;
 
       const values = [
         valueCell(temp2, "t2m"),
@@ -323,8 +327,8 @@
         valueCell(temp850, "t850", 1, snowSetup),
         windValueCell(wind850, wind850Direction, 0),
         valueCell(rh2m, "rh2m", 0),
-        valueCell(dewPointValue, "dewpoint", 1, snowSetup),
-        valueCell(snowln, "snowln", 0, snowSetup)
+        valueCell(dewPointValue, "dewpoint", 1, snowSetup, noPrecipitation),
+        valueCell(snowln, "snowln", 0, snowSetup, noPrecipitation)
       ];
 
       rows.push(
