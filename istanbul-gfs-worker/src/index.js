@@ -33,6 +33,11 @@ const RADIOSONDE_LOCATION = {
   latitude: 40.9113,
   longitude: 29.1558,
 };
+const KOY_ECMWF_LOCATION = {
+  name: "Giresun / Çanakçı",
+  latitude: 40.955664,
+  longitude: 39.006648,
+};
 const ECMWF_SCHEMA = "gfs-watch.ecmwf-eps.v1";
 const ECMWF_MAX_FORECAST_HOURS = 360;
 
@@ -990,12 +995,15 @@ async function fetchEcmwfDocument(runDt, location = ECMWF_LOCATION) {
     valid_time_utc: item.valid_time_utc,
     valid_time_istanbul: item.valid_time_istanbul,
     temperature_2m_c: item.temperature_2m_c,
+    humidity_2m_percent: item.humidity_2m_percent,
+    snowln: item.snowln,
     temperature_500hpa_c: item.temperature_500hpa_c,
     temperature_850hpa_c: item.temperature_850hpa.mean_c,
     geopotential_height_500hpa_m: item.geopotential_height_500hpa_m,
     wind_speed_10m_kmh: item.wind_speed_10m_kmh,
     wind_direction_10m_deg: item.wind_direction_10m_deg,
     wind_speed_850hpa_kmh: item.wind_850hpa.mean_kmh,
+    wind_direction_850hpa_deg: item.wind_direction_850hpa_deg,
     precipitation_6h_mm: item.precipitation_interval_mm,
     precipitation_interval_hours: item.precipitation_interval_hours,
   }));
@@ -1020,7 +1028,7 @@ async function fetchEcmwfDocument(runDt, location = ECMWF_LOCATION) {
     attribution: "ECMWF nokta serisi MeteoPT üzerinden alınır.",
     license: "MeteoPT",
     license_url: "https://www.meteopt.com/modelos/ecmwf",
-    source_url: ECMWF_SOURCE_URL,
+    source_url: METEOPT_ECMWF_WEB + "?lat=" + location.latitude + "&lon=" + location.longitude,
     notes: ["Sıcaklık, rüzgâr, yağış, 850 hPa ve basınç aynı MeteoPT ECMWF noktasından gelir.", "Seri F144’e kadar 3 saatte, sonrasında 6 saatte bir. Ensemble sapması ve bölgesel basınç merkezi bu kaynakta yok."],
     forecasts,
     daily_summary: dailySummary,
@@ -2124,6 +2132,32 @@ async function handleApi(request, env, ctx) {
 
   if (path === "/ecmwf/comparison" || path === "/api/ecmwf/comparison") {
     try {
+      if (new URL(request.url).searchParams.get("location") === "koy") {
+        const candidates = ecmwfRunCandidates(new Date(), 6);
+        const settled = await Promise.allSettled(candidates.map(runDt => fetchEcmwfDocument(runDt, KOY_ECMWF_LOCATION)));
+        const runs = settled
+          .filter(item => item.status === "fulfilled")
+          .map(item => item.value)
+          .sort((a, b) => Date.parse(b.run_id_utc) - Date.parse(a.run_id_utc))
+          .slice(0, 4)
+          .map(document => ({
+            run_id_utc: document.run_id_utc,
+            published_at_utc: document.updated_at_utc,
+            updated_at_utc: document.updated_at_utc,
+            forecast_source: "meteopt",
+            source_url: document.source_url,
+            location: document.location,
+            forecast_6_hourly: document.forecast_6_hourly,
+            radiosonde_forecast_6_hourly: document.upper_air_forecast_3hourly || [],
+          }));
+        if (!runs.length) return json({ ok: false, error: "Köy ECMWF cycles are not available yet" }, 503);
+        return jsonEdgeCached({
+          schema: "gfs-watch.ecmwf.comparison.v1",
+          source: METEOPT_ECMWF_WEB + "?lat=" + KOY_ECMWF_LOCATION.latitude + "&lon=" + KOY_ECMWF_LOCATION.longitude,
+          location: KOY_ECMWF_LOCATION,
+          runs,
+        }, 180);
+      }
       const rows = await env.GFS_DB.prepare("SELECT payload_json FROM ecmwf_runs ORDER BY run_id_utc DESC LIMIT 4").all();
       const runs = (rows.results || []).map(row => {
         const archived = JSON.parse(row.payload_json);
