@@ -25,8 +25,6 @@ from pathlib import Path
 import backfill_model_score_history as history
 from update_igra_observations import (
     STATION_ID,
-    STATION_LATITUDE,
-    STATION_LONGITUDE,
     parse_zip,
     validate_climatology,
 )
@@ -34,16 +32,16 @@ from update_igra_observations import (
 ROOT = Path(__file__).resolve().parents[1]
 RUNS_PATH = ROOT / "site" / "data" / "ai-model-runs.json"
 BACKFILL_PATH = ROOT / "site" / "data" / "ai-score-backfill.json"
-RUNS_SCHEMA = "istanbul-ai-model-runs.v1"
+RUNS_SCHEMA = "istanbul-ai-model-runs.v2"
 BACKFILL_SCHEMA = "istanbul-ai-score-backfill.v1"
 
 MODELS = {
     "aifs": {"id": "ecmwf_aifs025_single", "label": "ECMWF AIFS Single 0.25°"},
     "aigfs": {"id": "ncep_aigfs025", "label": "NOAA NCEP AIGFS 0.25°"},
 }
-# Same Eyupsultan point the ECMWF surface forecast uses (ECMWF_LOCATION in the worker).
-SURFACE_POINT = (41.0901, 28.9436)
-RADIOSONDE_POINT = (STATION_LATITUDE, STATION_LONGITUDE)
+# Both surface and upper-air model fields use the same homepage point.
+SURFACE_POINT = (41.09068801924453, 28.94343618192323)
+RADIOSONDE_POINT = SURFACE_POINT
 
 MAX_FORECAST_HOUR = history.MAX_FORECAST_HOUR
 STEP_HOURS = 6  # native step of both models; hourly API values in between are interpolated
@@ -68,8 +66,8 @@ ATTRIBUTION = {
 
 def request_url(model: str, run_dt: datetime, point: tuple[float, float], hourly: str) -> str:
     return history.SINGLE_RUNS_API + "?" + urllib.parse.urlencode({
-        "latitude": f"{point[0]:.4f}",
-        "longitude": f"{point[1]:.4f}",
+        "latitude": str(point[0]),
+        "longitude": str(point[1]),
         "run": run_dt.strftime("%Y-%m-%dT%H:%M"),
         "models": MODELS[model]["id"],
         "hourly": hourly,
