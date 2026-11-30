@@ -25,10 +25,19 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
-      - name: Check out the production commit
+      - name: Check out the latest main revision
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          ref: main
+          fetch-depth: 1
+
+      - name: Confirm checked-out revision and monitor file
+        run: |
+          set -euo pipefail
+          echo "Checked out commit: $(git rev-parse HEAD)"
+          git ls-files --error-unmatch scripts/live-site-visual-monitor.js
+          test -f scripts/live-site-visual-monitor.js
+          ls -l scripts/live-site-visual-monitor.js
 
       - name: Set up Node.js
         uses: actions/setup-node@v5
@@ -47,10 +56,9 @@ jobs:
           "$LIVE_VISUAL/node_modules/.bin/playwright" install chromium
           node -e 'console.log("Monitor Playwright:", require(process.cwd() + "/node_modules/playwright/package.json").version)'
 
-      - name: Verify monitor script exists and parses
+      - name: Verify monitor script syntax
         run: |
           set -euo pipefail
-          test -f scripts/live-site-visual-monitor.js
           node --check scripts/live-site-visual-monitor.js
 
       - name: Open live site in desktop and mobile browsers
