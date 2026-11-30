@@ -335,7 +335,7 @@ async function fetchCycle(fetcher, model, runMs) {
     throw new NotReady("surface series does not reach F+240");
   }
   const upper = upperPoints(upperDoc, runMs);
-  if (!completeSeries(upper, ["geopotential_height_500hpa_m", "temperature_850hpa_c"])) {
+  if (!completeSeries(upper, ["geopotential_height_500hpa_m", "temperature_500hpa_c", "temperature_850hpa_c"])) {
     throw new NotReady("upper-air series does not reach F+240");
   }
   const table = tablePoints(surfaceDoc, upperDoc, runMs);
