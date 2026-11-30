@@ -1726,10 +1726,11 @@ async function latestPayload(env, bootstrap = true) {
   // has fallen behind, refresh on read instead of serving an hours-old model
   // run. This is intentionally Cloudflare-native and does not depend on GitHub.
   const staleAfterMs = 20 * 60 * 1000;
+  const currentMatchesPoint = sameModelPoint(current?.payload?.location, LOCATION);
   const currentAgeMs = current?.updated_at_utc
     ? Date.now() - Date.parse(current.updated_at_utc)
     : Number.POSITIVE_INFINITY;
-  if (bootstrap && (!current || !Number.isFinite(currentAgeMs) || currentAgeMs > staleAfterMs)) {
+  if (bootstrap && (!current || !currentMatchesPoint || !Number.isFinite(currentAgeMs) || currentAgeMs > staleAfterMs)) {
     try {
       await collect(env, "live-read-refresh");
       current = await getCurrent(env, "latest");
@@ -1743,8 +1744,9 @@ async function latestPayload(env, bootstrap = true) {
       }));
     }
   }
-  if (!current) return null;
-  const runs = await listRuns(env, GFS_RUN_RETENTION);
+  if (!current || !sameModelPoint(current.payload?.location, LOCATION)) return null;
+  const runs = (await listRuns(env, GFS_RUN_RETENTION))
+    .filter(run => sameModelPoint(run?.location, LOCATION));
   return {
     ...current.payload,
     comparison_runs: runs,
@@ -1754,11 +1756,12 @@ async function latestPayload(env, bootstrap = true) {
 async function latestF72Payload(env, bootstrap = true) {
   let current = await getCurrent(env, "f72");
   const staleAfterMs = 20 * 60 * 1000;
+  const currentMatchesPoint = sameModelPoint(current?.payload?.location, LOCATION);
   const currentAgeMs = current?.updated_at_utc
     ? Date.now() - Date.parse(current.updated_at_utc)
     : Number.POSITIVE_INFINITY;
 
-  if (bootstrap && (!current || !Number.isFinite(currentAgeMs) || currentAgeMs > staleAfterMs)) {
+  if (bootstrap && (!current || !currentMatchesPoint || !Number.isFinite(currentAgeMs) || currentAgeMs > staleAfterMs)) {
     try {
       await collect(env, "live-f72-read-refresh");
       current = await getCurrent(env, "f72");
@@ -1783,7 +1786,7 @@ async function latestF72Payload(env, bootstrap = true) {
   // the public MeteoPT table alive during a transient F72 refresh/queue race.
   if (!current) {
     const latest = await getCurrent(env, "latest");
-    if (latest?.payload) {
+    if (latest?.payload && sameModelPoint(latest.payload?.location, LOCATION)) {
       const sourcePoints = Array.isArray(latest.payload.forecast_6_hourly)
         ? latest.payload.forecast_6_hourly
         : [];
@@ -1808,8 +1811,9 @@ async function latestF72Payload(env, bootstrap = true) {
     }
   }
 
-  if (!current) return null;
-  const runs = await listRuns(env, GFS_RUN_RETENTION);
+  if (!current || !sameModelPoint(current.payload?.location, LOCATION)) return null;
+  const runs = (await listRuns(env, GFS_RUN_RETENTION))
+    .filter(run => sameModelPoint(run?.location, LOCATION));
   return {
     ...current.payload,
     comparison_runs: runs,
@@ -1916,10 +1920,11 @@ async function handleApi(request, env, ctx) {
       const params = new URL(request.url).searchParams;
       const now = Date.now();
       let doc = await readAiRuns(env, locationName);
-      if (!doc && locationName === "koy") {
-        // First Köy page visit bootstraps its own coordinate-specific AIFS/AIGFS archive.
-        await refreshAiRuns(env, now, fetch, { location: "koy" });
-        doc = await readAiRuns(env, "koy");
+      if (!doc) {
+        // The AI archive schema is versioned by point. Bootstrap the new
+        // Istanbul point immediately instead of waiting for the next cron tick.
+        await refreshAiRuns(env, now, fetch, { location: locationName });
+        doc = await readAiRuns(env, locationName);
       }
       if (!doc) return json({ ok: false, error: "AI cycles not collected yet", location: locationName }, 503);
       if (params.get("force_table_enrich") === "1" && aiForceAllowed(doc, now)) {
@@ -1965,8 +1970,12 @@ async function handleApi(request, env, ctx) {
 
   if (path === "/ai/comparison.svg") {
     try {
-      const document = await readAiRuns(env);
-      if (!document) return json({ ok: false, error: "AIFS archive is not available yet" }, 503);
+      let document = await readAiRuns(env);
+      if (!document) {
+        await refreshAiRuns(env, Date.now());
+        document = await readAiRuns(env);
+      }
+      if (!document) return json({ ok: false, error: "AIFS archive for the configured Istanbul point is not available yet" }, 503);
       const runs = (document.models?.aifs?.runs || [])
         .filter(run => run?.run_id_utc && Array.isArray(run.forecast_3_hourly) && run.forecast_3_hourly.length)
         .slice(-4);
@@ -2101,25 +2110,29 @@ async function handleApi(request, env, ctx) {
     try {
       let row = await env.GFS_DB.prepare("SELECT run_id_utc, payload_json FROM ecmwf_current WHERE key = 'latest'").first();
       let current = row?.payload_json ? JSON.parse(row.payload_json) : null;
-      // The five-minute Cron refreshes ECMWF independently. Do not fan out
-      // upstream requests on every page view while a new F360 cycle is pending.
-      if (!current) {
+      // Refresh the active ECMWF run immediately when the stored payload belongs
+      // to a previous point; never present cached coordinates as current.
+      if (!current || !sameModelPoint(current.location, ECMWF_LOCATION)) {
         await collectEcmwf(env);
         row = await env.GFS_DB.prepare("SELECT run_id_utc, payload_json FROM ecmwf_current WHERE key = 'latest'").first();
-        current = row?.payload_json ? JSON.parse(row.payload_json) : current;
+        current = row?.payload_json ? JSON.parse(row.payload_json) : null;
       }
-      if (!current) return json({ ok: false, error: "No complete MeteoPT ECMWF run is available yet" }, 503);
-      const rows = await env.GFS_DB.prepare("SELECT run_id_utc, payload_json FROM ecmwf_runs WHERE run_id_utc <> ? ORDER BY run_id_utc DESC LIMIT 3").bind(row?.run_id_utc || current.run_id_utc).all();
+      if (!current || !sameModelPoint(current.location, ECMWF_LOCATION)) {
+        return json({ ok: false, error: "No ECMWF run for the configured Istanbul model point is available yet" }, 503);
+      }
+      const rows = await env.GFS_DB.prepare("SELECT run_id_utc, payload_json FROM ecmwf_runs WHERE run_id_utc <> ? ORDER BY run_id_utc DESC LIMIT 16").bind(row?.run_id_utc || current.run_id_utc).all();
       const comparisonRuns = (rows.results || []).map(item => {
         const archived = JSON.parse(item.payload_json);
         return {
           run_id_utc: archived.run_id_utc,
+          location: archived.location,
           forecast_6_hourly: Array.isArray(archived.forecast_6_hourly) ? archived.forecast_6_hourly : [],
           radiosonde_forecast_6_hourly: Array.isArray(archived.radiosonde_forecast_6_hourly)
             ? archived.radiosonde_forecast_6_hourly : [],
-          radiosonde_location: archived.radiosonde_location || RADIOSONDE_LOCATION,
+          radiosonde_location: archived.radiosonde_location || null,
         };
-      }).filter(item => item.forecast_6_hourly.length > 0);
+      }).filter(item => sameModelPoint(item.location, ECMWF_LOCATION) && item.forecast_6_hourly.length > 0)
+        .slice(0, 3);
       return json({ ...current, comparison_runs: comparisonRuns });
     } catch (error) {
       return json({ ok: false, error: String(error?.message || error) }, 503);
@@ -2136,12 +2149,15 @@ async function handleApi(request, env, ctx) {
         const archived = JSON.parse(row.payload_json);
         return {
           run_id_utc: row.run_id_utc || archived.run_id_utc,
+          location: archived.location,
+          radiosonde_location: archived.radiosonde_location,
           forecast_6_hourly: Array.isArray(archived.forecast_6_hourly) ? archived.forecast_6_hourly : [],
           radiosonde_forecast_6_hourly: Array.isArray(archived.radiosonde_forecast_6_hourly)
             ? archived.radiosonde_forecast_6_hourly : [],
-          radiosonde_location: archived.radiosonde_location || RADIOSONDE_LOCATION,
         };
-      }).filter(run => run.run_id_utc && run.forecast_6_hourly.length > 0);
+      }).filter(run => run.run_id_utc && run.forecast_6_hourly.length > 0 &&
+        sameModelPoint(run.location, ECMWF_LOCATION) &&
+        sameModelPoint(run.radiosonde_location, RADIOSONDE_LOCATION));
       return jsonEdgeCached({
         schema: "gfs-watch.ecmwf.forecast-verification.v1",
         source: "MeteoPT ECMWF · D1 ecmwf_runs archive",
@@ -2182,7 +2198,7 @@ async function handleApi(request, env, ctx) {
           runs,
         }, 180);
       }
-      const rows = await env.GFS_DB.prepare("SELECT payload_json FROM ecmwf_runs ORDER BY run_id_utc DESC LIMIT 4").all();
+      const rows = await env.GFS_DB.prepare("SELECT payload_json FROM ecmwf_runs ORDER BY run_id_utc DESC LIMIT 16").all();
       const runs = (rows.results || []).map(row => {
         const archived = JSON.parse(row.payload_json);
         const details = new Map((Array.isArray(archived.forecasts) ? archived.forecasts : [])
@@ -2200,12 +2216,13 @@ async function handleApi(request, env, ctx) {
         return {
           run_id_utc: archived.run_id_utc,
           updated_at_utc: archived.updated_at_utc,
+          location: archived.location,
           forecast_6_hourly: forecast,
           radiosonde_forecast_6_hourly: Array.isArray(archived.radiosonde_forecast_6_hourly)
             ? archived.radiosonde_forecast_6_hourly : [],
         };
-      });
-      return json({ schema: "gfs-watch.ecmwf.comparison.v1", source: ECMWF_SOURCE_URL, runs });
+      }).filter(run => sameModelPoint(run.location, ECMWF_LOCATION)).slice(0, 4);
+      return json({ schema: "gfs-watch.ecmwf.comparison.v1", source: ECMWF_SOURCE_URL, location: ECMWF_LOCATION, runs });
     } catch (error) {
       return json({ ok: false, error: String(error?.message || error) }, 503);
     }
@@ -2235,7 +2252,9 @@ async function handleApi(request, env, ctx) {
     try {
       // 56 days covers the 45-day sounding archive plus the 10-day F+240 lead,
       // with one additional day of safety margin.
-      const runs = await listRuns(env, GFS_RUN_RETENTION);
+      const runs = (await listRuns(env, GFS_RUN_RETENTION))
+        .filter(run => sameModelPoint(run?.location, LOCATION) &&
+          sameModelPoint(run?.radiosonde_location, RADIOSONDE_LOCATION));
       const latest = runs[0] || null;
       if (!latest) return json({ ok: false, error: "No archived Istanbul GFS runs are available yet" }, 503);
       return jsonEdgeCached({
@@ -2252,11 +2271,14 @@ async function handleApi(request, env, ctx) {
 
   if (path === "/gfs/comparison" || path === "/api/comparison") {
     try {
-      let runs = await listRuns(env, 4);
+      let runs = (await listRuns(env, 16))
+        .filter(run => sameModelPoint(run?.location, LOCATION)).slice(0, 4);
       if (runs.length < 4) {
-        await collect(env);
-        runs = await listRuns(env, 4);
+        await collect(env, "point-migration-comparison-refresh");
+        runs = (await listRuns(env, 16))
+          .filter(run => sameModelPoint(run?.location, LOCATION)).slice(0, 4);
       }
+      if (!runs.length) return json({ ok: false, error: "No GFS cycle for the configured Istanbul model point is available yet" }, 503);
       return json({
         schema: "istanbul-gfs.comparison.v1",
         location: { name: "Istanbul", latitude: LOCATION.latitude, longitude: LOCATION.longitude },
