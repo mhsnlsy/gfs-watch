@@ -2,7 +2,7 @@
 // Manual GFS reconciliation trigger marker: 2026-11-17 19:xx TSİ
 import { buildIstanbulInteractiveSvg, buildIstanbulAifsInteractiveSvg, buildIstanbulBriefingSvg, buildIstanbulReportText } from "./publication.js";
 import { METEOPT_ECMWF_API, METEOPT_ECMWF_WEB, METEOPT_GFS_API, METEOPT_SOURCE_POLICY, meteoptSourceMetadata } from "../../shared/meteopt-source.js";
-import { aiCycleReadyAtF180, aiForceAllowed, aiTableNeedsEnrichment, readAiRuns, refreshAiRuns, viewAiRuns } from "./ai-models.js";
+import { AI_LOCATIONS, aiCycleReadyAtF180, aiForceAllowed, aiTableNeedsEnrichment, readAiRuns, refreshAiRuns, viewAiRuns } from "./ai-models.js";
 import { loadIstanbulTelegramFont, renderIstanbulPhotoPng, renderIstanbulBriefingPhotoPng } from "./photo.js";
 // Istanbul GFS Worker: canonical MeteoPT collector + D1 event dispatcher
 const SITE_HOME_URL = "https://istanbulunhavasi.com/";
@@ -2012,26 +2012,39 @@ async function handleApi(request, env, ctx) {
 
   if (path === "/ai/comparison.svg") {
     try {
-      let document = await readAiRuns(env);
+      const locationName = url.searchParams.get("location") === "koy" ? "koy" : "istanbul";
+      const location = AI_LOCATIONS[locationName];
+      let document = await readAiRuns(env, locationName);
       if (!document) {
-        await refreshAiRuns(env, Date.now());
-        document = await readAiRuns(env);
+        await refreshAiRuns(env, Date.now(), fetch, { location: locationName });
+        document = await readAiRuns(env, locationName);
       }
-      if (!document) return json({ ok: false, error: "AIFS archive for the configured Istanbul point is not available yet" }, 503);
+      if (!document) {
+        return json({ ok: false, error: "AIFS archive for " + location.name + " is not available yet" }, 503);
+      }
       const runs = (document.models?.aifs?.runs || [])
         .filter(run => run?.run_id_utc && Array.isArray(run.forecast_3_hourly) && run.forecast_3_hourly.length)
         .slice(-4);
       if (runs.length < 4) {
-        return json({ ok: false, error: "Four complete AIFS three-hourly cycles are not available yet", available_runs: runs.length }, 503);
+        return json({
+          ok: false,
+          error: "Four complete AIFS three-hourly cycles are not available yet",
+          location,
+          available_runs: runs.length,
+        }, 503);
       }
-      const chart = buildIstanbulAifsInteractiveSvg(runs);
+      const chart = buildIstanbulAifsInteractiveSvg(runs, {
+        locationName: location.name,
+        sourceLabel: "Open-Meteo Single Runs · ECMWF AIFS",
+      });
       return new Response(chart.body, {
         headers: {
           "Content-Type": "image/svg+xml; charset=utf-8",
-          "Cache-Control": "public, max-age=60, s-maxage=60",
+          "Cache-Control": "no-store, max-age=0",
           "Access-Control-Allow-Origin": "*",
           "Access-Control-Allow-Methods": "GET, OPTIONS",
           "X-AIFS-Run": chart.run_id_utc,
+          "X-AIFS-Location": locationName,
           "X-AIFS-Common-Valid-Times": String(chart.common_valid_time_count),
         },
       });
@@ -2039,7 +2052,6 @@ async function handleApi(request, env, ctx) {
       return json({ ok: false, error: String(error?.message || error) }, 503);
     }
   }
-
   if (path.startsWith("/gfs/publication-asset/")) {
     const key = decodeURIComponent(path.slice("/gfs/publication-asset/".length)).replace(/^\/+/, "");
     try {
