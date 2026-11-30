@@ -78,10 +78,9 @@ function hourlyPrecipitation(row) {
     finite(row?.showers),
     finite(row?.snowfall_water_equivalent),
   ];
-  const available = components.filter(value => value !== null);
-  return available.length
-    ? Math.round(available.reduce((sum, value) => sum + value, 0) * 100) / 100
-    : null;
+  // Do not publish a partial sum when one component is absent.
+  if (components.some(value => value === null)) return null;
+  return Math.round(components.reduce((sum, value) => sum + value, 0) * 100) / 100;
 }
 
 function hasUsableTableFields(points) {
