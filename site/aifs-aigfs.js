@@ -9,7 +9,7 @@ const VARS={
   rain3h:{label:"3 saatlik yağış",unit:"mm",field:"precipitation_3h_mm",digits:1,rain:true,floor:0},
   wind10m:{label:"10 m rüzgâr",unit:"km/sa",field:"wind_speed_10m_kmh",digits:1,floor:0},
   tmp850:{label:"850 hPa sıcaklık",unit:"°C",field:"temperature_850hpa_c",digits:1,upper:true},
-  hgt500:{label:"500 hPa yükseklik",unit:"m",field:"geopotential_height_500hpa_m",digits:0,upper:true}
+  tmp500:{label:"500 hPa sıcaklık",unit:"°C",field:"temperature_500hpa_c",digits:1,upper:true}
 };
 const PAIRS={aifsEcmwf:["aifs","ecmwf"],aigfsGfs:["aigfs","gfs"]};
 const MODELS=["aifs","ecmwf","gfs","aigfs"];
