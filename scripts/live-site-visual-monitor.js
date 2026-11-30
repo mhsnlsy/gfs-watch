@@ -105,6 +105,7 @@ const report = {
       }
       await page.locator("#meteopt-table-status").waitFor({ state: "visible", timeout: 30000 });
       const homepageDefaultModel = await page.locator("#meteopt-gfs-table").getAttribute("data-default-model") || "gfs";
+      report.homepage_default_model = homepageDefaultModel;
       await page.waitForFunction(expectedModel => {
         const status = document.querySelector("#meteopt-table-status")?.textContent || "";
         const rows = document.querySelectorAll("#meteopt-table-body tr").length;
