@@ -10,7 +10,7 @@ from eccodes import (
     codes_release,
 )
 
-from detector import (DETECTOR_VERSION, RADIUS_KM, CENTER_SCAN_RADIUS_KM, ISTANBUL_LAT, ISTANBUL_LON, MIN_CYCLONIC_VORTICITY_S1, MIN_CYCLONIC_TANGENTIAL_WIND_MS, MIN_CYCLONE_PRESSURE_PROMINENCE_HPA, detect_centers, detect_low_pressure_areas, detect_surface_cyclonic_vortices, relative_vorticity_10m, haversine_km)
+from detector import (DETECTOR_VERSION, RADIUS_KM, CENTER_SCAN_RADIUS_KM, ISTANBUL_LAT, ISTANBUL_LON, MIN_CYCLONIC_VORTICITY_S1, MIN_CYCLONIC_TANGENTIAL_WIND_MS, MIN_CYCLONE_PRESSURE_PROMINENCE_HPA, detect_centers, detect_black_sea_low_pressure_areas, detect_low_pressure_areas, detect_surface_cyclonic_vortices, relative_vorticity_10m, haversine_km)
 
 
 def read_mslp(path):
@@ -217,6 +217,7 @@ def analyze_file(path):
     values, lats, lons, grid = read_mslp(path)
     centers = detect_centers(values, lats, lons)
     low_areas = detect_low_pressure_areas(values, lats, lons)
+    black_sea_low_areas = detect_black_sea_low_pressure_areas(values, lats, lons)
     u10m, v10m = read_10m_winds(path, lats, lons)
     vorticity10m = relative_vorticity_10m(u10m, v10m, lats, lons)
     wind_confirmed_lows = detect_surface_cyclonic_vortices(values, vorticity10m, u10m, v10m, lats, lons)
@@ -244,7 +245,7 @@ def analyze_file(path):
     # A connected low-pressure basin may not contain a closed local minimum
     # inside the 1500 km circle. Add it only when it is not already represented
     # by a conventional low centre.
-    for area in low_areas:
+    for area in low_areas + black_sea_low_areas:
         duplicate_index = next((
             index for index, center in enumerate(centers)
             if center.get("type") == "low"
@@ -268,6 +269,7 @@ def analyze_file(path):
 
     audit = regional_audit(values, lats, lons)
     audit["synoptic_low_areas"] = low_areas
+    audit["black_sea_low_areas"] = black_sea_low_areas
     audit["wind_detection_10m"] = {
         "method": "relative_vorticity_plus_counter_clockwise_flow_and_mslp_depression",
         "minimum_relative_vorticity_s1": MIN_CYCLONIC_VORTICITY_S1,
