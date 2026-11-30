@@ -79,17 +79,55 @@
     return "rgb(192,132,252)";
   }
 
+  function t850TextColor(value) {
+    // Dedicated upper-air temperature palette, anchored at -10 °C purple.
+    // Colder air moves through blue; warmer air moves through violet, pink,
+    // orange and progressively deeper red.
+    const v = Number(value);
+    if (!Number.isFinite(v)) return "";
+    const stops = [
+      [-40, [30, 58, 138]],
+      [-30, [37, 99, 235]],
+      [-20, [59, 130, 246]],
+      [-15, [96, 165, 250]],
+      [-12, [129, 140, 248]],
+      [-10, [192, 132, 252]],
+      [-8,  [216, 180, 254]],
+      [-5,  [232, 121, 249]],
+      [0,   [244, 114, 182]],
+      [5,   [251, 146, 60]],
+      [10,  [239, 68, 68]],
+      [15,  [185, 28, 28]],
+      [20,  [127, 29, 29]]
+    ];
+    if (v <= stops[0][0]) return "rgb(" + stops[0][1].join(",") + ")";
+    if (v >= stops[stops.length - 1][0]) return "rgb(" + stops[stops.length - 1][1].join(",") + ")";
+    for (let i = 1; i < stops.length; i++) {
+      const [upperValue, upperColor] = stops[i];
+      const [lowerValue, lowerColor] = stops[i - 1];
+      if (v <= upperValue) {
+        const t = (v - lowerValue) / (upperValue - lowerValue);
+        const rgb = lowerColor.map((channel, index) =>
+          Math.round(channel + (upperColor[index] - channel) * t)
+        );
+        return "rgb(" + rgb.join(",") + ")";
+      }
+    }
+    return "rgb(192,132,252)";
+  }
+
   function metricTextColor(field, value) {
     const v = Number(value);
     if (!Number.isFinite(v)) return "";
     if (field === "dewpoint") return dewpointTextColor(v);
+    if (field === "t850") return t850TextColor(v);
     let min, max, hueStart, hueEnd;
 
     // Each remaining column has its own physically intuitive colour progression.
     if (field === "t2m") {
       min = -10; max = 35; hueStart = 220; hueEnd = 5;       // cold blue → warm red
     } else if (field === "t850") {
-      min = -25; max = 25; hueStart = 220; hueEnd = 5;       // cold blue → warm red
+      return t850TextColor(v);
     } else if (field === "precip") {
       if (v <= 0) return "hsl(205 18% 68%)";
       min = 0.1; max = 40; hueStart = 205; hueEnd = 285;     // blue → cyan → green → yellow → orange → purple
