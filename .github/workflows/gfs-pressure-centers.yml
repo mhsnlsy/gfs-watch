@@ -85,6 +85,8 @@ jobs:
           assert len(p.get("forecast_steps", [])) == 21
           print("Pressure-center JSON validation OK")
           print("Detector version:", p["detector_version"])
+          print("Black Sea sensitivity:", p["analysis"]["thresholds"].get("black_sea_low_hpa"),
+                "hPa / prominence", p["analysis"]["thresholds"].get("black_sea_prominence_hpa"), "hPa")
           print("Regional minimum:", p["regional_audit"]["regional_minimum"])
           print("Grid points <= 995 hPa:", p["regional_audit"]["gridpoint_counts"]["at_or_below_995_hpa"])
           print("Cycle:", p["cycle_utc"])
@@ -99,6 +101,10 @@ jobs:
           print("STRONG LOW GRIDPOINTS:")
           for row in p["regional_audit"].get("strong_low_gridpoints", []):
               print(f'  {row["pressure_hpa"]:.2f} hPa at {row["latitude"]:.3f}N {row["longitude"]:.3f}E; {row["distance_km"]:.1f} km')
+          print("BLACK SEA LOW AREAS:")
+          for row in p["regional_audit"].get("black_sea_low_areas", []):
+              print(f'  {row["pressure_hpa"]:.2f} hPa at {row["latitude"]:.3f}N {row["longitude"]:.3f}E; '
+                    f'{row["gridpoint_count"]} gridpoints; prominence {row["prominence_hpa"]:.2f} hPa')
           print("SYNOPTIC LOW AREAS:")
           for row in p["regional_audit"].get("synoptic_low_areas", []):
               print(f'  {row["pressure_hpa"]:.2f} hPa at {row["latitude"]:.3f}N {row["longitude"]:.3f}E; '
