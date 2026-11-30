@@ -810,6 +810,7 @@ export default {
         path === "/gfs/f72" || path === "/api/f72" ||
         path === "/ecmwf/latest" || path === "/api/ecmwf/latest" ||
         path === "/api/health" || path === "/gfs/verification" || path === "/ecmwf/verification" ||
+        path === "/ai/verification" ||
         path === "/gfs/comparison" || path === "/api/comparison") {
       const targetPath = path.startsWith("/gfs/") ? path : path;
       return callService(

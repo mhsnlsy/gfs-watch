@@ -18,6 +18,7 @@
       "/admin",
       "/admin/*",
       "/gfs/*",
+      "/ai/*",
       "/api/*",
       "/data/notifications/*",
       "/data/ecmwf/*",

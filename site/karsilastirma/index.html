@@ -54,14 +54,20 @@
   .ms-cell{min-width:0;padding:4px 0 18px;border-bottom:1px solid #2a465a}.ms-cell h3{margin:0 0 4px;font-size:17px;color:#fff}
   @media(min-width:761px){.ms-panel{max-width:100%}}
   .ms-help{margin:0 0 12px;font-size:13px;color:#b7cad3}
-  .ms-legend{display:flex;gap:20px;font-size:15px;font-weight:700;margin-bottom:8px}
-  .ms-legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:7px}
+  .ms-legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;font-weight:700;margin-bottom:8px}
+  .ms-legend span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
   .ms-chart svg{display:block;width:100%;height:auto;touch-action:pan-y;cursor:crosshair}
-  .ms-readout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+  .ms-readout{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:8px}
   .ms-readout strong{grid-column:1/-1;font-size:15px}.ms-readout strong small{display:block;font-size:12px;font-weight:400;color:#93aebb}
-  .ms-readout div{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:#0a1b29;border-radius:9px;font-size:14px}
-  .ms-readout b{font-size:22px;font-variant-numeric:tabular-nums}
-  .ms-readout i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px}
+  .ms-readout div{min-width:0;padding:6px 8px;background:#0a1b29;border-radius:9px;font-size:13px}
+  .ms-readout div span{display:flex;align-items:center;white-space:nowrap}
+  .ms-readout b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+  .ms-readout i,.ms-best i,.ms-runs i{display:inline-block;flex:none;width:9px;height:9px;border-radius:50%;margin-right:5px}
+  .ms-best{display:inline-block;margin-right:8px;font-weight:700;white-space:nowrap}
+  .ms-summary td small{display:block;margin-top:2px;font-size:12px;color:#93aebb}
+  .ms-runs{display:flex;flex-wrap:wrap;gap:4px 14px;margin:-10px 0 14px;font-size:12px;color:#93aebb}
+  .ms-runs span{white-space:nowrap}.ms-runs span:first-child{flex-basis:100%}.ms-runs b{color:#e7f2f6}
+  .ms-credit{margin:8px 0;font-size:12px;color:#93aebb}.ms-credit a{color:#bfe8e8}
   .ms-explain p{margin:0 0 11px;font-size:13px;line-height:1.65;color:#c9dbe4;overflow-wrap:anywhere}
   .ms-tables{display:grid;gap:18px;padding-bottom:14px}
   .ms-table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
@@ -69,7 +75,7 @@
   .ms-table th,.ms-table td{padding:7px 4px;text-align:right;border-bottom:1px solid #2a465a}
   .ms-table th:first-child,.ms-table td:first-child{text-align:left}.ms-table th{font-size:11px;color:#93aebb}
   .ms-table .muted{color:#93aebb}
-  @media(max-width:480px){.ms-panel{padding:14px}.ms-tabs button{font-size:12px}.ms-summary th,.ms-summary td{font-size:14px}}
+  @media(max-width:480px){.ms-panel{padding:14px}.ms-tabs button{font-size:12px}.ms-summary th,.ms-summary td{font-size:14px}.ms-readout div{padding:6px}.ms-readout b{font-size:19px}}
 
   /* Desktop: a compact box (80% of the column above) that the chart fills completely. */
   @media(min-width:900px){
@@ -82,8 +88,8 @@
     .ms-summary tbody th small{display:inline;margin-left:8px}
     .ms-cell{padding-bottom:12px}
     .ms-legend{margin-bottom:4px;font-size:14px}.ms-help{margin-bottom:8px}
-    .ms-readout{grid-template-columns:1.2fr 1fr 1fr;align-items:center;margin-top:6px}
-    .ms-readout strong{grid-column:auto;font-size:14px}
+    .ms-readout{margin-bottom:4px}
+    .ms-readout strong{font-size:14px}.ms-readout strong small{display:inline;margin-left:8px}
     .ms-readout div{padding:6px 12px}.ms-readout b{font-size:18px}
     .ms-panel summary{padding:10px 0}
   }
@@ -163,7 +169,7 @@
   <section class="section ms-section" id="model-verification-section">
     <div class="section-head">
       <div>
-        <div class="section-kicker">GFS ↔ ECMWF IFS · GERÇEKLEŞEN DOĞRULAMASI</div>
+        <div class="section-kicker">ECMWF · AIFS · GFS · AIGFS · GERÇEKLEŞEN DOĞRULAMASI</div>
         <h2>Modellerin tahminleri gerçekleşene ne kadar yakın?</h2>
         <p class="section-description">500 ve 850 hPa tahminleri radiosonde (GTS/IGRA) ölçümleriyle, 2 m sıcaklık, 10 m rüzgâr ve yağış Eyüpsultan istasyon ölçümleriyle doğrulanır. Tahmin vadesi büyüdükçe hata ve örnek sayısı birlikte izlenir.</p>
       </div>
@@ -179,10 +185,10 @@
 
 <footer class="shell footer">
   <span><strong data-app-name>İstanbul Havası</strong></span>
-  <span>Veri kaynağı: MeteoPT GFS · MeteoPT ECMWF · İstanbul noktası</span>
+  <span>Veri kaynağı: MeteoPT GFS · MeteoPT ECMWF · Open-Meteo (AIFS, AIGFS) · İstanbul noktası</span>
 </footer>
 <script src="/gfs-api-config.js"></script>
 <script src="/karsilastirma.js?v=20261127-colors-1" defer></script>
-<script src="/model-score.js?v=20261129-kutu-kompakt" defer></script>
+<script src="/model-score.js?v=20261130-dort-model" defer></script>
 </body>
 </html>

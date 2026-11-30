@@ -45,9 +45,9 @@ class AiModelTests(unittest.TestCase):
         self.assertFalse(ai.complete_series(points, ("temperature_850hpa_c",)))
         self.assertTrue(ai.complete_series(ai.upper_points(doc(), RUN), ("temperature_850hpa_c",)))
 
-    def test_cycles_are_00z_and_12z(self):
-        found = ai.cycles(RUN + timedelta(hours=1), RUN + timedelta(hours=36))
-        self.assertEqual([(r.day, r.hour) for r in found], [(1, 12), (2, 0), (2, 12)])
+    def test_cycles_cover_four_daily_runs(self):
+        found = ai.cycles(RUN + timedelta(hours=1), RUN + timedelta(hours=24))
+        self.assertEqual([(r.day, r.hour) for r in found], [(1, 6), (1, 12), (1, 18), (2, 0)])
 
     def test_files_overlap_without_gaps(self):
         self.assertGreater(ai.RECENT_DAYS, ai.MATURITY_DAYS)
