@@ -160,7 +160,7 @@ function buildVirtualHomeHistory(source){
  return {...source,schema:"koy-mgm.virtual-home-history.v1",station_id:"KOY-EV-363M",station_name:"Köy Ev",source_station_name:"Çanakçı",source_station_elevation_m:MGM_STATION_ELEVATION_M,elevation_m:HOME_ELEVATION_M,elevation_delta_m:HOME_DELTA_M,adjustment_method:"6.5 K/km environmental lapse rate",feels_like_24h_min_c:feels.length?Number(Math.min(...feels).toFixed(1)):null,feels_like_24h_max_c:feels.length?Number(Math.max(...feels).toFixed(1)):null,samples};
 }
 // Köy GFS uses one canonical MeteoPT source point only.
-// Coordinate: 40.9557°N, 39.0065°E.
+// Coordinate: 40.95568999978863°N, 39.00662467093394°E.
 // IMPORTANT: raw GFS values are passed through unchanged. No altitude,
 // temperature, pressure, humidity, wind, precipitation or other correction
 // is applied to the GFS dataset used by the table, charts or briefing.
@@ -814,7 +814,7 @@ async function refresh(){if(busy)return;busy=true;
   f180={
    ...results[2].value,
    source_mode:"meteopt-f72-fallback",
-   source_url:"https://www.meteopt.com/modelos/gfs?lat=40.9557&lon=39.0065"
+   source_url:"https://www.meteopt.com/modelos/gfs?lat=40.95568999978863&lon=39.00662467093394"
   };
  }
  // Canonical Köy source: the exact MeteoPT GFS point at 40.9557, 39.0065.
