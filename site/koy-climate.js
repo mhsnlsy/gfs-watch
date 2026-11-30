@@ -10,7 +10,7 @@
   const STATION_KEY = root.dataset.stationKey || "canakci";
   const STATION_ID = root.dataset.stationId || "";
   const STATION_LABEL = root.dataset.stationLabel || "MGM Çanakçı";
-  const COORDINATES = root.dataset.coordinates || "40.956°N, 39.007°E";
+  const COORDINATES = root.dataset.coordinates || "40.955690°N, 39.006625°E";
   const EXPECTED_LATITUDE = Number(root.dataset.latitude);
   const EXPECTED_LONGITUDE = Number(root.dataset.longitude);
   const $ = id => root.querySelector("#" + id);
