@@ -37,7 +37,7 @@ const fetcher = async url => {
   calls += 1;
   const run = Date.parse(new URL(url).searchParams.get("run") + "Z");
   if (run > published) return { ok: false, status: 400 };
-  return { ok: true, status: 200, json: async () => doc(run) };
+  return { ok: true, status: 200, json: async () => doc(run, 240, 0) };
 };
 
 assert.equal(new Date(candidateCycles(NOW)[0]).toISOString(), "2026-11-30T06:00:00.000Z");
@@ -50,6 +50,12 @@ assert.equal(table[0].forecast_hour, 3);
 assert.equal(table[0].precipitation_3h_mm, 1.5, "three preceding hourly precipitation totals are summed");
 assert.equal(table[0].snowln_m, 1450, "Snowln uses the model's direct snowfall-height field");
 assert.equal(table[0].snowln_source, "snowfall_height");
+const fallbackDoc = doc(published, 240, 0);
+fallbackDoc.hourly.precipitation = fallbackDoc.hourly.time.map(() => null);
+const fallbackTable = tablePoints(fallbackDoc, fallbackDoc, published);
+assert.equal(fallbackTable[0].precipitation_3h_mm, 1.5, "rain, showers and snowfall water equivalent repair a missing total");
+assert.equal(aiTableNeedsEnrichment({ models: { aifs: { runs: [{ forecast_3_hourly: [] }] } } }, NOW), true,
+  "legacy cycles without table fields are scheduled for repair");
 
 const env = { ECMWF_ARCHIVE: bucket() };
 for (let tick = 0; tick < 20; tick += 1) {
