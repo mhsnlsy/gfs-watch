@@ -195,7 +195,7 @@ jobs:
           const doc = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
           if (!doc.ok ||
               doc.telegram_configured !== true ||
-              doc.cron !== "*/5 * * * *" ||
+              doc.cron !== "* * * * *" || doc.gfs_collection_cron !== "*/5 * * * *" ||
               doc.telegram_delivery_model !== "ECMWF AIFS · F180" ||
               doc.aifs_telegram_delivery_enabled !== true ||
               doc.aifs_f180_trigger_hour !== 180 ||
@@ -346,7 +346,7 @@ jobs:
           const fs = require("fs");
           const doc = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
           if (doc.ok !== true || doc.service !== "gfs-watch-istanbul-gfs" || doc.storage !== "D1" ||
-              doc.cron !== "*/5 * * * *" || doc.report_dispatch_configured !== true ||
+              doc.cron !== "* * * * *" || doc.gfs_collection_cron !== "*/5 * * * *" || doc.report_dispatch_configured !== true ||
               doc.native_report_generation !== true || doc.telegram_configured !== true ||
               doc.station_service_configured !== true ||
               doc.photo_archive_configured !== true || doc.telegram_photo_mode !== "sendPhoto/png" ||
