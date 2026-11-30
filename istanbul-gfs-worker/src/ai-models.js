@@ -303,7 +303,8 @@ export function upperPoints(doc, runMs) {
       forecast_hour: lead,
       valid_time_utc: iso(runMs + lead * HOUR_MS),
       geopotential_height_500hpa_m: height,
-      temperature_850hpa_c: temperature,
+      temperature_500hpa_c: temperature500,
+      temperature_850hpa_c: temperature850,
     });
   }
   return points;
