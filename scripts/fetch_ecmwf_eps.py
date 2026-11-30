@@ -191,6 +191,7 @@ def fetch_meteopt_ecmwf_document(run_dt: datetime) -> dict:
             "valid_time_utc": valid.isoformat(timespec="seconds"),
             "valid_time_istanbul": local.isoformat(timespec="seconds"),
             "temperature_2m_c": round(values["temp"], 2),
+            "temperature_500hpa_c": round(values["temp500"], 2),
             "temperature_2m_stddev_c": None,
             "wind_speed_10m_kmh": round(max(0.0, values["wind"]), 2),
             "wind_direction_10m_deg": None if values["wind_dir"] is None else round(values["wind_dir"] % 360.0, 0),
