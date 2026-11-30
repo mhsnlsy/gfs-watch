@@ -2,6 +2,7 @@
 // Manual GFS reconciliation trigger marker: 2026-11-17 19:xx TSİ
 import { buildIstanbulInteractiveSvg, buildIstanbulBriefingSvg, buildIstanbulReportText } from "./publication.js";
 import { METEOPT_ECMWF_API, METEOPT_ECMWF_WEB, METEOPT_GFS_API, METEOPT_SOURCE_POLICY, meteoptSourceMetadata } from "../../shared/meteopt-source.js";
+import { readAiRuns, refreshAiRuns } from "./ai-models.js";
 import { loadIstanbulTelegramFont, renderIstanbulPhotoPng, renderIstanbulBriefingPhotoPng } from "./photo.js";
 // Istanbul GFS Worker: canonical MeteoPT collector + D1 event dispatcher
 const SITE_HOME_URL = "https://istanbulunhavasi.com/";
@@ -1809,6 +1810,15 @@ async function handleApi(request, env) {
   const path = url.pathname.replace(/\/+$/, "") || "/";
   if (request.method === "OPTIONS") return json({ ok: true });
 
+  if (path === "/ai/verification" && request.method === "GET") {
+    try {
+      const doc = await readAiRuns(env);
+      return doc ? json({ ok: true, ...doc }) : json({ ok: false, error: "AI cycles not collected yet" }, 503);
+    } catch (error) {
+      return json({ ok: false, error: String(error?.message || error) }, 503);
+    }
+  }
+
   // The authenticated publisher is the only write route; keep it ahead of the GET-only API guard.
   if (path === "/gfs/publication-upload") {
     return handlePublicationUpload(request, env);
@@ -2049,6 +2059,18 @@ export default {
   },
 
   async scheduled(controller, env, ctx) {
+    // AIFS/AIGFS: look for a new cycle every 15 minutes. Isolated so that a
+    // provider problem can never delay or break the GFS/ECMWF collection.
+    if (new Date(controller.scheduledTime).getUTCMinutes() % 15 === 0) {
+      ctx.waitUntil(
+        refreshAiRuns(env, controller.scheduledTime).catch(error => {
+          console.error(JSON.stringify({
+            event: "ai_models_cron_error",
+            message: String(error?.message || error),
+          }));
+        })
+      );
+    }
     ctx.waitUntil(
       collect(env).catch(error => {
         console.error(JSON.stringify({

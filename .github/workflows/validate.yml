@@ -94,6 +94,9 @@ jobs:
       - name: Test tomorrow local wind phrase
         run: node scripts/test_tomorrow_local_wind.mjs
 
+      - name: Test AIFS/AIGFS collector contract
+        run: node scripts/test_ai_models_worker.mjs
+
       - name: Test Istanbul worker publication
         run: node scripts/test_istanbul_worker_publication.mjs
 
@@ -115,6 +118,8 @@ jobs:
           node --check web-worker/src/index.js
           node --check istanbul-gfs-worker/src/index.js
           node --check istanbul-gfs-worker/src/publication.js
+          node --check istanbul-gfs-worker/src/ai-models.js
+          node --check site/model-score.js
           node --check koy-gfs-worker/src/index.js
           node --check koy-gfs-worker/src/climate-nightly.js
           node --check shared/koy-climate-core.js
