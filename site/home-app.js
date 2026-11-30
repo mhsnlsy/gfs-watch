@@ -2778,22 +2778,27 @@ if(typeof renderBriefing==="function")renderBriefing();
         list.innerHTML='<div class="chart-empty">Henüz yayınlanmış bir grafik bulunmuyor.</div>';
         return;
       }
-      list.innerHTML=items.slice(0,1).map(item=>{
-        const legacyImage=notificationAsset(item.image_path,cacheVersion);
-        const imageItems=Array.isArray(item.images)
-          ? item.images.filter(image=>image&&typeof image.path==="string"&&/\.(?:png|svg)(?:[?#].*)?$/i.test(image.path)).map(image=>({url:notificationAsset(image.path,cacheVersion),isSvg:/\.svg(?:[?#]|$)/i.test(image.path)}))
-          : legacyImage&&/\.(?:png|svg)(?:[?#]|$)/i.test(item.image_path||"")?[{url:legacyImage,isSvg:/\.svg(?:[?#]|$)/i.test(item.image_path||"")}]:[];
-        const imagesHtml=imageItems.length>0
-          ? '<div class="notification-images koy-fullframe-images koy-gfs-svg-images" style="background:#0A1B29!important">'+imageItems.map(image=>{
-              const media=image.isSvg
-                ? '<div class="gfs-interactive-chart" data-svg-src="'+image.url+'" data-chart-label="'+esc(item.title||"İstanbul model dört döngü karşılaştırması")+'"><div class="gfs-chart-loading">Model karşılaştırma grafiği yükleniyor…</div></div>'
-                : '<a class="notification-image-link" href="'+image.url+'" target="_blank" rel="noopener"><img class="notification-image" src="'+image.url+'" alt="'+esc(item.title||"İstanbul model dört döngü karşılaştırması")+'" loading="eager" decoding="async" fetchpriority="high"></a>';
-              return '<div class="notification-image-item">'+media+'</div>';
-            }).join("")+'</div>'
-           : '<div class="media-pending">AIFS karşılaştırma grafiği hazırlanıyor.</div>';
-        return '<article class="notification-card notification-chart-only koy-gfs-report-card">'+imagesHtml+'</article>';
-      }).join("");
-      loadInteractiveGfsCharts(list);
+      const item=items[0]||{};
+      const iframe=document.createElement("iframe");
+      iframe.className="aifs-gfs-comparison-iframe";
+      iframe.title="İstanbul AIFS ve GFS dört döngü karşılaştırması";
+      iframe.src="./aifs-gfs-comparison.html?v="+encodeURIComponent(cacheVersion||item.run_id_utc||Date.now());
+      iframe.loading="eager";
+      iframe.referrerPolicy="same-origin";
+      iframe.setAttribute("allowtransparency","true");
+      iframe.style.cssText="display:block;width:100%;height:auto;aspect-ratio:1152/838;border:0;background:#0A1B29;";
+      const media=document.createElement("div");
+      media.className="notification-images koy-fullframe-images koy-gfs-svg-images";
+      media.style.cssText="background:#0A1B29!important;width:100%;";
+      const imageItem=document.createElement("div");
+      imageItem.className="notification-image-item";
+      imageItem.style.cssText="width:100%;";
+      imageItem.appendChild(iframe);
+      media.appendChild(imageItem);
+      const article=document.createElement("article");
+      article.className="notification-card notification-chart-only koy-gfs-report-card";
+      article.appendChild(media);
+      list.replaceChildren(article);
     }
     
     async function registerAppWorker(){
