@@ -399,7 +399,7 @@ jobs:
           const fs = require("fs");
           const doc = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
           if (doc.schema !== "gfs-watch.ecmwf-eps.v1" || doc.forecast_source !== "meteopt" ||
-              doc.source_url !== "https://www.meteopt.com/modelos/ecmwf?lat=41.0901&lon=28.9436" ||
+              doc.source_url !== "https://www.meteopt.com/modelos/ecmwf?lat=41.09068801924453&lon=28.94343618192323" ||
               !Array.isArray(doc.forecasts) || doc.forecasts.length < 8 ||
               !Array.isArray(doc.forecast_6_hourly) || doc.forecast_6_hourly.length < 8) {
             throw new Error("MeteoPT ECMWF live contract failed");
