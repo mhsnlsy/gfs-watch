@@ -443,9 +443,17 @@ jobs:
               if (rows.length !== 60 || humidity !== 60 || rain < 20 || snowline < 20 ||
                   Number(rows[0]?.forecast_hour) !== 3 ||
                   Number(rows.at(-1)?.forecast_hour) !== 180) {
+                const missingHumidity = rows.filter(point =>
+                  typeof point.humidity_2m_percent !== "number" || !Number.isFinite(point.humidity_2m_percent)
+                ).map(point => ({
+                  forecast_hour: point.forecast_hour,
+                  t2m: point.temperature_2m_c,
+                  humidity_2m_source: point.humidity_2m_source
+                }));
                 throw new Error(modelName + " " + run.run_id_utc +
                   " table incomplete: rows=" + rows.length +
-                  " humidity=" + humidity + " rain=" + rain + " snowline=" + snowline);
+                  " humidity=" + humidity + " rain=" + rain + " snowline=" + snowline +
+                  " missing_humidity_steps=" + JSON.stringify(missingHumidity));
               }
               console.log(JSON.stringify({
                 model: modelName,
