@@ -89,13 +89,22 @@ function points(run,model,varKey){
   const v=VARS[varKey];
   let result;
   if(model==="aifs"||model==="aigfs"){
-    // AIFS/AIGFS use the full three-hour archive for every displayed variable.
+    // AIFS/AIGFS use the full three-hour archive. The 500 hPa height is
+    // absent from older table enrichments, so interpolate its upper-air series.
     const source=Array.isArray(run.forecast_3_hourly)?run.forecast_3_hourly:[];
-    result=source.map(p=>({
-      x:Date.parse(p.valid_time_utc||""),
-      hour:num(p.forecast_hour),
-      y:num(v.rain?p.precipitation_3h_mm:p[v.field])
-    }));
+    const hasField=list=>Array.isArray(list)&&list.some(p=>num(p[v.field])!==null);
+    if(v.upper&&!hasField(source)&&hasField(run.radiosonde_forecast_6_hourly)){
+      const raw=run.radiosonde_forecast_6_hourly.map(p=>({
+        valid_time_utc:p.valid_time_utc,forecast_hour:p.forecast_hour,__value:p[v.field]
+      }));
+      result=interpolateThreeHourly(raw);
+    }else{
+      result=source.map(p=>({
+        x:Date.parse(p.valid_time_utc||""),
+        hour:num(p.forecast_hour),
+        y:num(v.rain?p.precipitation_3h_mm:p[v.field])
+      }));
+    }
   }else if(v.rain){
     result=threeHourRain(run.forecast_6_hourly);
   }else{
