@@ -2,7 +2,7 @@
 // Manual GFS reconciliation trigger marker: 2026-11-17 19:xx TSİ
 import { buildIstanbulInteractiveSvg, buildIstanbulBriefingSvg, buildIstanbulReportText } from "./publication.js";
 import { METEOPT_ECMWF_API, METEOPT_ECMWF_WEB, METEOPT_GFS_API, METEOPT_SOURCE_POLICY, meteoptSourceMetadata } from "../../shared/meteopt-source.js";
-import { readAiRuns, refreshAiRuns } from "./ai-models.js";
+import { aiTableNeedsEnrichment, readAiRuns, refreshAiRuns } from "./ai-models.js";
 import { loadIstanbulTelegramFont, renderIstanbulPhotoPng, renderIstanbulBriefingPhotoPng } from "./photo.js";
 // Istanbul GFS Worker: canonical MeteoPT collector + D1 event dispatcher
 const SITE_HOME_URL = "https://istanbulunhavasi.com/";
@@ -1812,8 +1812,15 @@ async function handleApi(request, env) {
 
   if (path === "/ai/verification" && request.method === "GET") {
     try {
-      const doc = await readAiRuns(env);
-      return doc ? json({ ok: true, ...doc }) : json({ ok: false, error: "AI cycles not collected yet" }, 503);
+      let doc = await readAiRuns(env);
+      if (!doc) return json({ ok: false, error: "AI cycles not collected yet" }, 503);
+      if (aiTableNeedsEnrichment(doc, Date.now())) {
+        // Rebuild missing 3-hour precipitation and direct Snowln fields from
+        // the original provider runs before returning the live verification data.
+        await refreshAiRuns(env, Date.now());
+        doc = await readAiRuns(env) || doc;
+      }
+      return json({ ok: true, ...doc });
     } catch (error) {
       return json({ ok: false, error: String(error?.message || error) }, 503);
     }
