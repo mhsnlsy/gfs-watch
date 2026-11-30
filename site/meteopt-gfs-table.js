@@ -40,21 +40,32 @@
     return "hsl(" + hue + " 78% 72%)";
   }
 
-  function colour(field, value) {
-    if (value === null) return "";
-    const v = value;
-    let band = "mt-blue";
-    if (field === "wind") band = v < 10 ? "mt-blue" : v < 20 ? "mt-green" : v < 30 ? "mt-yellow" : v < 45 ? "mt-orange" : v < 60 ? "mt-red" : "mt-purple";
-    else if (field === "precip") band = Number(v.toFixed(1)) === 0 ? "mt-gray" : v < .1 ? "mt-blue" : v < 1 ? "mt-green" : v < 2.5 ? "mt-yellow" : v < 5 ? "mt-orange" : v < 10 ? "mt-red" : "mt-purple";
-    else if (field === "li") band = v <= -6 ? "mt-purple" : v <= -4 ? "mt-red" : v <= -2 ? "mt-orange" : v <= 0 ? "mt-yellow" : v <= 2 ? "mt-green" : "mt-blue";
-    else if (field === "t2m" || field === "dewpoint") band = v < 0 ? "mt-blue" : v < 8 ? "mt-green" : v < 16 ? "mt-yellow" : v < 24 ? "mt-orange" : v < 32 ? "mt-red" : "mt-purple";
-    else if (field === "rh2m") band = v < 30 ? "rh2m-warm-1" : v < 45 ? "rh2m-warm-2" : v < 60 ? "rh2m-warm-3" : v < 75 ? "rh2m-cool-1" : v < 90 ? "rh2m-cool-2" : "rh2m-cool-3";
-    else if (field === "t850") band = v < -10 ? "mt-blue" : v < -2 ? "mt-green" : v < 6 ? "mt-yellow" : v < 14 ? "mt-orange" : v < 22 ? "mt-red" : "mt-purple";
-    else if (field === "t500") band = v < -35 ? "mt-blue" : v < -25 ? "mt-green" : v < -15 ? "mt-yellow" : v < -5 ? "mt-orange" : v < 5 ? "mt-red" : "mt-purple";
-    else if (field === "clouds") band = v < 10 ? "mt-blue" : v < 30 ? "mt-green" : v < 50 ? "mt-yellow" : v < 75 ? "mt-orange" : v < 90 ? "mt-red" : "mt-purple";
-    else if (field === "snowln") band = "snowln-value";
-    return band;
+  function metricTextColor(field, value) {
+    const v = Number(value);
+    if (!Number.isFinite(v)) return "";
+    let min, max, hueStart, hueEnd;
+
+    // Each column has its own physically intuitive colour progression.
+    if (field === "t2m" || field === "dewpoint") {
+      min = -10; max = 35; hueStart = 220; hueEnd = 5;       // cold blue → warm red
+    } else if (field === "t850") {
+      min = -25; max = 25; hueStart = 220; hueEnd = 5;       // cold blue → warm red
+    } else if (field === "precip") {
+      if (v <= 0) return "hsl(205 18% 68%)";
+      min = 0.1; max = 40; hueStart = 205; hueEnd = 285;     // blue → cyan → green → yellow → orange → purple
+    } else if (field === "wind") {
+      min = 0; max = 70; hueStart = 205; hueEnd = 5;         // blue → cyan → green → yellow → orange → red
+    } else if (field === "rh2m") {
+      min = 0; max = 100; hueStart = 28; hueEnd = 210;       // dry orange → green → humid blue
+    } else {
+      return "";
+    }
+
+    const t = Math.max(0, Math.min(1, (v - min) / (max - min)));
+    const hue = hueStart + (hueEnd - hueStart) * t;
+    return "hsl(" + hue.toFixed(1) + " 78% 72%)";
   }
+
 
   function display(value, digits = 1) {
     return value === null ? "—" : value.toLocaleString("en-GB", { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -71,14 +82,13 @@
 
   function valueCell(value, field, digits = 1) {
     if (value === null) return '<span class="meteopt-value">—</span>';
-    const cls = colour(field, value);
-    const snowlnStyle = field === "snowln" ? ' style="color:' + snowlnTextColor(value) + '"' : "";
-    return '<span class="meteopt-value ' + cls + '"' + snowlnStyle + '>' + display(value, digits) + '</span>';
+    const textColor = field === "snowln" ? snowlnTextColor(value) : metricTextColor(field, value);
+    return '<span class="meteopt-value" style="color:' + textColor + '">' + display(value, digits) + '</span>';
   }
 
   function windValueCell(speed, direction, digits = 0) {
     if (speed === null) return '<span class="meteopt-value">—</span>';
-    const cls = colour("wind", speed);
+    const textColor = metricTextColor("wind", speed);
     const rawBearing = direction === null ? NaN : Number(direction);
     const bearing = Number.isFinite(rawBearing) ? ((rawBearing % 360) + 360) % 360 : null;
     // Meteorological direction is where wind comes FROM; show where it travels.
@@ -86,7 +96,7 @@
     const arrow = travel === null
       ? ""
       : '<span class="meteopt-wind-arrow" style="--wind-angle:' + travel + 'deg" title="Rüzgârın gidiş yönü ' + Math.round(travel) + '°" aria-label="Rüzgârın gidiş yönü ' + Math.round(travel) + '°">↑</span>';
-    return '<span class="meteopt-value ' + cls + ' meteopt-wind-value">' + display(speed, digits) + arrow + '</span>';
+    return '<span class="meteopt-value meteopt-wind-value" style="color:' + textColor + '">' + display(speed, digits) + arrow + '</span>';
   }
 
   function dateLabel(point, runId, step) {
