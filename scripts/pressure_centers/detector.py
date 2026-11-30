@@ -243,8 +243,10 @@ def detect_surface_cyclonic_vortices(pressure, zeta, u10m, v10m, lats, lons):
     candidates = []
     for i in range(scale, rows - scale):
         lat0 = float(la[i])
-        di = int(math.ceil(350.0 / (km_per_degree * 0.25))) + 2
-        dj = int(math.ceil(350.0 / (
+        # km_per_degree is metres per degree; convert the 350 km search
+        # radius to metres before calculating the grid-cell span.
+        di = int(math.ceil(350_000.0 / (km_per_degree * 0.25))) + 2
+        dj = int(math.ceil(350_000.0 / (
             km_per_degree * max(0.2, math.cos(math.radians(lat0))) * 0.25
         ))) + 2
         for j in range(scale, cols - scale):
