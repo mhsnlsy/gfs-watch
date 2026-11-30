@@ -156,11 +156,12 @@ const aifsChartData = JSON.parse(aifsMetadata[1]);
 const rainPanel = aifsChartData.panels.find(panel => panel.id === "precipitation");
 assert.equal(rainPanel.unit, "mm / 6 saat");
 assert.ok(rainPanel.series.every(series =>
-  series.values.filter(value => value !== null).length === 30
-), "only the 30 native six-hour endpoints carry AIFS precipitation values");
-assert.ok(rainPanel.series.every(series =>
-  series.values.filter((value, index) => index % 2 === 0 && value !== null).length === 0
-), "intermediate three-hour AIFS points stay empty rather than receiving half-totals");
+  series.values.every((value, index) =>
+    Number(series.lead_hours[index]) % 6 === 0
+      ? typeof value === "number"
+      : value === null
+  )
+), "only native six-hour AIFS endpoints carry rainfall; intermediate three-hour rows remain empty");
 const koyAifsChart = buildIstanbulAifsInteractiveSvg(aifsRuns, {
   locationName: "Giresun / Çanakçı",
   locationSlug: "koy",
