@@ -61,7 +61,6 @@
 
     loadSst().then(sst => {
       const show = Number.isFinite(landTemp) && landTemp < sst &&
-                   Number.isFinite(windSpeed) && windSpeed >= WIND_MIN &&
                    isNortherly(direction);
       badge.hidden = !show;
     });
