@@ -438,18 +438,25 @@ jobs:
                 typeof point[field] === "number" && Number.isFinite(point[field])
               ).length;
               const rain = numeric("precipitation_3h_mm");
+              const humidity = numeric("humidity_2m_percent");
               const snowline = numeric("snowln_m");
-              if (rows.length !== 60 || rain < 20 || snowline < 20 ||
+              if (rows.length !== 60 || humidity !== 60 || rain < 20 || snowline < 20 ||
                   Number(rows[0]?.forecast_hour) !== 3 ||
                   Number(rows.at(-1)?.forecast_hour) !== 180) {
                 throw new Error(modelName + " " + run.run_id_utc +
                   " table incomplete: rows=" + rows.length +
-                  " rain=" + rain + " snowline=" + snowline);
+                  " humidity=" + humidity + " rain=" + rain + " snowline=" + snowline);
               }
               console.log(JSON.stringify({
                 model: modelName,
                 run_id_utc: run.run_id_utc,
                 three_hour_rows: rows.length,
+                humidity_numeric_rows: humidity,
+                humidity_source_counts: rows.reduce((counts, point) => {
+                  const key = point.humidity_2m_source || "unknown";
+                  counts[key] = (counts[key] || 0) + 1;
+                  return counts;
+                }, {}),
                 precipitation_numeric_rows: rain,
                 precipitation_missing_steps: rows.filter(point => typeof point.precipitation_3h_mm !== "number").map(point => point.forecast_hour),
                 snowln_numeric_rows: snowline,
