@@ -317,6 +317,9 @@ def main() -> None:
     assert 'path === "/ai/koy-verification"' in gfs_worker
     assert 'path === "/ai/koy-verification"' in web_worker
     assert 'KOY_ECMWF_LOCATION' in gfs_worker
+    assert "humidity_2m_percent: point.humidity_2m_percent" in gfs_worker
+    assert "snowln: point.snowln" in gfs_worker
+    assert "wind_direction_850hpa_deg: point.wind_direction_850hpa_deg" in gfs_worker
     assert 'location") === "koy"' in gfs_worker
     assert 'if($("meteopt-table-model-buttons"))return;' in koy_page
     assert "if (MULTI_MODEL_TABLE) return;" in read("site/meteopt-gfs-table.js")
