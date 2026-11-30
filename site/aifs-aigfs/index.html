@@ -70,7 +70,7 @@
   <section class="section ai-head">
     <div class="section-head">
       <div>
-        <div class="section-kicker">ECMWF AIFS ↔ NOAA AIGFS · SON 4 DÖNGÜ</div>
+        <div class="section-kicker">ECMWF AIFS · ECMWF IFS · NOAA AIGFS · NOAA GFS</div>
         <h1>Yapay zekâ modelleri karşılaştırması</h1>
         <p class="ai-intro">Önce AIFS–ECMWF ve AIGFS–GFS modellerinin en güncel tahminleri aynı grafik üzerinde, ortak geçerlilik saatlerine hizalanarak karşılaştırılır. Ayrıca her modelin son dört tahmin döngüsünü gösteren mevcut grafikler korunur; böylece hem modeller arası fark hem de döngüden döngüye değişim izlenebilir.</p>
       </div>
@@ -121,7 +121,7 @@
     <div class="ai-subhead">
       <div class="ai-kicker">DÖNGÜDEN DÖNGÜYE DEĞİŞİM</div>
       <h2>Son dört çıktı grafikleri</h2>
-      <p>Doğrudan model kıyaslarının altında, AIFS ve AIGFS için ayrı ayrı son dört tahmin döngüsünü gösteren mevcut grafikler korunmuştur. Kalın çizgi en yeni döngüdür.</p>
+      <p>Doğrudan model kıyaslarının altında dört modelin de son dört üretim döngüsü ayrı ayrı gösterilir. Grafikler canlı Worker arşivinden beslenir; GitHub'ın daha yavaş veri yenileme sürecine bağlı değildir. Kalın çizgi en yeni döngüdür.</p>
     </div>
   <section class="ai-grid" aria-label="AIFS ve AIGFS son dört tahmin döngüsü">
     <article class="ai-card" id="aifs-card">
@@ -137,6 +137,36 @@
       <div class="ai-chart" id="aifs-chart"><div class="gfs-chart-loading" style="padding:40px 12px;color:#E7F2F6">Veriler yükleniyor…</div></div>
       <div class="ai-readout" id="aifs-readout">Grafiğin üzerinde gezinin.</div>
       <div class="ai-note">Dört çizgi aynı modelin son dört başlangıç döngüsüdür. En yeni döngü kalın çizgiyle gösterilir.</div>
+    </article>
+
+    <article class="ai-card" id="ecmwf-card">
+      <div class="ai-card-head">
+        <div>
+          <div class="ai-kicker">ECMWF IFS</div>
+          <h2>ECMWF · Son 4 döngü</h2>
+        </div>
+        <div class="ai-status" id="ecmwf-status">Veriler yükleniyor…</div>
+      </div>
+      <div class="ai-tabs" id="ecmwf-tabs"></div>
+      <div class="ai-legend" id="ecmwf-legend"></div>
+      <div class="ai-chart" id="ecmwf-chart"><div class="gfs-chart-loading" style="padding:40px 12px;color:#E7F2F6">Veriler yükleniyor…</div></div>
+      <div class="ai-readout" id="ecmwf-readout">Grafiğin üzerinde gezinin.</div>
+      <div class="ai-note">Dört çizgi ECMWF IFS'in son dört üretim döngüsüdür. En yeni döngü kalın çizgiyle gösterilir.</div>
+    </article>
+
+    <article class="ai-card" id="gfs-card">
+      <div class="ai-card-head">
+        <div>
+          <div class="ai-kicker">NOAA GFS</div>
+          <h2>GFS · Son 4 döngü</h2>
+        </div>
+        <div class="ai-status" id="gfs-status">Veriler yükleniyor…</div>
+      </div>
+      <div class="ai-tabs" id="gfs-tabs"></div>
+      <div class="ai-legend" id="gfs-legend"></div>
+      <div class="ai-chart" id="gfs-chart"><div class="gfs-chart-loading" style="padding:40px 12px;color:#E7F2F6">Veriler yükleniyor…</div></div>
+      <div class="ai-readout" id="gfs-readout">Grafiğin üzerinde gezinin.</div>
+      <div class="ai-note">Dört çizgi NOAA GFS'in son dört üretim döngüsüdür. En yeni döngü kalın çizgiyle gösterilir.</div>
     </article>
 
     <article class="ai-card" id="aigfs-card">
