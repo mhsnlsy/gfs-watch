@@ -45,3 +45,8 @@
     line-height:1.2!important;
   }
 }
+
+/* Longer navigation labels on narrow phones */
+@media(max-width:420px){
+  .topbar nav{gap:11px!important}
+}

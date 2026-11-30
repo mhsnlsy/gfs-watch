@@ -2,7 +2,7 @@
 // Manual GFS reconciliation trigger marker: 2026-11-17 19:xx TSİ
 import { buildIstanbulInteractiveSvg, buildIstanbulBriefingSvg, buildIstanbulReportText } from "./publication.js";
 import { METEOPT_ECMWF_API, METEOPT_ECMWF_WEB, METEOPT_GFS_API, METEOPT_SOURCE_POLICY, meteoptSourceMetadata } from "../../shared/meteopt-source.js";
-import { aiTableNeedsEnrichment, readAiRuns, refreshAiRuns } from "./ai-models.js";
+import { aiForceAllowed, aiTableNeedsEnrichment, readAiRuns, refreshAiRuns, viewAiRuns } from "./ai-models.js";
 import { loadIstanbulTelegramFont, renderIstanbulPhotoPng, renderIstanbulBriefingPhotoPng } from "./photo.js";
 // Istanbul GFS Worker: canonical MeteoPT collector + D1 event dispatcher
 const SITE_HOME_URL = "https://istanbulunhavasi.com/";
@@ -1805,7 +1805,7 @@ async function handlePublicationUpload(request, env) {
   }
 }
 
-async function handleApi(request, env) {
+async function handleApi(request, env, ctx) {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, "") || "/";
   if (request.method === "OPTIONS") return json({ ok: true });
@@ -1814,15 +1814,19 @@ async function handleApi(request, env) {
     try {
       let doc = await readAiRuns(env);
       if (!doc) return json({ ok: false, error: "AI cycles not collected yet" }, 503);
-      const forceTableEnrichment = new URL(request.url).searchParams.get("force_table_enrich") === "1";
-      if (forceTableEnrichment || aiTableNeedsEnrichment(doc, Date.now())) {
-        // Rebuild missing 3-hour precipitation and Snowln fields from the
-        // original provider runs before returning live verification data.
-        // CI uses force_table_enrich=1 so a recent failed attempt cannot mask
-        // a newly deployed calculation behind the normal 15-minute throttle.
-        await refreshAiRuns(env, Date.now(), fetch, { forceTableEnrichment });
+      const params = new URL(request.url).searchParams;
+      const now = Date.now();
+      if (params.get("force_table_enrich") === "1" && aiForceAllowed(doc, now)) {
+        // Deploy verification: rebuild before answering so CI sees the result.
+        await refreshAiRuns(env, now, fetch, { forceTableEnrichment: true });
         doc = await readAiRuns(env) || doc;
+      } else if (aiTableNeedsEnrichment(doc, now) && aiForceAllowed(doc, now) && ctx?.waitUntil) {
+        // Visitors get the stored cycles at once; missing fields are repaired afterwards.
+        ctx.waitUntil(refreshAiRuns(env, now).catch(error => {
+          console.error(JSON.stringify({ event: "ai_models_repair_error", message: String(error?.message || error) }));
+        }));
       }
+      doc = viewAiRuns(doc, { runs: params.get("runs"), table: params.get("table") !== "0" });
       return json({ ok: true, ...doc });
     } catch (error) {
       return json({ ok: false, error: String(error?.message || error) }, 503);
@@ -1997,7 +2001,17 @@ async function handleApi(request, env) {
   if (path === "/ecmwf/comparison" || path === "/api/ecmwf/comparison") {
     try {
       const rows = await env.GFS_DB.prepare("SELECT payload_json FROM ecmwf_runs ORDER BY run_id_utc DESC LIMIT 4").all();
-      return json({ schema: "gfs-watch.ecmwf.comparison.v1", source: ECMWF_SOURCE_URL, runs: (rows.results || []).map(row => JSON.parse(row.payload_json)) });
+      const runs = (rows.results || []).map(row => {
+        const archived = JSON.parse(row.payload_json);
+        return {
+          run_id_utc: archived.run_id_utc,
+          updated_at_utc: archived.updated_at_utc,
+          forecast_6_hourly: Array.isArray(archived.forecast_6_hourly) ? archived.forecast_6_hourly : [],
+          radiosonde_forecast_6_hourly: Array.isArray(archived.radiosonde_forecast_6_hourly)
+            ? archived.radiosonde_forecast_6_hourly : [],
+        };
+      });
+      return json({ schema: "gfs-watch.ecmwf.comparison.v1", source: ECMWF_SOURCE_URL, runs });
     } catch (error) {
       return json({ ok: false, error: String(error?.message || error) }, 503);
     }
@@ -2064,8 +2078,8 @@ async function handleApi(request, env) {
 }
 
 export default {
-  async fetch(request, env) {
-    return handleApi(request, env);
+  async fetch(request, env, ctx) {
+    return handleApi(request, env, ctx);
   },
 
   async scheduled(controller, env, ctx) {

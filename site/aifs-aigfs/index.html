@@ -9,11 +9,17 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/home.css?v=20261119-chartpad-1&app=1.6.1">
 <link rel="stylesheet" href="/meteopt-gfs-table.css?v=20261130-ai-table-shared-design-1&app=1.6.1">
-<link rel="stylesheet" href="/header-common.css?v=20261110-shared-header-1&app=1.6.1">
+<link rel="stylesheet" href="/header-common.css?v=20261130-ai-aigfs-fix&app=1.6.1">
 <style>
-  .ai-page{padding-bottom:42px}
-  .ai-head{padding-top:26px}
-  .ai-head h1{margin:7px 0 5px}
+  /* home.css stretches the homepage's main.shell to the viewport and expects a
+     page gutter this page does not define, so it sets its own widths. */
+  header.shell,footer.shell{width:min(1180px,calc(100% - 24px))!important;margin-inline:auto!important}
+  .ai-page{width:min(1180px,calc(100% - 24px));margin:0 auto;padding-bottom:42px;min-width:0}
+  .ai-page .section{padding-top:0}
+  @media(max-width:560px){body>header.shell.topbar nav{padding:0 12px!important}body>header.shell.topbar .brand{margin-left:12px!important}.ai-head .section-note{display:none}}
+  .ai-head{padding-top:16px!important}
+  .ai-head h1{margin:5px 0;font-size:clamp(21px,4.6vw,30px);line-height:1.15;letter-spacing:-.01em}
+  .ai-page-status{margin:10px 0 0;padding:8px 11px;border:1px solid #8a6d2f;border-radius:10px;background:#2a2412;color:#f4d58d;font-size:12px}
   .ai-intro{max-width:900px;color:#a9bdc9;font-size:12px;line-height:1.65}
   .ai-pair-section{margin-top:20px}
   .ai-pair-grid{display:grid;gap:18px;margin-top:14px}
@@ -35,8 +41,15 @@
   .ai-legend span{display:inline-flex;align-items:center;gap:6px}
   .ai-legend i{width:18px;height:3px;border-radius:3px;display:inline-block}
   .ai-chart{background:#081827;border:1px solid #29485b;border-radius:12px;padding:6px;overflow:hidden}
-  .ai-chart svg{display:block;width:100%;height:auto;touch-action:pan-y}
+  .ai-chart svg{display:block;max-width:100%;touch-action:pan-y;cursor:crosshair}
+  .ai-chart svg:focus:not(:focus-visible){outline:none}
+  #meteopt-gfs-table .meteopt-table-title h2{white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
+  .ai-chart svg:focus-visible{outline:2px solid #7dd3d7;outline-offset:1px}
   .ai-readout{min-height:48px;margin-top:8px;padding:9px 11px;background:#0a1b29;border:1px solid #29485b;border-radius:10px;color:#dceaf0;font-size:12px;line-height:1.5}
+  .ai-readout strong{display:block}
+  .ai-rows{display:flex;flex-wrap:wrap;gap:2px 16px}
+  .ai-row{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+  .ai-row i{width:12px;height:3px;border-radius:3px}
   .ai-note{margin-top:10px;color:#8299a7;font-size:11px;line-height:1.55}
   .ai-error{padding:28px 12px;text-align:center;color:#ffb4b4;font-size:12px}
   #meteopt-gfs-table .ai-model-switch{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 7px}
@@ -63,7 +76,11 @@
     .ai-card,.ai-pair-card{min-width:0}
   }
   @media(max-width:560px){
-    .ai-card{padding:12px}
+    .ai-card,.ai-pair-card{padding:10px;border-radius:12px}
+    .ai-card h2,.ai-pair-card h2{font-size:17px}
+    .ai-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-bottom:8px}
+    .ai-tab{flex:none;min-height:34px}
+    .ai-pair-section{margin-top:12px}
     .ai-card-head{display:block}
     .ai-status{text-align:left;margin-top:7px}
     .ai-tab{padding:7px 9px;font-size:10px}
@@ -86,23 +103,24 @@
   <div class="top-right"><span class="version"><span data-app-name>İstanbul Havası</span></span></div>
 </header>
 
-<main class="shell ai-page">
+<main class="ai-page">
   <section class="section ai-head">
     <div class="section-head">
       <div>
         <div class="section-kicker">ECMWF AIFS · ECMWF IFS · NOAA AIGFS · NOAA GFS</div>
         <h1>Yapay zekâ modelleri karşılaştırması</h1>
-        <p class="ai-intro">Önce AIFS–ECMWF ve AIGFS–GFS modellerinin en güncel tahminleri aynı grafik üzerinde, ortak geçerlilik saatlerine hizalanarak karşılaştırılır. Ayrıca her modelin son dört tahmin döngüsünü gösteren mevcut grafikler korunur; böylece hem modeller arası fark hem de döngüden döngüye değişim izlenebilir.</p>
+        <p class="ai-intro">Yapay zekâ modelleri klasik karşılıklarıyla, ardından her model kendi son dört döngüsüyle.</p>
       </div>
       <div class="section-note">Open-Meteo Single Runs<br>İstanbul · 41.0901°N, 28.9436°E</div>
     </div>
+    <p class="ai-page-status" id="ai-page-status" role="status" hidden></p>
   </section>
 
   <section class="ai-pair-section" aria-label="Doğrudan model kıyasları">
     <div class="ai-subhead">
       <div class="ai-kicker">AYNI GRAFİKTE MODEL KIYASI</div>
       <h2>AIFS ↔ ECMWF · AIGFS ↔ GFS</h2>
-      <p>Her grafikte iki modelin en güncel döngüsü aynı zaman ekseninde gösterilir. Yalnızca iki tahminde de bulunan ortak geçerlilik saatleri çizilir; böylece farklı başlangıç saatleri kıyası yanıltmaz.</p>
+      <p>İki modelin en güncel döngüsü, yalnızca ortak geçerlilik saatlerinde. Yağış her modelde 6 saatlik toplamdır; ECMWF ve GFS’nin kısa aralıkları toplanır. 850 ve 500 hPa için, varsa radyosonda noktası serisi kullanılır.</p>
     </div>
     <div class="ai-pair-grid">
       <article class="ai-pair-card" id="aifs-ecmwf-card">
@@ -116,8 +134,7 @@
         <div class="ai-tabs" id="aifsEcmwf-tabs"></div>
         <div class="ai-legend" id="aifsEcmwf-legend"></div>
         <div class="ai-chart" id="aifsEcmwf-chart"><div class="gfs-chart-loading" style="padding:40px 12px;color:#E7F2F6">Veriler yükleniyor…</div></div>
-        <div class="ai-readout" id="aifsEcmwf-readout">Grafiğin üzerinde gezinin; aynı geçerlilik saatindeki iki model değeri birlikte gösterilir.</div>
-        <div class="ai-pair-note">Mor çizgi AIFS, turkuaz çizgi ECMWF IFS modelidir. Kıyas, her iki modelde de mevcut ortak geçerlilik saatleriyle sınırlıdır.</div>
+        <div class="ai-readout" id="aifsEcmwf-readout">—</div>
       </article>
 
       <article class="ai-pair-card" id="aigfs-gfs-card">
@@ -131,8 +148,7 @@
         <div class="ai-tabs" id="aigfsGfs-tabs"></div>
         <div class="ai-legend" id="aigfsGfs-legend"></div>
         <div class="ai-chart" id="aigfsGfs-chart"><div class="gfs-chart-loading" style="padding:40px 12px;color:#E7F2F6">Veriler yükleniyor…</div></div>
-        <div class="ai-readout" id="aigfsGfs-readout">Grafiğin üzerinde gezinin; aynı geçerlilik saatindeki iki model değeri birlikte gösterilir.</div>
-        <div class="ai-pair-note">Turuncu çizgi AIGFS, altın sarısı çizgi GFS modelidir. Kıyas, her iki modelde de mevcut ortak geçerlilik saatleriyle sınırlıdır.</div>
+        <div class="ai-readout" id="aigfsGfs-readout">—</div>
       </article>
     </div>
   </section>
@@ -181,6 +197,7 @@
           </tbody>
         </table>
       </div>
+      <p class="ai-note">AIFS ve AIGFS 6 saatlik adımlarla üretilir; aradaki 3 saatlik değerler Open-Meteo’nun ara değerlemesidir.</p>
     </article>
   </section>
 
@@ -188,7 +205,7 @@
     <div class="ai-subhead">
       <div class="ai-kicker">DÖNGÜDEN DÖNGÜYE DEĞİŞİM</div>
       <h2>Son dört çıktı grafikleri</h2>
-      <p>Doğrudan model kıyaslarının altında dört modelin de son dört üretim döngüsü ayrı ayrı gösterilir. Grafikler canlı Worker arşivinden beslenir; GitHub'ın daha yavaş veri yenileme sürecine bağlı değildir. Kalın çizgi en yeni döngüdür.</p>
+      <p>Dört modelin son dört üretim döngüsü ayrı ayrı. Kalın düz çizgi en yeni döngü, kesikli çizgiler öncekiler.</p>
     </div>
   <section class="ai-grid" aria-label="AIFS ve AIGFS son dört tahmin döngüsü">
     <article class="ai-card" id="aifs-card">
@@ -202,8 +219,7 @@
       <div class="ai-tabs" id="aifs-tabs"></div>
       <div class="ai-legend" id="aifs-legend"></div>
       <div class="ai-chart" id="aifs-chart"><div class="gfs-chart-loading" style="padding:40px 12px;color:#E7F2F6">Veriler yükleniyor…</div></div>
-      <div class="ai-readout" id="aifs-readout">Grafiğin üzerinde gezinin.</div>
-      <div class="ai-note">Dört çizgi aynı modelin son dört başlangıç döngüsüdür. En yeni döngü kalın çizgiyle gösterilir.</div>
+      <div class="ai-readout" id="aifs-readout">—</div>
     </article>
 
     <article class="ai-card" id="ecmwf-card">
@@ -217,8 +233,7 @@
       <div class="ai-tabs" id="ecmwf-tabs"></div>
       <div class="ai-legend" id="ecmwf-legend"></div>
       <div class="ai-chart" id="ecmwf-chart"><div class="gfs-chart-loading" style="padding:40px 12px;color:#E7F2F6">Veriler yükleniyor…</div></div>
-      <div class="ai-readout" id="ecmwf-readout">Grafiğin üzerinde gezinin.</div>
-      <div class="ai-note">Dört çizgi ECMWF IFS'in son dört üretim döngüsüdür. En yeni döngü kalın çizgiyle gösterilir.</div>
+      <div class="ai-readout" id="ecmwf-readout">—</div>
     </article>
 
     <article class="ai-card" id="gfs-card">
@@ -232,8 +247,7 @@
       <div class="ai-tabs" id="gfs-tabs"></div>
       <div class="ai-legend" id="gfs-legend"></div>
       <div class="ai-chart" id="gfs-chart"><div class="gfs-chart-loading" style="padding:40px 12px;color:#E7F2F6">Veriler yükleniyor…</div></div>
-      <div class="ai-readout" id="gfs-readout">Grafiğin üzerinde gezinin.</div>
-      <div class="ai-note">Dört çizgi NOAA GFS'in son dört üretim döngüsüdür. En yeni döngü kalın çizgiyle gösterilir.</div>
+      <div class="ai-readout" id="gfs-readout">—</div>
     </article>
 
     <article class="ai-card" id="aigfs-card">
@@ -247,8 +261,7 @@
       <div class="ai-tabs" id="aigfs-tabs"></div>
       <div class="ai-legend" id="aigfs-legend"></div>
       <div class="ai-chart" id="aigfs-chart"><div class="gfs-chart-loading" style="padding:40px 12px;color:#E7F2F6">Veriler yükleniyor…</div></div>
-      <div class="ai-readout" id="aigfs-readout">Grafiğin üzerinde gezinin.</div>
-      <div class="ai-note">Dört çizgi aynı modelin son dört başlangıç döngüsüdür. En yeni döngü kalın çizgiyle gösterilir.</div>
+      <div class="ai-readout" id="aigfs-readout">—</div>
     </article>
 
   </section>
@@ -257,10 +270,10 @@
 
 <footer class="shell footer">
   <span><strong data-app-name>İstanbul Havası</strong></span>
-  <span>Veri kaynağı: Open-Meteo Single Runs API · ECMWF AIFS · NOAA NCEP AIGFS</span>
+  <span>Veri: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> Single Runs API (<a href="https://open-meteo.com/en/license" target="_blank" rel="noopener">CC BY 4.0</a>; toplamlar sitede hesaplanır) · ECMWF AIFS · NOAA AIGFS · ECMWF ve GFS: MeteoPT</span>
 </footer>
 
 <script src="/gfs-api-config.js"></script>
-<script src="/aifs-aigfs.js?v=20261130-v6" defer></script>
+<script src="/aifs-aigfs.js?v=20261130-v7" defer></script>
 </body>
 </html>
