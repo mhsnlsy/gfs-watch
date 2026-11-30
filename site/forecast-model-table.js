@@ -108,9 +108,9 @@
       forecast_hour: num(point.forecast_hour),
       valid_time_utc: point.valid_time_utc || null,
       temperature_2m_c: num(point.temperature_2m_c),
-      precipitation_3h_mm: ai ? num(point.precipitation_3h_mm) : null,
-      precipitation_6h_mm: ai ? null : num(point.precipitation_6h_mm),
-      precipitation_interval_hours: num(point.precipitation_interval_hours),
+      precipitation_3h_mm: ai ? null : num(point.precipitation_3h_mm),
+      precipitation_6h_mm: num(point.precipitation_6h_mm),
+      precipitation_interval_hours: ai ? 6 : num(point.precipitation_interval_hours),
       wind_speed_10m_kmh: num(point.wind_speed_10m_kmh),
       wind_direction_10m_deg: num(point.wind_direction_10m_deg),
       temperature_850hpa_c: num(point.temperature_850hpa_c),
@@ -126,7 +126,21 @@
     const source = ai
       ? (Array.isArray(run.forecast_3_hourly) ? run.forecast_3_hourly : [])
       : (Array.isArray(run.forecast_6_hourly) ? run.forecast_6_hourly : []);
-    const raw = source.map(point => rawPoint(point, model))
+    const nativeRain = ai
+      ? new Map((Array.isArray(run.forecast_6_hourly) ? run.forecast_6_hourly : [])
+        .map(point => [num(point.forecast_hour), num(point.precipitation_6h_mm)]))
+      : null;
+    const raw = source.map(point => {
+      const normalized = rawPoint(point, model);
+      if (ai && normalized.precipitation_6h_mm === null &&
+          normalized.forecast_hour !== null && normalized.forecast_hour % 6 === 0) {
+        // Backward compatibility: old archives still contain the correct
+        // native six-hour total in forecast_6_hourly, even though their
+        // three-hour enrichment divided it into two artificial halves.
+        normalized.precipitation_6h_mm = nativeRain.get(normalized.forecast_hour) ?? null;
+      }
+      return normalized;
+    })
       .filter(point => point.forecast_hour !== null && point.forecast_hour > 0 &&
         point.forecast_hour <= 180 && point.forecast_hour % 3 === 0)
       .sort((a, b) => a.forecast_hour - b.forecast_hour);
@@ -408,6 +422,15 @@
 
     $("meteopt-table-heading").textContent = modelName + " · Önümüzdeki 180 saat";
     $("meteopt-table-source-label").textContent = "Kaynak: " + SOURCE_LABELS[model];
+    const precipitationHeading = root.querySelector("#meteopt-precip-heading");
+    if (precipitationHeading) {
+      precipitationHeading.textContent = model === "aifs" || model === "aigfs"
+        ? "Prec. (6h)"
+        : "Prec.";
+      precipitationHeading.title = model === "aifs" || model === "aigfs"
+        ? "AIFS/AIGFS yağışı modelin yerel 6 saatlik birikimidir; F003, F009 gibi ara satırlarda yağış gösterilmez."
+        : "Seçili modelin yağış birikim aralığı.";
+    }
     $("meteopt-table-run").textContent = run ? modelName + " · Run: " + runLabel(run) : "Model döngüsü bekleniyor";
 
     const doc = state.docs[model] || {};
@@ -436,7 +459,9 @@
 
     body.innerHTML = points.map(point => {
       const temp2 = num(point.temperature_2m_c);
-      const precip = num(point.precipitation_3h_mm);
+      const precip = model === "aifs" || model === "aigfs"
+        ? num(point.precipitation_6h_mm)
+        : num(point.precipitation_3h_mm);
       const wind10 = num(point.wind_speed_10m_kmh);
       const temp850 = num(point.temperature_850hpa_c);
       const wind850 = num(point.wind_speed_850hpa_kmh);
