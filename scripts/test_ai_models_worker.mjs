@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { aiForceAllowed, viewAiRuns, AI_RUNS_KEY, aiTableNeedsEnrichment, candidateCycles, refreshAiRuns, surfacePoints, tablePoints, upperPoints } from "../istanbul-gfs-worker/src/ai-models.js";
+import { aiCycleReadyAtF180, aiForceAllowed, viewAiRuns, AI_RUNS_KEY, aiTableNeedsEnrichment, candidateCycles, refreshAiRuns, surfacePoints, tablePoints, upperPoints } from "../istanbul-gfs-worker/src/ai-models.js";
 
 const HOUR = 3600000;
 const NOW = Date.parse("2026-11-30T09:15:00Z");
@@ -53,7 +53,7 @@ const fetcher = async url => {
   calls += 1;
   const run = Date.parse(new URL(url).searchParams.get("run") + "Z");
   if (run > published) return { ok: false, status: 400 };
-  return { ok: true, status: 200, json: async () => doc(run, 240, 0) };
+  return { ok: true, status: 200, json: async () => doc(run, 180, 0) };
 };
 
 assert.equal(new Date(candidateCycles(NOW)[0]).toISOString(), "2026-11-30T06:00:00.000Z");
@@ -75,6 +75,14 @@ assert.equal(table[0].forecast_hour, 3);
 assert.equal(table[0].precipitation_3h_mm, 1.5, "three preceding hourly precipitation totals are summed");
 assert.equal(table[0].snowln_m, 1450, "Snowln uses the model's direct snowfall-height field");
 assert.equal(table[0].snowln_source, "snowfall_height");
+assert.equal(aiCycleReadyAtF180({ forecast_3_hourly: table }), true,
+  "a complete 60-row forecast through F180 is ready for the Telegram report");
+assert.equal(aiCycleReadyAtF180({ forecast_3_hourly: table.slice(0, 59) }), false,
+  "the Telegram report must wait until the 60th three-hour row exists");
+const missingF180Field = table.map(point => ({ ...point }));
+missingF180Field.at(-1).precipitation_3h_mm = null;
+assert.equal(aiCycleReadyAtF180({ forecast_3_hourly: missingF180Field }), false,
+  "the last F180 point must include the four plotted numeric fields");
 const fallbackDoc = doc(published, 240, 0);
 fallbackDoc.hourly.precipitation = fallbackDoc.hourly.time.map(() => null);
 const fallbackTable = tablePoints(fallbackDoc, fallbackDoc, published);
@@ -168,4 +176,4 @@ for (const id of ["ecmwf_aifs025_single", "ncep_aigfs025"]) assert.ok(python.inc
 assert.ok(python.includes("(41.0901, 28.9436)") && worker.includes("[41.0901, 28.9436]"));
 assert.ok(station.includes("STATION_LATITUDE = 40.9113") && station.includes("STATION_LONGITUDE = 29.1558"));
 assert.ok(worker.includes("[40.9113, 29.1558]"));
-console.log("AI model worker contract: OK");
+console.log("AI model worker contract: OK (F180-ready without F240)");
