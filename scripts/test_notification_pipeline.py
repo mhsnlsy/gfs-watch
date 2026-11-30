@@ -320,7 +320,10 @@ def main() -> None:
     assert "const pressureForecastBasin=(center)=>" in home_app
     assert "const lowByBasin=new Map(),highByBasin=new Map();" in home_app
     assert "isCurrent&&!previous.isCurrent" in home_app
-    assert "home-app.js?v=20261130-one-center-per-basin-2" in index
+    assert "const chronologicalOrder=(a,b)=>" in home_app
+    assert "a.isCurrent?-1:1" in home_app
+    assert "sort(chronologicalOrder)" in home_app
+    assert "home-app.js?v=20261130-current-first-chronology-1" in index
     forecast_table = read("site/forecast-model-table.js")
     ai_models = read("istanbul-gfs-worker/src/ai-models.js")
     assert "AIFS_FAST_WINDOWS = [[2, 5], [8, 11], [14, 17], [20, 23]]" in ai_models
