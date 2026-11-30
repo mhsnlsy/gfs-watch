@@ -40,6 +40,7 @@ def synthetic_document(run_dt: datetime) -> dict:
             "precipitation_interval_hours": hour - previous_hour,
             "precipitation_interval_stddev_mm": None,
             "precipitation_accumulated_mm": None,
+            "temperature_500hpa_c": -27.0,
             "temperature_850hpa": {"mean_c": 1.0, "stddev_c": None},
             "wind_850hpa": {"mean_kmh": 36.0, "stddev_kmh": None},
             "mslp": {"mean_hpa": 1013.2, "stddev_hpa": None},
