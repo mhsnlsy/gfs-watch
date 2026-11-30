@@ -115,16 +115,16 @@ function hasUsableTableFields(points) {
   // leaving both RH.2m and Wet-bulb as em dashes forever. Require the two
   // columns to be populated on every one of the 60 F003..F180 rows so those
   // legacy runs are automatically rebuilt from the provider.
-  const requiredCount = 60;
-  const rainCount = rows.filter(point => finite(point?.precipitation_3h_mm) !== null).length;
   const humidityCount = rows.filter(point => finite(point?.humidity_2m_percent) !== null).length;
+  const rainCount = rows.filter(point => finite(point?.precipitation_3h_mm) !== null).length;
   const snowCount = rows.filter(point => finite(point?.snowln_m) !== null).length;
-  // Keep retrying table enrichment until F180 itself has every field used by
-  // the forecast table. A partially populated table must never be marked
-  // complete or strand RH.2m / Wet-bulb / Snowln.
-  return rainCount >= requiredCount &&
-    humidityCount >= requiredCount &&
-    snowCount >= requiredCount &&
+  // RH.2m and the derived Wet-bulb column must exist on all 60 rows. Rain
+  // accumulation and snowfall-limit height are intermittent model products,
+  // so retain their established minimum coverage rather than forcing endless
+  // rebuilds when a physically valid row has no snowline diagnostic.
+  return humidityCount === 60 &&
+    rainCount >= 20 &&
+    snowCount >= 20 &&
     aiCycleReadyAtF180({ forecast_3_hourly: rows });
 }
 
