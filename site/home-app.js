@@ -2765,6 +2765,18 @@ if(typeof renderBriefing==="function")renderBriefing();
       }
     }
     let latestNotificationItems=[];
+    window.addEventListener("message",event=>{
+      if(event.origin!==window.location.origin)return;
+      const data=event.data||{};
+      if(data.type!=="aifs-gfs-iframe-height")return;
+      const frame=document.querySelector(".aifs-gfs-comparison-iframe");
+      if(!frame||event.source!==frame.contentWindow)return;
+      const height=Math.max(420,Math.min(5000,Number(data.height)||0));
+      if(height>0){
+        frame.style.aspectRatio="auto";
+        frame.style.height=Math.round(height)+"px";
+      }
+    });
     
     function notificationAsset(path,cacheVersion){
       if(!path)return null;
