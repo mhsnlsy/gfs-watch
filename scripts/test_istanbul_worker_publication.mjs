@@ -150,7 +150,7 @@ assert.ok(aifsChart.body.includes("Son AIFS raporu · 4 döngü karşılaştırm
 assert.ok(aifsChart.body.includes("mm / 6 saat"), "AIFS rainfall uses its native six-hour accumulation");
 assert.ok(!aifsChart.body.includes("mm / 3 saat"), "AIFS rain is not labelled as a three-hour total");
 assert.ok(aifsChart.body.includes("cloudflare-js-v4"), "AIFS keeps the original homepage 2x2 SVG interaction renderer");
-const aifsMetadata = aifsChart.body.match(/<metadata id="gfs-interactive-data"><!\\[CDATA\\[([\\s\\S]*?)\\]\\]><\\/metadata>/);
+const aifsMetadata = aifsChart.body.match(/<metadata id="gfs-interactive-data"><!\[CDATA\[([\s\S]*?)\]\]><\/metadata>/);
 assert.ok(aifsMetadata, "AIFS chart exposes its interactive point metadata");
 const aifsChartData = JSON.parse(aifsMetadata[1]);
 const rainPanel = aifsChartData.panels.find(panel => panel.id === "precipitation");
