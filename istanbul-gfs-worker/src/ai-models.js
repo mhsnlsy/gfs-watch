@@ -201,11 +201,24 @@ export async function refreshAiRuns(env, nowMs = Date.now(), fetcher = fetch) {
         break; // provider trouble: stop and retry on the next tick
       }
     }
+    const orderedRuns = [...kept.values()]
+      .sort((a, b) => Date.parse(b.run_id_utc) - Date.parse(a.run_id_utc));
+    // Backfill the richer 3-hour table payload for the newest four stored
+    // cycles. Existing 6-hour chart data remains untouched.
+    for (const run of orderedRuns.slice(0, 4)) {
+      if (Array.isArray(run.forecast_3_hourly) && run.forecast_3_hourly.length) continue;
+      try {
+        const tableDoc = await getJson(fetcher, requestUrl(model, Date.parse(run.run_id_utc), SURFACE_POINT, SURFACE_HOURLY));
+        run.forecast_3_hourly = tablePoints(tableDoc, Date.parse(run.run_id_utc));
+      } catch (error) {
+        lastError = String(error?.message || error).slice(0, 200);
+      }
+    }
     models[model] = {
       label: meta.label,
       provider_model_id: meta.id,
       last_error: lastError,
-      runs: [...kept.values()]
+      runs: orderedRuns
         .sort((a, b) => Date.parse(a.run_id_utc) - Date.parse(b.run_id_utc))
         .slice(-KEEP_RUNS),
     };
