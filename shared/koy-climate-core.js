@@ -2,8 +2,8 @@
 // fallback script, so both produce byte-identical payloads.
 export const LOCATION = {
   key: "koy",
-  latitude: 40.9557,
-  longitude: 39.0065,
+  latitude: 40.95568999978863,
+  longitude: 39.00662467093394,
   name: "Giresun / Çanakçı",
 };
 
