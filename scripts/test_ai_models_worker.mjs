@@ -73,10 +73,16 @@ assert.equal(fallbackTable[0].precipitation_3h_mm, 1.5, "rain, showers and snowf
 const profileDoc = doc(published, 240, 0);
 profileDoc.hourly.snowfall_height = profileDoc.hourly.time.map(() => null);
 profileDoc.hourly.freezing_level_height = profileDoc.hourly.time.map(() => null);
-const profileTable = tablePoints(profileDoc, profileDoc, published);
+for (const level of [1000, 925, 850, 700, 600, 500]) {
+  profileDoc.hourly["temperature_" + level + "hPa"] = profileDoc.hourly.time.map(() => null);
+  profileDoc.hourly["relative_humidity_" + level + "hPa"] = profileDoc.hourly.time.map(() => null);
+  profileDoc.hourly["geopotential_height_" + level + "hPa"] = profileDoc.hourly.time.map(() => null);
+}
+const upperProfile = doc(published, 240, 0);
+const profileTable = tablePoints(profileDoc, upperProfile, published);
 assert.equal(profileTable[0].snowln_source, "wet_bulb_profile");
-assert.ok(profileTable[0].snowln_m > 100 && profileTable[0].snowln_m < 800,
-  "wet-bulb profile interpolates a plausible snowfall-limit height");
+assert.ok(profileTable[0].snowln_m > 100 && profileTable[0].snowln_m < 1500,
+  "surface wet-bulb temperature and upper-air profile interpolate snowfall-limit height");
 assert.equal(aiTableNeedsEnrichment({ models: { aifs: { runs: [{ forecast_3_hourly: [] }] } } }, NOW), true,
   "legacy cycles without table fields are scheduled for repair");
 
