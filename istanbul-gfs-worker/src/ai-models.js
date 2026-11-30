@@ -155,7 +155,11 @@ export function aiTableNeedsEnrichment(doc, nowMs = Date.now()) {
       .sort((a, b) => Date.parse(b.run_id_utc) - Date.parse(a.run_id_utc))
       .slice(0, 4);
     for (const run of runs) {
-      if (hasUsableTableFields(run.forecast_3_hourly)) continue;
+      const rows = Array.isArray(run.forecast_3_hourly) ? run.forecast_3_hourly : [];
+      const hasLegacySplitRain = rows.some(point => finite(point?.precipitation_3h_mm) !== null) &&
+        !rows.some(point => finite(point?.precipitation_6h_mm) !== null);
+      if (hasLegacySplitRain) return true;
+      if (hasUsableTableFields(rows)) continue;
       const checkedAt = Date.parse(run.table_enrichment_checked_at_utc || "");
       if (!Number.isFinite(checkedAt) || nowMs - checkedAt >= 15 * 60 * 1000) return true;
     }
