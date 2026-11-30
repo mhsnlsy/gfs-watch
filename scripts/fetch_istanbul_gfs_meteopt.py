@@ -13,8 +13,8 @@ from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-LAT = 41.014
-LON = 28.950
+LAT = 41.09068801924453
+LON = 28.94343618192323
 API = "https://api.meteopt.com/gfs/json"
 UTC = timezone.utc
 ISTANBUL = timezone(timedelta(hours=3))
