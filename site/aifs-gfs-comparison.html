@@ -36,6 +36,7 @@
       <div class="model-toggle" role="group" aria-label="Karşılaştırma modeli">
         <button type="button" data-model="gfs" class="active" aria-pressed="true">GFS</button>
         <button type="button" data-model="aifs" aria-pressed="false">AIFS</button>
+        <button type="button" data-model="ecmwf" aria-pressed="false">ECMWF</button>
       </div>
     </div>
     <section class="comparison-chart" id="comparison-chart">
@@ -84,11 +85,25 @@
       if(!latest||!latest.run_id_utc)throw new Error("GFS döngü verisi bulunamadı");
       return apiBase()+"/gfs/publication-asset/notifications/istanbul-gfs-"+runStamp(latest.run_id_utc)+"-comparison.svg?v="+Date.now();
     }
+    async function ecmwfSvgUrl(){
+      const response=await fetch(apiBase()+"/ecmwf/comparison?v="+Date.now(),{cache:"no-store"}).catch(()=>null);
+      if(response&&response.ok){
+        const doc=await response.json();
+        const runs=Array.isArray(doc&&doc.runs)?doc.runs:[];
+        const latest=runs[0];
+        if(latest&&latest.run_id_utc){
+          return apiBase()+"/gfs/publication-asset/notifications/istanbul-ecmwf-"+runStamp(latest.run_id_utc)+"-comparison.svg?v="+Date.now();
+        }
+      }
+      return apiBase()+"/api/publication-asset/notifications/istanbul-ecmwf-comparison.svg?v="+Date.now();
+    }
     async function sourceUrl(model){
       if(cache.has(model))return cache.get(model);
       let promise;
       if(model==="aifs"){
         promise=Promise.resolve(apiBase()+"/ai/comparison.svg?location=istanbul&v="+Date.now());
+      }else if(model==="ecmwf"){
+        promise=ecmwfSvgUrl();
       }else{
         promise=gfsSvgUrl();
       }
@@ -101,10 +116,10 @@
         button.classList.toggle("active",active);
         button.setAttribute("aria-pressed",String(active));
       });
-      status.textContent=model==="aifs"?"AIFS · 4 döngü":"GFS · 4 döngü";
+      status.textContent=model==="aifs"?"AIFS · 4 döngü":model==="ecmwf"?"ECMWF · 4 döngü":"GFS · 4 döngü";
       host.removeAttribute("data-loaded");
       host.dataset.svgSrc="";
-      host.innerHTML='<div class="gfs-chart-loading">'+(model==="aifs"?"AIFS":"GFS")+' dört döngülü etkileşimli grafik yükleniyor…</div>';
+      host.innerHTML='<div class="gfs-chart-loading">'+(model==="aifs"?"AIFS":model==="ecmwf"?"ECMWF":"GFS")+' dört döngülü etkileşimli grafik yükleniyor…</div>';
       try{
         const url=await sourceUrl(model);
         host.dataset.svgSrc=url;
@@ -117,7 +132,7 @@
         }
       }catch(error){
         console.error("[AIFS/GFS COMPARISON]",error);
-        host.innerHTML='<div class="model-error">'+(model==="aifs"?"AIFS":"GFS")+' dört döngü karşılaştırması şu anda yüklenemiyor.<br><small>'+String(error&&error.message||error)+'</small></div>';
+        host.innerHTML='<div class="model-error">'+(model==="aifs"?"AIFS":model==="ecmwf"?"ECMWF":"GFS")+' dört döngü karşılaştırması şu anda yüklenemiyor.<br><small>'+String(error&&error.message||error)+'</small></div>';
         requestAnimationFrame(notifyParentHeight);
       }
     }
