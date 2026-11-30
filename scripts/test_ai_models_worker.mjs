@@ -84,6 +84,15 @@ assert.ok(aigfsHumidityTable[0].humidity_2m_percent >= 1 &&
 assert.equal(aigfsHumidityTable[0].humidity_2m_source, "1000hPa_near_surface_estimate");
 assert.ok(aigfsHumidityTable[0].humidity_2m_percent !== null,
   "AIGFS RH2m proxy keeps the dependent wet-bulb calculation populated");
+const aigfsHumidity925Doc = doc(published, 240, 0);
+aigfsHumidity925Doc.hourly.relative_humidity_2m = aigfsHumidity925Doc.hourly.time.map(() => null);
+aigfsHumidity925Doc.hourly.relative_humidity_1000hPa = aigfsHumidity925Doc.hourly.time.map(() => null);
+const aigfsHumidity925Table = tablePoints(aigfsHumidity925Doc, aigfsHumidity925Doc, published);
+assert.equal(aigfsHumidity925Table.length, 60);
+assert.equal(aigfsHumidity925Table[0].humidity_2m_source, "925hPa_near_surface_estimate",
+  "AIGFS falls back to 925 hPa when the closer 1000 hPa moisture field is missing");
+assert.equal(aigfsHumidity925Table.filter(point => point.humidity_2m_percent !== null).length, 60,
+  "the 925 hPa fallback keeps all 60 RH.2m table rows populated");
 assert.equal(table[0].snowln_source, "snowfall_height");
 assert.equal(aiCycleReadyAtF180({ forecast_3_hourly: table }), true,
   "a complete 60-row forecast through F180 is ready for the Telegram report");
