@@ -856,7 +856,7 @@ async function fetchEcmwfDocument(runDt, location = ECMWF_LOCATION) {
       temperature_850hpa_c: ecmwfNumber(temperature850[item.index]),
     };
   }).filter(item =>
-    item.geopotential_height_500hpa_m !== null || item.temperature_850hpa_c !== null
+    item.geopotential_height_500hpa_m !== null || item.temperature_500hpa_c !== null || item.temperature_850hpa_c !== null
   );
   const forecasts = [];
   let previousHour = 0;
