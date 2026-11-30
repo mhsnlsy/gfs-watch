@@ -327,8 +327,8 @@ def main() -> None:
         assert "forecast-model-table.js" in page
         positions = [page.index('data-model="' + model + '"') for model in ("aifs", "aigfs", "gfs", "ecmwf")]
         assert positions == sorted(positions), "model button order must be AIFS, AIGFS, GFS, ECMWF"
-    assert 'data-default-model="aifs" data-default-locked="true"' in index
-    assert 'class="ai-model-button active" data-model="aifs"' in index
+    assert 'data-default-model="gfs" data-default-locked="true"' in index
+    assert 'class="ai-model-button active" data-model="gfs"' in index
     assert 'class="ai-model-button active" data-model="aifs"' in koy_html
     assert 'const requestedDefault = root.getAttribute("data-default-model")' in forecast_table
     assert '(locationName === "istanbul" ? "gfs" : "aifs")' in forecast_table
