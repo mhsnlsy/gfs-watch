@@ -48,7 +48,7 @@ Canlı web arayüzü, API geçidi ve veri toplama Cloudflare üzerinde çalış�
 ### İstanbul GFS
 
 - Worker: `gfs-watch-istanbul-gfs` (`istanbul-gfs-worker/`)
-- Cron: `*/5 * * * *`. Dolum sürerken her turda en yeni döngü ve bir önceki slot istenir; dört döngünün tamamı 30 dakikada bir taranır.
+- Worker Cron: `* * * * *`; GFS/ECMWF ve istasyon toplaması kod içinde 5 dakikada bir korunur. İstanbul AIFS, TSİ 02:00–05:00, 08:00–11:00, 14:00–17:00 ve 20:00–23:00 aralıklarında 2 dakikada bir, diğer saatlerde 15 dakikada bir sorgulanır. AIGFS ve Köy AI yenilemeleri 15 dakikada bir kalır.
 - D1 binding `GFS_DB`, veritabanı `gfs-watch-istanbul-gfs`.
 - R2 binding `ECMWF_ARCHIVE`, bucket `gfs-watch-live-archive`.
 - İstasyon binding'i: `STATIONS` → `gfs-watch-stations`.
