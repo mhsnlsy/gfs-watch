@@ -1344,14 +1344,26 @@ async function backfillOneGfsVerificationRun(env, requiredRunIds) {
     !sameModelPoint(row.payload?.radiosonde_location, RADIOSONDE_LOCATION) ||
     !radiosondeForecastComplete(row.payload?.radiosonde_forecast_6_hourly, row.run_id_utc)
   );
-  if (!missing.length) return {
+  // Also repair the latest four public table cycles, even when no sounding
+  // observation currently references those initialisation times.
+  const recentRows = await env.GFS_DB.prepare(
+    "SELECT run_id_utc, payload_json FROM gfs_runs ORDER BY run_id_utc DESC LIMIT 4"
+  ).all();
+  const recentStale = (recentRows.results || []).map(row => ({
+    run_id_utc: row.run_id_utc,
+    payload: JSON.parse(row.payload_json),
+  })).filter(row => !sameModelPoint(row.payload?.location, LOCATION));
+  const byRun = new Map(missing.map(row => [row.run_id_utc, row]));
+  recentStale.forEach(row => byRun.set(row.run_id_utc, row));
+  const pending = [...byRun.values()];
+  if (!pending.length) return {
     model: "gfs", pending: 0, updated: 0,
     required_runs: requiredRunIds?.length || 0,
   };
 
   const cursor = await readVerificationBackfillCursor(env, "gfs_current");
-  const target = nextBackfillCandidate(missing, cursor);
-  if (!target) return { model: "gfs", pending: missing.length, updated: 0 };
+  const target = recentStale[0] || nextBackfillCandidate(pending, cursor);
+  if (!target) return { model: "gfs", pending: pending.length, updated: 0 };
 
   try {
     const runDt = new Date(target.run_id_utc);
@@ -1393,14 +1405,14 @@ async function backfillOneGfsVerificationRun(env, requiredRunIds) {
     await writeVerificationBackfillCursor(env, "gfs_current", target.run_id_utc);
     return {
       model: "gfs", attempted_run_id_utc: target.run_id_utc,
-      updated: 1, pending: missing.length - 1,
+      updated: 1, pending: pending.length - 1,
       required_runs: requiredRunIds?.length || 0,
     };
   } catch (error) {
     await writeVerificationBackfillCursor(env, "gfs_current", target.run_id_utc);
     return {
       model: "gfs", attempted_run_id_utc: target.run_id_utc, updated: 0,
-      pending: missing.length,
+      pending: pending.length,
       required_runs: requiredRunIds?.length || 0,
       error: String(error?.message || error).slice(0, 240),
     };
@@ -1416,14 +1428,26 @@ async function backfillOneEcmwfVerificationRun(env, requiredRunIds) {
     !sameModelPoint(row.payload?.radiosonde_location, RADIOSONDE_LOCATION) ||
     !radiosondeForecastComplete(row.payload?.radiosonde_forecast_6_hourly, row.run_id_utc)
   );
-  if (!missing.length) return {
+  // Rebuild the most recent public comparison cycles first; the sounding
+  // verification index can lag these newest ECMWF model starts by a day.
+  const recentRows = await env.GFS_DB.prepare(
+    "SELECT run_id_utc, payload_json FROM ecmwf_runs ORDER BY run_id_utc DESC LIMIT 4"
+  ).all();
+  const recentStale = (recentRows.results || []).map(row => ({
+    run_id_utc: row.run_id_utc,
+    payload: JSON.parse(row.payload_json),
+  })).filter(row => !sameModelPoint(row.payload?.location, ECMWF_LOCATION));
+  const byRun = new Map(missing.map(row => [row.run_id_utc, row]));
+  recentStale.forEach(row => byRun.set(row.run_id_utc, row));
+  const pending = [...byRun.values()];
+  if (!pending.length) return {
     model: "ecmwf", pending: 0, updated: 0,
     required_runs: requiredRunIds?.length || 0,
   };
 
   const cursor = await readVerificationBackfillCursor(env, "ecmwf_current");
-  const target = nextBackfillCandidate(missing, cursor);
-  if (!target) return { model: "ecmwf", pending: missing.length, updated: 0 };
+  const target = recentStale[0] || nextBackfillCandidate(pending, cursor);
+  if (!target) return { model: "ecmwf", pending: pending.length, updated: 0 };
 
   try {
     const runDt = new Date(target.run_id_utc);
@@ -1470,14 +1494,14 @@ async function backfillOneEcmwfVerificationRun(env, requiredRunIds) {
     await writeVerificationBackfillCursor(env, "ecmwf_current", target.run_id_utc);
     return {
       model: "ecmwf", attempted_run_id_utc: target.run_id_utc,
-      updated: 1, pending: missing.length - 1,
+      updated: 1, pending: pending.length - 1,
       required_runs: requiredRunIds?.length || 0,
     };
   } catch (error) {
     await writeVerificationBackfillCursor(env, "ecmwf_current", target.run_id_utc);
     return {
       model: "ecmwf", attempted_run_id_utc: target.run_id_utc, updated: 0,
-      pending: missing.length,
+      pending: pending.length,
       required_runs: requiredRunIds?.length || 0,
       error: String(error?.message || error).slice(0, 240),
     };
