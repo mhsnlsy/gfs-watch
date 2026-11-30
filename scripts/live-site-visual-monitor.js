@@ -17,6 +17,7 @@ const report = {
 };
 
 (async () => {
+  let homepageDefaultModel = "gfs";
   const browser = await chromium.launch({ headless: true });
   try {
     for (const view of [
@@ -104,7 +105,7 @@ const report = {
         throw new Error("Homepage navigation failed: HTTP " + (response?.status() ?? "no response"));
       }
       await page.locator("#meteopt-table-status").waitFor({ state: "visible", timeout: 30000 });
-      const homepageDefaultModel = await page.locator("#meteopt-gfs-table").getAttribute("data-default-model") || "gfs";
+      homepageDefaultModel = await page.locator("#meteopt-gfs-table").getAttribute("data-default-model") || "gfs";
       report.homepage_default_model = homepageDefaultModel;
       await page.waitForFunction(expectedModel => {
         const status = document.querySelector("#meteopt-table-status")?.textContent || "";
@@ -401,7 +402,7 @@ const report = {
           istanbul.numeric_wet_bulb_count < Math.max(1, istanbul.rows - 1) || istanbul.numeric_snowln_count !== istanbul.rows ||
           istanbul.wind10_arrows_count < 1 || istanbul.wind850_arrows_count < 1 ||
           JSON.stringify(istanbul.headers) !== JSON.stringify(expectedIstanbulHeaders)) {
-        throw new Error("The Istanbul table must open on the complete AIFS F180 table with the 10-column design on " +
+        throw new Error("The Istanbul table must open on the complete " + homepageDefaultModel.toUpperCase() + " F180 table with the 10-column design on " +
           viewport + ": " + JSON.stringify(istanbul));
       }
       const ai = report.ai_page_viewports[viewport];
