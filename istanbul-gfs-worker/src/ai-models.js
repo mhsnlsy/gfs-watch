@@ -418,7 +418,7 @@ export function tablePoints(surfaceDoc, upperDoc, runMs) {
       temperature_2m_source: directTemperature !== null
         ? "direct_2m"
         : (interpolatedTemperature !== null
-          ? "hourly_interpolated"
+          ? "adjacent_hour_estimate"
           : pressureLevelTemperatureSource),
       humidity_2m_percent: humidity,
       humidity_2m_source: directHumidity !== null
