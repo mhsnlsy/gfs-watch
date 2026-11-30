@@ -73,7 +73,17 @@ assert.equal(sparseTable.at(-1).forecast_hour, 180, "last step remains F180");
 assert.equal(table.length, 60, "table contains every 3-hour step through F180");
 assert.equal(table[0].forecast_hour, 3);
 assert.equal(table[0].precipitation_3h_mm, 1.5, "three preceding hourly precipitation totals are summed");
+assert.equal(table[0].humidity_2m_source, "direct_2m", "direct model RH2m is preserved when available");
 assert.equal(table[0].snowln_m, 1450, "Snowln uses the model's direct snowfall-height field");
+const aigfsHumidityDoc = doc(published, 240, 0);
+aigfsHumidityDoc.hourly.relative_humidity_2m = aigfsHumidityDoc.hourly.time.map(() => null);
+const aigfsHumidityTable = tablePoints(aigfsHumidityDoc, aigfsHumidityDoc, published);
+assert.ok(aigfsHumidityTable[0].humidity_2m_percent >= 1 &&
+  aigfsHumidityTable[0].humidity_2m_percent <= 100,
+  "AIGFS without a direct 2 m RH field gets a bounded near-surface estimate from 1000 hPa humidity");
+assert.equal(aigfsHumidityTable[0].humidity_2m_source, "1000hPa_near_surface_estimate");
+assert.ok(aigfsHumidityTable[0].humidity_2m_percent !== null,
+  "AIGFS RH2m proxy keeps the dependent wet-bulb calculation populated");
 assert.equal(table[0].snowln_source, "snowfall_height");
 assert.equal(aiCycleReadyAtF180({ forecast_3_hourly: table }), true,
   "a complete 60-row forecast through F180 is ready for the Telegram report");
