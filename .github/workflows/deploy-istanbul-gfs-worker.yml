@@ -441,8 +441,21 @@ jobs:
               const rain = numeric("precipitation_3h_mm");
               const temperature = numeric("temperature_2m_c");
               const humidity = numeric("humidity_2m_percent");
+              const wetBulb = rows.filter(point => {
+                const temp = point.temperature_2m_c;
+                const rh = point.humidity_2m_percent;
+                if (typeof temp !== "number" || !Number.isFinite(temp) ||
+                    typeof rh !== "number" || !Number.isFinite(rh) ||
+                    temp < -20 || temp > 50 || rh < 5 || rh > 100) return false;
+                if (rh === 100) return true;
+                const boundedRh = Math.min(rh, 99);
+                const value = temp * Math.atan(0.151977 * Math.sqrt(boundedRh + 8.313659)) +
+                  Math.atan(temp + boundedRh) - Math.atan(boundedRh - 1.676331) +
+                  0.00391838 * Math.pow(boundedRh, 1.5) * Math.atan(0.023101 * boundedRh) - 4.686035;
+                return Number.isFinite(value);
+              }).length;
               const snowline = numeric("snowln_m");
-              if (rows.length !== 60 || temperature !== 60 || humidity !== 60 || rain < 20 || snowline < 20 ||
+              if (rows.length !== 60 || temperature !== 60 || humidity !== 60 || wetBulb !== 60 || rain < 20 || snowline < 20 ||
                   Number(rows[0]?.forecast_hour) !== 3 ||
                   Number(rows.at(-1)?.forecast_hour) !== 180) {
                 const missingHumidity = rows.filter(point =>
@@ -459,7 +472,7 @@ jobs:
                 throw new Error(modelName + " " + run.run_id_utc +
                   " table incomplete: rows=" + rows.length +
                   " temperature=" + temperature + " humidity=" + humidity +
-                  " rain=" + rain + " snowline=" + snowline +
+                  " wetbulb=" + wetBulb + " rain=" + rain + " snowline=" + snowline +
                   " missing_temperature_steps=" + JSON.stringify(missingTemperature) +
                   " missing_humidity_steps=" + JSON.stringify(missingHumidity));
               }
@@ -474,6 +487,7 @@ jobs:
                   return counts;
                 }, {}),
                 humidity_numeric_rows: humidity,
+                wetbulb_numeric_rows: wetBulb,
                 humidity_source_counts: rows.reduce((counts, point) => {
                   const key = point.humidity_2m_source || "unknown";
                   counts[key] = (counts[key] || 0) + 1;
