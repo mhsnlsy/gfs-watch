@@ -14,6 +14,7 @@ const VARS={
 const PAIRS={aifsEcmwf:["aifs","ecmwf"],aigfsGfs:["aigfs","gfs"]};
 const MODELS=["aifs","ecmwf","gfs","aigfs"];
 const SOURCES={ai:"/ai/verification?runs=4&force_table_enrich=1",gfs:"/gfs/comparison",ecmwf:"/api/ecmwf/comparison"};
+const AI_MODEL_POINT={latitude:41.09068801924453,longitude:28.94343618192323};
 const LEAD_LIMIT=240;
 const TABLE_LIMIT=180;
 const HOUR=3600000;
@@ -561,6 +562,12 @@ async function fetchJson(url){
 // screen, and a failed refresh keeps the last good data.
 function apply(source,doc){
   if(source==="ai"){
+    const samePoint=doc&&doc.location&&
+      Math.abs(Number(doc.location.latitude)-AI_MODEL_POINT.latitude)<1e-8&&
+      Math.abs(Number(doc.location.longitude)-AI_MODEL_POINT.longitude)<1e-8;
+    if(doc?.schema!=="istanbul-ai-model-runs.v2"||!samePoint){
+      throw new Error("AIFS/AIGFS verisi ortak İstanbul koordinatına ait değil");
+    }
     if(!doc.models)throw new Error("AI verisi boş");
     ["aifs","aigfs"].forEach(model=>{
       const runs=normalizeRuns(doc.models[model]&&doc.models[model].runs);
