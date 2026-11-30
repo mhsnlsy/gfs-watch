@@ -413,6 +413,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
           });
           return {
             center,
+            forecastHour:hour,
             point:point||{
               forecast_hour:hour,
               pressure_hpa:center.pressure_hpa,
@@ -535,8 +536,8 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         // Current observations are always pinned to the top. Forecast entries
         // then follow the model timeline from the nearest future step onward.
         if(Boolean(a.isCurrent)!==Boolean(b.isCurrent))return a.isCurrent?-1:1;
-        return Number(a.center.forecast_hour??a.point.forecast_hour??0)
-          - Number(b.center.forecast_hour??b.point.forecast_hour??0);
+        return Number(a.forecastHour??a.point.forecast_hour??0)
+          - Number(b.forecastHour??b.point.forecast_hour??0);
       };
       const lowRows=[...lowByBasin.values()]
         .sort(chronologicalOrder)
