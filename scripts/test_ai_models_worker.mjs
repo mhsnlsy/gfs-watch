@@ -117,7 +117,13 @@ assert.equal(sparseTable[0].forecast_hour, 3, "first step remains F003");
 assert.equal(sparseTable.at(-1).forecast_hour, 180, "last step remains F180");
 assert.equal(table.length, 60, "table contains every 3-hour step through F180");
 assert.equal(table[0].forecast_hour, 3);
-assert.equal(table[0].precipitation_3h_mm, 1.5, "three preceding hourly precipitation totals are summed");
+assert.equal(table[0].precipitation_6h_mm, null, "F003 is not a native AIFS/AIGFS precipitation endpoint");
+assert.equal(table[1].forecast_hour, 6);
+assert.equal(table[1].precipitation_6h_mm, 3, "six preceding hourly accumulations are kept together at F006");
+assert.equal(table[1].precipitation_interval_hours, 6);
+assert.equal(table[2].forecast_hour, 9);
+assert.equal(table[2].precipitation_6h_mm, null, "F009 must not receive a fabricated half of the F006 total");
+assert.equal(table[3].precipitation_6h_mm, 3, "the next complete native six-hour accumulation is shown at F012");
 assert.equal(table[0].humidity_2m_source, "direct_2m", "direct model RH2m is preserved when available");
 assert.equal(table[0].snowln_m, 1450, "Snowln uses the model's direct snowfall-height field");
 const aigfsHumidityDoc = doc(published, 240, 0);
@@ -186,7 +192,7 @@ assert.equal(aiCycleReadyAtF180({ forecast_3_hourly: table }), true,
 assert.equal(aiCycleReadyAtF180({ forecast_3_hourly: table.slice(0, 59) }), false,
   "the Telegram report must wait until the 60th three-hour row exists");
 const missingF180Field = table.map(point => ({ ...point }));
-missingF180Field.at(-1).precipitation_3h_mm = null;
+missingF180Field.at(-1).precipitation_6h_mm = null;
 assert.equal(aiCycleReadyAtF180({ forecast_3_hourly: missingF180Field }), false,
   "the last F180 point must include the four plotted numeric fields");
 assert.equal(aiTableNeedsEnrichment({ models: { aifs: { runs: [{
@@ -201,10 +207,23 @@ assert.equal(aiTableNeedsEnrichment({ models: { aifs: { runs: [{
   table_enrichment_checked_at_utc: new Date(NOW).toISOString(),
 }] } } }, NOW), false,
   "a complete table with all F180 chart fields stops re-enrichment");
+const legacySplitRows = table.map(point => ({
+  ...point,
+  precipitation_3h_mm: 1.5,
+  precipitation_6h_mm: null,
+}));
+assert.equal(aiTableNeedsEnrichment({ models: { aifs: { runs: [{
+  run_id_utc: "2026-11-29T06:00:00Z",
+  forecast_3_hourly: legacySplitRows,
+  table_enrichment_checked_at_utc: new Date(NOW).toISOString(),
+}] } } }, NOW), true,
+  "legacy cycles with fabricated 3-hour rainfall are rebuilt immediately despite the enrichment cooldown");
 const fallbackDoc = doc(published, 240, 0);
 fallbackDoc.hourly.precipitation = fallbackDoc.hourly.time.map(() => null);
 const fallbackTable = tablePoints(fallbackDoc, fallbackDoc, published);
-assert.equal(fallbackTable[0].precipitation_3h_mm, 1.5, "rain, showers and snowfall water equivalent repair a missing total");
+assert.equal(fallbackTable[0].precipitation_6h_mm, null);
+assert.equal(fallbackTable[1].precipitation_6h_mm, 3,
+  "rain, showers and snowfall water equivalent restore the full native six-hour total");
 const profileDoc = doc(published, 240, 0);
 profileDoc.hourly.snowfall_height = profileDoc.hourly.time.map(() => null);
 profileDoc.hourly.freezing_level_height = profileDoc.hourly.time.map(() => null);
@@ -222,7 +241,7 @@ assert.equal(aiTableNeedsEnrichment({ models: { aifs: { runs: [{ forecast_3_hour
   "legacy cycles without table fields are scheduled for repair");
 const almostComplete = Array.from({ length: 59 }, (_, i) => ({
   forecast_hour: (i + 1) * 3,
-  precipitation_3h_mm: 0.2,
+  precipitation_6h_mm: 0.2,
   snowln_m: 900,
 }));
 assert.equal(aiTableNeedsEnrichment({ models: { aifs: { runs: [{
@@ -300,7 +319,7 @@ for (const model of ["aifs", "aigfs"]) {
   assert.equal(runs.at(-1).run_id_utc, "2026-11-30T00:00:00Z");
   assert.equal(stored.models[model].last_error, null);
   assert.equal(runs.at(-1).forecast_3_hourly.length, 60);
-  assert.equal(runs.at(-1).forecast_3_hourly[0].precipitation_3h_mm, 1.5);
+  assert.equal(runs.at(-1).forecast_3_hourly[1].precipitation_6h_mm, 3);
   assert.equal(runs.at(-1).forecast_3_hourly[0].snowln_m, 1450);
   assert.equal(aiTableNeedsEnrichment(stored), false, "new AI runs carry precipitation and Snowln data");
 }
