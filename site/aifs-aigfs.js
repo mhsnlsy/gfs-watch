@@ -141,7 +141,9 @@ function dewPoint(temp,rh){
   return Number.isFinite(value)?value:null;
 }
 function tableRuns(model){
-  return latestFour(model).filter(run=>Array.isArray(run.forecast_3_hourly)&&run.forecast_3_hourly.length);
+  // Keep each available cycle selectable even while its first 3-hour payload
+  // is being backfilled by the Worker cron.
+  return latestFour(model);
 }
 function tableNumber(v,d=1){
   return v==null||v===""||!Number.isFinite(Number(v))?"—":Number(v).toLocaleString("tr-TR",{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -158,8 +160,8 @@ function renderAiTable(model,run){
     .filter(p=>Number(p.forecast_hour)>0&&Number(p.forecast_hour)<=TABLE_LIMIT&&Number(p.forecast_hour)%3===0)
     .sort((a,b)=>Number(a.forecast_hour)-Number(b.forecast_hour));
   if(!points.length){
-    body.innerHTML='<tr><td colspan="10">Seçilen döngü için 3 saatlik tablo verisi bulunamadı.</td></tr>';
-    status.textContent="3 saatlik veri hazır değil";
+    body.innerHTML='<tr><td colspan="10">Bu döngünün 3 saatlik tahmin verisi hazırlanıyor. Worker arşiv güncellemesi tamamlandığında 60 satır burada görünecek.</td></tr>';
+    status.textContent=run?"3 saatlik veri hazırlanıyor · "+runLabel(run):"Tahmin döngüsü bulunamadı";
     return;
   }
   body.innerHTML=points.map(p=>{
@@ -181,21 +183,31 @@ function renderAiTable(model,run){
   status.textContent=points.length+" adım · 3 saat aralıklı · F+180 · "+runLabel(run);
 }
 function renderAiTableControls(){
-  const models=["aifs","aigfs"];
   const holder=$("ai-table-cycle-buttons");
   if(!holder)return;
   const model=window.__AI_TABLE_MODEL||"aifs";
-  $("ai-table-model-buttons")?.querySelectorAll("button").forEach(b=>b.classList.toggle("active",b.dataset.model===model));
+  const selectedIds=window.__AI_TABLE_SELECTED_RUNS||(window.__AI_TABLE_SELECTED_RUNS={});
+  $("ai-table-model-buttons")?.querySelectorAll("button").forEach(b=>{
+    b.classList.toggle("active",b.dataset.model===model);
+    b.setAttribute("aria-pressed",b.dataset.model===model?"true":"false");
+  });
   const runs=tableRuns(model);
-  holder.innerHTML=runs.map((r,i)=>'<button class="ai-cycle-button '+(i===0?'active':'')+'" type="button" data-run="'+esc(r.run_id_utc)+'">'+esc(i===0?"En yeni · "+runLabel(r):runLabel(r))+'</button>').join("");
-  holder.querySelectorAll("button").forEach((b,i)=>b.addEventListener("click",()=>{
-    holder.querySelectorAll("button").forEach(x=>x.classList.remove("active"));b.classList.add("active");
-    const selected=runs.find(r=>r.run_id_utc===b.dataset.run);renderAiTable(model,selected);
-  }));
-  renderAiTable(model,runs[0]);
+  const selected=runs.find(r=>r.run_id_utc===selectedIds[model])||runs[0]||null;
+  if(selected)selectedIds[model]=selected.run_id_utc;
+  holder.innerHTML=runs.map(r=>'<button class="ai-cycle-button '+(selected&&r.run_id_utc===selected.run_id_utc?'active':'')+'" type="button" data-run="'+esc(r.run_id_utc)+'">'+esc(r.run_id_utc===runs[0]?.run_id_utc?"En yeni · "+runLabel(r):runLabel(r))+'</button>').join("");
+  holder.onclick=ev=>{
+    const button=ev.target.closest("button[data-run]");
+    if(!button)return;
+    selectedIds[model]=button.dataset.run;
+    renderAiTableControls();
+  };
+  renderAiTable(model,selected);
 }
 function bindAiTableControls(){
-  window.__AI_TABLE_MODEL="aifs";
+  if(window.__AI_TABLE_CONTROLS_BOUND)return;
+  window.__AI_TABLE_CONTROLS_BOUND=true;
+  window.__AI_TABLE_MODEL=window.__AI_TABLE_MODEL||"aifs";
+  window.__AI_TABLE_SELECTED_RUNS=window.__AI_TABLE_SELECTED_RUNS||{};
   $("ai-table-model-buttons")?.querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{
     window.__AI_TABLE_MODEL=b.dataset.model;
     renderAiTableControls();
