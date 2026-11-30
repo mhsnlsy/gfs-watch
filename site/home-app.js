@@ -2808,8 +2808,8 @@ if(typeof renderBriefing==="function")renderBriefing();
         // Keep the original homepage report renderer and SVG interaction layer.
         // Only the data source changes: four archived AIFS cycles, native 3-hour points.
         const verificationUrls=[
-          ((window.ISTANBUL_GFS_API_BASE||window.location.origin).replace(/\/$/,"")+"/ai/verification?runs=4&table=0"),
-          "https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev/ai/verification?runs=4&table=0"
+          ((window.ISTANBUL_GFS_API_BASE||window.location.origin).replace(/\/$/,"")+"/ai/verification?runs=4"),
+          "https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev/ai/verification?runs=4"
         ].filter((url,index,list)=>url&&list.indexOf(url)===index);
         let comparison=null;
         let sourceUrl=null;
