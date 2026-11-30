@@ -18,13 +18,13 @@
     gfs: "MeteoPT GFS",
     ecmwf: "MeteoPT ECMWF IFS"
   };
-  // Exact coordinates used by the homepage's four-model comparison table.
-  // AIFS/AIGFS table rows combine surface and upper-air requests from two points.
+  // Every Istanbul model is requested at this exact same point.
+  // GFS exposes its native 0.25° grid node alongside the requested point.
   const COORDINATE_DETAILS = {
-    aifs: "Yüzey: 41.0901°N, 28.9436°E · Üst seviye (850/500 hPa): 40.9113°N, 29.1558°E",
-    aigfs: "Yüzey: 41.0901°N, 28.9436°E · Üst seviye (850/500 hPa): 40.9113°N, 29.1558°E",
-    gfs: "İstek noktası: 41.014°N, 28.950°E · Kullanılan 0,25° GFS grid noktası: 41.000°N, 29.000°E",
-    ecmwf: "MeteoPT tahmin noktası: 41.0901°N, 28.9436°E"
+    aifs: "Yüzey + üst seviye (850/500 hPa): 41.09068801924453°N, 28.94343618192323°E",
+    aigfs: "Yüzey + üst seviye (850/500 hPa): 41.09068801924453°N, 28.94343618192323°E",
+    gfs: "İstek noktası: 41.09068801924453°N, 28.94343618192323°E · 0,25° GFS en yakın grid düğümü: 41.000°N, 29.000°E",
+    ecmwf: "MeteoPT tahmin noktası: 41.09068801924453°N, 28.94343618192323°E"
   };
   const state = {
     selected: "aifs",
