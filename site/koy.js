@@ -176,7 +176,7 @@ document.addEventListener("pointerdown",event=>{
 },true);
 function windDir(deg){const n=Number(deg);if(!Number.isFinite(n))return "—";const dirs=["K","KKD","KD","DKD","D","DGD","GD","GBD","B","GBB","KB","KKB"];return dirs[Math.round(n/30)%12]||"—"}
 function feelsLike(t,rh,wind){const T=Number(t),H=Number(rh),W=Number(wind);if(!Number.isFinite(T)||!Number.isFinite(H))return null;if(T>=20)return Number((-8.784+1.611*T+2.338*H-0.146*T*H-0.0123*T*T-0.0164*H*H+0.00221*T*T*H+0.000725*T*H*H-0.00000358*T*T*H*H).toFixed(1));if(T<=10&&Number.isFinite(W)){if(W<=4.8)return Number(T.toFixed(1));return Number((13.12+0.6215*T-11.37*Math.pow(W,0.16)+0.3965*T*Math.pow(W,0.16)).toFixed(1));}return Number(T.toFixed(1));}
-function dewpoint(t,rh){const T=Number(t),H=Number(rh);if(!Number.isFinite(T)||!Number.isFinite(H)||H<=0)return null;const a=17.62,b=243.12,g=Math.log(H/100)+a*T/(b+T);return b*g/(a-g)}
+function wetBulb(t,rh){const T=t==null?NaN:Number(t),H=rh==null?NaN:Number(rh);if(!Number.isFinite(T)||!Number.isFinite(H)||T< -20||T>50||H<5||H>100)return null;if(H===100)return T;const R=Math.min(H,99);const v=T*Math.atan(0.151977*Math.sqrt(R+8.313659))+Math.atan(T+R)-Math.atan(R-1.676331)+0.00391838*Math.pow(R,1.5)*Math.atan(0.023101*R)-4.686035;return Number.isFinite(v)?Math.min(T,v):null}
 function renderMgmObservation(o,history,f180){
  if(!o)return;
  const isHome=stationMode==="home";
@@ -246,7 +246,7 @@ function renderMgmObservation(o,history,f180){
  $("wind").innerHTML=fmt(wind,1)+'<span class="unit">km/sa</span>';
  $("wind-direction").textContent=windDir(o.wind_direction_deg);
  $("humidity").innerHTML=fmt(rh,0)+'<span class="unit">%</span>';
- $("dewpoint-value").innerHTML=fmt(dewpoint(t,rh))+'<span class="unit">°</span>';
+ $("wetbulb-value").innerHTML=fmt(wetBulb(t,rh))+'<span class="unit">°</span>';
  $("rain").innerHTML=fmt(rain)+'<span class="unit">mm</span>';
  $("rain-detail").textContent="Son 1 saat";
  $("pressure").innerHTML=fmt(press,1)+'<span class="unit">hPa</span>';
@@ -295,7 +295,7 @@ function meteoptTableBand(field,value){
  if(field==="wind")return v<10?"mt-blue":v<20?"mt-green":v<30?"mt-yellow":v<45?"mt-orange":v<60?"mt-red":"mt-purple";
  if(field==="precip")return Number(v.toFixed(1))===0?"mt-gray":v<.1?"mt-blue":v<1?"mt-green":v<2.5?"mt-yellow":v<5?"mt-orange":v<10?"mt-red":"mt-purple";
  if(field==="rh2m")return v<30?"rh2m-warm-1":v<45?"rh2m-warm-2":v<60?"rh2m-warm-3":v<75?"rh2m-cool-1":v<90?"rh2m-cool-2":"rh2m-cool-3";
- if(field==="t2m"||field==="dewpoint")return v<0?"mt-blue":v<8?"mt-green":v<16?"mt-yellow":v<24?"mt-orange":v<32?"mt-red":"mt-purple";
+ if(field==="t2m"||field==="wetbulb")return v<0?"mt-blue":v<8?"mt-green":v<16?"mt-yellow":v<24?"mt-orange":v<32?"mt-red":"mt-purple";
  if(field==="t850")return v< -10?"mt-blue":v< -2?"mt-green":v<6?"mt-yellow":v<14?"mt-orange":v<22?"mt-red":"mt-purple";
  if(field==="snowln")return v<1000?"mt-blue":v<1500?"mt-green":v<2000?"mt-yellow":v<2500?"mt-orange":v<3000?"mt-red":"mt-purple";
  return "";
@@ -318,7 +318,7 @@ function meteoptWindValue(speed,direction){
 function renderF180(d){
  const pts=pointsOf(d,180);
  const body=$("meteopt-table-body");
- body.innerHTML=pts.length?pts.map(p=>'<tr><td>'+p.forecast_hour+'</td><td>'+tsGfsValid(p.valid_time_utc)+'</td><td>'+meteoptTableValue(num(p.temperature_2m_c),"t2m")+'</td><td>'+meteoptTableValue(num(p.precipitation_6h_mm),"precip")+'</td><td>'+meteoptWindValue(num(p.wind_speed_10m_kmh),num(p.wind_direction_10m_deg))+'</td><td>'+meteoptTableValue(num(p.temperature_850hpa_c),"t850")+'</td><td>'+meteoptWindValue(num(p.wind_speed_850hpa_kmh),num(p.wind_direction_850hpa_deg))+'</td><td>'+meteoptTableValue(num(p.humidity_2m_percent),"rh2m",0)+'</td><td>'+meteoptTableValue(dewpoint(num(p.temperature_2m_c),num(p.humidity_2m_percent)),"dewpoint")+'</td><td>'+meteoptTableValue(num(p.snowln),"snowln",3)+'</td></tr>').join(""):'<tr><td colspan="10" class="meteopt-table-empty">F180 tahmin adımları henüz yok.</td></tr>';
+ body.innerHTML=pts.length?pts.map(p=>'<tr><td>'+p.forecast_hour+'</td><td>'+tsGfsValid(p.valid_time_utc)+'</td><td>'+meteoptTableValue(num(p.temperature_2m_c),"t2m")+'</td><td>'+meteoptTableValue(num(p.precipitation_6h_mm),"precip")+'</td><td>'+meteoptWindValue(num(p.wind_speed_10m_kmh),num(p.wind_direction_10m_deg))+'</td><td>'+meteoptTableValue(num(p.temperature_850hpa_c),"t850")+'</td><td>'+meteoptWindValue(num(p.wind_speed_850hpa_kmh),num(p.wind_direction_850hpa_deg))+'</td><td>'+meteoptTableValue(num(p.humidity_2m_percent),"rh2m",0)+'</td><td>'+meteoptTableValue(wetbulb(num(p.temperature_2m_c),num(p.humidity_2m_percent)),"wetbulb")+'</td><td>'+meteoptTableValue(num(p.snowln),"snowln",3)+'</td></tr>').join(""):'<tr><td colspan="10" class="meteopt-table-empty">F180 tahmin adımları henüz yok.</td></tr>';
  const intervals=Array.from(new Set(pts.slice(1).map((point,index)=>Number(point.forecast_hour)-Number(pts[index].forecast_hour)).filter(value=>Number.isFinite(value)&&value>0))).sort((a,b)=>a-b);
  const cadence=intervals.length?intervals.map(value=>value+" saat").join("/"):"model";
  $("meteopt-table-status").textContent=pts.length+" adım · "+cadence+" aralıklı · 180. saate kadar";

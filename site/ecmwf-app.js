@@ -604,19 +604,19 @@ function buildSvg(runs) {
     return "rgb(220,38,38)";
   }
 
-  function isSnowSetup(t850, dewpointValue, snowline) {
-    // Combined scenario: T.850 near -10 °C, dew point near 0 °C,
+  function isSnowSetup(t850, wetbulbValue, snowline) {
+    // Combined scenario: T.850 near -10 °C, wet-bulb near 0 °C,
     // and snowline close to sea level. Highlight only when all three
     // model fields agree in the same forecast row.
-    return t850 !== null && dewpointValue !== null && snowline !== null &&
+    return t850 !== null && wetbulbValue !== null && snowline !== null &&
       t850 >= -11 && t850 <= -9 &&
-      dewpointValue >= -0.5 && dewpointValue <= 0.5 &&
+      wetbulbValue >= -0.5 && wetbulbValue <= 0.5 &&
       snowline >= 0 && snowline <= 100;
   }
 
 
-  function dewpointTextColor(value) {
-    // Dew Point: zero is vivid deep purple; +2 °C reaches clear blue.
+  function wetBulbTextColor(value) {
+    // wet-bulb: zero is vivid deep purple; +2 °C reaches clear blue.
     // Higher positive values progress through increasingly deep blues.
     // Sub-zero values retain the red scale.
     const v = Number(value);
@@ -729,7 +729,7 @@ function buildSvg(runs) {
   function metricTextColor(field, value) {
     const v = Number(value);
     if (!Number.isFinite(v)) return "";
-    if (field === "dewpoint") return dewpointTextColor(v);
+    if (field === "wetbulb") return wetBulbTextColor(v);
     if (field === "t850") return t850TextColor(v);
     if (field === "wind") return windTextColor(v);
     let min, max, hueStart, hueEnd;
@@ -755,17 +755,22 @@ function buildSvg(runs) {
   function tableDisplay(value, digits=1) {
     return value === null ? "—" : Number(value).toLocaleString("en-GB",{minimumFractionDigits:digits,maximumFractionDigits:digits});
   }
-  function tableDewpoint(temp, humidity) {
-    if (temp === null || humidity === null || humidity <= 0 || humidity > 100) return null;
-    const a=17.62,b=243.12;
-    const gamma=Math.log(humidity/100)+(a*temp)/(b+temp);
-    const result=(b*gamma)/(a-gamma);
-    return Number.isFinite(result)?result:null;
+  function tableWetBulb(temp, humidity) {
+    if (!Number.isFinite(temp) || !Number.isFinite(humidity) ||
+        temp < -20 || temp > 50 || humidity < 5 || humidity > 100) return null;
+    if (humidity === 100) return temp;
+    const rh = Math.min(humidity, 99);
+    const value = temp * Math.atan(0.151977 * Math.sqrt(rh + 8.313659))
+      + Math.atan(temp + rh)
+      - Math.atan(rh - 1.676331)
+      + 0.00391838 * Math.pow(rh, 1.5) * Math.atan(0.023101 * rh)
+      - 4.686035;
+    return Number.isFinite(value) ? Math.min(temp, value) : null;
   }
   function tableValueCell(value, field, digits=1, snowSetup=false, noPrecipitation=false) {
     if (value === null) return '<span class="meteopt-value">—</span>';
-    const snowSetupField = field === "t850" || field === "dewpoint" || field === "snowln";
-    const noPrecipField = field === "dewpoint" || field === "snowln";
+    const snowSetupField = field === "t850" || field === "wetbulb" || field === "snowln";
+    const noPrecipField = field === "wetbulb" || field === "snowln";
     const textColor = noPrecipitation && noPrecipField
       ? "rgb(156,163,175)"
       : (snowSetup && snowSetupField
@@ -811,8 +816,8 @@ function buildSvg(runs) {
       const rh=tableNumber(p.humidity_2m_percent);
       const snow=tableNumber(p.snowln ?? p.snow_level_m);
       const precip=tableNumber(p.precipitation_interval_mm ?? p.precipitation_6h_mm);
-      const dewPointValue=tableDewpoint(temp,rh);
-      const snowSetup=isSnowSetup(tableNumber(t850),dewPointValue,snow);
+      const wetBulbValue=tableWetBulb(temp,rh);
+      const snowSetup=isSnowSetup(tableNumber(t850),wetBulbValue,snow);
       const noPrecipitation=precip!==null&&Number(precip.toFixed(1))===0;
       const vals=[
         tableValueCell(temp,"t2m"),
@@ -821,7 +826,7 @@ function buildSvg(runs) {
         tableValueCell(tableNumber(t850),"t850",1,snowSetup),
         tableWindCell(tableNumber(w850),d850,0),
         tableValueCell(rh,"rh2m",0),
-        tableValueCell(dewPointValue,"dewpoint",1,snowSetup,noPrecipitation),
+        tableValueCell(wetBulbValue,"wetbulb",1,snowSetup,noPrecipitation),
         tableValueCell(snow,"snowln",0,snowSetup,noPrecipitation)
       ];
       return '<tr><td>'+item.step+'</td><td>'+esc(ecmwfTableDateLabel(p,doc.run_id_utc,item.step))+'</td>'+vals.map(v=>'<td>'+v+'</td>').join("")+'</tr>';

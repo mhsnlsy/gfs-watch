@@ -81,12 +81,17 @@ function feelsLike(tempC, humidity, windKmh) {
   return Number.isFinite(at) ? round(at, 1) : null;
 }
 
-function dewPoint(temp, humidity) {
-  if (temp === null || humidity === null || humidity <= 0 || humidity > 100) return null;
-  const a = 17.27, b = 237.7;
-  const g = Math.log(humidity / 100) + (a * temp) / (b + temp);
-  const dp = (b * g) / (a - g);
-  return Number.isFinite(dp) ? round(dp, 1) : null;
+function wetBulbC(tempC, humidityPercent) {
+  if (!Number.isFinite(tempC) || !Number.isFinite(humidityPercent) ||
+      tempC < -20 || tempC > 50 || humidityPercent < 5 || humidityPercent > 100) return null;
+  if (humidityPercent === 100) return round(tempC, 1);
+  const rh = Math.min(humidityPercent, 99);
+  const value = tempC * Math.atan(0.151977 * Math.sqrt(rh + 8.313659))
+    + Math.atan(tempC + rh)
+    - Math.atan(rh - 1.676331)
+    + 0.00391838 * Math.pow(rh, 1.5) * Math.atan(0.023101 * rh)
+    - 4.686035;
+  return Number.isFinite(value) ? round(Math.min(tempC, value), 1) : null;
 }
 async function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
   const controller = new AbortController();
@@ -245,7 +250,7 @@ async function fetchEnkaWeatherLink() {
     wind_direction_cardinal: windMatch[1].toUpperCase(),
     wind_direction_degrees: null,
     wind_direction_tr: null,
-    dew_point_c: dewPoint(temperature, humidity),
+    wet_bulb_c: wetBulbC(temperature, humidity),
     feels_like_c: feelsLike(temperature, humidity, round(knots * 1.852, 1)),
     precipitation_1h_mm: null,
     precipitation_10m_mm: null,
@@ -456,7 +461,7 @@ function observationFromMgm(stationKey, row, sourceUrl) {
     wind_direction_cardinal: windCardinal(windDeg),
     wind_direction_degrees: windDeg,
     wind_direction_tr: null,
-    dew_point_c: dewPoint(temp, humidity),
+    wet_bulb_c: wetBulbC(temp, humidity),
     feels_like_c: feelsLike(temp, humidity, windKmh),
     precipitation_1h_mm: rain1h,
     precipitation_10m_mm: rain10m,
@@ -784,13 +789,7 @@ async function getCurrentMonthClimate(env, stationKey) {
 }
 
 
-function dewPointC(temperatureC, humidityPercent) {
-  if (!Number.isFinite(temperatureC) || !Number.isFinite(humidityPercent) || humidityPercent <= 0) return null;
-  const rh = Math.max(1, Math.min(100, humidityPercent));
-  const a = 17.62, b = 243.12;
-  const gamma = Math.log(rh / 100) + (a * temperatureC) / (b + temperatureC);
-  return round((b * gamma) / (a - gamma), 1);
-}
+
 
 function windChillC(temperatureC, windKmh) {
   if (!Number.isFinite(temperatureC) || !Number.isFinite(windKmh) || temperatureC > 10 || windKmh < 4.8) return null;
@@ -838,7 +837,7 @@ async function getHistoryGraph(env, stationKey, hours, bucketMinutes) {
     return {
       bucket_utc: new Date(Number(row.bucket_epoch) * 1000).toISOString(),
       temperature_c: round(temperature, 1),
-      dew_point_c: dewPointC(temperature, humidity),
+      wet_bulb_c: wetBulbC(temperature, humidity),
       humidity_percent: round(humidity, 1),
       pressure_hpa: round(asNumber(row.pressure_hpa), 1),
       wind_speed_kmh: round(wind, 1),

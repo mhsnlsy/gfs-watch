@@ -1117,6 +1117,19 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
     }
 
     
+    function calculateWetBulb(tempC, humidityPercent) {
+      if (!Number.isFinite(tempC) || !Number.isFinite(humidityPercent) ||
+          tempC < -20 || tempC > 50 || humidityPercent < 5 || humidityPercent > 100) return null;
+      if (humidityPercent === 100) return tempC;
+      const rh = Math.min(humidityPercent, 99);
+      const value = tempC * Math.atan(0.151977 * Math.sqrt(rh + 8.313659))
+        + Math.atan(tempC + rh)
+        - Math.atan(rh - 1.676331)
+        + 0.00391838 * Math.pow(rh, 1.5) * Math.atan(0.023101 * rh)
+        - 4.686035;
+      return Number.isFinite(value) ? Math.min(tempC, value) : null;
+    }
+
     function calculateFeelsLike(tempC, humidity, windKmh) {
       if (!Number.isFinite(tempC)) return null;
       const rh = Number.isFinite(humidity) ? Math.max(0, Math.min(100, humidity)) : 50;
@@ -1209,23 +1222,14 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
           }
         }
       }
-      const dewValueEl = $("dewpoint-value");
-      if (dewValueEl) {
-        if (numeric(station.dew_point_c)) {
-          dewValueEl.innerHTML = fmt(station.dew_point_c, 1) + "<span class=\"unit\">°</span>";
-        } else if (numeric(station.humidity_percent) && numeric(station.temperature_2m_c)) {
-          const a = 17.27, b = 237.7;
-          const rh = station.humidity_percent / 100;
-          const alpha = Math.log(rh) + (a * current) / (b + current);
-          const dew = (b * alpha) / (a - alpha);
-          if (Number.isFinite(dew)) {
-            dewValueEl.innerHTML = fmt(dew, 1) + "<span class=\"unit\">°</span>";
-          } else {
-            dewValueEl.innerHTML = "—<span class=\"unit\">°</span>";
-          }
-        } else {
-          dewValueEl.innerHTML = "—<span class=\"unit\">°</span>";
-        }
+      const wetBulbValueEl = $("wetbulb-value");
+      if (wetBulbValueEl) {
+        const storedWetBulb = numeric(station.wet_bulb_c) ? Number(station.wet_bulb_c) : null;
+        const calculatedWetBulb = calculateWetBulb(current, Number(station.humidity_percent));
+        const wetBulb = storedWetBulb !== null ? storedWetBulb : calculatedWetBulb;
+        wetBulbValueEl.innerHTML = wetBulb !== null && Number.isFinite(wetBulb)
+          ? fmt(wetBulb, 1) + "<span class=\"unit\">°</span>"
+          : "—<span class=\"unit\">°</span>";
       }
     }
     function stationObservationIsFresh(station){
@@ -2588,7 +2592,7 @@ renderBriefing();
         precipitation_12h_mm:rain12,
         precipitation_24h_mm:rain24,
         precipitation_daily_mm:rain00,
-        dew_point_c:toNumber(row.dew_point_c),
+        wet_bulb_c:toNumber(row.wet_bulb_c),
         feels_like_c:toNumber(row.feels_like_c),
         feels_like_24h_min_c:toNumber(row.feels_like_24h_min_c),
         feels_like_24h_max_c:toNumber(row.feels_like_24h_max_c),

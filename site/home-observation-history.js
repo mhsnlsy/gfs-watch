@@ -3,10 +3,10 @@
 const API=(window.GFS_WATCH_STATIONS_API||"https://gfs-watch-stations.muhsin-ulusoy.workers.dev")+"/api";
 // Home Observation History v1.0 — published asset marker
 const TZ="Europe/Istanbul";
-const C={temperature:"#ef4444",dewPoint:"#3b82f6",precipitation1h:"#19a7e0",dailyPrecipitation:"#f97316",windChill:"#8b5cf6",heatIndex:"#eab308",humidity:"#16b981",windSpeed:"#10b981",windDirection:"#6366f1",pressure:"#f59e0b",precipitation10m:"#14b8a6",precipitation6h:"#8b5cf6",precipitation12h:"#ec4899",precipitation24h:"#f43f5e"};
+const C={temperature:"#ef4444",wetBulb:"#3b82f6",precipitation1h:"#19a7e0",dailyPrecipitation:"#f97316",windChill:"#8b5cf6",heatIndex:"#eab308",humidity:"#16b981",windSpeed:"#10b981",windDirection:"#6366f1",pressure:"#f59e0b",precipitation10m:"#14b8a6",precipitation6h:"#8b5cf6",precipitation12h:"#ec4899",precipitation24h:"#f43f5e"};
 const V=[
 {id:"temperature",label:"Temperature",color:C.temperature,field:"temperature_c",unit:"°C",digits:1},
-{id:"dewPoint",label:"Dew Point",color:C.dewPoint,field:"dew_point_c",unit:"°C",digits:1},
+{id:"wetBulb",label:"Wet-bulb",color:C.wetBulb,field:"wet_bulb_c",unit:"°C",digits:1},
 {id:"precipitation1h",label:"Precipitation 1h",color:C.precipitation1h,field:"rain_1h_mm",unit:"mm",digits:1,rain:true},
 {id:"dailyPrecipitation",label:"Daily Precipitation",color:C.dailyPrecipitation,field:"rain_00_now_mm",unit:"mm",digits:1,rain:true},
 {id:"windChill",label:"Wind Chill",color:C.windChill,field:"wind_chill_c",unit:"°C",digits:1},

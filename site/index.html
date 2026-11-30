@@ -68,7 +68,7 @@
 })();
 </script>
   
-  <link rel="stylesheet" href="./meteopt-gfs-table.css?v=20261130-zero-rain-muted-dew-snow-1&app=1.6.1">
+  <link rel="stylesheet" href="./meteopt-gfs-table.css?v=20261130-wetbulb-stull-1&app=1.6.1">
 
     
   
@@ -265,7 +265,7 @@ document.addEventListener("DOMContentLoaded", () => {
   <div class="stat feels-like-stat"><div class="name">Hissedilen</div><div class="value" id="feels-like">—<span class="unit">°</span></div><div class="feels-like-24h-badge" id="feels-like-24h" hidden aria-label="Hissedilen minimum ve maksimum"></div></div>
   <div class="stat"><div class="name">Rüzgâr</div><div class="value" id="wind">—<span class="unit">km/sa</span></div><div class="detail" id="wind-direction">—</div></div>
   <div class="stat"><div class="name">Nem</div><div class="value" id="humidity">—<span class="unit">%</span></div></div>
-  <div class="stat"><div class="name">Çiğ Noktası</div><div class="value" id="dewpoint-value">—<span class="unit">°</span></div></div>
+  <div class="stat"><div class="name">Wet-bulb</div><div class="value" id="wetbulb-value">—<span class="unit">°</span></div></div>
   <div class="stat station-rain-stat"><div class="name">Yağış</div><div class="value" id="rain">—<span class="unit">mm</span></div><div class="detail" id="rain-detail">Son 1 saat</div></div>
   <div class="stat"><div class="name">Basınç</div><div class="value" id="pressure">—<span class="unit">hPa</span></div><div class="detail" id="pressure-detail"></div></div>
 </div>
@@ -358,7 +358,7 @@ document.addEventListener("DOMContentLoaded", () => {
               </div>
               <div class="meteopt-table-scroll" aria-label="GFS tahmin tablosu">
                 <table class="meteopt-data-table">            <thead><tr>
-                    <th>Steps</th><th>Date/Hour (TSİ)</th><th>T.2m</th><th>Prec.</th><th>W.10m</th><th>T.850</th><th>W.850</th><th>RH.2m<br>(%)</th><th>Dew Point<br>(°C)</th><th>Snowln<br>(m)</th>
+                    <th>Steps</th><th>Date/Hour (TSİ)</th><th>T.2m</th><th>Prec.</th><th>W.10m</th><th>T.850</th><th>W.850</th><th>RH.2m<br>(%)</th><th>Wet-bulb<br>(°C)</th><th>Snowln<br>(m)</th>
                   </tr></thead>
                   <tbody id="meteopt-table-body"><tr><td colspan="10" class="meteopt-table-empty">MeteoPT verisi yükleniyor…</td></tr></tbody>
                 </table>
@@ -555,7 +555,7 @@ document.addEventListener("DOMContentLoaded", () => {
     })();
   </script>
 
-  <script src="./meteopt-gfs-table.js?v=20261130-zero-rain-muted-dew-snow-1&app=1.6.1" defer></script>
+  <script src="./meteopt-gfs-table.js?v=20261130-wetbulb-stull-1&app=1.6.1" defer></script>
 
     
     

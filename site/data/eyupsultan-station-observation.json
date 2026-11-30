@@ -30,7 +30,7 @@
     "precipitation_daily_mm": 2.3,
     "precipitation_source": "MGM 18101",
     "humidity_percent": 93,
-    "dew_point_c": 8,
+    "wet_bulb_c": 8.3,
     "station_pressure_hpa": 1019.9,
     "actual_station_pressure_hpa": 1019.9,
     "pressure_type": "station",
