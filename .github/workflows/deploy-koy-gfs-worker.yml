@@ -182,15 +182,15 @@ jobs:
           );
           const points = Array.isArray(f180.forecast_6_hourly) ? f180.forecast_6_hourly : [];
           const maxHour = Math.max(0, ...points.map(point => Number(point?.forecast_hour)).filter(Number.isFinite));
-          const expectedPage = "https://www.meteopt.com/modelos/gfs?lat=40.9557&lon=39.0065";
+          const expectedPage = "https://www.meteopt.com/modelos/gfs?lat=40.95568999978863&lon=39.00662467093394";
           if (f180.forecast_source !== "meteopt" || points.length < 30 || maxHour < 180) {
             throw new Error("Public Köy page F180 payload is incomplete: " + JSON.stringify({
               forecast_source: f180.forecast_source, points: points.length, max_hour: maxHour,
               error: f180.error || null
             }));
           }
-          if (Number(f180.location?.latitude) !== 40.9557 ||
-              Number(f180.location?.longitude) !== 39.0065 ||
+          if (Number(f180.location?.latitude) !== 40.95568999978863 ||
+              Number(f180.location?.longitude) !== 39.00662467093394 ||
               !String(f180.source_url || "").startsWith(expectedPage)) {
             throw new Error("Köy F180 payload does not match the canonical MeteoPT coordinates/page: " +
               JSON.stringify({ location: f180.location, source_url: f180.source_url }));
