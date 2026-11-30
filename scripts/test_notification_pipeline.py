@@ -291,10 +291,36 @@ def main() -> None:
     index = read("site/index.html")
     home_app = read("site/home-app.js")
     koy_page = read("site/koy.js")
+    forecast_table = read("site/forecast-model-table.js")
+    ai_models = read("istanbul-gfs-worker/src/ai-models.js")
     assert "gfs-watch-web.muhsin-ulusoy.workers.dev" in api_config
     assert "/gfs/latest" in home_app
     assert "DATA_API_BASE=(window.ISTANBUL_GFS_API_BASE||window.location.origin)" in home_app
     assert '+"/api/"' in koy_page
+    # Homepage and Köy share the same four-model F180 table; AIFS is default.
+    for page, location in [(index, "istanbul"), (koy_html, "koy")]:
+        assert 'data-forecast-model-table="true"' in page
+        assert 'data-model-table-location="' + location + '"' in page
+        assert "forecast-model-table.js" in page
+        positions = [page.index('data-model="' + model + '"') for model in ("aifs", "aigfs", "gfs", "ecmwf")]
+        assert positions == sorted(positions), "model button order must be AIFS, AIGFS, GFS, ECMWF"
+        assert 'data-model="aifs" class="ai-model-button active"' in page
+    assert 'const MODELS = ["aifs", "aigfs", "gfs", "ecmwf"]' in forecast_table
+    assert 'return "/ai/koy-verification?runs=4"' in forecast_table
+    assert 'return "/api/koy-gfs/comparison"' in forecast_table
+    assert 'return "/api/ecmwf/comparison?location=koy"' in forecast_table
+    assert 'return "/ai/verification?runs=4"' in forecast_table
+    assert 'return "/gfs/comparison"' in forecast_table
+    assert 'return "/api/ecmwf/comparison"' in forecast_table
+    assert 'AI_KOY_RUNS_KEY = "data/ai/koy-model-runs.json"' in ai_models
+    assert 'latitude: KOY_LAT_REMOVED' in ai_models and 'longitude: KOY_LON_REMOVED' in ai_models
+    assert 'path === "/ai/koy-verification"' in gfs_worker
+    assert 'path === "/ai/koy-verification"' in web_worker
+    assert 'KOY_ECMWF_LOCATION' in gfs_worker
+    assert 'location") === "koy"' in gfs_worker
+    assert 'if($("meteopt-table-model-buttons"))return;' in koy_page
+    assert "if (MULTI_MODEL_TABLE) return;" in read("site/meteopt-gfs-table.js")
+
     # Mutable notification manifests are served Worker-first from the Istanbul D1
     # publication service; R2 and Static Assets are fallback-only.
     notification_route_start = web_worker.index('if (path === "/gfs/notification-latest")')
