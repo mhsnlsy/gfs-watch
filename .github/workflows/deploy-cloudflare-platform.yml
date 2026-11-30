@@ -396,7 +396,7 @@ jobs:
               return Number.isFinite(hour) && hour > 0 && hour <= 360;
             });
             if (doc.schema !== "gfs-watch.ecmwf-eps.v1" || doc.forecast_source !== "meteopt" ||
-                doc.source_url !== "https://www.meteopt.com/modelos/ecmwf?lat=41.0901&lon=28.9436" ||
+                doc.source_url !== "https://www.meteopt.com/modelos/ecmwf?lat=41.09068801924453&lon=28.94343618192323" ||
                 !doc.run_id_utc || validPoints.length < 30 || maxHour < 180 ||
                 !Number.isFinite(Date.parse(doc.run_id_utc)) ||
                 runs.length < 1) {
