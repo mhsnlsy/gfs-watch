@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { aiCycleReadyAtF180, aiForceAllowed, viewAiRuns, AI_RUNS_KEY, aiTableNeedsEnrichment, candidateCycles, refreshAiRuns, surfacePoints, tablePoints, upperPoints } from "../istanbul-gfs-worker/src/ai-models.js";
+import { aiCycleReadyAtF180, aiForceAllowed, viewAiRuns, AI_RUNS_KEY, AI_KOY_RUNS_KEY, AI_LOCATIONS, aiTableNeedsEnrichment, candidateCycles, refreshAiRuns, surfacePoints, tablePoints, upperPoints } from "../istanbul-gfs-worker/src/ai-models.js";
 
 const HOUR = 3600000;
 const NOW = Date.parse("2026-11-30T09:15:00Z");
@@ -179,6 +179,29 @@ await refreshAiRuns(env, NOW, async () => ({ ok: false, status: 429 }));
 const after = JSON.parse(env.ECMWF_ARCHIVE.store.get(AI_RUNS_KEY));
 assert.equal(after.models.aifs.runs.length, 11);
 assert.match(after.models.aifs.last_error, /429/);
+
+// The Köy must have its own archive and provider coordinates; never reuse Istanbul rows.
+assert.equal(AI_LOCATIONS.koy.key, AI_KOY_RUNS_KEY);
+assert.equal(AI_LOCATIONS.koy.latitude, KOY_LAT_REMOVED);
+assert.equal(AI_LOCATIONS.koy.longitude, KOY_LON_REMOVED);
+const koyEnv = { ECMWF_ARCHIVE: bucket() };
+const koyRequests = [];
+await refreshAiRuns(koyEnv, NOW, async url => {
+  koyRequests.push(new URL(url));
+  const run = Date.parse(new URL(url).searchParams.get("run") + "Z");
+  return { ok: true, status: 200, json: async () => doc(run, 240, 0) };
+}, { location: "koy" });
+const koyStored = JSON.parse(koyEnv.ECMWF_ARCHIVE.store.get(AI_KOY_RUNS_KEY));
+assert.equal(koyStored.location.name, "Giresun / Çanakçı");
+assert.equal(koyStored.location.latitude, KOY_LAT_REMOVED);
+assert.equal(koyStored.location.longitude, KOY_LON_REMOVED);
+assert.ok(!koyEnv.ECMWF_ARCHIVE.store.has(AI_RUNS_KEY),
+  "the Köy collector must not write into the Istanbul AIFS archive");
+assert.ok(koyRequests.length > 0);
+assert.ok(koyRequests.every(url =>
+  url.searchParams.get("latitude") === "KOY_LAT_REMOVED" &&
+  url.searchParams.get("longitude") === "KOY_LON_REMOVED"
+), "all Köy AIFS/AIGFS requests use the Çanakçı coordinates");
 
 // The two collectors must use the same points and provider model ids.
 const python = readFileSync(new URL("./update_ai_models.py", import.meta.url), "utf8");
