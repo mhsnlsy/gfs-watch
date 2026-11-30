@@ -1,6 +1,6 @@
 // Telegram cycle selection is intentionally tied to Istanbul publication windows.
 // Manual GFS reconciliation trigger marker: 2026-11-17 19:xx TSİ
-import { buildIstanbulInteractiveSvg, buildIstanbulBriefingSvg, buildIstanbulReportText } from "./publication.js";
+import { buildIstanbulInteractiveSvg, buildIstanbulAifsInteractiveSvg, buildIstanbulBriefingSvg, buildIstanbulReportText } from "./publication.js";
 import { METEOPT_ECMWF_API, METEOPT_ECMWF_WEB, METEOPT_GFS_API, METEOPT_SOURCE_POLICY, meteoptSourceMetadata } from "../../shared/meteopt-source.js";
 import { aiForceAllowed, aiTableNeedsEnrichment, readAiRuns, refreshAiRuns, viewAiRuns } from "./ai-models.js";
 import { loadIstanbulTelegramFont, renderIstanbulPhotoPng, renderIstanbulBriefingPhotoPng } from "./photo.js";
@@ -1857,6 +1857,32 @@ async function handleApi(request, env, ctx) {
     }
   }
   if (request.method !== "GET") return json({ ok: false, error: "Method not allowed" }, 405);
+
+  if (path === "/ai/comparison.svg") {
+    try {
+      const document = await readAiRuns(env);
+      if (!document) return json({ ok: false, error: "AIFS archive is not available yet" }, 503);
+      const runs = (document.models?.aifs?.runs || [])
+        .filter(run => run?.run_id_utc && Array.isArray(run.forecast_3_hourly) && run.forecast_3_hourly.length)
+        .slice(-4);
+      if (runs.length < 4) {
+        return json({ ok: false, error: "Four complete AIFS three-hourly cycles are not available yet", available_runs: runs.length }, 503);
+      }
+      const chart = buildIstanbulAifsInteractiveSvg(runs);
+      return new Response(chart.body, {
+        headers: {
+          "Content-Type": "image/svg+xml; charset=utf-8",
+          "Cache-Control": "public, max-age=60, s-maxage=60",
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Methods": "GET, OPTIONS",
+          "X-AIFS-Run": chart.run_id_utc,
+          "X-AIFS-Common-Valid-Times": String(chart.common_valid_time_count),
+        },
+      });
+    } catch (error) {
+      return json({ ok: false, error: String(error?.message || error) }, 503);
+    }
+  }
 
   if (path.startsWith("/gfs/publication-asset/")) {
     const key = decodeURIComponent(path.slice("/gfs/publication-asset/".length)).replace(/^\/+/, "");
