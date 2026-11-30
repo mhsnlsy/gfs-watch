@@ -18,9 +18,12 @@
     gfs: "MeteoPT GFS",
     ecmwf: "MeteoPT ECMWF IFS"
   };
-  // Every Istanbul model is requested at this exact same point.
-  // GFS exposes its native 0.25° grid node alongside the requested point.
-  const COORDINATE_DETAILS = {
+  const COORDINATE_DETAILS = locationName === "koy" ? {
+    aifs: "Yüzey + üst seviye (850/500 hPa): KOY_LAT_REMOVED°N, KOY_LON_REMOVED°E",
+    aigfs: "Yüzey + üst seviye (850/500 hPa): KOY_LAT_REMOVED°N, KOY_LON_REMOVED°E",
+    gfs: "MeteoPT GFS istek noktası: KOY_LAT_REMOVED°N, KOY_LON_REMOVED°E",
+    ecmwf: "MeteoPT ECMWF tahmin noktası: KOY_LAT_REMOVED°N, KOY_LON_REMOVED°E"
+  } : {
     aifs: "Yüzey + üst seviye (850/500 hPa): 41.09068801924453°N, 28.94343618192323°E",
     aigfs: "Yüzey + üst seviye (850/500 hPa): 41.09068801924453°N, 28.94343618192323°E",
     gfs: "İstek noktası: 41.09068801924453°N, 28.94343618192323°E · 0,25° GFS en yakın grid düğümü: 41.000°N, 29.000°E",
