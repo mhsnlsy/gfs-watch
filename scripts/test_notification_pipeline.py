@@ -327,6 +327,20 @@ def main() -> None:
     assert shared_lon in read("scripts/update_ai_models.py")
     assert 'AI_KOY_RUNS_KEY = "data/ai/koy-model-runs.json"' in ai_models
     assert 'latitude: 40.95568999978863' in ai_models and 'longitude: 39.00662467093394' in ai_models
+    assert 'const KOY_ECMWF_LOCATION' in gfs_worker
+    assert 'latitude: 40.95568999978863' in gfs_worker and 'longitude: 39.00662467093394' in gfs_worker
+    assert '40.95568999978863' in read("shared/koy-climate-core.js")
+    assert '39.00662467093394' in read("shared/koy-climate-core.js")
+    assert 'const COORDINATE_DETAILS = locationName === "koy"' in forecast_table
+    assert 'aifs: "Yüzey + üst seviye (850/500 hPa): 40.95568999978863°N, 39.00662467093394°E"' in forecast_table
+    assert 'aigfs: "Yüzey + üst seviye (850/500 hPa): 40.95568999978863°N, 39.00662467093394°E"' in forecast_table
+    assert 'gfs: "MeteoPT GFS istek noktası: 40.95568999978863°N, 39.00662467093394°E"' in forecast_table
+    assert 'ecmwf: "MeteoPT ECMWF tahmin noktası: 40.95568999978863°N, 39.00662467093394°E"' in forecast_table
+    assert 'id="koy-aifs-four-cycle"' in koy_html
+    assert 'id="koy-aifs-comparison-container"' in koy_html
+    assert 'async function renderKoyAifsFourCycle' in koy_page
+    assert 'ai/comparison.svg?location=koy' in koy_page
+    assert 'locationSlug: options.locationSlug || "istanbul"' in read("istanbul-gfs-worker/src/publication.js")
     assert 'path === "/ai/koy-verification"' in gfs_worker
     assert 'path === "/ai/koy-verification"' in web_worker
     assert 'KOY_ECMWF_LOCATION' in gfs_worker
