@@ -1814,10 +1814,13 @@ async function handleApi(request, env) {
     try {
       let doc = await readAiRuns(env);
       if (!doc) return json({ ok: false, error: "AI cycles not collected yet" }, 503);
-      if (aiTableNeedsEnrichment(doc, Date.now())) {
-        // Rebuild missing 3-hour precipitation and direct Snowln fields from
-        // the original provider runs before returning the live verification data.
-        await refreshAiRuns(env, Date.now());
+      const forceTableEnrichment = new URL(request.url).searchParams.get("force_table_enrich") === "1";
+      if (forceTableEnrichment || aiTableNeedsEnrichment(doc, Date.now())) {
+        // Rebuild missing 3-hour precipitation and Snowln fields from the
+        // original provider runs before returning live verification data.
+        // CI uses force_table_enrich=1 so a recent failed attempt cannot mask
+        // a newly deployed calculation behind the normal 15-minute throttle.
+        await refreshAiRuns(env, Date.now(), fetch, { forceTableEnrichment });
         doc = await readAiRuns(env) || doc;
       }
       return json({ ok: true, ...doc });
