@@ -852,6 +852,7 @@ async function fetchEcmwfDocument(runDt, location = ECMWF_LOCATION) {
       forecast_hour: item.hour,
       valid_time_utc: valid.toISOString().replace(".000Z", "+00:00"),
       geopotential_height_500hpa_m: ecmwfNumber(geopotential500[item.index]),
+      temperature_500hpa_c: ecmwfNumber(temperature500[item.index]),
       temperature_850hpa_c: ecmwfNumber(temperature850[item.index]),
     };
   }).filter(item =>
