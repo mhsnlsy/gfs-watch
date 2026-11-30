@@ -105,10 +105,20 @@ assert.ok(Number.isFinite(aigfsF3GapTable[0].humidity_2m_percent),
   "interpolated F003 surface temperature permits the RH2m and dependent wet-bulb value to be computed");
 const aigfsF3PressureTempDoc = doc(published, 240, 0);
 aigfsF3PressureTempDoc.hourly.relative_humidity_2m = aigfsF3PressureTempDoc.hourly.time.map(() => null);
-for (const hour of [2, 3, 4]) aigfsF3PressureTempDoc.hourly.temperature_2m[hour] = null;
+// Simulate an AIGFS feed with native six-hourly values: the three-hour
+// midpoint and its nearer hourly neighbours are absent, while F000/F006
+// contain the pressure-level temperature and humidity needed for interpolation.
+for (let hour = 1; hour <= 5; hour += 1) {
+  aigfsF3PressureTempDoc.hourly.temperature_2m[hour] = null;
+  for (const level of [1000, 925]) {
+    aigfsF3PressureTempDoc.hourly["temperature_" + level + "hPa"][hour] = null;
+    aigfsF3PressureTempDoc.hourly["relative_humidity_" + level + "hPa"][hour] = null;
+    aigfsF3PressureTempDoc.hourly["geopotential_height_" + level + "hPa"][hour] = null;
+  }
+}
 const aigfsF3PressureTempTable = tablePoints(aigfsF3PressureTempDoc, aigfsF3PressureTempDoc, published);
 assert.equal(aigfsF3PressureTempTable[0].temperature_2m_source, "1000hPa_near_surface_estimate",
-  "when F003 T2m and adjacent hourly T2m are unavailable, estimate surface temperature from 1000 hPa and elevation");
+  "when F003 surface values are absent between native six-hour AIGFS outputs, estimate surface temperature from interpolated 1000 hPa data");
 assert.ok(Number.isFinite(aigfsF3PressureTempTable[0].temperature_2m_c));
 assert.ok(Number.isFinite(aigfsF3PressureTempTable[0].humidity_2m_percent),
   "the pressure-level temperature estimate allows RH2m to be estimated for F003");
