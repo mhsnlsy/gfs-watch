@@ -341,10 +341,18 @@
     } else {
       list = doc && doc.runs || [];
     }
+    const ready = run => {
+      if (!run || !run.run_id_utc) return false;
+      if (model === "aifs" || model === "aigfs") {
+        const rows = Array.isArray(run.forecast_3_hourly) ? run.forecast_3_hourly : [];
+        return rows.length === 60 && Number(rows[0] && rows[0].forecast_hour) === 3 &&
+          Number(rows[rows.length - 1] && rows[rows.length - 1].forecast_hour) === 180;
+      }
+      const rows = Array.isArray(run.forecast_6_hourly) ? run.forecast_6_hourly : [];
+      return rows.some(point => Number(point && point.forecast_hour) === 180);
+    };
     const byId = new Map();
-    list.forEach(run => {
-      if (run && run.run_id_utc) byId.set(String(run.run_id_utc), run);
-    });
+    list.filter(ready).forEach(run => byId.set(String(run.run_id_utc), run));
     return [...byId.values()]
       .sort((a, b) => Date.parse(b.run_id_utc) - Date.parse(a.run_id_utc))
       .slice(0, 4);
@@ -477,20 +485,44 @@
     if (state.loading) return;
     state.loading = true;
     try {
-      const tasks = MODELS.map(async model => {
+      const tasks = [];
+      tasks.push((async () => {
         try {
-          const doc = await fetchSource(model);
-          const runs = pickRuns(model, doc);
-          if (!runs.length) throw new Error("Henüz kullanılabilir döngü yok");
-          state.docs[model] = doc;
-          state.runs[model] = runs;
-          delete state.errors[model];
-          if (!state.selectedRuns[model] || !runs.some(run => String(run.run_id_utc) === state.selectedRuns[model])) {
-            state.selectedRuns[model] = String(runs[0].run_id_utc);
-          }
+          const doc = await fetchSource("aifs");
+          ["aifs", "aigfs"].forEach(model => {
+            const runs = pickRuns(model, doc);
+            if (!runs.length) {
+              state.errors[model] = "Dört tam F180 döngüsü henüz bulunamadı";
+              return;
+            }
+            state.docs[model] = doc;
+            state.runs[model] = runs;
+            delete state.errors[model];
+            if (!state.selectedRuns[model] || !runs.some(run => String(run.run_id_utc) === state.selectedRuns[model])) {
+              state.selectedRuns[model] = String(runs[0].run_id_utc);
+            }
+          });
         } catch (error) {
-          state.errors[model] = String(error && error.message || error);
+          state.errors.aifs = String(error && error.message || error);
+          state.errors.aigfs = state.errors.aifs;
         }
+      })());
+      ["gfs", "ecmwf"].forEach(model => {
+        tasks.push((async () => {
+          try {
+            const doc = await fetchSource(model);
+            const runs = pickRuns(model, doc);
+            if (!runs.length) throw new Error("Dört tam F180 döngüsü henüz bulunamadı");
+            state.docs[model] = doc;
+            state.runs[model] = runs;
+            delete state.errors[model];
+            if (!state.selectedRuns[model] || !runs.some(run => String(run.run_id_utc) === state.selectedRuns[model])) {
+              state.selectedRuns[model] = String(runs[0].run_id_utc);
+            }
+          } catch (error) {
+            state.errors[model] = String(error && error.message || error);
+          }
+        })());
       });
       await Promise.all(tasks);
       state.lastUpdated = Date.now();
