@@ -98,7 +98,7 @@ aigfsF3GapDoc.hourly.relative_humidity_2m = aigfsF3GapDoc.hourly.time.map(() => 
 aigfsF3GapDoc.hourly.temperature_2m[3] = null;
 const aigfsF3GapTable = tablePoints(aigfsF3GapDoc, aigfsF3GapDoc, published);
 assert.equal(aigfsF3GapTable[0].forecast_hour, 3);
-assert.equal(aigfsF3GapTable[0].temperature_2m_source, "hourly_interpolated",
+assert.equal(aigfsF3GapTable[0].temperature_2m_source, "adjacent_hour_estimate",
   "an isolated missing F003 surface temperature is interpolated from the adjacent hourly forecast values");
 assert.ok(Number.isFinite(aigfsF3GapTable[0].temperature_2m_c));
 assert.ok(Number.isFinite(aigfsF3GapTable[0].humidity_2m_percent),
@@ -124,6 +124,17 @@ assert.equal(aigfsF3PressureTempTable[0].temperature_2m_source, "1000hPa_near_su
 assert.ok(Number.isFinite(aigfsF3PressureTempTable[0].temperature_2m_c));
 assert.ok(Number.isFinite(aigfsF3PressureTempTable[0].humidity_2m_percent),
   "the pressure-level temperature estimate allows RH2m to be estimated for F003");
+const aigfsF3OneSidedDoc = doc(published, 240, 0);
+aigfsF3OneSidedDoc.hourly.relative_humidity_2m = aigfsF3OneSidedDoc.hourly.time.map(() => null);
+for (let hour = 0; hour <= 3; hour += 1) {
+  aigfsF3OneSidedDoc.hourly.temperature_2m[hour] = null;
+}
+const aigfsF3OneSidedTable = tablePoints(aigfsF3OneSidedDoc, aigfsF3OneSidedDoc, published);
+assert.equal(aigfsF3OneSidedTable[0].temperature_2m_source, "adjacent_hour_estimate",
+  "when only the next valid hourly temperature exists within three hours, use the nearest valid model value");
+assert.ok(Number.isFinite(aigfsF3OneSidedTable[0].temperature_2m_c));
+assert.ok(Number.isFinite(aigfsF3OneSidedTable[0].humidity_2m_percent),
+  "one-sided adjacent temperature estimate also allows the dependent humidity and wet-bulb calculation");
 assert.equal(table[0].snowln_source, "snowfall_height");
 assert.equal(aiCycleReadyAtF180({ forecast_3_hourly: table }), true,
   "a complete 60-row forecast through F180 is ready for the Telegram report");
