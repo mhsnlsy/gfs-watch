@@ -45,6 +45,21 @@ jobs:
           "$LIVE_VISUAL/node_modules/.bin/playwright" install chromium
           node -e 'console.log("Monitor Playwright:", require(process.cwd() + "/node_modules/playwright/package.json").version)'
 
+      - name: Preflight monitor script syntax
+        run: |
+          set -euo pipefail
+          node --check <<'NODE'
+          const fs = require("fs");
+          const yaml = fs.readFileSync(".github/workflows/live-site-visual-monitor.yml", "utf8");
+          const marker = "          node <<'NODE'\\n";
+          const start = yaml.indexOf(marker);
+          if (start < 0) throw new Error("Embedded browser monitor script was not found.");
+          const scriptStart = start + marker.length;
+          const end = yaml.indexOf("\\n          NODE", scriptStart);
+          if (end < 0) throw new Error("Embedded browser monitor script closing marker was not found.");
+          process.stdout.write(yaml.slice(scriptStart, end).split("\\n").map(line => line.startsWith("          ") ? line.slice(10) : line).join("\\n"));
+          NODE
+
       - name: Open live site in desktop and mobile browsers
         env:
           PLAYWRIGHT_PACKAGE: ${{ runner.temp }}/live-site-monitor/node_modules/playwright
