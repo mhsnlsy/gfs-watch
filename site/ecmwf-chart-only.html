@@ -4,27 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ECMWF 4 döngü karşılaştırması</title>
-<link rel="stylesheet" href="/home.css?v=20261130-ecmwf-chart-only">
+<link rel="stylesheet" href="/home.css?v=20261130-ecmwf-chart-only-2">
 <style>
   body{margin:0;background:#0A1B29;overflow:hidden}
-  .chart-only{width:100%;background:#0A1B29}
+  #ecmwf-gfs-comparison-container{width:100%;background:#0A1B29}
   .gfs-interactive-chart{background:#0A1B29!important}
 </style>
 </head>
 <body>
-<div class="chart-only">
-  <div class="gfs-interactive-chart" id="ecmwf-chart-host" data-chart-label="İstanbul ECMWF dört döngü karşılaştırması">
+<div id="ecmwf-gfs-comparison-container" style="background:#0A1B29">
+  <div class="gfs-interactive-chart" data-chart-label="İstanbul ECMWF dört döngü karşılaştırması">
     <div class="gfs-chart-loading">ECMWF dört döngü grafiği yükleniyor…</div>
   </div>
 </div>
-<script src="/gfs-comparison-tooltip.js?v=20261130-ecmwf-chart-only"></script>
-<script src="/ecmwf-app.js?v=20261130-ecmwf-chart-only"></script>
-<script>
-// The ECMWF app looks for #ecmwf-gfs-comparison-container; map our host to it
-document.addEventListener("DOMContentLoaded",()=>{
-  const host=document.getElementById("ecmwf-chart-host");
-  if(host) host.id="ecmwf-gfs-comparison-container";
-});
-</script>
+<script src="/gfs-comparison-tooltip.js?v=20261130-ecmwf-chart-only-2"></script>
+<script src="/ecmwf-app.js?v=20261130-ecmwf-chart-only-2"></script>
 </body>
 </html>
