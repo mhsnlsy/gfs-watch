@@ -89,7 +89,7 @@ jobs:
                   const rows=document.querySelectorAll("#meteopt-table-body tr").length;
                   const active=document.querySelector("#meteopt-table-model-buttons .ai-model-button.active")?.dataset.model;
                   const heading=document.querySelector("#meteopt-table-heading")?.textContent||"";
-                  return s.includes("F180")&&rows===60&&active==="aifs"&&heading.includes("AIFS");
+                  return s.includes("F180")&&rows===60&&active==="gfs"&&heading.includes("GFS");
                 },{timeout:60000});
                 await page.waitForFunction(()=>{
                   const title=document.querySelector("#station-card-title")?.textContent||"";
