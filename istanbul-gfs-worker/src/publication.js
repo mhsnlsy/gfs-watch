@@ -151,7 +151,9 @@ function buildSeries(runs) {
   return { series, validKeys, pointsBySeries, localLabels, dates, offsets, invalidBySeries };
 }
 
-export function buildIstanbulInteractiveSvg(runs) {
+export function buildIstanbulInteractiveSvg(runs, options = {}) {
+  const modelName = String(options.modelName || "GFS").toUpperCase();
+  const modelSlug = modelName.toLowerCase();
   const chart = buildSeries(runs);
   const { series, validKeys, pointsBySeries, localLabels, dates, offsets, invalidBySeries } = chart;
   const W = 1152;
@@ -168,15 +170,15 @@ export function buildIstanbulInteractiveSvg(runs) {
 
   const parts = [
     '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-labelledby="istanbul-gfs-svg-title istanbul-gfs-svg-desc">',
-    '<title id="istanbul-gfs-svg-title">İstanbul GFS · dört döngü valid-time karşılaştırması</title>',
-    '<desc id="istanbul-gfs-svg-desc">Dört İstanbul GFS tahmin döngüsü aynı geçerlilik saatlerinde hizalanmıştır. Sıcaklık, 850 hPa sıcaklığı, yağış ve 10 metre rüzgârı karşılaştırılır.</desc>',
+    '<title id="istanbul-gfs-svg-title">İstanbul ' + escapeXml(modelName) + ' · dört döngü valid-time karşılaştırması</title>',
+    '<desc id="istanbul-gfs-svg-desc">Dört İstanbul ' + escapeXml(modelName) + ' tahmin döngüsü aynı geçerlilik saatlerinde hizalanmıştır. Sıcaklık, 850 hPa sıcaklığı, yağış ve 10 metre rüzgârı karşılaştırılır.</desc>',
     '<g id="patch_1"><rect x="0" y="0" width="1152" height="838" style="fill: #0a1b29"/></g>',
-    '<text x="63" y="34" fill="#7DD3D7" font-size="12" font-weight="700" letter-spacing="1.5" font-family="' + FONT + '">GFS · İSTANBUL</text>',
+    '<text x="63" y="34" fill="#7DD3D7" font-size="12" font-weight="700" letter-spacing="1.5" font-family="' + FONT + '">' + escapeXml(modelName) + ' · İSTANBUL</text>',
     '<text x="1090" y="34" text-anchor="end" fill="#8EAEB7" font-size="8" font-weight="500" font-family="' + FONT + '">' + escapeXml(APP_NAME) + ' v' + escapeXml(APP_VERSION) + '</text>',
-    '<text x="63" y="76" fill="#FFFFFF" font-size="27" font-weight="750" font-family="' + FONT + '">Son GFS raporu · ' + series.length + ' döngü karşılaştırması</text>',
-    '<text x="63" y="108" fill="#E7F2F6" font-size="14" font-family="' + FONT + '">Mevcut GFS çıktıları aynı geçerlilik saatlerinde (TSİ) üst üste karşılaştırılır.</text>',
+    '<text x="63" y="76" fill="#FFFFFF" font-size="27" font-weight="750" font-family="' + FONT + '">Son ' + escapeXml(modelName) + ' raporu · ' + series.length + ' döngü karşılaştırması</text>',
+    '<text x="63" y="108" fill="#E7F2F6" font-size="14" font-family="' + FONT + '">Mevcut ' + escapeXml(modelName) + ' çıktıları aynı geçerlilik saatlerinde (TSİ) üst üste karşılaştırılır.</text>',
     '<rect x="850" y="20" width="245" height="36" rx="11" fill="#0A1B29" stroke="#416174" stroke-width="1"/>',
-    '<text x="972.5" y="43" text-anchor="middle" fill="#B8D7DF" font-size="12" font-family="' + FONT + '">' + series.length + ' GFS döngüsü karşılaştırılıyor</text>',
+    '<text x="972.5" y="43" text-anchor="middle" fill="#B8D7DF" font-size="12" font-family="' + FONT + '">' + series.length + ' ' + escapeXml(modelName) + ' döngüsü karşılaştırılıyor</text>',
   ];
 
   series.slice().reverse().forEach((item, index) => {
@@ -413,11 +415,26 @@ export function buildIstanbulInteractiveSvg(runs) {
   if (body.length > 1800000) throw new Error("Generated Istanbul SVG exceeds the D1 publication row safety limit");
   const latest = series[series.length - 1].document;
   return {
-    key: "notifications/istanbul-gfs-" + runStamp(latest.run_id_utc) + "-comparison.svg",
+    key: "notifications/istanbul-" + modelSlug + "-" + runStamp(latest.run_id_utc) + "-comparison.svg",
     run_id_utc: latest.run_id_utc,
     body,
     common_valid_time_count: validKeys.length,
   };
+}
+
+export function buildIstanbulAifsInteractiveSvg(runs) {
+  const normalized = (Array.isArray(runs) ? runs : []).map(run => ({
+    run_id_utc: run?.run_id_utc,
+    published_at_utc: run?.published_at_utc || run?.run_id_utc,
+    // Feed native AIFS 3-hourly valid times into the unchanged GFS report renderer.
+    // The internal precipitation field name is an adapter only: its values are
+    // the AIFS 3-hour accumulation, matching the visible "mm / 3 saat" panel.
+    forecast_6_hourly: (Array.isArray(run?.forecast_3_hourly) ? run.forecast_3_hourly : []).map(point => ({
+      ...point,
+      precipitation_6h_mm: numeric(point?.precipitation_3h_mm),
+    })),
+  }));
+  return buildIstanbulInteractiveSvg(normalized, { modelName: "AIFS" });
 }
 
 
