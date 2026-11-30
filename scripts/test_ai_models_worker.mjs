@@ -1,9 +1,36 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { aiCycleReadyAtF180, aiForceAllowed, viewAiRuns, readAiRuns, AI_RUNS_SCHEMA, AI_RUNS_KEY, AI_KOY_RUNS_KEY, AI_LOCATIONS, aiTableNeedsEnrichment, candidateCycles, refreshAiRuns, surfacePoints, tablePoints, upperPoints } from "../istanbul-gfs-worker/src/ai-models.js";
+import { aifsRefreshIntervalMinutes, isAifsRefreshDue, aiCycleReadyAtF180, aiForceAllowed, viewAiRuns, readAiRuns, AI_RUNS_SCHEMA, AI_RUNS_KEY, AI_KOY_RUNS_KEY, AI_LOCATIONS, aiTableNeedsEnrichment, candidateCycles, refreshAiRuns, surfacePoints, tablePoints, upperPoints } from "../istanbul-gfs-worker/src/ai-models.js";
 
 const HOUR = 3600000;
 const NOW = Date.parse("2026-11-30T09:15:00Z");
+
+const scheduleCases = [
+  ["2026-11-30T01:45:00+03:00", 15, true],
+  ["2026-11-30T01:46:00+03:00", 15, false],
+  ["2026-11-30T02:00:00+03:00", 2, true],
+  ["2026-11-30T02:01:00+03:00", 2, false],
+  ["2026-11-30T04:58:00+03:00", 2, true],
+  ["2026-11-30T04:59:00+03:00", 2, false],
+  ["2026-11-30T05:00:00+03:00", 15, true],
+  ["2026-11-30T07:45:00+03:00", 15, true],
+  ["2026-11-30T08:00:00+03:00", 2, true],
+  ["2026-11-30T10:58:00+03:00", 2, true],
+  ["2026-11-30T11:00:00+03:00", 15, true],
+  ["2026-11-30T13:45:00+03:00", 15, true],
+  ["2026-11-30T14:00:00+03:00", 2, true],
+  ["2026-11-30T16:58:00+03:00", 2, true],
+  ["2026-11-30T17:00:00+03:00", 15, true],
+  ["2026-11-30T19:45:00+03:00", 15, true],
+  ["2026-11-30T20:00:00+03:00", 2, true],
+  ["2026-11-30T22:58:00+03:00", 2, true],
+  ["2026-11-30T23:00:00+03:00", 15, true],
+];
+for (const [localTime, interval, due] of scheduleCases) {
+  const timeMs = Date.parse(localTime);
+  assert.equal(aifsRefreshIntervalMinutes(timeMs), interval, localTime + " interval");
+  assert.equal(isAifsRefreshDue(timeMs), due, localTime + " trigger");
+}
 
 const legacyArchive = {
   schema: "istanbul-ai-model-runs.v1",
@@ -228,6 +255,36 @@ await refreshAiRuns(throttledEnv, NOW, async url => {
   return { ok: true, status: 200, json: async () => doc(run, 240, 0) };
 }, { forceTableEnrichment: true });
 assert.ok(forcedCalls > 0, "force option bypasses the normal 15-minute enrichment throttle");
+
+
+const modelScopedEnv = { ECMWF_ARCHIVE: bucket() };
+const scopedRun = "2026-11-30T06:00:00Z";
+const modelScopedSeed = {
+  schema: AI_RUNS_SCHEMA,
+  location: {
+    name: AI_LOCATIONS.istanbul.name,
+    latitude: AI_LOCATIONS.istanbul.latitude,
+    longitude: AI_LOCATIONS.istanbul.longitude,
+  },
+  checked_at_utc: new Date(NOW).toISOString(),
+  generated_at_utc: new Date(NOW).toISOString(),
+  models: {
+    aifs: { runs: [{
+      run_id_utc: scopedRun,
+      forecast_3_hourly: [],
+      table_enrichment_checked_at_utc: new Date(NOW).toISOString(),
+    }] },
+    aigfs: { label: "AIGFS", provider_model_id: "ncep_aigfs025", runs: [{
+      run_id_utc: "2026-11-30T00:00:00Z",
+      sentinel: "preserve-aigfs",
+    }] },
+  },
+};
+await modelScopedEnv.ECMWF_ARCHIVE.put(AI_RUNS_KEY, JSON.stringify(modelScopedSeed));
+await refreshAiRuns(modelScopedEnv, NOW, async () => ({ ok: false, status: 400 }), { models: ["aifs"] });
+const modelScopedStored = JSON.parse(modelScopedEnv.ECMWF_ARCHIVE.store.get(AI_RUNS_KEY));
+assert.equal(modelScopedStored.models.aigfs.runs[0].sentinel, "preserve-aigfs",
+  "an AIFS-only refresh must preserve the separately scheduled AIGFS archive");
 
 const env = { ECMWF_ARCHIVE: bucket() };
 for (let tick = 0; tick < 20; tick += 1) {
