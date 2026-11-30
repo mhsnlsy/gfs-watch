@@ -13,27 +13,31 @@
     .comparison-chart{position:relative;width:100%;background:#0A1B29}
     .comparison-chart .gfs-interactive-chart{width:100%!important;max-width:none!important;margin:0!important;min-width:0!important;background:#0A1B29!important}
     .comparison-chart .gfs-interactive-svg{display:block;width:100%!important;height:auto!important;background:#0A1B29!important}
-    .model-toggle{position:absolute;top:124px;right:28px;z-index:1200;display:flex;gap:3px;padding:3px;border:1px solid rgba(126,181,196,.42);border-radius:999px;background:rgba(8,24,37,.94);box-shadow:0 5px 18px rgba(0,0,0,.28)}
+    .model-toolbar{position:relative;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px;padding:5px 18px;box-sizing:border-box;background:#0A1B29}
+    .model-toggle{position:static;display:inline-flex;flex:0 0 auto;gap:3px;padding:3px;border:1px solid rgba(126,181,196,.42);border-radius:999px;background:rgba(8,24,37,.94);box-shadow:0 5px 18px rgba(0,0,0,.28)}
     .model-toggle button{appearance:none;border:0;border-radius:999px;background:transparent;color:#91AAB6;padding:6px 13px;font:800 10px/1 "DM Sans",sans-serif;letter-spacing:.04em;cursor:pointer}
     .model-toggle button.active{background:#17384A;color:#F1F7F9;box-shadow:inset 0 0 0 1px rgba(125,211,215,.28)}
     .model-toggle button:focus-visible{outline:2px solid #7DD3D7;outline-offset:2px}
-    .model-status{position:absolute;top:124px;left:28px;z-index:1200;color:#8198A7;font-size:9px;line-height:1.2;pointer-events:none}
+    .model-status{position:static;color:#8198A7;font-size:9px;line-height:1.2;pointer-events:none}
     .model-error{padding:24px;color:#A9BDC7;font-size:12px;text-align:center;background:#0A1B29}
     .gfs-chart-share-toolbar{display:none!important}
     @media(max-width:700px){
-      .model-toggle{top:72px;right:12px;padding:2px}
+      .model-toolbar{min-height:36px;padding:4px 10px;gap:8px}
+      .model-toggle{padding:2px;gap:2px}
       .model-toggle button{padding:6px 10px;font-size:9px}
-      .model-status{top:74px;left:12px;font-size:8px}
+      .model-status{font-size:8px}
     }
   </style>
 </head>
 <body>
   <main class="comparison-frame" aria-label="AIFS ve GFS dört döngü karşılaştırması">
-    <div class="model-toggle" role="group" aria-label="Karşılaştırma modeli">
-      <button type="button" data-model="aifs" class="active" aria-pressed="true">AIFS</button>
-      <button type="button" data-model="gfs" aria-pressed="false">GFS</button>
+    <div class="model-toolbar" aria-label="Dört döngü grafik kontrolleri">
+      <div class="model-status" id="model-status" aria-live="polite">AIFS · 4 döngü</div>
+      <div class="model-toggle" role="group" aria-label="Karşılaştırma modeli">
+        <button type="button" data-model="aifs" class="active" aria-pressed="true">AIFS</button>
+        <button type="button" data-model="gfs" aria-pressed="false">GFS</button>
+      </div>
     </div>
-    <div class="model-status" id="model-status">AIFS · 4 döngü</div>
     <section class="comparison-chart" id="comparison-chart">
       <article class="notification-card notification-chart-only koy-gfs-report-card">
         <div class="notification-images koy-fullframe-images koy-gfs-svg-images">
