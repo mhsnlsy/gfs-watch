@@ -120,7 +120,7 @@
     <div class="ai-subhead">
       <div class="ai-kicker">AYNI GRAFİKTE MODEL KIYASI</div>
       <h2>AIFS ↔ ECMWF · AIGFS ↔ GFS</h2>
-      <p>İki modelin en güncel döngüsü, yalnızca ortak geçerlilik saatlerinde. Yağış her modelde 6 saatlik toplamdır; ECMWF ve GFS’nin kısa aralıkları toplanır. 850 ve 500 hPa için, varsa radyosonda noktası serisi kullanılır.</p>
+      <p>İki modelin en güncel döngüsü, ortak 3 saatlik geçerlilik zamanlarında karşılaştırılır. Yağış 3 saatlik toplam olarak gösterilir; kaynakta yalnızca 6 saatlik birikim varsa toplamı korumak için iki eşit 3 saatlik dilime ayrılır. 850 ve 500 hPa için, varsa radyosonda noktası serisi kullanılır.</p>
     </div>
     <div class="ai-pair-grid">
       <article class="ai-pair-card" id="aifs-ecmwf-card">
@@ -197,7 +197,7 @@
           </tbody>
         </table>
       </div>
-      <p class="ai-note">AIFS ve AIGFS 6 saatlik adımlarla üretilir; aradaki 3 saatlik değerler Open-Meteo’nun ara değerlemesidir.</p>
+      <p class="ai-note">Tablodaki bütün tahmin satırları 3 saat aralıklıdır. Yağış, önceki üç saatin saatlik toplamlarından hesaplanır; diğer değişkenler aynı 3 saatlik geçerlilik zamanına göre sunulur.</p>
     </article>
   </section>
 
@@ -205,7 +205,7 @@
     <div class="ai-subhead">
       <div class="ai-kicker">DÖNGÜDEN DÖNGÜYE DEĞİŞİM</div>
       <h2>Son dört çıktı grafikleri</h2>
-      <p>Dört modelin son dört üretim döngüsü ayrı ayrı. Kalın düz çizgi en yeni döngü, kesikli çizgiler öncekiler. AIFS ve AIGFS grafiklerinde tahmin noktaları 3 saatlik dilimlerdir.</p>
+      <p>Dört modelin son dört üretim döngüsü ayrı ayrı. Kalın düz çizgi en yeni döngü, kesikli çizgiler öncekiler. Bütün değişkenler 3 saatlik geçerlilik zamanlarında gösterilir.</p>
     </div>
   <section class="ai-grid" aria-label="AIFS ve AIGFS son dört tahmin döngüsü">
     <article class="ai-card" id="aifs-card">
