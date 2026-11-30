@@ -490,8 +490,8 @@ function renderAiTable(model,run){
       valueCell(t850,"t850",1,snowSetup),
       windValueCell(wind850,tableNum(p.wind_direction_850hpa_deg),0),
       valueCell(rh,"rh2m",0,false,false,
-        p.humidity_2m_source==="1000hPa_near_surface_estimate"
-          ?"AIGFS: 1000 hPa bağıl neminden türetilmiş yaklaşık yüzey nemi; doğrudan RH.2m ölçümü değildir."
+        String(p.humidity_2m_source||"").includes("_near_surface_estimate")
+          ?"AIGFS: "+String(p.humidity_2m_source).split("hPa")[0]+" hPa bağıl neminden türetilmiş yaklaşık yüzey nemi; doğrudan RH.2m alanı değildir."
           :""),
       valueCell(wetBulb,"wetbulb",1,snowSetup,noPrecipitation),
       valueCell(snowline,"snowln",0,snowSetup,noPrecipitation)
