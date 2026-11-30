@@ -2786,11 +2786,11 @@ if(typeof renderBriefing==="function")renderBriefing();
         const imagesHtml=imageItems.length>0
           ? '<div class="notification-images koy-fullframe-images koy-gfs-svg-images" style="background:#0A1B29!important">'+imageItems.map(image=>{
               const media=image.isSvg
-                ? '<div class="gfs-interactive-chart" data-svg-src="'+image.url+'" data-chart-label="İstanbul GFS dört döngü valid-time karşılaştırması"><div class="gfs-chart-loading">GFS karşılaştırma grafiği yükleniyor…</div></div>'
-                : '<a class="notification-image-link" href="'+image.url+'" target="_blank" rel="noopener"><img class="notification-image" src="'+image.url+'" alt="İstanbul GFS dört döngü karşılaştırması" loading="eager" decoding="async" fetchpriority="high"></a>';
+                ? '<div class="gfs-interactive-chart" data-svg-src="'+image.url+'" data-chart-label="'+esc(item.title||"İstanbul model dört döngü karşılaştırması")+'"><div class="gfs-chart-loading">Model karşılaştırma grafiği yükleniyor…</div></div>'
+                : '<a class="notification-image-link" href="'+image.url+'" target="_blank" rel="noopener"><img class="notification-image" src="'+image.url+'" alt="'+esc(item.title||"İstanbul model dört döngü karşılaştırması")+'" loading="eager" decoding="async" fetchpriority="high"></a>';
               return '<div class="notification-image-item">'+media+'</div>';
             }).join("")+'</div>'
-          : '<div class="media-pending">GFS karşılaştırma grafiği hazırlanıyor.</div>';
+           : '<div class="media-pending">AIFS karşılaştırma grafiği hazırlanıyor.</div>';
         return '<article class="notification-card notification-chart-only koy-gfs-report-card">'+imagesHtml+'</article>';
       }).join("");
       loadInteractiveGfsCharts(list);
@@ -2805,102 +2805,64 @@ if(typeof renderBriefing==="function")renderBriefing();
     
     async function loadNotifications(){
       try{
-        // Same flow as the working Köy page: use the native comparison
-        // endpoint first and resolve the generated four-cycle SVG directly.
-        const comparisonUrls=[
-          ((window.ISTANBUL_GFS_API_BASE||window.location.origin).replace(/\/$/,"")+"/gfs/comparison"),
-          "https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev/gfs/comparison"
+        // Keep the original homepage report renderer and SVG interaction layer.
+        // Only the data source changes: four archived AIFS cycles, native 3-hour points.
+        const verificationUrls=[
+          ((window.ISTANBUL_GFS_API_BASE||window.location.origin).replace(/\/$/,"")+"/ai/verification?runs=4&table=0"),
+          "https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev/ai/verification?runs=4&table=0"
         ].filter((url,index,list)=>url&&list.indexOf(url)===index);
         let comparison=null;
+        let sourceUrl=null;
         let comparisonError=null;
-        for(const url of comparisonUrls){
+        for(const url of verificationUrls){
           try{
-            const response=await fetch(url+"?v="+Date.now(),{
+            const response=await fetch(url+"&v="+Date.now(),{
               cache:"no-store",
               mode:url.startsWith(window.location.origin)?"same-origin":"cors"
             });
             if(response.ok){
               const doc=await response.json();
-              if(Array.isArray(doc&&doc.runs)&&doc.runs.length){
+              const cycles=doc&&doc.models&&doc.models.aifs&&doc.models.aifs.runs;
+              if(doc&&doc.ok===true&&Array.isArray(cycles)){
                 comparison=doc;
+                sourceUrl=url;
                 break;
               }
             }
-            comparisonError=new Error("GFS karşılaştırma API HTTP "+response.status);
+            comparisonError=new Error("AIFS arşiv API HTTP "+response.status);
           }catch(error){
             comparisonError=error;
           }
         }
-        if(!comparison)throw comparisonError||new Error("GFS karşılaştırma verisi alınamadı.");
+        if(!comparison)throw comparisonError||new Error("AIFS arşivi alınamadı.");
 
-        const runs=comparison.runs.filter(run=>run&&run.run_id_utc).slice(0,4);
-        const latestRun=runs[0];
-        if(!latestRun)throw new Error("GFS karşılaştırma sonucu boş.");
-        const runDate=new Date(latestRun.run_id_utc);
-        const runStamp=runDate.getUTCFullYear()
-          +String(runDate.getUTCMonth()+1).padStart(2,"0")
-          +String(runDate.getUTCDate()).padStart(2,"0")
-          +"T"+String(runDate.getUTCHours()).padStart(2,"0")+"Z";
+        const runs=(comparison.models.aifs.runs||[])
+          .filter(run=>run&&run.run_id_utc&&Array.isArray(run.forecast_3_hourly)&&run.forecast_3_hourly.length)
+          .slice(-4);
+        if(runs.length!==4)throw new Error("Dört tam AIFS 3 saatlik döngüsü henüz hazır değil ("+runs.length+"/4).");
+        const latestRun=runs[runs.length-1];
+        const apiBase=sourceUrl.replace(/\/ai\/verification(?:\?.*)?$/,"");
         const version=encodeURIComponent(
-          (comparison.updated_at_utc||latestRun.published_at_utc||latestRun.run_id_utc)
-          +"|istanbul-svg-absolute-path-v1"
+          (comparison.checked_at_utc||latestRun.table_enrichment_checked_at_utc||latestRun.run_id_utc)
+          +"|homepage-aifs-native-3hourly-svg-v1"
         );
-        // Use the canonical D1 publication asset generated by the Istanbul GFS Worker.
-        // The old static /data/notifications path can serve an archived SVG without the latest renderer.
-        const gfsAssetApi=(window.ISTANBUL_GFS_API_BASE||"https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev").replace(/\/$/,"");
-        const svgPath=gfsAssetApi+"/gfs/publication-asset/notifications/istanbul-gfs-"+runStamp+"-comparison.svg";
-        const svgUrl=svgPath+"?v="+encodeURIComponent(String(version)+"-d1-svg-v2-"+String(Date.now()));
+        const svgUrl=apiBase+"/ai/comparison.svg";
 
         latestNotificationItems=runs;
         renderNotifications([{
           run_id_utc:latestRun.run_id_utc,
-          published_at_utc:latestRun.published_at_utc||latestRun.run_id_utc,
-          title:"İstanbul GFS · dört döngülü karşılaştırma",
-          cycle_label:"MeteoPT GFS",
+          published_at_utc:comparison.checked_at_utc||latestRun.table_enrichment_checked_at_utc||latestRun.run_id_utc,
+          title:"İstanbul AIFS · dört döngülü karşılaştırma",
+          cycle_label:"ECMWF AIFS",
           images:[{
-            label:"GFS dört döngü · aynı geçerlilik saatleri (TSİ)",
+            label:"AIFS dört döngü · aynı geçerlilik saatleri (TSİ)",
             path:svgUrl
           }]
-        }],comparison.updated_at_utc||latestRun.published_at_utc||latestRun.run_id_utc);
-        return;
+        }],version);
       }catch(error){
-        // Keep the existing archive manifest only as a fallback.
-        try{
-          const gfsApi=(window.ISTANBUL_GFS_API_BASE||"").replace(/\/$/,"");
-          const archiveUrls=[
-            (gfsApi?gfsApi+"/gfs/notification-latest":"/gfs/notification-latest"),
-            "https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev/gfs/notification-latest",
-            "https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev/gfs/publication-asset/notifications/latest.json",
-            "./data/notifications/latest.json"
-          ].filter((url,index,list)=>url&&list.indexOf(url)===index);
-          let response=null;
-          let lastArchiveError=null;
-          for(const archiveUrl of archiveUrls){
-            try{
-              const candidate=await fetch(archiveUrl+"?t="+Date.now(),{
-                cache:"no-store",
-                mode:archiveUrl.startsWith(window.location.origin)?"same-origin":"cors"
-              });
-              if(candidate.ok){
-                response=candidate;
-                break;
-              }
-              lastArchiveError=new Error("Rapor arşivi HTTP "+candidate.status);
-            }catch(fallbackError){
-              lastArchiveError=fallbackError;
-            }
-          }
-          if(!response)throw lastArchiveError||new Error("Rapor arşivi henüz oluşturulmadı.");
-          const document=await response.json();
-          if(document.schema!=="gfs-watch.notifications.v1"||!Array.isArray(document.items)||!document.items.length){
-            throw new Error("Rapor arşivi biçimi geçersiz veya boş.");
-          }
-          latestNotificationItems=document.items.slice(0,4);
-          renderNotifications(latestNotificationItems,document.updated_at_utc||document.items[0]&&document.items[0].published_at_utc||Date.now());
-        }catch(fallbackError){
-          console.error("İstanbul GFS report load failed:",error,fallbackError);
-          throw fallbackError;
-        }
+        console.error("İstanbul AIFS comparison load failed:",error);
+        const list=$("notifications-list");
+        if(list)list.innerHTML='<div class="chart-empty">AIFS dört döngü karşılaştırması şu anda yüklenemiyor. Dört tam 3 saatlik çıktı hazır olduğunda yeniden denenecek.</div>';
       }
     }
     async function loadVerification(){
