@@ -258,7 +258,9 @@ const python = readFileSync(new URL("./update_ai_models.py", import.meta.url), "
 const station = readFileSync(new URL("./update_igra_observations.py", import.meta.url), "utf8");
 const worker = readFileSync(new URL("../istanbul-gfs-worker/src/ai-models.js", import.meta.url), "utf8");
 for (const id of ["ecmwf_aifs025_single", "ncep_aigfs025"]) assert.ok(python.includes(id) && worker.includes(id));
-assert.ok(python.includes("(41.0901, 28.9436)") && worker.includes("[41.0901, 28.9436]"));
+assert.ok(python.includes("(41.09068801924453, 28.94343618192323)") && worker.includes("[41.09068801924453, 28.94343618192323]"));
 assert.ok(station.includes("STATION_LATITUDE = 40.9113") && station.includes("STATION_LONGITUDE = 29.1558"));
-assert.ok(worker.includes("[40.9113, 29.1558]"));
+assert.ok(worker.includes("upperPoint: SURFACE_POINT"));
+assert.ok(python.includes("RADIOSONDE_POINT = SURFACE_POINT"));
+assert.ok(worker.includes("latitude: String(point[0])") && worker.includes("longitude: String(point[1])"));
 console.log("AI model worker contract: OK (F180-ready without F240)");
