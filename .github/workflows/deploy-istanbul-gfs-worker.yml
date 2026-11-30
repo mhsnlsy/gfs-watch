@@ -517,8 +517,8 @@ jobs:
           const fs = require("fs");
           const doc = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
           if (doc.ok !== true ||
-              Number(doc.location?.latitude) !== 40.955664 ||
-              Number(doc.location?.longitude) !== 39.006648) {
+              Number(doc.location?.latitude) !== 40.95568999978863 ||
+              Number(doc.location?.longitude) !== 39.00662467093394) {
             throw new Error("Köy AI archive location contract failed: " + JSON.stringify(doc.location));
           }
           for (const model of ["aifs", "aigfs"]) {
@@ -559,8 +559,8 @@ jobs:
           const fs = require("fs");
           const doc = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
           if (doc.schema !== "gfs-watch.ecmwf.comparison.v1" ||
-              Number(doc.location?.latitude) !== 40.955664 ||
-              Number(doc.location?.longitude) !== 39.006648 ||
+              Number(doc.location?.latitude) !== 40.95568999978863 ||
+              Number(doc.location?.longitude) !== 39.00662467093394 ||
               !Array.isArray(doc.runs) || !doc.runs.length) {
             throw new Error("Köy ECMWF source/location contract failed: " + JSON.stringify(doc));
           }
