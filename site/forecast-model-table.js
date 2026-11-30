@@ -29,9 +29,17 @@
     gfs: "İstek noktası: 41.09068801924453°N, 28.94343618192323°E · 0,25° GFS en yakın grid düğümü: 41.000°N, 29.000°E",
     ecmwf: "MeteoPT tahmin noktası: 41.09068801924453°N, 28.94343618192323°E"
   };
+  const requestedDefault = root.getAttribute("data-default-model");
+  const defaultModel = MODELS.includes(requestedDefault)
+    ? requestedDefault
+    : (locationName === "istanbul" ? "gfs" : "aifs");
+  const defaultLocked = root.getAttribute("data-default-locked") === "true";
   const state = {
-    // HARD DEFAULT: homepage forecast table opens on GFS.
-    selected: "gfs",
+    defaultModel,
+    defaultLocked,
+    // A locked default is applied on every fresh page load; user clicks can
+    // still switch models during the current visit.
+    selected: defaultModel,
     selectedRuns: {},
     runs: { aifs: [], aigfs: [], gfs: [], ecmwf: [] },
     docs: {},
