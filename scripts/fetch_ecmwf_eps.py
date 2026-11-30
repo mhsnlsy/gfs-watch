@@ -156,6 +156,7 @@ def fetch_meteopt_ecmwf_document(run_dt: datetime) -> dict:
         return values if isinstance(values, list) else []
 
     temperature = series("tmp2m")
+    temperature_500 = series("tmp500mb")
     temperature_850 = series("tmp850mb")
     wind = series("wind10m")
     wind_direction = series("wind10mdir")
