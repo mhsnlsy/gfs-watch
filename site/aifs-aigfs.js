@@ -6,7 +6,7 @@ const MODEL_COLORS={aifs:"#8b79ef",ecmwf:"#36b9d2",aigfs:"#d66a43",gfs:"#d6a13d"
 const MODEL_NAMES={aifs:"ECMWF AIFS",ecmwf:"ECMWF IFS",aigfs:"NOAA AIGFS",gfs:"NOAA GFS"};
 const VARS={
   tmp2m:{label:"2 m sıcaklık",unit:"°C",field:"temperature_2m_c",digits:1},
-  rain3h:{label:"3 saatlik yağış",unit:"mm",field:"precipitation_3h_mm",digits:1,rain:true,floor:0},
+  rain6h:{label:"6 saatlik yağış",unit:"mm",field:"precipitation_6h_mm",digits:1,rain:true,floor:0},
   wind10m:{label:"10 m rüzgâr",unit:"km/sa",field:"wind_speed_10m_kmh",digits:1,floor:0},
   tmp850:{label:"850 hPa sıcaklık",unit:"°C",field:"temperature_850hpa_c",digits:1,upper:true},
   tmp500:{label:"500 hPa sıcaklık",unit:"°C",field:"temperature_500hpa_c",digits:1,upper:true}
@@ -62,36 +62,40 @@ function interpolateThreeHourly(list){
   }
   return [...byTime.values()].sort((a,b)=>a.x-b.x);
 }
-function threeHourRain(list){
+function sixHourRain(list){
   const rows=(Array.isArray(list)?list:[])
     .map(p=>({p,x:Date.parse(p.valid_time_utc||""),hour:num(p.forecast_hour)}))
     .filter(r=>Number.isFinite(r.x)&&r.hour!==null)
     .sort((a,b)=>a.hour-b.hour);
-  const out=[];
+  const buckets=new Map();
   rows.forEach((r,i)=>{
     const amount=num(r.p.precipitation_6h_mm);
     if(amount===null)return;
     const inferredGap=r.hour-(i?rows[i-1].hour:0);
     const interval=num(r.p.precipitation_interval_hours)??inferredGap;
-    if(interval<3||Math.abs(interval/3-Math.round(interval/3))>1e-6)return;
-    const bins=Math.round(interval/3);
-    for(let j=1;j<=bins;j++){
-      out.push({
-        x:r.x-(bins-j)*3*HOUR,
-        hour:r.hour-(bins-j)*3,
-        y:amount/bins
-      });
-    }
+    if(interval<=0||Math.abs(6/interval-Math.round(6/interval))>1e-6)return;
+    const bucketEnd=Math.ceil(r.hour/6)*6;
+    const bucketStart=bucketEnd-6;
+    const intervalStart=r.hour-interval;
+    if(intervalStart<bucketStart-1e-6||r.hour>bucketEnd+1e-6)return;
+    const bucket=buckets.get(bucketEnd)||{sum:0,hours:0,x:r.x+(bucketEnd-r.hour)*HOUR};
+    bucket.sum+=amount;
+    bucket.hours+=interval;
+    buckets.set(bucketEnd,bucket);
   });
-  const unique=new Map(out.map(p=>[p.x,p]));
-  return [...unique.values()].sort((a,b)=>a.x-b.x);
+  return [...buckets.entries()]
+    .filter(([,bucket])=>Math.abs(bucket.hours-6)<1e-6)
+    .map(([hour,bucket])=>({x:bucket.x,hour,y:Math.round(bucket.sum*100)/100}))
+    .sort((a,b)=>a.x-b.x);
 }
 function points(run,model,varKey){
   const v=VARS[varKey];
   let result;
-  if(model==="aifs"||model==="aigfs"){
-    // AIFS/AIGFS use the full three-hour archive. The 500 hPa height is
-    // absent from older table enrichments, so interpolate its upper-air series.
+  if(v.rain){
+    // Compare rainfall over the same native six-hour accumulation window.
+    // AIFS/AIGFS are six-hourly: do not manufacture three-hour half-totals.
+    result=sixHourRain(run.forecast_6_hourly);
+  }else if(model==="aifs"||model==="aigfs"){
     const source=Array.isArray(run.forecast_3_hourly)?run.forecast_3_hourly:[];
     const hasField=list=>Array.isArray(list)&&list.some(p=>num(p[v.field])!==null);
     if(v.upper&&!hasField(source)&&hasField(run.radiosonde_forecast_6_hourly)){
@@ -103,11 +107,9 @@ function points(run,model,varKey){
       result=source.map(p=>({
         x:Date.parse(p.valid_time_utc||""),
         hour:num(p.forecast_hour),
-        y:num(v.rain?p.precipitation_3h_mm:p[v.field])
+        y:num(p[v.field])
       }));
     }
-  }else if(v.rain){
-    result=threeHourRain(run.forecast_6_hourly);
   }else{
     const hasField=list=>Array.isArray(list)&&list.some(p=>num(p[v.field])!==null);
     const source=v.upper&&hasField(run.radiosonde_forecast_6_hourly)
@@ -465,6 +467,11 @@ function renderAiTable(model,run){
     .filter(p=>Number(p.forecast_hour)>0&&Number(p.forecast_hour)<=TABLE_LIMIT&&Number(p.forecast_hour)%3===0)
     .sort((a,b)=>Number(a.forecast_hour)-Number(b.forecast_hour));
   $("ai-table-run").textContent=run?MODEL_NAMES[model]+" · Run: "+tableRunLabel(run):"Model döngüsü bekleniyor";
+  const precipitationHeading=$("ai-table-precip-heading");
+  if(precipitationHeading){
+    precipitationHeading.textContent="Prec. (6h)";
+    precipitationHeading.title="AIFS/AIGFS yağışı modelin yerel 6 saatlik birikimidir; F003, F009 gibi ara satırlarda yağış gösterilmez.";
+  }
   $("ai-table-updated").textContent=state.data?.checked_at_utc
     ?"Veri kontrolü: "+tableTsLabel(state.data.checked_at_utc)
     :(state.data?.generated_at_utc?"Veri yayını: "+tableTsLabel(state.data.generated_at_utc):"Veri kontrolü bekleniyor");
@@ -473,9 +480,14 @@ function renderAiTable(model,run){
     status.textContent=run?"3 saatlik veri bekleniyor · "+runLabel(run):"Tahmin döngüsü bulunamadı";
     return;
   }
+  const nativeRain=new Map((Array.isArray(run.forecast_6_hourly)?run.forecast_6_hourly:[])
+    .map(point=>[Number(point.forecast_hour),tableNum(point.precipitation_6h_mm)]));
   body.innerHTML=points.map(p=>{
     const t2=tableNum(p.temperature_2m_c);
-    const precip=tableNum(p.precipitation_3h_mm);
+    const lead=Number(p.forecast_hour);
+    const precip=tableNum(p.precipitation_6h_mm)!==null
+      ?tableNum(p.precipitation_6h_mm)
+      :(lead%6===0?(nativeRain.get(lead)??null):null);
     const wind10=tableNum(p.wind_speed_10m_kmh);
     const t850=tableNum(p.temperature_850hpa_c);
     const wind850=tableNum(p.wind_speed_850hpa_kmh);
