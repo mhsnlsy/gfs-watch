@@ -81,6 +81,8 @@ def _validate_meteopt_document(document: dict, require_f360: bool = False) -> No
         temperature500 = (item.get("temperature_500hpa") or {}).get("mean_c")
         wind = (item.get("wind_850hpa") or {}).get("mean_kmh")
         pressure = (item.get("mslp") or {}).get("mean_hpa")
+        if not isinstance(temperature500, (int, float)) or not (-100 <= temperature500 <= 30):
+            raise ValueError("MeteoPT ECMWF 500 hPa temperature is invalid.")
         if not isinstance(temperature, (int, float)) or not (-80 <= temperature <= 40):
             raise ValueError("MeteoPT ECMWF 850 hPa temperature is invalid.")
         if not isinstance(wind, (int, float)) or not (0 <= wind <= 250):
