@@ -108,7 +108,7 @@ function ensureGfsComparisonShareControl(host,svg){
     const fallbackTime=first&&Array.isArray(first.valid_times)?first.valid_times[first.valid_times.length-1]:null;
     const validKey=shareHost.__gfsActiveShareKey||normalizeGfsShareKey(fallbackTime);
     const fullSvg=shareHost.__gfsFullSvg||svg;
-    await shareGfsComparisonLink(validKey,"GFS dört döngü karşılaştırması",shareHost,fullSvg);
+    await shareGfsComparisonLink(validKey,"AIFS dört döngü karşılaştırması",shareHost,fullSvg);
   });
 
   // The share control belongs ABOVE the chart/media itself, not over the SVG.
