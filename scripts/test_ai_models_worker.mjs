@@ -1,14 +1,29 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { AI_RUNS_KEY, candidateCycles, refreshAiRuns, surfacePoints, upperPoints } from "../istanbul-gfs-worker/src/ai-models.js";
+import { AI_RUNS_KEY, aiTableNeedsEnrichment, candidateCycles, refreshAiRuns, surfacePoints, tablePoints, upperPoints } from "../istanbul-gfs-worker/src/ai-models.js";
 
 const HOUR = 3600000;
 const NOW = Date.parse("2026-11-30T09:15:00Z");
-function doc(runMs, hours = 240) {
+function doc(runMs, hours = 240, firstMissing = 6) {
   const time = Array.from({ length: hours + 1 }, (_, h) => new Date(runMs + h * HOUR).toISOString().slice(0, 16));
-  const series = value => time.map((_, h) => (h < 6 ? null : value));
-  return { hourly: { time, temperature_2m: series(10), wind_speed_10m: series(12), precipitation: series(0.5),
-    geopotential_height_500hPa: series(5600), temperature_850hPa: series(3) } };
+  const series = value => time.map((_, h) => (h < firstMissing ? null : value));
+  return { hourly: {
+    time,
+    temperature_2m: series(10),
+    relative_humidity_2m: series(80),
+    wind_speed_10m: series(12),
+    wind_direction_10m: series(240),
+    precipitation: series(0.5),
+    rain: series(0.4),
+    showers: series(0.05),
+    snowfall_water_equivalent: series(0.05),
+    snowfall_height: series(1450),
+    freezing_level_height: series(1650),
+    geopotential_height_500hPa: series(5600),
+    temperature_850hPa: series(3),
+    wind_speed_850hPa: series(45),
+    wind_direction_850hPa: series(260),
+  } };
 }
 function bucket() {
   const store = new Map();
@@ -29,6 +44,12 @@ assert.equal(new Date(candidateCycles(NOW)[0]).toISOString(), "2026-11-30T06:00:
 assert.equal(upperPoints(doc(published), published).length, 40);
 assert.equal(surfacePoints(doc(published), published).find(p => p.forecast_hour === 24).precipitation_6h_mm, 3);
 assert.equal(upperPoints(doc(published), published + 12 * HOUR).length, 0, "mislabelled cycle rejected");
+const table = tablePoints(doc(published, 240, 0), doc(published, 240, 0), published);
+assert.equal(table.length, 60, "table contains every 3-hour step through F180");
+assert.equal(table[0].forecast_hour, 3);
+assert.equal(table[0].precipitation_3h_mm, 1.5, "three preceding hourly precipitation totals are summed");
+assert.equal(table[0].snowln_m, 1450, "Snowln uses the model's direct snowfall-height field");
+assert.equal(table[0].snowln_source, "snowfall_height");
 
 const env = { ECMWF_ARCHIVE: bucket() };
 for (let tick = 0; tick < 20; tick += 1) {
@@ -42,6 +63,10 @@ for (const model of ["aifs", "aigfs"]) {
   assert.equal(runs.length, 11, "backfills the 72 h window");
   assert.equal(runs.at(-1).run_id_utc, "2026-11-30T00:00:00Z");
   assert.equal(stored.models[model].last_error, null);
+  assert.equal(runs.at(-1).forecast_3_hourly.length, 60);
+  assert.equal(runs.at(-1).forecast_3_hourly[0].precipitation_3h_mm, 1.5);
+  assert.equal(runs.at(-1).forecast_3_hourly[0].snowln_m, 1450);
+  assert.equal(aiTableNeedsEnrichment(stored), false, "new AI runs carry precipitation and Snowln data");
 }
 // A provider error is recorded and keeps the stored cycles.
 await refreshAiRuns(env, NOW, async () => ({ ok: false, status: 429 }));
