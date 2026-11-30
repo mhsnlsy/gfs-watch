@@ -67,6 +67,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
     let eyupsultanStationRainHistorySamples=[],sisliStationRainHistorySamples=[];
     let verificationDoc=null;
     let forecastData=null;
+    let forecastLoadFailed=false;
     const $=id=>document.getElementById(id);
     const sectionShareUrl=id=>new URL("#"+encodeURIComponent(id),window.location.origin).href;
 
@@ -1048,7 +1049,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       const now=Date.now(),windowMs=86400000,bucketMs=600000;
       // Standardize the station time axis: exact hour boundaries, shared by temperature and rain.
       const chartEnd=Math.floor(now/3600000)*3600000,start=chartEnd-windowMs;
-      const valid=(Array.isArray(samples)?samples:[]).map(s=>({time:Date.parse(s.fetched_at_utc||s.observed_at_utc||s.logged_at_utc||""),temperature:Number(s.temperature_2m_c)})).filter(s=>Number.isFinite(s.time)&&Number.isFinite(s.temperature)&&s.time>=start&&s.time<=now).sort((x,y)=>x.time-y.time);
+      const valid=(Array.isArray(samples)?samples:[]).map(s=>({time:Date.parse(s.fetched_at_utc||s.observed_at_utc||s.logged_at_utc||""),temperature:reading(s.temperature_2m_c)})).filter(s=>Number.isFinite(s.time)&&Number.isFinite(s.temperature)&&s.time>=start&&s.time<=now).sort((x,y)=>x.time-y.time);
       const bins=[];for(let t=start;t<now;t+=bucketMs)bins.push({start:t,values:[]});
       valid.forEach(s=>{const i=Math.floor((s.time-start)/bucketMs);if(i>=0&&i<bins.length)bins[i].values.push(s.temperature);});
       const data=bins.map((bin,index)=>({index,start:bin.start,count:bin.values.length,min:bin.values.length?Math.min(...bin.values):null,max:bin.values.length?Math.max(...bin.values):null,mean:bin.values.length?bin.values.reduce((a,v)=>a+v,0)/bin.values.length:null})).filter(x=>x.count);
@@ -1237,7 +1238,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         const t=Date.parse(s.observed_at_utc||s.logged_at_utc||"");
         return Number.isFinite(t)&&t>=cutoff&&t<=now+300000;
       });
-      const tempValues=recent.map(s=>Number(s.temperature_2m_c)).filter(Number.isFinite);
+      const tempValues=recent.map(s=>reading(s.temperature_2m_c)).filter(Number.isFinite);
       const tempEl=$("station-live-temp-range");
       if(tempEl){
         if(tempValues.length){tempEl.textContent=rangeText(Math.min(...tempValues),Math.max(...tempValues),"°");tempEl.hidden=false}
@@ -1248,7 +1249,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       const rainRows=Array.isArray(rainHistory)&&rainHistory.length?rainHistory:rows;
       const rainValues=rainRows.filter(s=>{
         const t=Date.parse(s.observed_at_utc||s.logged_at_utc||"");
-        const mm=Number(s.precipitation_1h_mm);
+        const mm=reading(s.precipitation_1h_mm);
         return Number.isFinite(t)&&t>=cutoff&&t<=now+300000&&Number.isFinite(mm)&&mm>=0;
       }).map(s=>Number(s.precipitation_1h_mm));
       if(station&&Number.isFinite(Number(station.precipitation_1h_mm)))rainValues.push(Number(station.precipitation_1h_mm));
@@ -1263,8 +1264,8 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         const archivedMin=station&&numeric(station.feels_like_24h_min_c)?Number(station.feels_like_24h_min_c):null;
         const archivedMax=station&&numeric(station.feels_like_24h_max_c)?Number(station.feels_like_24h_max_c):null;
         const feelsValues=recent.map(s=>{
-          const stored=Number(s.feels_like_c);
-          return Number.isFinite(stored)?stored:calculateFeelsLike(Number(s.temperature_2m_c),Number(s.humidity_percent),Number(s.wind_speed_10m_kmh));
+          const stored=reading(s.feels_like_c);
+          return Number.isFinite(stored)?stored:calculateFeelsLike(s.temperature_2m_c,s.humidity_percent,s.wind_speed_10m_kmh);
         }).filter(Number.isFinite);
         const minFeels=archivedMin!==null&&archivedMax!==null?archivedMin:(feelsValues.length?Math.min(...feelsValues):null);
         const maxFeels=archivedMin!==null&&archivedMax!==null?archivedMax:(feelsValues.length?Math.max(...feelsValues):null);
@@ -1290,7 +1291,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         let bestDiff = Infinity;
         for (const s of samples) {
           const t = Date.parse(s.observed_at_utc || s.logged_at_utc || "");
-          const temp = Number(s.temperature_2m_c);
+          const temp = reading(s.temperature_2m_c);
           if (!Number.isFinite(t) || !Number.isFinite(temp)) continue;
           const diff = Math.abs(t - target);
           if (diff < bestDiff && diff < 3 * 3600000) {
@@ -1486,10 +1487,11 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       const there=Number(otherStation.temperature_2m_c);
       if(!Number.isFinite(here)||!Number.isFinite(there)){hide();return;}
       const other=otherKey==="sisli"?"Şişli":otherKey==="enka"?"ENKA Balmumcu":"Eyüpsultan";
+      const otherFrom=otherKey==="sisli"?"Şişli'den":other+"'dan";
       const delta=here-there;
       const gap=Math.abs(delta);
       node.hidden=false;
-      node.textContent=gap<0.15?other+" ile aynı":other+"'dan "+fmt(gap,1)+"° daha "+(delta>0?"sıcak":"soğuk");
+      node.textContent=gap<0.15?other+" ile aynı":otherFrom+" "+fmt(gap,1)+"° daha "+(delta>0?"sıcak":"soğuk");
     }
     function fitStationStats(){
       const row=document.querySelector(".dashboard-top .station-card>.weather-stats");
@@ -2020,6 +2022,8 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       const cover=(startHour,endHour)=>{
         if(startHour>=18&&endHour>=18)return "akşam";
         if(startHour>=18&&endHour<=5)return "";
+        if(endHour>=18&&startHour<=6)return "gün boyu";
+        if(endHour>=18&&startHour<12)return "";
         if(endHour>=18&&startHour<18)return "öğleden sonra–akşam";
         if(endHour<=5)return "";
         if(startHour>=6&&endHour<=11)return "sabah";
@@ -2574,7 +2578,9 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         const horizon=forecastSeriesHorizon(latest);
         holder.textContent=latest&&horizon>0&&horizon<120
           ? "Yeni çıktı yükleniyor, şu an "+horizon+". saate kadar."
-          : "Önümüzdeki günler için çıktı yok.";
+          : (forecastLoadFailed&&!forecastData&&!latest
+            ? "Tahmin verisi alınamadı; otomatik yeniden denenecek."
+            : "Önümüzdeki günler için çıktı yok.");
         return;
       }
       for(const text of lines){
@@ -2628,12 +2634,14 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
     document.querySelector(".topbar .brand") && document.querySelector(".topbar .brand").addEventListener("click",()=>selectStation("eyupsultan"));
 
 
+    // Empty readings are "no data", never zero (Number(null) would be 0).
+    function reading(value){return value===null||value===undefined||value===""?NaN:Number(value);}
+
     function render(data){
       forecastData=data;
-renderBriefing();
-      if(data.report&&data.report.report_text){
-        renderNotifications([data.report], (data.published_at_utc||data.report.published_at_utc)+"-svgcenter1");
-      }
+      forecastLoadFailed=false;
+      renderBriefing();
+      // The chart frame is owned by loadNotifications() only.
       renderStationCard(activeStation==="enka"?enkaStationObservation:activeStation==="eyupsultan"?eyupsultanStationObservation:sisliStationObservation);
       if(data.published_at_utc){
         const age=(Date.now()-new Date(data.published_at_utc).getTime())/3600000;
@@ -2845,8 +2853,9 @@ if(typeof renderBriefing==="function")renderBriefing();
         render(data);
       }catch(error){
         // Forecast/model data is independent from live station data.
-        $("daily-grid").innerHTML='<div class="error">'+esc(error.message)+'</div>';
-        $("forecast-chart").innerHTML='<div class="chart-empty">Tahmin verisi şu anda alınamıyor. İstasyon ölçümleri bağımsız olarak çalışmaya devam ediyor.</div>';
+        console.warn("Tahmin verisi alınamadı:",error);
+        forecastLoadFailed=true;
+        renderBriefing();
         renderStationCard(activeStation==="enka"?enkaStationObservation:activeStation==="eyupsultan"?eyupsultanStationObservation:sisliStationObservation);
         renderStationHistory();
       }
@@ -2858,7 +2867,7 @@ if(typeof renderBriefing==="function")renderBriefing();
       if(data.type!=="aifs-gfs-iframe-height")return;
       const frame=document.querySelector(".aifs-gfs-comparison-iframe");
       if(!frame||event.source!==frame.contentWindow)return;
-      const height=Math.max(420,Math.min(5000,Number(data.height)||0));
+      const height=Number(data.height)>0?Math.max(120,Math.min(5000,Number(data.height))):0;
       if(height>0){
         frame.style.aspectRatio="auto";
         frame.style.height=Math.round(height)+"px";
@@ -2878,10 +2887,18 @@ if(typeof renderBriefing==="function")renderBriefing();
         return;
       }
       const item=items[0]||{};
+      const current=list.querySelector(".aifs-gfs-comparison-iframe");
+      if(current&&current.dataset.version===String(cacheVersion))return;
+      let model="gfs";
+      try{
+        const pressed=current&&current.contentDocument.querySelector('.model-toggle button[aria-pressed="true"]');
+        if(pressed)model=pressed.dataset.model;
+      }catch(_){}
       const iframe=document.createElement("iframe");
+      iframe.dataset.version=String(cacheVersion);
       iframe.className="aifs-gfs-comparison-iframe";
       iframe.title="İstanbul GFS ve AIFS dört döngü karşılaştırması";
-      iframe.src="./aifs-gfs-comparison.html?v="+encodeURIComponent(cacheVersion||item.run_id_utc||Date.now())+"&ui=20261130-gfs-default-1";
+      iframe.src="./aifs-gfs-comparison.html?v="+encodeURIComponent(cacheVersion||item.run_id_utc||Date.now())+"&ui=20261130-gfs-default-2&model="+model;
       iframe.loading="eager";
       iframe.referrerPolicy="same-origin";
       iframe.setAttribute("allowtransparency","true");
@@ -2943,7 +2960,9 @@ if(typeof renderBriefing==="function")renderBriefing();
         if(runs.length!==4)throw new Error("Dört GFS döngüsü henüz hazır değil ("+runs.length+"/4).");
         const latestRun=runs[0];
         const publishedAt=comparison.updated_at_utc||latestRun.published_at_utc||latestRun.run_id_utc;
-        const version=encodeURIComponent(publishedAt+"|homepage-gfs-four-cycle-svg-v1");
+        // Changes when a GFS cycle gains steps; the hour bucket also picks up new AIFS cycles.
+        const version="homepage-gfs-four-cycle-svg-v1|"+runs.map(run=>run.run_id_utc+":"+((run.forecast_6_hourly||[]).length)+":"+(run.published_at_utc||"")).join("|")
+          +"|"+Math.floor(Date.now()/3600000);
 
         latestNotificationItems=runs;
         renderNotifications([{
@@ -2956,7 +2975,7 @@ if(typeof renderBriefing==="function")renderBriefing();
       }catch(error){
         console.error("İstanbul GFS comparison load failed:",error);
         const list=$("notifications-list");
-        if(list)list.innerHTML='<div class="chart-empty">GFS dört döngü karşılaştırması şu anda yüklenemiyor. Dört GFS döngüsü hazır olduğunda yeniden denenecek.</div>';
+        if(list&&!list.querySelector(".aifs-gfs-comparison-iframe"))list.innerHTML='<div class="chart-empty">GFS dört döngü karşılaştırması şu anda yüklenemiyor. Dört GFS döngüsü hazır olduğunda yeniden denenecek.</div>';
       }
     }
     async function loadVerification(){
@@ -2974,47 +2993,6 @@ if(typeof renderBriefing==="function")renderBriefing();
       if(forecastData&&typeof renderBriefing==="function")renderBriefing();
     }
 
-    let rainviewerMap=null,rainviewerLayer=null,rainviewerLoading=false,rainviewerFrames=[],rainviewerFrameIndex=0,rainviewerTimer=null;
-    async function loadRadarGfsComparison(){
-      const status=$("radar-gfs-status"),mapNode=$("rainviewer-map");
-      if(rainviewerLoading)return;
-      rainviewerLoading=true;
-      try{
-        if(!window.L)throw new Error("Harita kütüphanesi yüklenemedi.");
-        const response=await fetch("https://api.rainviewer.com/public/weather-maps.json?t="+Date.now(),{cache:"no-store"});
-        if(!response.ok)throw new Error("RainViewer verisi alınamadı (HTTP "+response.status+").");
-        const doc=await response.json(),frames=doc.radar&&doc.radar.past||[];
-        if(!frames.length)throw new Error("RainViewer radar karesi bulunamadı.");
-        rainviewerFrames=frames.slice(-8);rainviewerFrameIndex=0;
-        const host=doc.host||"https://tilecache.rainviewer.com";
-        if(!rainviewerMap){
-          rainviewerMap=L.map(mapNode,{zoomControl:true,scrollWheelZoom:false}).setView([41.014,28.950],8);
-          L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:"© OpenStreetMap"}).addTo(rainviewerMap);
-          L.circleMarker([41.014,28.950],{radius:6,color:"#ffffff",weight:2,fillColor:"#7dd3d7",fillOpacity:1}).addTo(rainviewerMap).bindPopup("İstanbul referans noktası");
-        }
-        const showRadarFrame=()=>{
-          const frame=rainviewerFrames[rainviewerFrameIndex];
-          const tileUrl=host+frame.path+"/256/{z}/{x}/{y}/2/1_1.png";
-          if(rainviewerLayer)rainviewerMap.removeLayer(rainviewerLayer);
-          rainviewerLayer=L.tileLayer(tileUrl,{opacity:.72,maxZoom:12,tileSize:256,attribution:"RainViewer"}).addTo(rainviewerMap);
-          $("radar-frame-time").textContent="Radar hareketi · "+istStamp(new Date(frame.time*1000).toISOString())+" TSİ · "+(rainviewerFrameIndex+1)+"/"+rainviewerFrames.length;
-          rainviewerFrameIndex=(rainviewerFrameIndex+1)%rainviewerFrames.length;
-        };
-        showRadarFrame();
-        if(rainviewerTimer)clearInterval(rainviewerTimer);
-        rainviewerTimer=setInterval(showRadarFrame,900);
-        const target=$("radar-gfs-precipitation");
-        if(target){
-          target.innerHTML='<div class="chart-empty">GFS yağış tahmini grafiği bu projeden kaldırıldı.</div>';
-          $("radar-gfs-forecast-time").textContent="Model grafiği devre dışı";
-        }
-        status.textContent="RainViewer güncellendi · "+new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",hour:"2-digit",minute:"2-digit"}).format(new Date())+" TSİ";
-        setTimeout(()=>rainviewerMap&&rainviewerMap.invalidateSize(),100);
-      }catch(error){
-        status.textContent="Radar: "+(error.message||"geçici bağlantı sorunu");
-        if(!rainviewerMap)mapNode.innerHTML='<div class="chart-empty">RainViewer radarı şu anda yüklenemiyor. Otomatik olarak yeniden denenecek.</div>';
-      }finally{rainviewerLoading=false;}
-    }
     async function startPage(){
       // Start weather data lanes immediately and independently. PWA/push setup
       // must never delay or block live station observations.
@@ -3026,7 +3004,7 @@ if(typeof renderBriefing==="function")renderBriefing();
         loadVerification()
       ]);
       void registerAppWorker().catch(error=>console.warn("PWA kurulumu istasyon verisini engellemedi:",error));
-      window.setInterval(()=>{loadForecast();loadNotifications();loadVerification();loadRadarGfsComparison();refreshSelectedStation();},300000);
+      window.setInterval(()=>{loadForecast();loadNotifications();loadVerification();refreshSelectedStation();},300000);
       window.setInterval(refreshStationObservations,60000);
       window.setInterval(refreshSelectedStation,60000);
     }

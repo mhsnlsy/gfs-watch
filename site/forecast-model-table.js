@@ -371,15 +371,21 @@
     const urls = sourceUrls(model);
     let lastError = null;
     for (let index = 0; index < urls.length; index += 1) {
+      // A hanging request must fail instead of blocking later refreshes.
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), 25000);
       try {
         const response = await fetch(urls[index] + (urls[index].indexOf("?") >= 0 ? "&" : "?") + "table-refresh=" + Date.now(), {
           cache: "no-store",
+          signal: controller.signal,
           mode: urls[index].indexOf(sameOriginBase) === 0 ? "same-origin" : "cors"
         });
         if (!response.ok) throw new Error("HTTP " + response.status);
         return await response.json();
       } catch (error) {
-        lastError = error;
+        lastError = error && error.name === "AbortError" ? new Error("zaman aşımı") : error;
+      } finally {
+        window.clearTimeout(timer);
       }
     }
     throw lastError || new Error("Veri kaynağı yanıt vermedi");
@@ -587,6 +593,8 @@
           state.errors.aifs = String(error && error.message || error);
           state.errors.aigfs = state.errors.aifs;
         }
+        // Show each source as soon as it arrives; never wait for the slowest one.
+        if (state.selected === "aifs" || state.selected === "aigfs") render();
       })());
       ["gfs", "ecmwf"].forEach(model => {
         tasks.push((async () => {
@@ -603,6 +611,7 @@
           } catch (error) {
             state.errors[model] = String(error && error.message || error);
           }
+          if (state.selected === model) render();
         })());
       });
       await Promise.all(tasks);
@@ -613,7 +622,6 @@
         state.selected = requestedDefault;
       }
       state.lastUpdated = Date.now();
-      render();
     } finally {
       state.loading = false;
     }
