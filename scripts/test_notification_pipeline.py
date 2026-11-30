@@ -129,9 +129,12 @@ def main() -> None:
     # durable publication tables in the migration contract, not source text.
     native_delivery_schema = read("istanbul-gfs-worker/migrations/0004_cloudflare_native_report_delivery.sql")
     heartbeat_photo_schema = read("istanbul-gfs-worker/migrations/0006_heartbeat_and_telegram_photo.sql")
+    aifs_delivery_schema = read("istanbul-gfs-worker/migrations/0008_aifs_telegram_f180.sql")
     assert "CREATE TABLE IF NOT EXISTS gfs_report_publications" in native_delivery_schema
     assert "photo_message_id TEXT" in heartbeat_photo_schema
     assert "CREATE TABLE IF NOT EXISTS gfs_worker_heartbeat" in heartbeat_photo_schema
+    assert "CREATE TABLE IF NOT EXISTS ai_report_publications" in aifs_delivery_schema
+    assert "telegram_message_id TEXT" in aifs_delivery_schema
     assert "X-GFS-Archive-Source" in web_worker
     assert "fetchArchiveObject(request, env, path)" in web_worker
     assert "R2" in web_worker
@@ -226,10 +229,15 @@ def main() -> None:
     assert "actions/workflows/istanbul-gfs-10min.yml/dispatches" not in gfs_worker
     assert "processQueuedReports(env)" in gfs_worker
     assert "deliverPendingTelegram(env)" in gfs_worker
-    assert "sendPhoto" in gfs_worker and "sendMessage" in gfs_worker
+    assert "sendPhoto" in gfs_worker and "sendMessage" not in gfs_worker
     assert "sendDocument" not in gfs_worker
     assert 'form.set("photo"' in gfs_worker
-    assert "png_asset_key" in gfs_worker and "photo_message_id" in gfs_worker
+    assert "ai_report_publications" in gfs_worker
+    assert "queueAifsF180TelegramPublication" in gfs_worker
+    assert "aiCycleReadyAtF180" in gfs_worker
+    assert "ECMWF AIFS · F180" in gfs_worker
+    assert "gfs_telegram_image_delivery_enabled: false" in gfs_worker
+    assert "png_asset_key" in gfs_worker
     assert "renderIstanbulPhotoPng" in gfs_worker
     photo_renderer = read("istanbul-gfs-worker/src/photo.js")
     assert "Resvg.async" in photo_renderer and "asPng()" in photo_renderer
