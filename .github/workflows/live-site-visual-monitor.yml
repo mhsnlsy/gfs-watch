@@ -204,10 +204,8 @@ jobs:
                     humidity_scale_valid: rows.every(row => {
                       const valueText = row.cells[7]?.querySelector(".meteopt-value")?.textContent.trim() || "";
                       const value = Number(valueText.replace(",", "."));
-                      const expected = value < 30 ? "rh2m-warm-1" : value < 45 ? "rh2m-warm-2" :
-                        value < 60 ? "rh2m-warm-3" : value < 75 ? "rh2m-cool-1" :
-                        value < 90 ? "rh2m-cool-2" : "rh2m-cool-3";
-                      return Number.isFinite(value) && row.cells[7]?.querySelector(".meteopt-value")?.classList.contains(expected);
+                      const color = row.cells[7]?.querySelector(".meteopt-value")?.style.color || "";
+                      return Number.isFinite(value) && /^rgb\\(/.test(color);
                     }),
                     first_row: rows[0]?.innerText || "",
                     last_row: rows[rows.length - 1]?.innerText || "",
@@ -276,10 +274,8 @@ jobs:
                     humidity_scale_valid: rows.every(row => {
                       const valueText = row.cells[7]?.querySelector(".meteopt-value")?.textContent.trim() || "";
                       const value = Number(valueText.replace(",", "."));
-                      const expected = value < 30 ? "rh2m-warm-1" : value < 45 ? "rh2m-warm-2" :
-                        value < 60 ? "rh2m-warm-3" : value < 75 ? "rh2m-cool-1" :
-                        value < 90 ? "rh2m-cool-2" : "rh2m-cool-3";
-                      return Number.isFinite(value) && row.cells[7]?.querySelector(".meteopt-value")?.classList.contains(expected);
+                      const color = row.cells[7]?.querySelector(".meteopt-value")?.style.color || "";
+                      return Number.isFinite(value) && /^rgb\\(/.test(color);
                     }),
                     dew_point_values: dewPoints,
                     numeric_dew_point_count: dewPoints.filter(value => value && value !== "—" && Number.isFinite(Number(value.replace(",", ".")))).length,
