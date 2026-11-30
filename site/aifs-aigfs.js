@@ -11,7 +11,7 @@ const VARS={
   tmp850:{label:"850 hPa sıcaklık",unit:"°C",field:"temperature_850hpa_c",digits:1,upper:true},
   hgt500:{label:"500 hPa yükseklik",unit:"m",field:"geopotential_height_500hpa_m",digits:0,upper:true}
 };
-const LEAD_LIMIT=240;
+const LEAD_LIMIT=240;\nconst TABLE_LIMIT=180;
 const state={
   aifs:"tmp2m",
   aigfs:"tmp2m",
@@ -132,6 +132,74 @@ function render(model){
   };
 }
 
+function dewPoint(temp,rh){
+  if(temp==null||rh==null||rh<=0||rh>100)return null;
+  const a=17.62,b=243.12;
+  const gamma=Math.log(rh/100)+(a*temp)/(b+temp);
+  const value=(b*gamma)/(a-gamma);
+  return Number.isFinite(value)?value:null;
+}
+function tableRuns(model){
+  return latestFour(model).filter(run=>Array.isArray(run.forecast_3_hourly)&&run.forecast_3_hourly.length);
+}
+function tableNumber(v,d=1){
+  return v==null||!Number.isFinite(Number(v))?"—":Number(v).toLocaleString("tr-TR",{minimumFractionDigits:d,maximumFractionDigits:d});
+}
+function tableDate(v){
+  const d=new Date(v);
+  if(Number.isNaN(d.getTime()))return "—";
+  return new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",weekday:"short",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}).format(d)+" TSİ";
+}
+function renderAiTable(model,run){
+  const body=$("ai-table-body"),status=$("ai-table-status");
+  if(!body||!status)return;
+  const points=(run&&Array.isArray(run.forecast_3_hourly)?run.forecast_3_hourly:[])
+    .filter(p=>Number(p.forecast_hour)>0&&Number(p.forecast_hour)<=TABLE_LIMIT&&Number(p.forecast_hour)%3===0)
+    .sort((a,b)=>Number(a.forecast_hour)-Number(b.forecast_hour));
+  if(!points.length){
+    body.innerHTML='<tr><td colspan="10">Seçilen döngü için 3 saatlik tablo verisi bulunamadı.</td></tr>';
+    status.textContent="3 saatlik veri hazır değil";
+    return;
+  }
+  body.innerHTML=points.map(p=>{
+    const t=Number(p.temperature_2m_c),rh=Number(p.humidity_2m_percent);
+    const dp=dewPoint(Number.isFinite(t)?t:null,Number.isFinite(rh)?rh:null);
+    return '<tr>'+
+      '<td class="step">F'+String(p.forecast_hour).padStart(3,"0")+'</td>'+
+      '<td>'+tableDate(p.valid_time_utc)+'</td>'+
+      '<td>'+tableNumber(p.temperature_2m_c,1)+' °C</td>'+
+      '<td>'+tableNumber(p.precipitation_6h_mm,1)+' mm</td>'+
+      '<td>'+tableNumber(p.wind_speed_10m_kmh,0)+' km/sa</td>'+
+      '<td>'+tableNumber(p.temperature_850hpa_c,1)+' °C</td>'+
+      '<td>'+tableNumber(p.wind_speed_850hpa_kmh,0)+' km/sa</td>'+
+      '<td>'+tableNumber(p.humidity_2m_percent,0)+'</td>'+
+      '<td>'+tableNumber(dp,1)+'</td>'+
+      '<td>'+tableNumber(p.snowln_m,0)+'</td>'+
+      '</tr>';
+  }).join("");
+  status.textContent=points.length+" adım · 3 saat aralıklı · F+180 · "+runLabel(run);
+}
+function renderAiTableControls(){
+  const models=["aifs","aigfs"];
+  const holder=$("ai-table-cycle-buttons");
+  if(!holder)return;
+  const model=window.__AI_TABLE_MODEL||"aifs";
+  $("ai-table-model-buttons")?.querySelectorAll("button").forEach(b=>b.classList.toggle("active",b.dataset.model===model));
+  const runs=tableRuns(model);
+  holder.innerHTML=runs.map((r,i)=>'<button class="ai-cycle-button '+(i===0?'active':'')+'" type="button" data-run="'+esc(r.run_id_utc)+'">'+esc(i===0?"En yeni · "+runLabel(r):runLabel(r))+'</button>').join("");
+  holder.querySelectorAll("button").forEach((b,i)=>b.addEventListener("click",()=>{
+    holder.querySelectorAll("button").forEach(x=>x.classList.remove("active"));b.classList.add("active");
+    const selected=runs.find(r=>r.run_id_utc===b.dataset.run);renderAiTable(model,selected);
+  }));
+  renderAiTable(model,runs[0]);
+}
+function bindAiTableControls(){
+  window.__AI_TABLE_MODEL="aifs";
+  $("ai-table-model-buttons")?.querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{
+    window.__AI_TABLE_MODEL=b.dataset.model;
+    renderAiTableControls();
+  }));
+}
 function collectRuns(doc){
   if(!doc)return [];
   const list=[...(Array.isArray(doc.comparison_runs)?doc.comparison_runs:[]),doc];
@@ -248,6 +316,8 @@ async function load(){
       }
       if($(model+"-chart")) render(model);
     });
+    bindAiTableControls();
+    renderAiTableControls();
     state.pairRuns={
       aifs:latestFour("aifs"),
       aigfs:latestFour("aigfs"),
@@ -255,6 +325,7 @@ async function load(){
       ecmwf:latestFourFromDoc(ecmwfDoc)
     };
     ["aifsEcmwf","aigfsGfs"].forEach(renderPair);
+    renderAiTableControls();
   }catch(error){
     ["aifs","aigfs","ecmwf","gfs"].forEach(model=>{
       if($(model+"-chart")) $(model+"-chart").innerHTML='<div class="ai-error">Canlı model verisi yüklenemedi: '+esc(error.message||"geçici bağlantı sorunu")+'</div>';
