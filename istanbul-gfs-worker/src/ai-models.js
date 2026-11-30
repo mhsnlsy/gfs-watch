@@ -311,8 +311,26 @@ export function upperPoints(doc, runMs) {
 }
 
 export function completeSeries(points, fields) {
+  // The homepage and Telegram comparison reports are F180 products.
+  // Do not wait for the optional F240 tail before archiving a usable cycle.
   return fields.every(field =>
-    points.some(point => point.forecast_hour === MAX_HOUR && point[field] !== null));
+    points.some(point => point.forecast_hour === TABLE_MAX_HOUR && point[field] !== null));
+}
+
+export function aiCycleReadyAtF180(run) {
+  const rows = Array.isArray(run?.forecast_3_hourly) ? run.forecast_3_hourly : [];
+  if (rows.length !== 60 ||
+      Number(rows[0]?.forecast_hour) !== 3 ||
+      Number(rows.at(-1)?.forecast_hour) !== TABLE_MAX_HOUR) return false;
+  const endpoint = rows.find(point => Number(point?.forecast_hour) === TABLE_MAX_HOUR);
+  const required = [
+    "temperature_2m_c",
+    "temperature_850hpa_c",
+    "precipitation_3h_mm",
+    "wind_speed_10m_kmh",
+  ];
+  return required.every(field =>
+    typeof endpoint?.[field] === "number" && Number.isFinite(endpoint[field]));
 }
 
 class NotReady extends Error {}
@@ -332,11 +350,11 @@ async function fetchCycle(fetcher, model, runMs) {
   const upperDoc = await getJson(fetcher, requestUrl(model, runMs, RADIOSONDE_POINT, UPPER_HOURLY));
   const surface = surfacePoints(surfaceDoc, runMs);
   if (!completeSeries(surface, ["temperature_2m_c", "wind_speed_10m_kmh", "precipitation_6h_mm"])) {
-    throw new NotReady("surface series does not reach F+240");
+    throw new NotReady("surface series does not reach F+180");
   }
   const upper = upperPoints(upperDoc, runMs);
   if (!completeSeries(upper, ["geopotential_height_500hpa_m", "temperature_500hpa_c", "temperature_850hpa_c"])) {
-    throw new NotReady("upper-air series does not reach F+240");
+    throw new NotReady("upper-air series does not reach F+180");
   }
   const table = tablePoints(surfaceDoc, upperDoc, runMs);
   return {
