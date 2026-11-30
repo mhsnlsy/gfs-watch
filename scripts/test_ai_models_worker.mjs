@@ -105,11 +105,13 @@ assert.ok(Number.isFinite(aigfsF3GapTable[0].humidity_2m_percent),
   "interpolated F003 surface temperature permits the RH2m and dependent wet-bulb value to be computed");
 const aigfsF3PressureTempDoc = doc(published, 240, 0);
 aigfsF3PressureTempDoc.hourly.relative_humidity_2m = aigfsF3PressureTempDoc.hourly.time.map(() => null);
-// Simulate an AIGFS feed with native six-hourly values: the three-hour
-// midpoint and its nearer hourly neighbours are absent, while F000/F006
-// contain the pressure-level temperature and humidity needed for interpolation.
-for (let hour = 1; hour <= 5; hour += 1) {
+// Simulate a feed where T2m is absent across F000..F006, while
+// pressure-level temperature, humidity and height exist only at the
+// six-hour endpoints and must be interpolated to the F003 midpoint.
+for (let hour = 0; hour <= 6; hour += 1) {
   aigfsF3PressureTempDoc.hourly.temperature_2m[hour] = null;
+}
+for (let hour = 1; hour <= 5; hour += 1) {
   for (const level of [1000, 925]) {
     aigfsF3PressureTempDoc.hourly["temperature_" + level + "hPa"][hour] = null;
     aigfsF3PressureTempDoc.hourly["relative_humidity_" + level + "hPa"][hour] = null;
