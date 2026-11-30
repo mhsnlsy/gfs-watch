@@ -2180,14 +2180,25 @@ export default {
     // AIFS/AIGFS: look for a new cycle every 15 minutes. Isolated so that a
     // provider problem can never delay or break the GFS/ECMWF collection.
     if (new Date(controller.scheduledTime).getUTCMinutes() % 15 === 0) {
-      ctx.waitUntil(
-        refreshAiRuns(env, controller.scheduledTime).catch(error => {
+      ctx.waitUntil((async () => {
+        try {
+          const refreshed = await refreshAiRuns(env, controller.scheduledTime);
+          const publication = await queueAifsF180TelegramPublication(env);
+          const delivery = await deliverPendingTelegram(env);
+          console.log(JSON.stringify({
+            event: "aifs_f180_cron_check",
+            scheduled_time_utc: new Date(controller.scheduledTime).toISOString(),
+            refreshed,
+            publication,
+            telegram_delivery: delivery,
+          }));
+        } catch (error) {
           console.error(JSON.stringify({
             event: "ai_models_cron_error",
             message: String(error?.message || error),
           }));
-        })
-      );
+        }
+      })());
     }
     ctx.waitUntil(
       collect(env).catch(error => {
