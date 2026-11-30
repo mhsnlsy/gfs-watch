@@ -175,18 +175,17 @@ async function getJson(fetcher, url) {
 }
 
 async function fetchCycle(fetcher, model, runMs) {
-  const surface = surfacePoints(
-    await getJson(fetcher, requestUrl(model, runMs, SURFACE_POINT, SURFACE_HOURLY)), runMs);
+  const surfaceDoc = await getJson(fetcher, requestUrl(model, runMs, SURFACE_POINT, SURFACE_HOURLY));
+  const upperDoc = await getJson(fetcher, requestUrl(model, runMs, RADIOSONDE_POINT, UPPER_HOURLY));
+  const surface = surfacePoints(surfaceDoc, runMs);
   if (!completeSeries(surface, ["temperature_2m_c", "wind_speed_10m_kmh", "precipitation_6h_mm"])) {
     throw new NotReady("surface series does not reach F+240");
   }
-  const upper = upperPoints(
-    await getJson(fetcher, requestUrl(model, runMs, RADIOSONDE_POINT, UPPER_HOURLY)), runMs);
+  const upper = upperPoints(upperDoc, runMs);
   if (!completeSeries(upper, ["geopotential_height_500hpa_m", "temperature_850hpa_c"])) {
     throw new NotReady("upper-air series does not reach F+240");
   }
-  const surfaceDoc = await getJson(fetcher, requestUrl(model, runMs, SURFACE_POINT, SURFACE_HOURLY));
-  const table = tablePoints(surfaceDoc, await getJson(fetcher, requestUrl(model, runMs, RADIOSONDE_POINT, UPPER_HOURLY)), runMs);
+  const table = tablePoints(surfaceDoc, upperDoc, runMs);
   return { run_id_utc: iso(runMs), forecast_6_hourly: surface, forecast_3_hourly: table, radiosonde_forecast_6_hourly: upper };
 }
 
