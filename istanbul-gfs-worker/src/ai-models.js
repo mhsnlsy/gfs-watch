@@ -18,6 +18,8 @@ const SURFACE_HOURLY = "temperature_2m,relative_humidity_2m,wind_speed_10m,wind_
 const UPPER_HOURLY = "geopotential_height_500hPa,temperature_850hPa,wind_speed_850hPa,wind_direction_850hPa";
 const MAX_HOUR = 240;
 const STEP = 6;
+const TABLE_STEP = 3;
+const TABLE_MAX_HOUR = 180;
 const HOUR_MS = 3600000;
 const WINDOW_HOURS = 72;
 const KEEP_RUNS = 12;
@@ -167,7 +169,8 @@ async function fetchCycle(fetcher, model, runMs) {
   if (!completeSeries(upper, ["geopotential_height_500hpa_m", "temperature_850hpa_c"])) {
     throw new NotReady("upper-air series does not reach F+240");
   }
-  const table = tablePoints(await getJson(fetcher, requestUrl(model, runMs, SURFACE_POINT, SURFACE_HOURLY)), runMs);\n  return { run_id_utc: iso(runMs), forecast_6_hourly: surface, forecast_3_hourly: table, radiosonde_forecast_6_hourly: upper };
+  const table = tablePoints(await getJson(fetcher, requestUrl(model, runMs, SURFACE_POINT, SURFACE_HOURLY)), runMs);
+  return { run_id_utc: iso(runMs), forecast_6_hourly: surface, forecast_3_hourly: table, radiosonde_forecast_6_hourly: upper };
 }
 
 export async function readAiRuns(env) {
