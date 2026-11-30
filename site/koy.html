@@ -1707,27 +1707,22 @@ html.ios12 .backdrop-filter{display:none}
   <div class="dashboard-right">
     <div id="gfs-model-view">
     <section class="section" id="koy-aifs-four-cycle" aria-label="Köy AIFS ve GFS son dört döngü karşılaştırması">
-      <div class="section-head">
+      <div class="section-head koy-model-switch-head">
         <div>
           <div class="section-kicker">DÖRT DÖNGÜ KARŞILAŞTIRMASI</div>
           <h2>Köy model karşılaştırması</h2>
           <p class="section-note">AIFS ve GFS arasında geçiş yapın · Son dört döngü · F003–F180 · TSİ</p>
         </div>
-      </div>
-      <div class="ai-model-switch koy-chart-model-switch" id="koy-chart-model-buttons" role="group" aria-label="Karşılaştırma grafiği modeli">
-        <button class="ai-model-button active" type="button" data-koy-chart-view="aifs" aria-pressed="true">AIFS</button>
-        <button class="ai-model-button" type="button" data-koy-chart-view="gfs" aria-pressed="false">GFS</button>
-      </div>
-      <div id="koy-aifs-panel" class="koy-comparison-panel" data-koy-chart-panel="aifs">
-        <div class="section-head">
-          <div>
-            <div class="section-kicker">ECMWF AIFS · DÖRT DÖNGÜ</div>
-            <h2>Köy AIFS dört döngülü karşılaştırma</h2>
-            <p class="section-note">Son dört AIFS çıktısı aynı geçerlilik saatlerinde karşılaştırılır · F003–F180 · TSİ</p>
+        <div class="koy-model-switch-tools">
+          <div class="ai-model-switch koy-chart-model-switch" id="koy-chart-model-buttons" role="group" aria-label="Karşılaştırma grafiği modeli">
+            <button class="ai-model-button active" type="button" data-koy-chart-view="aifs" aria-pressed="true">AIFS</button>
+            <button class="ai-model-button" type="button" data-koy-chart-view="gfs" aria-pressed="false">GFS</button>
           </div>
           <div class="ecmwf-model-status" id="koy-aifs-comparison-status">AIFS döngüleri yükleniyor…</div>
         </div>
-        <article class="notification-card notification-chart-only koy-gfs-report-card koy-aifs-report-card">
+      </div>
+      <div id="koy-aifs-panel" class="koy-comparison-panel" data-koy-chart-panel="aifs">
+        <article class="notification-card notification-chart-only koy-aifs-report-card">
           <div class="notification-images koy-fullframe-images" id="koy-aifs-comparison-container" data-svg-src="">
             <div class="notification-image-item">
               <div class="gfs-chart-loading">Köy AIFS dört döngülü etkileşimli grafik bekleniyor…</div>
@@ -1735,18 +1730,17 @@ html.ios12 .backdrop-filter{display:none}
           </div>
         </article>
       </div>
-    </section>
-
-    <section class="section" id="bildirimler" hidden>
-      <div id="notifications-list" class="notification-list" aria-live="polite">
-        <article class="notification-card notification-chart-only koy-gfs-report-card">
-          <div class="notification-images koy-fullframe-images koy-gfs-svg-images" id="koy-gfs-comparison-container" data-svg-src="">
-            <div class="notification-image-item">
-              <div class="gfs-chart-loading">Köy GFS dört döngülü etkileşimli SVG raporu bekleniyor…</div>
+      <section class="section koy-comparison-panel" id="bildirimler" hidden>
+        <div id="notifications-list" class="notification-list" aria-live="polite">
+          <article class="notification-card notification-chart-only koy-gfs-report-card">
+            <div class="notification-images koy-fullframe-images koy-gfs-svg-images" id="koy-gfs-comparison-container" data-svg-src="">
+              <div class="notification-image-item">
+                <div class="gfs-chart-loading">Köy GFS dört döngülü etkileşimli SVG raporu bekleniyor…</div>
+              </div>
             </div>
-          </div>
-        </article>
-      </div>
+          </article>
+        </div>
+      </section>
     </section>
 
     <div class="water-gfs-layout">
@@ -1934,30 +1928,70 @@ html.ios12 .backdrop-filter{display:none}
     }
 </style>
   <style id="koy-chart-model-switch-styles">
+    /* Compact model tabs sit in the heading row, never in the chart/media flow. */
+    .koy-model-switch-head{align-items:center!important;gap:18px!important}
+    .koy-model-switch-tools{display:flex;flex:0 0 auto;flex-direction:column;align-items:flex-end;gap:5px}
     .koy-chart-model-switch{
-      display:flex;gap:6px;flex-wrap:wrap;margin:-3px 0 16px;padding:4px;
-      width:max-content;max-width:100%;border:1px solid rgba(125,211,215,.16);
-      border-radius:10px;background:rgba(5,20,31,.58)
+      display:inline-flex;align-items:center;gap:3px;flex-wrap:nowrap;
+      width:max-content;max-width:100%;margin:0;padding:2px;
+      border:1px solid rgba(125,211,215,.16);border-radius:10px;
+      background:rgba(5,20,31,.58)
     }
     .koy-chart-model-switch .ai-model-button{
-      appearance:none;border:1px solid rgba(125,211,215,.2);background:#0a1b29;
-      color:#a9bdc9;border-radius:8px;padding:8px 17px;
-      font:700 11px "DM Sans",sans-serif;line-height:1.2;cursor:pointer;
+      appearance:none;border:1px solid transparent;background:transparent;
+      color:#a9bdc9;border-radius:7px;padding:7px 14px;min-height:32px;
+      font:700 10px "DM Sans",sans-serif;line-height:1.2;cursor:pointer;
       transition:background .15s,border-color .15s,color .15s
     }
     .koy-chart-model-switch .ai-model-button:hover{
-      border-color:rgba(125,211,215,.48);color:#e5fbf8
+      border-color:rgba(125,211,215,.35);color:#e5fbf8
     }
     .koy-chart-model-switch .ai-model-button.active{
-      background:rgba(125,211,215,.15);border-color:rgba(125,211,215,.52);color:#d8f7f1
+      background:rgba(125,211,215,.15);border-color:rgba(125,211,215,.45);color:#d8f7f1
     }
     .koy-chart-model-switch .ai-model-button:focus-visible{
       outline:2px solid var(--cyan);outline-offset:2px
     }
     .koy-comparison-panel[hidden],#bildirimler[hidden]{display:none!important}
+    #bildirimler.koy-comparison-panel{padding:0!important;margin:0!important}
+    .koy-aifs-report-card{
+      display:block!important;box-sizing:border-box!important;width:100%!important;
+      max-width:100%!important;min-width:0!important;margin:0!important;
+      padding:20px!important;overflow:hidden!important;position:relative!important
+    }
+    .koy-aifs-report-card .notification-images{
+      display:block!important;width:100%!important;max-width:100%!important;
+      min-width:0!important;margin:0!important;background:transparent!important
+    }
+    .koy-aifs-report-card .notification-image-item{
+      display:flex!important;align-items:center!important;justify-content:center!important;
+      width:100%!important;max-width:100%!important;min-width:0!important;margin:0!important
+    }
+    .koy-aifs-report-card .gfs-interactive-chart,
+    .koy-aifs-report-card .gfs-mobile-panel-stack{
+      width:90%!important;max-width:90%!important;margin-left:auto!important;margin-right:auto!important
+    }
+    /* The Share control is an overlay in the card corner; it must not add a toolbar row. */
+    .koy-comparison-panel .notification-chart-only{position:relative!important}
+    .koy-comparison-panel .notification-chart-only .gfs-chart-share-toolbar{
+      display:flex!important;position:absolute!important;top:8px!important;right:10px!important;
+      z-index:5!important;min-height:0!important;height:auto!important;
+      margin:0!important;padding:0!important;background:transparent!important
+    }
+    .koy-comparison-panel .notification-chart-only .gfs-chart-share-global{
+      min-height:0!important;height:auto!important;padding:5px 9px!important
+    }
+    @media(max-width:850px){
+      .koy-model-switch-head{align-items:flex-start!important}
+      .koy-model-switch-tools{align-items:flex-start}
+    }
     @media(max-width:560px){
-      .koy-chart-model-switch{display:flex;width:100%;margin:-2px 0 13px}
-      .koy-chart-model-switch .ai-model-button{flex:1;min-height:40px}
+      .koy-model-switch-head{gap:10px!important}
+      .koy-model-switch-tools{width:100%;align-items:stretch}
+      .koy-chart-model-switch{width:100%;justify-content:stretch}
+      .koy-chart-model-switch .ai-model-button{flex:1;min-height:36px;padding:6px 12px}
+      .koy-aifs-report-card{padding:17px!important;border-radius:19px!important}
+      #bildirimler.koy-comparison-panel{padding:0!important;margin:0!important}
     }
   </style>
   <script id="koy-chart-model-switch">
@@ -1966,10 +2000,12 @@ html.ios12 .backdrop-filter{display:none}
       var aifsPanel=document.getElementById("koy-aifs-panel");
       var gfsPanel=document.getElementById("bildirimler");
       if(!buttons.length||!aifsPanel||!gfsPanel)return;
+      var aifsStatus=document.getElementById("koy-aifs-comparison-status");
       function selectView(view){
         var showAifs=view==="aifs";
         aifsPanel.hidden=!showAifs;
         gfsPanel.hidden=showAifs;
+        if(aifsStatus)aifsStatus.hidden=!showAifs;
         Array.prototype.forEach.call(buttons,function(button){
           var active=button.getAttribute("data-koy-chart-view")===view;
           button.classList.toggle("active",active);
