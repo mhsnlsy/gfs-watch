@@ -1,8 +1,6 @@
 name: Live Site Visual Monitor
 
 on:
-  # Production deploys already trigger this monitor; avoid a duplicate run
-  # when the monitor workflow file itself changes.
   workflow_dispatch:
   workflow_run:
     workflows:
@@ -17,7 +15,6 @@ permissions:
   contents: read
 
 concurrency:
-  # Let an active production inspection finish when a later run is queued.
   group: live-site-visual-monitor
   cancel-in-progress: false
 
@@ -28,6 +25,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
+      - name: Check out the production commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+
       - name: Set up Node.js
         uses: actions/setup-node@v5
         with:
@@ -45,17 +47,19 @@ jobs:
           "$LIVE_VISUAL/node_modules/.bin/playwright" install chromium
           node -e 'console.log("Monitor Playwright:", require(process.cwd() + "/node_modules/playwright/package.json").version)'
 
-      - name: Preflight monitor script syntax
+      - name: Verify monitor script exists and parses
         run: |
           set -euo pipefail
+          test -f scripts/live-site-visual-monitor.js
           node --check scripts/live-site-visual-monitor.js
 
       - name: Open live site in desktop and mobile browsers
         env:
           PLAYWRIGHT_PACKAGE: ${{ runner.temp }}/live-site-monitor/node_modules/playwright
-          PUBLIC_SITE: https://www.istanbulunhavasi.com
+          PUBLIC_SITE: https://istanbulunhavasi.com
         run: |
           set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/live-site-evidence"
           node scripts/live-site-visual-monitor.js
 
       - name: Upload screenshots and browser diagnostics
