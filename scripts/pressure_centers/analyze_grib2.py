@@ -10,7 +10,7 @@ from eccodes import (
     codes_release,
 )
 
-from detector import (DETECTOR_VERSION, RADIUS_KM, CENTER_SCAN_RADIUS_KM, ISTANBUL_LAT, ISTANBUL_LON, MIN_CYCLONIC_VORTICITY_S1, MIN_CYCLONIC_TANGENTIAL_WIND_MS, MIN_CYCLONE_PRESSURE_PROMINENCE_HPA, detect_centers, detect_black_sea_low_pressure_areas, detect_low_pressure_areas, detect_surface_cyclonic_vortices, relative_vorticity_10m, haversine_km)
+from detector import (DETECTOR_VERSION, RADIUS_KM, CENTER_SCAN_RADIUS_KM, ISTANBUL_LAT, ISTANBUL_LON, MIN_CYCLONIC_VORTICITY_S1, MIN_CYCLONIC_TANGENTIAL_WIND_MS, MIN_CYCLONE_PRESSURE_PROMINENCE_HPA, BLACK_SEA_LOW_THRESHOLD_HPA, BLACK_SEA_MIN_PROMINENCE_HPA, BLACK_SEA_MIN_CYCLONIC_VORTICITY_S1, BLACK_SEA_MIN_CYCLONIC_TANGENTIAL_WIND_MS, BLACK_SEA_MIN_CYCLONE_PRESSURE_PROMINENCE_HPA, detect_centers, detect_black_sea_low_pressure_areas, detect_low_pressure_areas, detect_surface_cyclonic_vortices, relative_vorticity_10m, haversine_km)
 
 
 def read_mslp(path):
@@ -287,7 +287,15 @@ def analyze_file(path):
             "center_longitude": ISTANBUL_LON,
             "diameter_km": int(RADIUS_KM * 2),
             "radius_km": RADIUS_KM,
-            "thresholds": {"low_hpa": 1013, "high_hpa": 1023},
+            "thresholds": {
+                "low_hpa": 1013,
+                "high_hpa": 1023,
+                "black_sea_low_hpa": BLACK_SEA_LOW_THRESHOLD_HPA,
+                "black_sea_prominence_hpa": BLACK_SEA_MIN_PROMINENCE_HPA,
+                "black_sea_vorticity_s1": BLACK_SEA_MIN_CYCLONIC_VORTICITY_S1,
+                "black_sea_tangential_wind_ms": BLACK_SEA_MIN_CYCLONIC_TANGENTIAL_WIND_MS,
+                "black_sea_pressure_prominence_hpa": BLACK_SEA_MIN_CYCLONE_PRESSURE_PROMINENCE_HPA,
+            },
             "centers": centers,
         },
         "grid": grid,
