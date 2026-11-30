@@ -505,8 +505,10 @@ async function getJson(fetcher, url) {
 }
 
 async function fetchCycle(fetcher, model, runMs, location = AI_LOCATIONS.istanbul) {
-  const surfaceDoc = await getJson(fetcher, requestUrl(model, runMs, location.surfacePoint, SURFACE_HOURLY));
-  const upperDoc = await getJson(fetcher, requestUrl(model, runMs, location.upperPoint, UPPER_HOURLY));
+  const [surfaceDoc, upperDoc] = await Promise.all([
+    getJson(fetcher, requestUrl(model, runMs, location.surfacePoint, SURFACE_HOURLY)),
+    getJson(fetcher, requestUrl(model, runMs, location.upperPoint, UPPER_HOURLY)),
+  ]);
   const surface = surfacePoints(surfaceDoc, runMs);
   if (!completeSeries(surface, ["temperature_2m_c", "wind_speed_10m_kmh", "precipitation_6h_mm"])) {
     throw new NotReady("surface series does not reach F+180");
