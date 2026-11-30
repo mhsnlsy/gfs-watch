@@ -2103,3 +2103,21 @@ html,body{
     line-height:10px!important;
   }
 }
+
+
+/* Snowln altitude ramp shared by the MeteoPT GFS and ECMWF tables.
+   0 m is purple; each following 250 m band shifts visibly toward warmer hues. */
+#meteopt-gfs-table .meteopt-value.snowln-0 { color: #D9B2FF !important; }
+#meteopt-gfs-table .meteopt-value.snowln-250 { color: #B99AFF !important; }
+#meteopt-gfs-table .meteopt-value.snowln-500 { color: #9797FF !important; }
+#meteopt-gfs-table .meteopt-value.snowln-750 { color: #7DAEFF !important; }
+#meteopt-gfs-table .meteopt-value.snowln-1000 { color: #68C8F0 !important; }
+#meteopt-gfs-table .meteopt-value.snowln-1250 { color: #5BD3D4 !important; }
+#meteopt-gfs-table .meteopt-value.snowln-1500 { color: #65D3A5 !important; }
+#meteopt-gfs-table .meteopt-value.snowln-1750 { color: #9DD67F !important; }
+#meteopt-gfs-table .meteopt-value.snowln-2000 { color: #D2D36E !important; }
+#meteopt-gfs-table .meteopt-value.snowln-2250 { color: #E8C16A !important; }
+#meteopt-gfs-table .meteopt-value.snowln-2500 { color: #F0A36A !important; }
+#meteopt-gfs-table .meteopt-value.snowln-2750 { color: #EC866D !important; }
+#meteopt-gfs-table .meteopt-value.snowln-3000 { color: #E87383 !important; }
+#meteopt-gfs-table .meteopt-value.snowln-high { color: #DC69AB !important; }
