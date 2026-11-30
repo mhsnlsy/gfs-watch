@@ -422,7 +422,7 @@ jobs:
         run: |
           set -euo pipefail
           curl --silent --show-error --fail --max-time 180 \
-            "$ISTANBUL_GFS_API/ai/verification?verify-table=$(date +%s)" \
+            "$ISTANBUL_GFS_API/ai/verification?force_table_enrich=1&verify-table=$(date +%s)" \
             -o "$RUNNER_TEMP/ai-live-tables.json"
           node - "$RUNNER_TEMP/ai-live-tables.json" <<'NODE'
           const fs = require("fs");
