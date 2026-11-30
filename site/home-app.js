@@ -329,11 +329,11 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         const strongest=lows[0];
         const region=pressureRegionName(strongest.latitude,strongest.longitude);
         const areaCount=lows.filter(c=>c.classification==="low_pressure_area").length;
-        const kind=strongest.classification==="low_pressure_area"?"alçak basınç alanı":"alçak basınç merkezi";
+        const kind=strongest.classification==="low_pressure_area"?"alçak basınç alanı":(strongest.classification==="wind_confirmed_cyclonic_vortex"?"rüzgâr doğrulamalı siklonik dolaşım":"alçak basınç merkezi");
         const boundaryNote=strongest.center_within_search_radius===false?" Siklon merkezi 1500 km ana çemberinin dışında; ancak basınç alanı bu kapsama alanına uzanıyor.":(strongest.touches_search_boundary?" Tarama sınırına yakın bir sistem.":"");
         parts.push(lows.length+" alçak basınç sistemi tespit ediliyor ("+areaCount+" geniş alan). En belirgin sistem "+Number(strongest.pressure_hpa).toFixed(1)+" hPa ile "+region+" üzerinde; "+kind+" olarak sınıflandırıldı."+boundaryNote);
       }else{
-        parts.push("Bu analiz alanında 1013 hPa ve altına inen belirgin bir alçak basınç merkezi veya geniş AB alanı yok.");
+        parts.push("Bu analiz alanında belirgin bir alçak basınç merkezi, geniş alçak basınç alanı veya 850 hPa rüzgârıyla doğrulanmış siklonik dolaşım yok.");
       }
       const dirs=centers.map(c=>String(c.direction||"")).filter(Boolean);
       const east=dirs.filter(d=>["D","DGD","DKD"].includes(d)).length;
@@ -355,7 +355,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       list.innerHTML='<li class="pressure-comment">'+esc(comment)+'</li>'+ordered.map(center=>{
         const isLow=center.type==="low";
         const isArea=center.classification==="low_pressure_area";
-        const label=isLow?(isArea?"Siklon":"Alçak basınç merkezi"):"Yüksek basınç";
+        const label=isLow?(isArea?"Siklon":(center.classification==="wind_confirmed_cyclonic_vortex"?"Siklonik dolaşım":"Alçak basınç merkezi")):"Yüksek basınç";
         const icon=isLow?"↘":"↗";
         const region=pressureRegionName(center.latitude,center.longitude);
         const boundaryNote=isArea&&center.center_within_search_radius===false?'<span class="pressure-location-meta" style="display:block;margin:3px 0;color:#e5c27a;font-size:10px;line-height:1.5">Merkez 1500 km ana çemberinin dışında; siklonun basınç alanı kapsama alanına giriyor</span>':(isArea&&center.touches_search_boundary?'<span class="pressure-location-meta" style="display:block;margin:3px 0;color:#e5c27a;font-size:10px;line-height:1.5">Geniş siklon alanı tarama sınırına uzanıyor</span>':"");

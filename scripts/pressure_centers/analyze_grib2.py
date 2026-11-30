@@ -10,7 +10,7 @@ from eccodes import (
     codes_release,
 )
 
-from detector import DETECTOR_VERSION, RADIUS_KM, CENTER_SCAN_RADIUS_KM, ISTANBUL_LAT, ISTANBUL_LON, detect_centers, detect_low_pressure_areas, haversine_km
+from detector import (DETECTOR_VERSION, RADIUS_KM, CENTER_SCAN_RADIUS_KM, ISTANBUL_LAT, ISTANBUL_LON, MIN_CYCLONIC_VORTICITY_S1, MIN_CYCLONIC_TANGENTIAL_WIND_MS, MIN_CYCLONE_PRESSURE_PROMINENCE_HPA, detect_centers, detect_low_pressure_areas, detect_cyclonic_vortices, relative_vorticity_850mb, haversine_km)
 
 
 def read_mslp(path):
@@ -77,6 +77,49 @@ def read_mslp(path):
                 codes_release(gid)
 
     raise RuntimeError("MSLP/prmsl field not found in GRIB2")
+
+
+
+def read_850mb_winds(path, reference_lats, reference_lons):
+    """Read 850 hPa U/V components and verify they share the MSLP grid."""
+    fields = {}
+    with open(path, "rb") as handle:
+        while True:
+            gid = codes_grib_new_from_file(handle)
+            if gid is None:
+                break
+            try:
+                short_name = str(codes_get(gid, "shortName"))
+                if short_name not in ("u", "v"):
+                    continue
+                if str(codes_get(gid, "typeOfLevel")) != "isobaricInhPa":
+                    continue
+                if int(codes_get(gid, "level")) != 850:
+                    continue
+                ni, nj = int(codes_get(gid, "Ni")), int(codes_get(gid, "Nj"))
+                latitudes = np.asarray(codes_get_array(gid, "latitudes"), dtype=float).reshape(nj, ni)
+                longitudes = np.asarray(codes_get_array(gid, "longitudes"), dtype=float).reshape(nj, ni)
+                field = np.asarray(codes_get_array(gid, "values"), dtype=float).reshape(nj, ni)
+                lats, lons = latitudes[:, 0].copy(), longitudes[0, :].copy()
+                if not np.allclose(latitudes, lats[:, None], atol=1e-4):
+                    raise RuntimeError("Unexpected 850 hPa wind latitude layout")
+                if not np.allclose(longitudes, lons[None, :], atol=1e-4):
+                    raise RuntimeError("Unexpected 850 hPa wind longitude layout")
+                if lats[0] < lats[-1]:
+                    field, lats = field[::-1, :], lats[::-1]
+                if lons[0] > lons[-1]:
+                    field, lons = field[:, ::-1], lons[::-1]
+                if not np.allclose(lats, reference_lats, atol=1e-4):
+                    raise RuntimeError("850 hPa wind latitude grid differs from MSLP")
+                if not np.allclose(lons, reference_lons, atol=1e-4):
+                    raise RuntimeError("850 hPa wind longitude grid differs from MSLP")
+                fields[short_name] = field
+            finally:
+                codes_release(gid)
+    missing = {"u", "v"} - set(fields)
+    if missing:
+        raise RuntimeError("GFS GRIB2 is missing 850 hPa wind components: " + ", ".join(sorted(missing)))
+    return fields["u"], fields["v"]
 
 
 def inspect_target_grid(values, lats, lons, target_lat=48.370, target_lon=40.125, radius=2):
@@ -173,6 +216,29 @@ def analyze_file(path):
     values, lats, lons, grid = read_mslp(path)
     centers = detect_centers(values, lats, lons)
     low_areas = detect_low_pressure_areas(values, lats, lons)
+    u850, v850 = read_850mb_winds(path, lats, lons)
+    vorticity850 = relative_vorticity_850mb(u850, v850, lats, lons)
+    wind_confirmed_lows = detect_cyclonic_vortices(values, vorticity850, u850, v850, lats, lons)
+
+    # Merge independent 850 hPa confirmation into an existing low, or add a
+    # new shallow cyclone that the absolute MSLP threshold would otherwise miss.
+    for vortex in wind_confirmed_lows:
+        duplicate_index = next((
+            index for index, center in enumerate(centers)
+            if center.get("type") == "low"
+            and haversine_km(float(center["latitude"]), float(center["longitude"]),
+                             float(vortex["latitude"]), float(vortex["longitude"])) < 350.0
+        ), None)
+        if duplicate_index is None:
+            centers.append(vortex)
+        else:
+            centers[duplicate_index].update({
+                key: value for key, value in vortex.items()
+                if key not in ("type", "pressure_hpa", "latitude", "longitude", "distance_km",
+                               "prominence_hpa", "bearing_deg", "direction")
+            })
+            if not centers[duplicate_index].get("classification"):
+                centers[duplicate_index]["classification"] = "wind_confirmed_cyclonic_vortex"
 
     # A connected low-pressure basin may not contain a closed local minimum
     # inside the 1500 km circle. Add it only when it is not already represented
@@ -201,10 +267,18 @@ def analyze_file(path):
 
     audit = regional_audit(values, lats, lons)
     audit["synoptic_low_areas"] = low_areas
+    audit["wind_detection_850mb"] = {
+        "method": "relative_vorticity_plus_counter_clockwise_flow_and_mslp_depression",
+        "minimum_relative_vorticity_s1": MIN_CYCLONIC_VORTICITY_S1,
+        "minimum_mean_cyclonic_wind_ms": MIN_CYCLONIC_TANGENTIAL_WIND_MS,
+        "minimum_pressure_prominence_hpa": MIN_CYCLONE_PRESSURE_PROMINENCE_HPA,
+        "detected_centres": len(wind_confirmed_lows),
+    }
+    grid["wind_components"] = "UGRD/VGRD at 850 hPa"
     return {
         "status": "ok",
         "detector_version": DETECTOR_VERSION,
-        "source": "NOAA GFS 0.25° GRIB2",
+        "source": "NOAA GFS 0.25° GRIB2 · MSLP + 850 hPa wind",
         "analysis": {
             "center_latitude": ISTANBUL_LAT,
             "center_longitude": ISTANBUL_LON,

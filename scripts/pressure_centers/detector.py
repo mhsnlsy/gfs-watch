@@ -13,7 +13,7 @@ LOW_HPA = 1013.0
 HIGH_HPA = 1023.0
 
 # Bump this whenever the detection logic or its output contract changes.
-DETECTOR_VERSION = "2026-11-30-v8"
+DETECTOR_VERSION = "2026-11-30-v9"
 
 NEIGHBORHOOD_SCALES = (2, 4, 8)  # 5x5, 9x9 and 17x17 grid cells
 MIN_PROMINENCE_HPA = 2.0
@@ -25,6 +25,11 @@ MAX_CENTERS_PER_TYPE = 6
 LOW_BASIN_THRESHOLD_HPA = 1013.0
 LOW_BASIN_MIN_GRIDPOINTS = 5
 LOW_BASIN_MIN_PROMINENCE_HPA = 1.5
+
+# Northern Hemisphere cyclone confirmation from the 850 hPa wind field.
+MIN_CYCLONIC_VORTICITY_S1 = 3.5e-5
+MIN_CYCLONIC_TANGENTIAL_WIND_MS = 3.0
+MIN_CYCLONE_PRESSURE_PROMINENCE_HPA = 0.5
 
 
 def haversine_km(lat1, lon1, lat2, lon2):
@@ -194,6 +199,145 @@ def detect_low_pressure_areas(values, lats, lons, threshold_hpa=LOW_BASIN_THRESH
         if len(deduped) >= 3:
             break
     return deduped
+
+def relative_vorticity_850mb(u850, v850, lats, lons):
+    """Calculate 850 hPa relative vorticity on a regular lat/lon grid."""
+    u = np.asarray(u850, dtype=float)
+    v = np.asarray(v850, dtype=float)
+    la = np.asarray(lats, dtype=float)
+    lo = np.asarray(lons, dtype=float)
+    if u.shape != v.shape or u.shape != (len(la), len(lo)):
+        raise ValueError("850 hPa wind fields do not match the pressure grid")
+    if len(la) < 3 or len(lo) < 3:
+        raise ValueError("850 hPa wind grid is too small for vorticity")
+    radius = 6371008.8
+    y = radius * np.radians(la)
+    du_dy = np.gradient(u, y, axis=0, edge_order=2)
+    zeta = np.full(u.shape, np.nan, dtype=float)
+    for i, lat in enumerate(la):
+        x = radius * math.cos(math.radians(float(lat))) * np.radians(lo)
+        zeta[i, :] = np.gradient(v[i, :], x, edge_order=2) - du_dy[i, :]
+    zeta[:2, :] = np.nan
+    zeta[-2:, :] = np.nan
+    zeta[:, :2] = np.nan
+    zeta[:, -2:] = np.nan
+    return zeta
+
+
+def detect_cyclonic_vortices(pressure, zeta, u850, v850, lats, lons):
+    """Confirm NH cyclones with vorticity, counter-clockwise wind and MSLP dip."""
+    p = np.asarray(pressure, dtype=float)
+    vort = np.asarray(zeta, dtype=float)
+    u = np.asarray(u850, dtype=float)
+    v = np.asarray(v850, dtype=float)
+    la = np.asarray(lats, dtype=float)
+    lo = np.asarray(lons, dtype=float)
+    shape = (len(la), len(lo))
+    if any(field.shape != shape for field in (p, vort, u, v)):
+        raise ValueError("Pressure, vorticity and wind fields must share one grid")
+
+    earth = 6371008.8
+    km_per_degree = earth * math.pi / 180.0
+    scale = 3
+    rows, cols = p.shape
+    candidates = []
+    for i in range(scale, rows - scale):
+        lat0 = float(la[i])
+        di = int(math.ceil(350.0 / (km_per_degree * 0.25))) + 2
+        dj = int(math.ceil(350.0 / (
+            km_per_degree * max(0.2, math.cos(math.radians(lat0))) * 0.25
+        ))) + 2
+        for j in range(scale, cols - scale):
+            peak = float(vort[i, j])
+            if not math.isfinite(peak) or peak < MIN_CYCLONIC_VORTICITY_S1:
+                continue
+            lon0 = float(lo[j])
+            if haversine_km(ISTANBUL_LAT, ISTANBUL_LON, lat0, lon0) > RADIUS_KM:
+                continue
+
+            window = vort[i-scale:i+scale+1, j-scale:j+scale+1].copy()
+            if np.isfinite(window).sum() < 8:
+                continue
+            window[scale, scale] = np.nan
+            if peak < float(np.nanmax(window)) - 1e-10:
+                continue
+            vort_prominence = peak - float(np.nanmedian(window))
+            if vort_prominence < 1e-6:
+                continue
+
+            i0, i1 = max(0, i-di), min(rows, i+di+1)
+            j0, j1 = max(0, j-dj), min(cols, j+dj+1)
+            sub_lats, sub_lons = la[i0:i1], lo[j0:j1]
+            dx = earth * math.cos(math.radians(lat0)) * np.radians(sub_lons[None, :] - lon0)
+            dy = earth * np.radians(sub_lats[:, None] - lat0)
+            radius_km = np.hypot(dx, dy) / 1000.0
+            patch = p[i0:i1, j0:j1]
+            pressure_ring = (radius_km >= 150.0) & (radius_km <= 350.0) & np.isfinite(patch)
+            if np.count_nonzero(pressure_ring) < 20:
+                continue
+            ring_median = float(np.nanmedian(patch[pressure_ring]))
+
+            local = p[i-2:i+3, j-2:j+3]
+            if not np.isfinite(local).any():
+                continue
+            flat = int(np.nanargmin(local))
+            mi, mj = np.unravel_index(flat, local.shape)
+            mi += i-2
+            mj += j-2
+            pmin = float(p[mi, mj])
+            offset = haversine_km(lat0, lon0, float(la[mi]), float(lo[mj]))
+            if offset > 120.0:
+                continue
+            pressure_prominence = ring_median - pmin
+            if pressure_prominence < MIN_CYCLONE_PRESSURE_PROMINENCE_HPA:
+                continue
+
+            radius_m = radius_km * 1000.0
+            tangential = (v[i0:i1, j0:j1] * dx - u[i0:i1, j0:j1] * dy) / np.maximum(radius_m, 1.0)
+            wind_ring = (radius_km >= 100.0) & (radius_km <= 300.0) & np.isfinite(tangential)
+            if np.count_nonzero(wind_ring) < 20:
+                continue
+            mean_tangential = float(np.nanmean(tangential[wind_ring]))
+            if mean_tangential < MIN_CYCLONIC_TANGENTIAL_WIND_MS:
+                continue
+
+            clat, clon = float(la[mi]), float(lo[mj])
+            distance = haversine_km(ISTANBUL_LAT, ISTANBUL_LON, clat, clon)
+            if distance > RADIUS_KM:
+                continue
+            bearing = bearing_deg(ISTANBUL_LAT, ISTANBUL_LON, clat, clon)
+            candidates.append({
+                "type": "low",
+                "classification": "wind_confirmed_cyclonic_vortex",
+                "detection_method": "850mb_vorticity_ccw_wind_and_mslp_depression",
+                "pressure_hpa": round(pmin, 1),
+                "latitude": round(clat, 3),
+                "longitude": round(clon, 3),
+                "distance_km": round(distance, 1),
+                "prominence_hpa": round(pressure_prominence, 2),
+                "pressure_prominence_hpa": round(pressure_prominence, 2),
+                "pressure_vorticity_offset_km": round(offset, 1),
+                "relative_vorticity_s1": round(peak, 8),
+                "vorticity_prominence_s1": round(vort_prominence, 8),
+                "mean_cyclonic_wind_ms": round(mean_tangential, 1),
+                "wind_level_hpa": 850,
+                "center_within_search_radius": True,
+                "intersects_search_radius": True,
+                "bearing_deg": round(bearing),
+                "direction": direction(bearing),
+            })
+
+    candidates.sort(key=lambda c: (c["pressure_hpa"], -c["relative_vorticity_s1"], -c["mean_cyclonic_wind_ms"]))
+    kept = []
+    for candidate in candidates:
+        if any(haversine_km(candidate["latitude"], candidate["longitude"], other["latitude"], other["longitude"]) < MIN_SEPARATION_KM for other in kept):
+            continue
+        kept.append(candidate)
+        if len(kept) >= MAX_CENTERS_PER_TYPE:
+            break
+    return kept
+
+
 def detect_centers(values, lats, lons):
     """
     Detect sea-level-pressure extrema at three spatial scales.
