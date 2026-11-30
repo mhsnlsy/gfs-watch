@@ -484,7 +484,10 @@ function renderAiTable(model,run){
     const snowSetup=isSnowSetup(t850,wetBulb,snowline);
     const noPrecipitation=precip!==null&&Number(precip.toFixed(1))===0;
     const values=[
-      valueCell(t2,"t2m",1),
+      valueCell(t2,"t2m",1,false,false,
+        p.temperature_2m_source==="hourly_interpolated"
+          ?"AIGFS: eksik saatlik 2 m sıcaklığı komşu saatlerden doğrusal interpolasyonla tamamlandı."
+          :""),
       valueCell(precip,"precip",1),
       windValueCell(wind10,tableNum(p.wind_direction_10m_deg),0),
       valueCell(t850,"t850",1,snowSetup),
