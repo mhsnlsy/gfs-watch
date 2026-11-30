@@ -174,6 +174,28 @@ export function surfacePoints(doc, runMs) {
   return points;
 }
 
+function saturationVapourPressure(tempC) {
+  return 6.112 * Math.exp((17.67 * tempC) / (tempC + 243.5));
+}
+
+// AIGFS may publish near-surface humidity on pressure levels rather than as
+// a direct 2 m field. When direct RH2m is absent, carry the nearest 1000 hPa
+// moisture estimate down to the surface using its vapour pressure. This is
+// explicitly tagged as a proxy; it is not misrepresented as a direct 2 m
+// model output. AIFS and any AIGFS run with direct RH2m keep the exact field.
+function nearSurfaceHumidityFrom1000hPa(surfaceTemp, levelTemp, levelRh) {
+  const t2 = finite(surfaceTemp);
+  const t1000 = finite(levelTemp);
+  const rh1000 = finite(levelRh);
+  if (t2 === null || t1000 === null || rh1000 === null ||
+      t2 < -80 || t2 > 60 || t1000 < -80 || t1000 > 60 ||
+      rh1000 < 1 || rh1000 > 100) return null;
+  const vapourPressure = saturationVapourPressure(t1000) * rh1000 / 100;
+  const estimate = 100 * vapourPressure / saturationVapourPressure(t2);
+  if (!Number.isFinite(estimate)) return null;
+  return Math.round(Math.max(1, Math.min(100, estimate)) * 10) / 10;
+}
+
 function wetBulbC(temperature, relativeHumidity) {
   const t = finite(temperature);
   const rh = finite(relativeHumidity);
@@ -296,12 +318,24 @@ export function tablePoints(surfaceDoc, upperDoc, runMs) {
     // extrapolation is substituted here.
     const profileSnowline = wetBulbSnowline(surfaceDoc, row, upperRow);
     const snowline = row.snowfall_height ?? row.freezing_level_height ?? profileSnowline?.height ?? null;
+    const directHumidity = finite(row.relative_humidity_2m);
+    const estimatedHumidity = directHumidity === null
+      ? nearSurfaceHumidityFrom1000hPa(
+          row.temperature_2m,
+          row.temperature_1000hPa,
+          row.relative_humidity_1000hPa,
+        )
+      : null;
+    const humidity = directHumidity ?? estimatedHumidity;
 
     points.push({
       forecast_hour: lead,
       valid_time_utc: iso(runMs + lead * HOUR_MS),
       temperature_2m_c: row.temperature_2m ?? null,
-      humidity_2m_percent: row.relative_humidity_2m ?? null,
+      humidity_2m_percent: humidity,
+      humidity_2m_source: directHumidity !== null
+        ? "direct_2m"
+        : (estimatedHumidity !== null ? "1000hPa_near_surface_estimate" : null),
       wind_speed_10m_kmh: row.wind_speed_10m ?? null,
       wind_direction_10m_deg: row.wind_direction_10m ?? null,
       precipitation_3h_mm: total,
