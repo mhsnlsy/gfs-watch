@@ -49,6 +49,7 @@ def main() -> None:
     koy_client = read("site/koy.js")
     comparison_tooltip = read("site/gfs-comparison-tooltip.js")
     homepage_app = read("site/home-app.js")
+    live_monitor = read("scripts/live-site-visual-monitor.js")
     comparison_iframe = read("site/aifs-gfs-comparison.html")
     istanbul_svg_workflow = read(".github/workflows/rebuild-istanbul-gfs-images.yml")
     koy_deploy = read(".github/workflows/deploy-koy-gfs-worker.yml")
@@ -315,6 +316,13 @@ def main() -> None:
     koy_page = read("site/koy.js")
     # Cyclone selection must not use a global top-six cut, and the live panel
     # must retain the current centre before considering stronger future lows.
+    # The Köy MeteoPT table does not expose Snowln as a populated value.
+    # Its live visual monitor must validate only columns that are actually
+    # part of this separate 9-column table; Istanbul's 10-column table validates Snowln.
+    assert "koy.numeric_wet_bulb_count !== koy.rows" in live_monitor
+    assert "koy.wind10_arrows_count < 1" in live_monitor
+    assert "koy.snowln_first_row" in live_monitor
+    assert "koy.numeric_snowln_count" not in live_monitor
     assert "MAX_CENTERS_PER_TYPE" not in pressure_detector
     assert "deduplicate_center_candidates(candidates)" in pressure_detector
     assert "const pressureForecastBasin=(center)=>" in home_app
