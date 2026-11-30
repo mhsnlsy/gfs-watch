@@ -85,8 +85,13 @@ function hourlyPrecipitation(row) {
 
 function hasUsableTableFields(points) {
   const rows = Array.isArray(points) ? points : [];
-  if (rows.length < 20) return false;
-  const requiredCount = Math.min(20, Math.ceil(rows.length / 2));
+  // A complete AIFS/AIGFS table must contain exactly F003..F180 (60 slots).
+  // Older archived 59-row payloads are intentionally considered incomplete
+  // so the Worker can rebuild them from the original model runs.
+  if (rows.length !== 60 ||
+      Number(rows[0]?.forecast_hour) !== 3 ||
+      Number(rows.at(-1)?.forecast_hour) !== 180) return false;
+  const requiredCount = 20;
   const rainCount = rows.filter(point => finite(point?.precipitation_3h_mm) !== null).length;
   const snowCount = rows.filter(point => finite(point?.snowln_m) !== null).length;
   return rainCount >= requiredCount && snowCount >= requiredCount;
