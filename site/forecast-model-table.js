@@ -547,6 +547,9 @@
     state.loading = true;
     try {
       const tasks = [];
+      // The initial render must expose the chosen default, but keep the
+      // placeholder status explicit until the model payload has arrived.
+      const requestedDefault = state.defaultModel;
       tasks.push((async () => {
         try {
           const doc = await fetchSource("aifs");
@@ -586,6 +589,12 @@
         })());
       });
       await Promise.all(tasks);
+      // If the selected model's request is unavailable, do not silently
+      // switch the UI to another model: preserve the configured default and
+      // show its source error in the status row.
+      if (requestedDefault && !state.runs[requestedDefault]?.length) {
+        state.selected = requestedDefault;
+      }
       state.lastUpdated = Date.now();
       render();
     } finally {
