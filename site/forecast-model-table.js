@@ -593,6 +593,14 @@
     }
   }
 
+  // Re-apply the locked homepage default when the browser restores this page
+  // from its back/forward cache. Manual model changes remain available afterwards.
+  window.addEventListener("pageshow", () => {
+    if (!state.defaultLocked) return;
+    state.selected = state.defaultModel;
+    render();
+  });
+
   bindControls();
   render();
   refresh();
