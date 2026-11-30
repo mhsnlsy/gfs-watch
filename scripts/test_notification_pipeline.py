@@ -338,6 +338,9 @@ def main() -> None:
     assert 'ecmwf: "MeteoPT ECMWF tahmin noktası: KOY_LAT_REMOVED°N, KOY_LON_REMOVED°E"' in forecast_table
     assert 'id="koy-aifs-four-cycle"' in koy_html
     assert 'id="koy-aifs-comparison-container"' in koy_html
+    assert 'class="koy-aifs-gfs-report-action"' in koy_html
+    assert 'href="#koy-gfs-comparison-container"' in koy_html
+    assert koy_html.index('href="#koy-gfs-comparison-container"') < koy_html.index('id="koy-gfs-comparison-container"')
     assert 'async function renderKoyAifsFourCycle' in koy_page
     assert 'ai/comparison.svg?location=koy' in koy_page
     assert 'locationSlug: options.locationSlug || "istanbul"' in read("istanbul-gfs-worker/src/publication.js")
