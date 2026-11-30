@@ -83,6 +83,18 @@ const missingF180Field = table.map(point => ({ ...point }));
 missingF180Field.at(-1).precipitation_3h_mm = null;
 assert.equal(aiCycleReadyAtF180({ forecast_3_hourly: missingF180Field }), false,
   "the last F180 point must include the four plotted numeric fields");
+assert.equal(aiTableNeedsEnrichment({ models: { aifs: { runs: [{
+  run_id_utc: "2026-11-29T06:00:00Z",
+  forecast_3_hourly: missingF180Field,
+  table_enrichment_checked_at_utc: new Date(NOW - 16 * 60 * 1000).toISOString(),
+}] } } }, NOW), true,
+  "table enrichment keeps retrying while F180 chart fields are missing");
+assert.equal(aiTableNeedsEnrichment({ models: { aifs: { runs: [{
+  run_id_utc: "2026-11-29T06:00:00Z",
+  forecast_3_hourly: table,
+  table_enrichment_checked_at_utc: new Date(NOW).toISOString(),
+}] } } }, NOW), false,
+  "a complete table with all F180 chart fields stops re-enrichment");
 const fallbackDoc = doc(published, 240, 0);
 fallbackDoc.hourly.precipitation = fallbackDoc.hourly.time.map(() => null);
 const fallbackTable = tablePoints(fallbackDoc, fallbackDoc, published);
