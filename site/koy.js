@@ -819,7 +819,6 @@ async function renderKoyAifsFourCycle(force=false){
     const doc=await response.json();
     if(doc.ok!==true)throw Error(doc.error||"AIFS verisi kullanılamıyor");
     if(!Number.isFinite(Number(doc.location?.latitude))||!Number.isFinite(Number(doc.location?.longitude))||Math.abs(Number(doc.location.latitude)-expectedLat)>1e-10||Math.abs(Number(doc.location.longitude)-expectedLon)>1e-10){
-       Math.abs(Number(doc.location?.longitude)-expectedLon)>1e-10){
       throw Error("AIFS koordinatı Köy için tanımlanan noktayla eşleşmiyor");
     }
     const runs=(doc.models?.aifs?.runs||[]).slice(-4);
