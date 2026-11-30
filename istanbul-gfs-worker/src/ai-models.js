@@ -110,13 +110,20 @@ function hasUsableTableFields(points) {
   if (rows.length !== 60 ||
       Number(rows[0]?.forecast_hour) !== 3 ||
       Number(rows.at(-1)?.forecast_hour) !== 180) return false;
-  const requiredCount = 20;
+  // RH.2m is the source field for the client-side wet-bulb calculation.
+  // Older cached AIFS/AIGFS tables could be marked complete without RH,
+  // leaving both RH.2m and Wet-bulb as em dashes forever. Require the two
+  // columns to be populated on every one of the 60 F003..F180 rows so those
+  // legacy runs are automatically rebuilt from the provider.
+  const requiredCount = 60;
   const rainCount = rows.filter(point => finite(point?.precipitation_3h_mm) !== null).length;
+  const humidityCount = rows.filter(point => finite(point?.humidity_2m_percent) !== null).length;
   const snowCount = rows.filter(point => finite(point?.snowln_m) !== null).length;
   // Keep retrying table enrichment until F180 itself has every field used by
-  // the four-panel Telegram comparison. A mostly-populated table with a
-  // missing terminal row must never be marked complete or strand the alert.
+  // the forecast table. A partially populated table must never be marked
+  // complete or strand RH.2m / Wet-bulb / Snowln.
   return rainCount >= requiredCount &&
+    humidityCount >= requiredCount &&
     snowCount >= requiredCount &&
     aiCycleReadyAtF180({ forecast_3_hourly: rows });
 }
