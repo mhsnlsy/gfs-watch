@@ -581,8 +581,7 @@ function buildSvg(runs) {
     // Sub-zero values retain the red scale.
     const v = Number(value);
     if (!Number.isFinite(v)) return "";
-    const roundedTenth = Math.round(v * 10) / 10;
-    if (roundedTenth === 0) return "rgb(168,85,247)";
+    if (v === 0) return "rgb(168,85,247)";
 
     const stops = v < 0 ? [
       [-30, [153, 27, 27]],
