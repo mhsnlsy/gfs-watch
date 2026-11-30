@@ -245,7 +245,10 @@ export function buildIstanbulInteractiveSvg(runs, options = {}) {
     offsets.forEach((offset, index) => {
       if (index === 0 || Math.abs(offset % 12) < 0.01) tickIndexes.push(index);
     });
-    if (tickIndexes[tickIndexes.length - 1] !== offsets.length - 1) tickIndexes.push(offsets.length - 1);
+    // Label the final point only when it has room; otherwise it prints over the previous day label.
+    const lastIndex = offsets.length - 1;
+    const previousTick = tickIndexes[tickIndexes.length - 1];
+    if (previousTick !== lastIndex && offsets[lastIndex] - offsets[previousTick] >= 12) tickIndexes.push(lastIndex);
     tickIndexes.forEach(index => {
       const d = localDate(dates[index]);
       const day = pad2(d.getUTCDate());

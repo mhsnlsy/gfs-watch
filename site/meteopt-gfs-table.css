@@ -2157,3 +2157,39 @@ html,body{
     margin-bottom:2px;
   }
 }
+
+/* Shared model table: readable footnote (it had no style and rendered at body size). */
+#meteopt-gfs-table .ai-note{margin:7px 2px 0;font-size:10px;line-height:1.5;color:#8198a7}
+
+/* Tablet/desktop: all ten columns fit the card; no cut-off RH / wet-bulb / snowline columns. */
+@media(min-width:561px){
+  #meteopt-gfs-table .meteopt-table-scroll{width:100%!important}
+  #meteopt-gfs-table .meteopt-data-table{width:100%!important}
+  #meteopt-gfs-table .meteopt-data-table th,
+  #meteopt-gfs-table .meteopt-data-table td{min-width:0!important;padding:4px 2px!important}
+  #meteopt-gfs-table .meteopt-data-table th:first-child,
+  #meteopt-gfs-table .meteopt-data-table td:first-child{width:7%!important}
+  #meteopt-gfs-table .meteopt-data-table th:nth-child(2),
+  #meteopt-gfs-table .meteopt-data-table td:nth-child(2){width:21%!important;white-space:nowrap}
+  #meteopt-gfs-table .meteopt-data-table th:nth-child(n+3),
+  #meteopt-gfs-table .meteopt-data-table td:nth-child(n+3){width:9%!important}
+}
+@media(min-width:561px) and (max-width:1500px){
+  #meteopt-gfs-table .meteopt-data-table th{font-size:10px!important}
+  #meteopt-gfs-table .meteopt-data-table td{font-size:11px!important}
+  #meteopt-gfs-table .meteopt-data-table .meteopt-value{font-size:11px!important}
+}
+
+/* Phones: step, date and value cells were cut off by a few pixels. */
+@media(max-width:560px){
+  #meteopt-gfs-table .meteopt-data-table th:first-child,
+  #meteopt-gfs-table .meteopt-data-table td:first-child{width:8.5%!important;letter-spacing:-.02em}
+  #meteopt-gfs-table .meteopt-data-table tbody td:nth-child(2){white-space:normal!important}
+}
+@media(max-width:560px){
+  #meteopt-gfs-table .meteopt-data-table thead th:first-child{font-size:6px!important;white-space:nowrap!important;letter-spacing:-.03em}
+}
+@media(max-width:359px){
+  #meteopt-gfs-table .meteopt-data-table tbody td:first-child{font-size:6.5px!important}
+  #meteopt-gfs-table .meteopt-data-table .meteopt-value{padding:2px 0!important;font-size:7px!important}
+}

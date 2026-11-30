@@ -9,7 +9,7 @@
     :root{color-scheme:dark}
     html,body{margin:0;padding:0;background:#0A1B29;color:#E7F2F6;min-height:100%;overflow:hidden}
     body{font-family:"DM Sans",system-ui,sans-serif}
-    .comparison-frame{position:relative;width:100%;min-height:100vh;background:#0A1B29;overflow:hidden}
+    .comparison-frame{position:relative;width:100%;background:#0A1B29;overflow:hidden}
     .comparison-chart{position:relative;width:100%;background:#0A1B29}
     .comparison-chart .gfs-interactive-chart{width:100%!important;max-width:none!important;margin:0!important;min-width:0!important;background:#0A1B29!important}
     .comparison-chart .gfs-interactive-svg{display:block;width:100%!important;height:auto!important;background:#0A1B29!important}
@@ -60,7 +60,7 @@
 
     function notifyParentHeight(){
       try{
-        const height=Math.max(document.documentElement.scrollHeight,document.body.scrollHeight);
+        const height=Math.ceil(document.querySelector(".comparison-frame").getBoundingClientRect().height);
         if(window.parent!==window){
           window.parent.postMessage({type:"aifs-gfs-iframe-height",height:height},window.location.origin);
         }
@@ -122,7 +122,9 @@
       }
     }
     buttons.forEach(button=>button.addEventListener("click",()=>loadModel(button.dataset.model)));
-    loadModel("gfs");
+    // The frame height must follow the chart both ways (growing and shrinking).
+    if(window.ResizeObserver)new ResizeObserver(notifyParentHeight).observe(document.querySelector(".comparison-frame"));
+    loadModel(new URLSearchParams(location.search).get("model")==="aifs"?"aifs":"gfs");
   })();
   </script>
 </body>
