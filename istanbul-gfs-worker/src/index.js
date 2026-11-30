@@ -176,6 +176,7 @@ function normalize(candidate, now) {
     rh2m: "humidity_2m_percent",
     snlevel: "snowln",
     hgt500mb: "geopotential_height_500hpa_m",
+    tmp500mb: "temperature_500hpa_c",
     tmp850mb: "temperature_850hpa_c",
     wind10m: "wind_speed_10m_kmh",
     wind850: "wind_speed_850hpa_kmh",
