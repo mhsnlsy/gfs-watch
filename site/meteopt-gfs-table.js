@@ -198,14 +198,34 @@
     if (field === "wetbulb") return wetBulbTextColor(v);
     if (field === "t850") return t850TextColor(v);
     if (field === "wind") return windTextColor(v);
+    if (field === "precip") {
+      // Six-hour precipitation: dry grey, then blue at 1 mm,
+      // purple at 3 mm and red from 5 mm upward. Interpolate smoothly.
+      if (v <= 0) return "rgb(156,163,175)";
+      const stops = [
+        [1, [59, 130, 246]],
+        [3, [168, 85, 247]],
+        [5, [239, 68, 68]]
+      ];
+      if (v <= stops[0][0]) return "rgb(" + stops[0][1].join(",") + ")";
+      if (v >= stops[stops.length - 1][0]) return "rgb(" + stops[stops.length - 1][1].join(",") + ")";
+      for (let i = 1; i < stops.length; i++) {
+        const [upperValue, upperColor] = stops[i];
+        const [lowerValue, lowerColor] = stops[i - 1];
+        if (v <= upperValue) {
+          const t = (v - lowerValue) / (upperValue - lowerValue);
+          const rgb = lowerColor.map((channel, index) =>
+            Math.round(channel + (upperColor[index] - channel) * t)
+          );
+          return "rgb(" + rgb.join(",") + ")";
+        }
+      }
+    }
     let min, max, hueStart, hueEnd;
 
     // Each remaining column has its own physically intuitive colour progression.
     if (field === "t2m") {
       min = -10; max = 35; hueStart = 220; hueEnd = 5;       // cold blue → warm red
-    } else if (field === "precip") {
-      if (v <= 0) return "hsl(205 18% 68%)";
-      min = 0.1; max = 40; hueStart = 205; hueEnd = 285;     // blue → cyan → green → yellow → orange → purple
     } else if (field === "rh2m") {
       min = 0; max = 100; hueStart = 28; hueEnd = 210;       // dry orange → green → humid blue
     } else {
