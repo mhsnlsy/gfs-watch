@@ -1,7 +1,7 @@
 {
   "status": "ok",
   "source": "NOAA GFS 0.25° GRIB2 · NOMADS",
-  "detector_version": "2026-11-30-v12-black-sea-basin",
+  "detector_version": "2026-11-30-v14-one-centre-per-cyclone",
   "tracking_version": "2026-11-25-track-v3",
   "analysis": {
     "center_latitude": 41.014,
@@ -13,17 +13,6 @@
       "high_hpa": 1023
     },
     "centers": [
-      {
-        "type": "low",
-        "pressure_hpa": 1010.4,
-        "latitude": 36.75,
-        "longitude": 31.75,
-        "distance_km": 532.4,
-        "prominence_hpa": 2.27,
-        "detection_scale_cells": 2,
-        "bearing_deg": 152,
-        "direction": "GGD"
-      },
       {
         "type": "high",
         "pressure_hpa": 1033.8,
@@ -45,6 +34,17 @@
         "detection_scale_cells": 2,
         "bearing_deg": 89,
         "direction": "D"
+      },
+      {
+        "type": "low",
+        "pressure_hpa": 1010.4,
+        "latitude": 36.75,
+        "longitude": 31.75,
+        "distance_km": 532.4,
+        "prominence_hpa": 2.27,
+        "detection_scale_cells": 2,
+        "bearing_deg": 152,
+        "direction": "GGD"
       },
       {
         "type": "low",
@@ -678,17 +678,6 @@
       "valid_time_utc": "2026-11-30T12:00:00Z",
       "centers": [
         {
-          "type": "low",
-          "pressure_hpa": 1010.4,
-          "latitude": 36.75,
-          "longitude": 31.75,
-          "distance_km": 532.4,
-          "prominence_hpa": 2.27,
-          "detection_scale_cells": 2,
-          "bearing_deg": 152,
-          "direction": "GGD"
-        },
-        {
           "type": "high",
           "pressure_hpa": 1033.8,
           "latitude": 43.5,
@@ -709,6 +698,17 @@
           "detection_scale_cells": 2,
           "bearing_deg": 89,
           "direction": "D"
+        },
+        {
+          "type": "low",
+          "pressure_hpa": 1010.4,
+          "latitude": 36.75,
+          "longitude": 31.75,
+          "distance_km": 532.4,
+          "prominence_hpa": 2.27,
+          "detection_scale_cells": 2,
+          "bearing_deg": 152,
+          "direction": "GGD"
         },
         {
           "type": "low",
@@ -2019,27 +2019,6 @@
       "valid_time_utc": "2026-12-01T00:00:00Z",
       "centers": [
         {
-          "type": "low",
-          "pressure_hpa": 1007.3,
-          "latitude": 32.75,
-          "longitude": 30.25,
-          "distance_km": 926.1,
-          "prominence_hpa": 2.38,
-          "detection_scale_cells": 8,
-          "bearing_deg": 172,
-          "direction": "G",
-          "classification": "surface_wind_confirmed_cyclonic_vortex",
-          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
-          "pressure_prominence_hpa": 3.47,
-          "pressure_vorticity_offset_km": 0.0,
-          "relative_vorticity_s1": 0.00048092,
-          "vorticity_prominence_s1": 0.00040676,
-          "mean_cyclonic_wind_ms": 6.2,
-          "wind_height_m": 10,
-          "center_within_search_radius": true,
-          "intersects_search_radius": true
-        },
-        {
           "type": "high",
           "pressure_hpa": 1042.3,
           "latitude": 45.25,
@@ -2093,6 +2072,27 @@
           "detection_scale_cells": 6,
           "bearing_deg": 90,
           "direction": "D"
+        },
+        {
+          "type": "low",
+          "pressure_hpa": 1007.3,
+          "latitude": 32.75,
+          "longitude": 30.25,
+          "distance_km": 926.1,
+          "prominence_hpa": 2.38,
+          "detection_scale_cells": 8,
+          "bearing_deg": 172,
+          "direction": "G",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_prominence_hpa": 3.47,
+          "pressure_vorticity_offset_km": 0.0,
+          "relative_vorticity_s1": 0.00048092,
+          "vorticity_prominence_s1": 0.00040676,
+          "mean_cyclonic_wind_ms": 6.2,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true
         },
         {
           "type": "low",
@@ -2732,6 +2732,17 @@
           "direction": "B"
         },
         {
+          "type": "high",
+          "pressure_hpa": 1027.0,
+          "latitude": 41.25,
+          "longitude": 41.25,
+          "distance_km": 1029.6,
+          "prominence_hpa": 2.9,
+          "detection_scale_cells": 6,
+          "bearing_deg": 84,
+          "direction": "D"
+        },
+        {
           "type": "low",
           "classification": "surface_wind_confirmed_cyclonic_vortex",
           "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
@@ -3359,38 +3370,6 @@
       "valid_time_utc": "2026-12-01T12:00:00Z",
       "centers": [
         {
-          "type": "low",
-          "pressure_hpa": 1011.6,
-          "latitude": 36.75,
-          "longitude": 29.25,
-          "distance_km": 474.8,
-          "prominence_hpa": 2.38,
-          "detection_scale_cells": 4,
-          "bearing_deg": 177,
-          "direction": "G",
-          "classification": "surface_wind_confirmed_cyclonic_vortex",
-          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
-          "pressure_prominence_hpa": 6.85,
-          "pressure_vorticity_offset_km": 71.0,
-          "relative_vorticity_s1": 0.00028528,
-          "vorticity_prominence_s1": 0.00017853,
-          "mean_cyclonic_wind_ms": 6.4,
-          "wind_height_m": 10,
-          "center_within_search_radius": true,
-          "intersects_search_radius": true
-        },
-        {
-          "type": "low",
-          "pressure_hpa": 1012.7,
-          "latitude": 37.25,
-          "longitude": 34.25,
-          "distance_km": 619.6,
-          "prominence_hpa": 2.03,
-          "detection_scale_cells": 2,
-          "bearing_deg": 131,
-          "direction": "GD"
-        },
-        {
           "type": "high",
           "pressure_hpa": 1035.8,
           "latitude": 46.5,
@@ -3444,6 +3423,38 @@
           "detection_scale_cells": 6,
           "bearing_deg": 84,
           "direction": "D"
+        },
+        {
+          "type": "low",
+          "pressure_hpa": 1011.6,
+          "latitude": 36.75,
+          "longitude": 29.25,
+          "distance_km": 474.8,
+          "prominence_hpa": 2.38,
+          "detection_scale_cells": 4,
+          "bearing_deg": 177,
+          "direction": "G",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_prominence_hpa": 6.85,
+          "pressure_vorticity_offset_km": 71.0,
+          "relative_vorticity_s1": 0.00028528,
+          "vorticity_prominence_s1": 0.00017853,
+          "mean_cyclonic_wind_ms": 6.4,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true
+        },
+        {
+          "type": "low",
+          "pressure_hpa": 1012.7,
+          "latitude": 37.25,
+          "longitude": 34.25,
+          "distance_km": 619.6,
+          "prominence_hpa": 2.03,
+          "detection_scale_cells": 2,
+          "bearing_deg": 131,
+          "direction": "GD"
         },
         {
           "type": "low",
@@ -4075,27 +4086,6 @@
       "valid_time_utc": "2026-12-01T18:00:00Z",
       "centers": [
         {
-          "type": "low",
-          "pressure_hpa": 1012.6,
-          "latitude": 36.5,
-          "longitude": 30.0,
-          "distance_km": 510.1,
-          "prominence_hpa": 2.03,
-          "detection_scale_cells": 4,
-          "bearing_deg": 169,
-          "direction": "G",
-          "classification": "surface_wind_confirmed_cyclonic_vortex",
-          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
-          "pressure_prominence_hpa": 3.56,
-          "pressure_vorticity_offset_km": 0.0,
-          "relative_vorticity_s1": 0.00029256,
-          "vorticity_prominence_s1": 0.00021238,
-          "mean_cyclonic_wind_ms": 4.0,
-          "wind_height_m": 10,
-          "center_within_search_radius": true,
-          "intersects_search_radius": true
-        },
-        {
           "type": "high",
           "pressure_hpa": 1039.8,
           "latitude": 43.25,
@@ -4160,6 +4150,27 @@
           "detection_scale_cells": 8,
           "bearing_deg": 90,
           "direction": "D"
+        },
+        {
+          "type": "low",
+          "pressure_hpa": 1012.6,
+          "latitude": 36.5,
+          "longitude": 30.0,
+          "distance_km": 510.1,
+          "prominence_hpa": 2.03,
+          "detection_scale_cells": 4,
+          "bearing_deg": 169,
+          "direction": "G",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_prominence_hpa": 3.56,
+          "pressure_vorticity_offset_km": 0.0,
+          "relative_vorticity_s1": 0.00029256,
+          "vorticity_prominence_s1": 0.00021238,
+          "mean_cyclonic_wind_ms": 4.0,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true
         },
         {
           "type": "low",
@@ -4554,6 +4565,17 @@
           "direction": "B"
         },
         {
+          "type": "high",
+          "pressure_hpa": 1027.7,
+          "latitude": 39.5,
+          "longitude": 40.75,
+          "distance_km": 1014.6,
+          "prominence_hpa": 6.66,
+          "detection_scale_cells": 8,
+          "bearing_deg": 96,
+          "direction": "D"
+        },
+        {
           "type": "low",
           "classification": "surface_wind_confirmed_cyclonic_vortex",
           "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
@@ -4897,27 +4919,6 @@
       "valid_time_utc": "2026-12-02T06:00:00Z",
       "centers": [
         {
-          "type": "low",
-          "pressure_hpa": 1009.8,
-          "latitude": 34.75,
-          "longitude": 33.5,
-          "distance_km": 802.6,
-          "prominence_hpa": 2.61,
-          "detection_scale_cells": 8,
-          "bearing_deg": 149,
-          "direction": "GGD",
-          "classification": "surface_wind_confirmed_cyclonic_vortex",
-          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
-          "pressure_prominence_hpa": 3.72,
-          "pressure_vorticity_offset_km": 0.0,
-          "relative_vorticity_s1": 0.00040173,
-          "vorticity_prominence_s1": 0.00029532,
-          "mean_cyclonic_wind_ms": 4.7,
-          "wind_height_m": 10,
-          "center_within_search_radius": true,
-          "intersects_search_radius": true
-        },
-        {
           "type": "high",
           "pressure_hpa": 1040.7,
           "latitude": 46.75,
@@ -4982,6 +4983,49 @@
           "detection_scale_cells": 4,
           "bearing_deg": 258,
           "direction": "BGB"
+        },
+        {
+          "type": "high",
+          "pressure_hpa": 1028.2,
+          "latitude": 39.5,
+          "longitude": 41.5,
+          "distance_km": 1077.2,
+          "prominence_hpa": 6.51,
+          "detection_scale_cells": 8,
+          "bearing_deg": 95,
+          "direction": "D"
+        },
+        {
+          "type": "high",
+          "pressure_hpa": 1025.0,
+          "latitude": 40.75,
+          "longitude": 36.25,
+          "distance_km": 614.2,
+          "prominence_hpa": 2.55,
+          "detection_scale_cells": 8,
+          "bearing_deg": 90,
+          "direction": "D"
+        },
+        {
+          "type": "low",
+          "pressure_hpa": 1009.8,
+          "latitude": 34.75,
+          "longitude": 33.5,
+          "distance_km": 802.6,
+          "prominence_hpa": 2.61,
+          "detection_scale_cells": 8,
+          "bearing_deg": 149,
+          "direction": "GGD",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_prominence_hpa": 3.72,
+          "pressure_vorticity_offset_km": 0.0,
+          "relative_vorticity_s1": 0.00040173,
+          "vorticity_prominence_s1": 0.00029532,
+          "mean_cyclonic_wind_ms": 4.7,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true
         },
         {
           "type": "low",
@@ -5299,48 +5343,6 @@
       "valid_time_utc": "2026-12-02T12:00:00Z",
       "centers": [
         {
-          "type": "low",
-          "pressure_hpa": 1008.6,
-          "latitude": 35.5,
-          "longitude": 33.5,
-          "distance_km": 730.3,
-          "prominence_hpa": 3.81,
-          "detection_scale_cells": 8,
-          "bearing_deg": 146,
-          "direction": "GD",
-          "classification": "surface_wind_confirmed_cyclonic_vortex",
-          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
-          "pressure_prominence_hpa": 4.24,
-          "pressure_vorticity_offset_km": 0.0,
-          "relative_vorticity_s1": 0.00053123,
-          "vorticity_prominence_s1": 0.0004148,
-          "mean_cyclonic_wind_ms": 4.6,
-          "wind_height_m": 10,
-          "center_within_search_radius": true,
-          "intersects_search_radius": true
-        },
-        {
-          "type": "low",
-          "pressure_hpa": 1012.7,
-          "latitude": 38.75,
-          "longitude": 35.75,
-          "distance_km": 632.3,
-          "prominence_hpa": 2.53,
-          "detection_scale_cells": 4,
-          "bearing_deg": 111,
-          "direction": "DGD",
-          "classification": "surface_wind_confirmed_cyclonic_vortex",
-          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
-          "pressure_prominence_hpa": 2.54,
-          "pressure_vorticity_offset_km": 0.0,
-          "relative_vorticity_s1": 5.585e-05,
-          "vorticity_prominence_s1": 6.579e-05,
-          "mean_cyclonic_wind_ms": 2.3,
-          "wind_height_m": 10,
-          "center_within_search_radius": true,
-          "intersects_search_radius": true
-        },
-        {
           "type": "high",
           "pressure_hpa": 1035.5,
           "latitude": 43.25,
@@ -5394,6 +5396,48 @@
           "detection_scale_cells": 8,
           "bearing_deg": 95,
           "direction": "D"
+        },
+        {
+          "type": "low",
+          "pressure_hpa": 1008.6,
+          "latitude": 35.5,
+          "longitude": 33.5,
+          "distance_km": 730.3,
+          "prominence_hpa": 3.81,
+          "detection_scale_cells": 8,
+          "bearing_deg": 146,
+          "direction": "GD",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_prominence_hpa": 4.24,
+          "pressure_vorticity_offset_km": 0.0,
+          "relative_vorticity_s1": 0.00053123,
+          "vorticity_prominence_s1": 0.0004148,
+          "mean_cyclonic_wind_ms": 4.6,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true
+        },
+        {
+          "type": "low",
+          "pressure_hpa": 1012.7,
+          "latitude": 38.75,
+          "longitude": 35.75,
+          "distance_km": 632.3,
+          "prominence_hpa": 2.53,
+          "detection_scale_cells": 4,
+          "bearing_deg": 111,
+          "direction": "DGD",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_prominence_hpa": 2.54,
+          "pressure_vorticity_offset_km": 0.0,
+          "relative_vorticity_s1": 5.585e-05,
+          "vorticity_prominence_s1": 6.579e-05,
+          "mean_cyclonic_wind_ms": 2.3,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true
         },
         {
           "type": "low",
@@ -5895,27 +5939,6 @@
       "valid_time_utc": "2026-12-02T18:00:00Z",
       "centers": [
         {
-          "type": "low",
-          "pressure_hpa": 1011.8,
-          "latitude": 35.75,
-          "longitude": 34.0,
-          "distance_km": 732.1,
-          "prominence_hpa": 3.48,
-          "detection_scale_cells": 8,
-          "bearing_deg": 141,
-          "direction": "GD",
-          "classification": "surface_wind_confirmed_cyclonic_vortex",
-          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
-          "pressure_prominence_hpa": 2.12,
-          "pressure_vorticity_offset_km": 53.5,
-          "relative_vorticity_s1": 0.0001641,
-          "vorticity_prominence_s1": 0.00011256,
-          "mean_cyclonic_wind_ms": 4.6,
-          "wind_height_m": 10,
-          "center_within_search_radius": true,
-          "intersects_search_radius": true
-        },
-        {
           "type": "high",
           "pressure_hpa": 1040.8,
           "latitude": 46.75,
@@ -5980,6 +6003,38 @@
           "detection_scale_cells": 8,
           "bearing_deg": 95,
           "direction": "D"
+        },
+        {
+          "type": "high",
+          "pressure_hpa": 1027.0,
+          "latitude": 43.5,
+          "longitude": 41.0,
+          "distance_km": 1028.5,
+          "prominence_hpa": 2.11,
+          "detection_scale_cells": 2,
+          "bearing_deg": 70,
+          "direction": "DKD"
+        },
+        {
+          "type": "low",
+          "pressure_hpa": 1011.8,
+          "latitude": 35.75,
+          "longitude": 34.0,
+          "distance_km": 732.1,
+          "prominence_hpa": 3.48,
+          "detection_scale_cells": 8,
+          "bearing_deg": 141,
+          "direction": "GD",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_prominence_hpa": 2.12,
+          "pressure_vorticity_offset_km": 53.5,
+          "relative_vorticity_s1": 0.0001641,
+          "vorticity_prominence_s1": 0.00011256,
+          "mean_cyclonic_wind_ms": 4.6,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true
         },
         {
           "type": "low",
@@ -6292,27 +6347,6 @@
       "valid_time_utc": "2026-12-03T00:00:00Z",
       "centers": [
         {
-          "type": "low",
-          "pressure_hpa": 1012.5,
-          "latitude": 36.0,
-          "longitude": 34.75,
-          "distance_km": 751.7,
-          "prominence_hpa": 3.63,
-          "detection_scale_cells": 8,
-          "bearing_deg": 136,
-          "direction": "GD",
-          "classification": "surface_wind_confirmed_cyclonic_vortex",
-          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
-          "pressure_prominence_hpa": 1.55,
-          "pressure_vorticity_offset_km": 72.0,
-          "relative_vorticity_s1": 0.00018706,
-          "vorticity_prominence_s1": 0.0001672,
-          "mean_cyclonic_wind_ms": 3.4,
-          "wind_height_m": 10,
-          "center_within_search_radius": true,
-          "intersects_search_radius": true
-        },
-        {
           "type": "high",
           "pressure_hpa": 1040.5,
           "latitude": 46.75,
@@ -6377,6 +6411,60 @@
           "detection_scale_cells": 1,
           "bearing_deg": 94,
           "direction": "D"
+        },
+        {
+          "type": "high",
+          "pressure_hpa": 1028.4,
+          "latitude": 39.75,
+          "longitude": 40.25,
+          "distance_km": 966.7,
+          "prominence_hpa": 7.22,
+          "detection_scale_cells": 8,
+          "bearing_deg": 95,
+          "direction": "D"
+        },
+        {
+          "type": "high",
+          "pressure_hpa": 1027.6,
+          "latitude": 43.0,
+          "longitude": 42.0,
+          "distance_km": 1099.4,
+          "prominence_hpa": 3.38,
+          "detection_scale_cells": 2,
+          "bearing_deg": 74,
+          "direction": "DKD"
+        },
+        {
+          "type": "high",
+          "pressure_hpa": 1023.3,
+          "latitude": 37.25,
+          "longitude": 32.5,
+          "distance_km": 518.5,
+          "prominence_hpa": 4.59,
+          "detection_scale_cells": 8,
+          "bearing_deg": 143,
+          "direction": "GD"
+        },
+        {
+          "type": "low",
+          "pressure_hpa": 1012.5,
+          "latitude": 36.0,
+          "longitude": 34.75,
+          "distance_km": 751.7,
+          "prominence_hpa": 3.63,
+          "detection_scale_cells": 8,
+          "bearing_deg": 136,
+          "direction": "GD",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_prominence_hpa": 1.55,
+          "pressure_vorticity_offset_km": 72.0,
+          "relative_vorticity_s1": 0.00018706,
+          "vorticity_prominence_s1": 0.0001672,
+          "mean_cyclonic_wind_ms": 3.4,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true
         },
         {
           "type": "low",
@@ -6714,6 +6802,61 @@
           "detection_scale_cells": 6,
           "bearing_deg": 258,
           "direction": "BGB"
+        },
+        {
+          "type": "high",
+          "pressure_hpa": 1028.4,
+          "latitude": 42.0,
+          "longitude": 45.25,
+          "distance_km": 1359.7,
+          "prominence_hpa": 3.06,
+          "detection_scale_cells": 8,
+          "bearing_deg": 80,
+          "direction": "D"
+        },
+        {
+          "type": "high",
+          "pressure_hpa": 1027.7,
+          "latitude": 39.75,
+          "longitude": 40.25,
+          "distance_km": 966.7,
+          "prominence_hpa": 7.02,
+          "detection_scale_cells": 8,
+          "bearing_deg": 95,
+          "direction": "D"
+        },
+        {
+          "type": "high",
+          "pressure_hpa": 1024.9,
+          "latitude": 37.5,
+          "longitude": 44.25,
+          "distance_km": 1372.0,
+          "prominence_hpa": 4.71,
+          "detection_scale_cells": 4,
+          "bearing_deg": 102,
+          "direction": "DGD"
+        },
+        {
+          "type": "high",
+          "pressure_hpa": 1024.7,
+          "latitude": 43.5,
+          "longitude": 41.0,
+          "distance_km": 1028.5,
+          "prominence_hpa": 2.16,
+          "detection_scale_cells": 2,
+          "bearing_deg": 70,
+          "direction": "DKD"
+        },
+        {
+          "type": "high",
+          "pressure_hpa": 1023.8,
+          "latitude": 38.25,
+          "longitude": 32.0,
+          "distance_km": 403.3,
+          "prominence_hpa": 2.25,
+          "detection_scale_cells": 8,
+          "bearing_deg": 139,
+          "direction": "GD"
         },
         {
           "type": "low",
@@ -7388,6 +7531,17 @@
           "direction": "GD"
         },
         {
+          "type": "high",
+          "pressure_hpa": 1024.5,
+          "latitude": 39.75,
+          "longitude": 40.25,
+          "distance_km": 966.7,
+          "prominence_hpa": 5.11,
+          "detection_scale_cells": 8,
+          "bearing_deg": 95,
+          "direction": "D"
+        },
+        {
           "type": "low",
           "classification": "surface_wind_confirmed_cyclonic_vortex",
           "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
@@ -7745,6 +7899,39 @@
           "direction": "DKD"
         },
         {
+          "type": "high",
+          "pressure_hpa": 1027.1,
+          "latitude": 37.25,
+          "longitude": 32.0,
+          "distance_km": 494.3,
+          "prominence_hpa": 5.23,
+          "detection_scale_cells": 8,
+          "bearing_deg": 147,
+          "direction": "GGD"
+        },
+        {
+          "type": "high",
+          "pressure_hpa": 1024.2,
+          "latitude": 42.25,
+          "longitude": 45.75,
+          "distance_km": 1400.7,
+          "prominence_hpa": 4.13,
+          "detection_scale_cells": 8,
+          "bearing_deg": 79,
+          "direction": "D"
+        },
+        {
+          "type": "high",
+          "pressure_hpa": 1023.2,
+          "latitude": 30.25,
+          "longitude": 35.5,
+          "distance_km": 1334.3,
+          "prominence_hpa": 2.14,
+          "detection_scale_cells": 8,
+          "bearing_deg": 152,
+          "direction": "GGD"
+        },
+        {
           "type": "low",
           "classification": "surface_wind_confirmed_cyclonic_vortex",
           "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
@@ -8062,6 +8249,17 @@
           "direction": "DKD"
         },
         {
+          "type": "high",
+          "pressure_hpa": 1023.6,
+          "latitude": 41.0,
+          "longitude": 40.75,
+          "distance_km": 989.4,
+          "prominence_hpa": 2.96,
+          "detection_scale_cells": 4,
+          "bearing_deg": 86,
+          "direction": "D"
+        },
+        {
           "type": "low",
           "classification": "surface_wind_confirmed_cyclonic_vortex",
           "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
@@ -8333,17 +8531,6 @@
       "valid_time_utc": "2026-12-04T12:00:00Z",
       "centers": [
         {
-          "type": "low",
-          "pressure_hpa": 1009.6,
-          "latitude": 38.0,
-          "longitude": 44.75,
-          "distance_km": 1394.2,
-          "prominence_hpa": 4.01,
-          "detection_scale_cells": 8,
-          "bearing_deg": 99,
-          "direction": "D"
-        },
-        {
           "type": "high",
           "pressure_hpa": 1037.4,
           "latitude": 45.25,
@@ -8375,6 +8562,17 @@
           "detection_scale_cells": 8,
           "bearing_deg": 133,
           "direction": "GD"
+        },
+        {
+          "type": "low",
+          "pressure_hpa": 1009.6,
+          "latitude": 38.0,
+          "longitude": 44.75,
+          "distance_km": 1394.2,
+          "prominence_hpa": 4.01,
+          "detection_scale_cells": 8,
+          "bearing_deg": 99,
+          "direction": "D"
         },
         {
           "type": "low",
@@ -9683,6 +9881,17 @@
       "valid_time_utc": "2026-12-05T12:00:00Z",
       "centers": [
         {
+          "type": "high",
+          "pressure_hpa": 1035.1,
+          "latitude": 45.25,
+          "longitude": 15.5,
+          "distance_km": 1186.8,
+          "prominence_hpa": 3.02,
+          "detection_scale_cells": 8,
+          "bearing_deg": 298,
+          "direction": "BKB"
+        },
+        {
           "type": "low",
           "pressure_hpa": 1012.0,
           "latitude": 38.25,
@@ -9714,17 +9923,6 @@
           "detection_scale_cells": 8,
           "bearing_deg": 99,
           "direction": "D"
-        },
-        {
-          "type": "high",
-          "pressure_hpa": 1035.1,
-          "latitude": 45.25,
-          "longitude": 15.5,
-          "distance_km": 1186.8,
-          "prominence_hpa": 3.02,
-          "detection_scale_cells": 8,
-          "bearing_deg": 298,
-          "direction": "BKB"
         },
         {
           "type": "low",
@@ -10074,29 +10272,6 @@
   "forecast_interval_hours": 6,
   "tracks": [
     {
-      "id": "low-1",
-      "type": "low",
-      "points": [
-        {
-          "forecast_hour": 0,
-          "valid_time_utc": "2026-11-30T12:00:00Z",
-          "pressure_hpa": 1010.4,
-          "latitude": 36.75,
-          "longitude": 31.75,
-          "classification": null,
-          "lifecycle": "veri yetersiz"
-        }
-      ],
-      "movement_km": 0.0,
-      "movement_bearing_deg": 0.0,
-      "movement_direction": "K",
-      "pressure_change_hpa": 0.0,
-      "min_pressure_hpa": 1010.4,
-      "max_pressure_hpa": 1010.4,
-      "lifecycle": "veri yetersiz",
-      "peak_forecast_hour": 0
-    },
-    {
       "id": "high-1",
       "type": "high",
       "points": [
@@ -10339,6 +10514,29 @@
       "max_pressure_hpa": 1028.9,
       "lifecycle": "güçleniyor",
       "peak_forecast_hour": 12
+    },
+    {
+      "id": "low-1",
+      "type": "low",
+      "points": [
+        {
+          "forecast_hour": 0,
+          "valid_time_utc": "2026-11-30T12:00:00Z",
+          "pressure_hpa": 1010.4,
+          "latitude": 36.75,
+          "longitude": 31.75,
+          "classification": null,
+          "lifecycle": "veri yetersiz"
+        }
+      ],
+      "movement_km": 0.0,
+      "movement_bearing_deg": 0.0,
+      "movement_direction": "K",
+      "pressure_change_hpa": 0.0,
+      "min_pressure_hpa": 1010.4,
+      "max_pressure_hpa": 1010.4,
+      "lifecycle": "veri yetersiz",
+      "peak_forecast_hour": 0
     },
     {
       "id": "low-2",
@@ -11121,16 +11319,97 @@
           "latitude": 43.0,
           "longitude": 42.5,
           "classification": null,
-          "lifecycle": "veri yetersiz"
+          "lifecycle": "zayıflıyor"
+        },
+        {
+          "forecast_hour": 18,
+          "valid_time_utc": "2026-12-01T06:00:00Z",
+          "pressure_hpa": 1027.0,
+          "latitude": 41.25,
+          "longitude": 41.25,
+          "classification": null,
+          "lifecycle": "zayıflıyor"
+        },
+        {
+          "forecast_hour": 24,
+          "valid_time_utc": "2026-12-01T12:00:00Z",
+          "pressure_hpa": 1025.8,
+          "latitude": 41.25,
+          "longitude": 41.25,
+          "classification": null,
+          "lifecycle": "zayıflıyor"
+        },
+        {
+          "forecast_hour": 30,
+          "valid_time_utc": "2026-12-01T18:00:00Z",
+          "pressure_hpa": 1025.6,
+          "latitude": 40.75,
+          "longitude": 37.25,
+          "classification": null,
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 36,
+          "valid_time_utc": "2026-12-02T00:00:00Z",
+          "pressure_hpa": 1027.7,
+          "latitude": 39.5,
+          "longitude": 40.75,
+          "classification": null,
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 42,
+          "valid_time_utc": "2026-12-02T06:00:00Z",
+          "pressure_hpa": 1028.2,
+          "latitude": 39.5,
+          "longitude": 41.5,
+          "classification": null,
+          "lifecycle": "zayıflıyor"
+        },
+        {
+          "forecast_hour": 48,
+          "valid_time_utc": "2026-12-02T12:00:00Z",
+          "pressure_hpa": 1023.4,
+          "latitude": 39.75,
+          "longitude": 40.25,
+          "classification": null,
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 54,
+          "valid_time_utc": "2026-12-02T18:00:00Z",
+          "pressure_hpa": 1028.0,
+          "latitude": 39.5,
+          "longitude": 41.0,
+          "classification": null,
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 60,
+          "valid_time_utc": "2026-12-03T00:00:00Z",
+          "pressure_hpa": 1028.4,
+          "latitude": 39.75,
+          "longitude": 40.25,
+          "classification": null,
+          "lifecycle": "sabit"
+        },
+        {
+          "forecast_hour": 66,
+          "valid_time_utc": "2026-12-03T06:00:00Z",
+          "pressure_hpa": 1027.7,
+          "latitude": 39.75,
+          "longitude": 40.25,
+          "classification": null,
+          "lifecycle": "sabit"
         }
       ],
-      "movement_km": 0.0,
-      "movement_bearing_deg": 0.0,
-      "movement_direction": "K",
-      "pressure_change_hpa": 0.0,
-      "min_pressure_hpa": 1030.7,
+      "movement_km": 407.2,
+      "movement_bearing_deg": 208.0,
+      "movement_direction": "GGB",
+      "pressure_change_hpa": -3.0,
+      "min_pressure_hpa": 1023.4,
       "max_pressure_hpa": 1030.7,
-      "lifecycle": "veri yetersiz",
+      "lifecycle": "zayıflıyor",
       "peak_forecast_hour": 12
     },
     {
@@ -11262,29 +11541,6 @@
       "peak_forecast_hour": 18
     },
     {
-      "id": "low-9",
-      "type": "low",
-      "points": [
-        {
-          "forecast_hour": 24,
-          "valid_time_utc": "2026-12-01T12:00:00Z",
-          "pressure_hpa": 1012.7,
-          "latitude": 37.25,
-          "longitude": 34.25,
-          "classification": null,
-          "lifecycle": "veri yetersiz"
-        }
-      ],
-      "movement_km": 0.0,
-      "movement_bearing_deg": 0.0,
-      "movement_direction": "K",
-      "pressure_change_hpa": 0.0,
-      "min_pressure_hpa": 1012.7,
-      "max_pressure_hpa": 1012.7,
-      "lifecycle": "veri yetersiz",
-      "peak_forecast_hour": 24
-    },
-    {
       "id": "high-11",
       "type": "high",
       "points": [
@@ -11349,48 +11605,120 @@
           "latitude": 42.0,
           "longitude": 46.25,
           "classification": null,
+          "lifecycle": "zayıflıyor"
+        },
+        {
+          "forecast_hour": 66,
+          "valid_time_utc": "2026-12-03T06:00:00Z",
+          "pressure_hpa": 1028.4,
+          "latitude": 42.0,
+          "longitude": 45.25,
+          "classification": null,
+          "lifecycle": "zayıflıyor"
+        },
+        {
+          "forecast_hour": 72,
+          "valid_time_utc": "2026-12-03T12:00:00Z",
+          "pressure_hpa": 1024.1,
+          "latitude": 41.5,
+          "longitude": 44.5,
+          "classification": null,
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 78,
+          "valid_time_utc": "2026-12-03T18:00:00Z",
+          "pressure_hpa": 1027.1,
+          "latitude": 42.0,
+          "longitude": 46.25,
+          "classification": null,
+          "lifecycle": "olgunlaşıyor"
+        },
+        {
+          "forecast_hour": 84,
+          "valid_time_utc": "2026-12-04T00:00:00Z",
+          "pressure_hpa": 1024.2,
+          "latitude": 42.25,
+          "longitude": 45.75,
+          "classification": null,
+          "lifecycle": "zayıflıyor"
+        },
+        {
+          "forecast_hour": 90,
+          "valid_time_utc": "2026-12-04T06:00:00Z",
+          "pressure_hpa": 1023.6,
+          "latitude": 41.0,
+          "longitude": 40.75,
+          "classification": null,
           "lifecycle": "sabit"
+        },
+        {
+          "forecast_hour": 96,
+          "valid_time_utc": "2026-12-04T12:00:00Z",
+          "pressure_hpa": 1024.5,
+          "latitude": 41.25,
+          "longitude": 41.25,
+          "classification": null,
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 102,
+          "valid_time_utc": "2026-12-04T18:00:00Z",
+          "pressure_hpa": 1029.8,
+          "latitude": 41.0,
+          "longitude": 42.75,
+          "classification": null,
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 108,
+          "valid_time_utc": "2026-12-05T00:00:00Z",
+          "pressure_hpa": 1029.2,
+          "latitude": 41.0,
+          "longitude": 42.75,
+          "classification": null,
+          "lifecycle": "zayıflıyor"
+        },
+        {
+          "forecast_hour": 114,
+          "valid_time_utc": "2026-12-05T06:00:00Z",
+          "pressure_hpa": 1025.1,
+          "latitude": 43.0,
+          "longitude": 43.0,
+          "classification": null,
+          "lifecycle": "zayıflıyor"
         }
       ],
-      "movement_km": 34.7,
-      "movement_bearing_deg": 323.0,
-      "movement_direction": "KB",
-      "pressure_change_hpa": 6.2,
-      "min_pressure_hpa": 1027.2,
+      "movement_km": 319.3,
+      "movement_bearing_deg": 297.0,
+      "movement_direction": "BKB",
+      "pressure_change_hpa": -2.1,
+      "min_pressure_hpa": 1023.6,
       "max_pressure_hpa": 1038.2,
       "lifecycle": "aktif",
       "peak_forecast_hour": 30
     },
     {
-      "id": "high-12",
-      "type": "high",
+      "id": "low-9",
+      "type": "low",
       "points": [
         {
           "forecast_hour": 24,
           "valid_time_utc": "2026-12-01T12:00:00Z",
-          "pressure_hpa": 1025.8,
-          "latitude": 41.25,
-          "longitude": 41.25,
+          "pressure_hpa": 1012.7,
+          "latitude": 37.25,
+          "longitude": 34.25,
           "classification": null,
-          "lifecycle": "sabit"
-        },
-        {
-          "forecast_hour": 30,
-          "valid_time_utc": "2026-12-01T18:00:00Z",
-          "pressure_hpa": 1025.6,
-          "latitude": 40.75,
-          "longitude": 37.25,
-          "classification": null,
-          "lifecycle": "sabit"
+          "lifecycle": "veri yetersiz"
         }
       ],
-      "movement_km": 340.2,
-      "movement_bearing_deg": 262.0,
-      "movement_direction": "B",
-      "pressure_change_hpa": -0.2,
-      "min_pressure_hpa": 1025.6,
-      "max_pressure_hpa": 1025.8,
-      "lifecycle": "aktif",
+      "movement_km": 0.0,
+      "movement_bearing_deg": 0.0,
+      "movement_direction": "K",
+      "pressure_change_hpa": 0.0,
+      "min_pressure_hpa": 1012.7,
+      "max_pressure_hpa": 1012.7,
+      "lifecycle": "veri yetersiz",
       "peak_forecast_hour": 24
     },
     {
@@ -11517,7 +11845,7 @@
       "peak_forecast_hour": 24
     },
     {
-      "id": "high-13",
+      "id": "high-12",
       "type": "high",
       "points": [
         {
@@ -11558,7 +11886,7 @@
       "peak_forecast_hour": 30
     },
     {
-      "id": "high-14",
+      "id": "high-13",
       "type": "high",
       "points": [
         {
@@ -11685,7 +12013,7 @@
       "peak_forecast_hour": 72
     },
     {
-      "id": "high-15",
+      "id": "high-14",
       "type": "high",
       "points": [
         {
@@ -11744,45 +12072,27 @@
       "peak_forecast_hour": 42
     },
     {
-      "id": "high-16",
+      "id": "high-15",
       "type": "high",
       "points": [
         {
-          "forecast_hour": 48,
-          "valid_time_utc": "2026-12-02T12:00:00Z",
-          "pressure_hpa": 1023.4,
-          "latitude": 39.75,
-          "longitude": 40.25,
+          "forecast_hour": 42,
+          "valid_time_utc": "2026-12-02T06:00:00Z",
+          "pressure_hpa": 1025.0,
+          "latitude": 40.75,
+          "longitude": 36.25,
           "classification": null,
-          "lifecycle": "güçleniyor"
-        },
-        {
-          "forecast_hour": 54,
-          "valid_time_utc": "2026-12-02T18:00:00Z",
-          "pressure_hpa": 1028.0,
-          "latitude": 39.5,
-          "longitude": 41.0,
-          "classification": null,
-          "lifecycle": "güçleniyor"
-        },
-        {
-          "forecast_hour": 60,
-          "valid_time_utc": "2026-12-03T00:00:00Z",
-          "pressure_hpa": 1029.5,
-          "latitude": 38.75,
-          "longitude": 46.25,
-          "classification": null,
-          "lifecycle": "güçleniyor"
+          "lifecycle": "veri yetersiz"
         }
       ],
-      "movement_km": 528.4,
-      "movement_bearing_deg": 100.0,
-      "movement_direction": "D",
-      "pressure_change_hpa": 6.1,
-      "min_pressure_hpa": 1023.4,
-      "max_pressure_hpa": 1029.5,
-      "lifecycle": "güçleniyor",
-      "peak_forecast_hour": 60
+      "movement_km": 0.0,
+      "movement_bearing_deg": 0.0,
+      "movement_direction": "K",
+      "pressure_change_hpa": 0.0,
+      "min_pressure_hpa": 1025.0,
+      "max_pressure_hpa": 1025.0,
+      "lifecycle": "veri yetersiz",
+      "peak_forecast_hour": 42
     },
     {
       "id": "low-14",
@@ -11808,7 +12118,7 @@
       "peak_forecast_hour": 48
     },
     {
-      "id": "high-17",
+      "id": "high-16",
       "type": "high",
       "points": [
         {
@@ -11829,6 +12139,47 @@
       "max_pressure_hpa": 1036.3,
       "lifecycle": "veri yetersiz",
       "peak_forecast_hour": 54
+    },
+    {
+      "id": "high-17",
+      "type": "high",
+      "points": [
+        {
+          "forecast_hour": 54,
+          "valid_time_utc": "2026-12-02T18:00:00Z",
+          "pressure_hpa": 1027.0,
+          "latitude": 43.5,
+          "longitude": 41.0,
+          "classification": null,
+          "lifecycle": "sabit"
+        },
+        {
+          "forecast_hour": 60,
+          "valid_time_utc": "2026-12-03T00:00:00Z",
+          "pressure_hpa": 1027.6,
+          "latitude": 43.0,
+          "longitude": 42.0,
+          "classification": null,
+          "lifecycle": "zayıflıyor"
+        },
+        {
+          "forecast_hour": 66,
+          "valid_time_utc": "2026-12-03T06:00:00Z",
+          "pressure_hpa": 1024.7,
+          "latitude": 43.5,
+          "longitude": 41.0,
+          "classification": null,
+          "lifecycle": "zayıflıyor"
+        }
+      ],
+      "movement_km": 0.0,
+      "movement_bearing_deg": 0.0,
+      "movement_direction": "K",
+      "pressure_change_hpa": -2.3,
+      "min_pressure_hpa": 1024.7,
+      "max_pressure_hpa": 1027.6,
+      "lifecycle": "aktif",
+      "peak_forecast_hour": 60
     },
     {
       "id": "low-15",
@@ -11899,6 +12250,133 @@
       "type": "high",
       "points": [
         {
+          "forecast_hour": 60,
+          "valid_time_utc": "2026-12-03T00:00:00Z",
+          "pressure_hpa": 1029.5,
+          "latitude": 38.75,
+          "longitude": 46.25,
+          "classification": null,
+          "lifecycle": "zayıflıyor"
+        },
+        {
+          "forecast_hour": 66,
+          "valid_time_utc": "2026-12-03T06:00:00Z",
+          "pressure_hpa": 1024.9,
+          "latitude": 37.5,
+          "longitude": 44.25,
+          "classification": null,
+          "lifecycle": "zayıflıyor"
+        }
+      ],
+      "movement_km": 223.4,
+      "movement_bearing_deg": 232.0,
+      "movement_direction": "GB",
+      "pressure_change_hpa": -4.6,
+      "min_pressure_hpa": 1024.9,
+      "max_pressure_hpa": 1029.5,
+      "lifecycle": "zayıflıyor",
+      "peak_forecast_hour": 60
+    },
+    {
+      "id": "high-20",
+      "type": "high",
+      "points": [
+        {
+          "forecast_hour": 60,
+          "valid_time_utc": "2026-12-03T00:00:00Z",
+          "pressure_hpa": 1023.3,
+          "latitude": 37.25,
+          "longitude": 32.5,
+          "classification": null,
+          "lifecycle": "sabit"
+        },
+        {
+          "forecast_hour": 66,
+          "valid_time_utc": "2026-12-03T06:00:00Z",
+          "pressure_hpa": 1023.8,
+          "latitude": 38.25,
+          "longitude": 32.0,
+          "classification": null,
+          "lifecycle": "sabit"
+        },
+        {
+          "forecast_hour": 72,
+          "valid_time_utc": "2026-12-03T12:00:00Z",
+          "pressure_hpa": 1023.4,
+          "latitude": 37.75,
+          "longitude": 32.75,
+          "classification": null,
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 78,
+          "valid_time_utc": "2026-12-03T18:00:00Z",
+          "pressure_hpa": 1025.5,
+          "latitude": 37.5,
+          "longitude": 32.75,
+          "classification": null,
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 84,
+          "valid_time_utc": "2026-12-04T00:00:00Z",
+          "pressure_hpa": 1027.1,
+          "latitude": 37.25,
+          "longitude": 32.0,
+          "classification": null,
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 90,
+          "valid_time_utc": "2026-12-04T06:00:00Z",
+          "pressure_hpa": 1027.8,
+          "latitude": 37.0,
+          "longitude": 32.25,
+          "classification": null,
+          "lifecycle": "zayıflıyor"
+        },
+        {
+          "forecast_hour": 96,
+          "valid_time_utc": "2026-12-04T12:00:00Z",
+          "pressure_hpa": 1023.9,
+          "latitude": 37.75,
+          "longitude": 33.25,
+          "classification": null,
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 102,
+          "valid_time_utc": "2026-12-04T18:00:00Z",
+          "pressure_hpa": 1026.2,
+          "latitude": 37.25,
+          "longitude": 32.5,
+          "classification": null,
+          "lifecycle": "olgunlaşıyor"
+        },
+        {
+          "forecast_hour": 108,
+          "valid_time_utc": "2026-12-05T00:00:00Z",
+          "pressure_hpa": 1024.7,
+          "latitude": 37.0,
+          "longitude": 32.5,
+          "classification": null,
+          "lifecycle": "zayıflıyor"
+        }
+      ],
+      "movement_km": 27.8,
+      "movement_bearing_deg": 180.0,
+      "movement_direction": "G",
+      "pressure_change_hpa": 1.4,
+      "min_pressure_hpa": 1023.3,
+      "max_pressure_hpa": 1027.8,
+      "lifecycle": "aktif",
+      "peak_forecast_hour": 90
+    },
+    {
+      "id": "high-21",
+      "type": "high",
+      "points": [
+        {
           "forecast_hour": 66,
           "valid_time_utc": "2026-12-03T06:00:00Z",
           "pressure_hpa": 1035.8,
@@ -11918,7 +12396,7 @@
       "peak_forecast_hour": 66
     },
     {
-      "id": "high-20",
+      "id": "high-22",
       "type": "high",
       "points": [
         {
@@ -12009,88 +12487,6 @@
       "peak_forecast_hour": 84
     },
     {
-      "id": "high-21",
-      "type": "high",
-      "points": [
-        {
-          "forecast_hour": 72,
-          "valid_time_utc": "2026-12-03T12:00:00Z",
-          "pressure_hpa": 1024.1,
-          "latitude": 41.5,
-          "longitude": 44.5,
-          "classification": null,
-          "lifecycle": "güçleniyor"
-        },
-        {
-          "forecast_hour": 78,
-          "valid_time_utc": "2026-12-03T18:00:00Z",
-          "pressure_hpa": 1027.1,
-          "latitude": 42.0,
-          "longitude": 46.25,
-          "classification": null,
-          "lifecycle": "güçleniyor"
-        }
-      ],
-      "movement_km": 155.5,
-      "movement_bearing_deg": 68.0,
-      "movement_direction": "DKD",
-      "pressure_change_hpa": 3.0,
-      "min_pressure_hpa": 1024.1,
-      "max_pressure_hpa": 1027.1,
-      "lifecycle": "güçleniyor",
-      "peak_forecast_hour": 78
-    },
-    {
-      "id": "high-22",
-      "type": "high",
-      "points": [
-        {
-          "forecast_hour": 72,
-          "valid_time_utc": "2026-12-03T12:00:00Z",
-          "pressure_hpa": 1023.4,
-          "latitude": 37.75,
-          "longitude": 32.75,
-          "classification": null,
-          "lifecycle": "güçleniyor"
-        },
-        {
-          "forecast_hour": 78,
-          "valid_time_utc": "2026-12-03T18:00:00Z",
-          "pressure_hpa": 1025.5,
-          "latitude": 37.5,
-          "longitude": 32.75,
-          "classification": null,
-          "lifecycle": "güçleniyor"
-        },
-        {
-          "forecast_hour": 84,
-          "valid_time_utc": "2026-12-04T00:00:00Z",
-          "pressure_hpa": 1027.8,
-          "latitude": 41.75,
-          "longitude": 33.75,
-          "classification": null,
-          "lifecycle": "güçleniyor"
-        },
-        {
-          "forecast_hour": 90,
-          "valid_time_utc": "2026-12-04T06:00:00Z",
-          "pressure_hpa": 1027.1,
-          "latitude": 41.75,
-          "longitude": 34.25,
-          "classification": null,
-          "lifecycle": "sabit"
-        }
-      ],
-      "movement_km": 462.9,
-      "movement_bearing_deg": 16.0,
-      "movement_direction": "KKD",
-      "pressure_change_hpa": 3.7,
-      "min_pressure_hpa": 1023.4,
-      "max_pressure_hpa": 1027.8,
-      "lifecycle": "aktif",
-      "peak_forecast_hour": 84
-    },
-    {
       "id": "high-23",
       "type": "high",
       "points": [
@@ -12161,6 +12557,29 @@
       "min_pressure_hpa": 1031.2,
       "max_pressure_hpa": 1032.1,
       "lifecycle": "aktif",
+      "peak_forecast_hour": 78
+    },
+    {
+      "id": "high-25",
+      "type": "high",
+      "points": [
+        {
+          "forecast_hour": 78,
+          "valid_time_utc": "2026-12-03T18:00:00Z",
+          "pressure_hpa": 1024.5,
+          "latitude": 39.75,
+          "longitude": 40.25,
+          "classification": null,
+          "lifecycle": "veri yetersiz"
+        }
+      ],
+      "movement_km": 0.0,
+      "movement_bearing_deg": 0.0,
+      "movement_direction": "K",
+      "pressure_change_hpa": 0.0,
+      "min_pressure_hpa": 1024.5,
+      "max_pressure_hpa": 1024.5,
+      "lifecycle": "veri yetersiz",
       "peak_forecast_hour": 78
     },
     {
@@ -12250,7 +12669,7 @@
       "peak_forecast_hour": 114
     },
     {
-      "id": "high-25",
+      "id": "high-26",
       "type": "high",
       "points": [
         {
@@ -12282,54 +12701,59 @@
       "peak_forecast_hour": 90
     },
     {
-      "id": "high-26",
+      "id": "high-27",
       "type": "high",
       "points": [
         {
+          "forecast_hour": 84,
+          "valid_time_utc": "2026-12-04T00:00:00Z",
+          "pressure_hpa": 1027.8,
+          "latitude": 41.75,
+          "longitude": 33.75,
+          "classification": null,
+          "lifecycle": "sabit"
+        },
+        {
           "forecast_hour": 90,
           "valid_time_utc": "2026-12-04T06:00:00Z",
-          "pressure_hpa": 1027.8,
-          "latitude": 37.0,
-          "longitude": 32.25,
+          "pressure_hpa": 1027.1,
+          "latitude": 41.75,
+          "longitude": 34.25,
           "classification": null,
-          "lifecycle": "zayıflıyor"
-        },
-        {
-          "forecast_hour": 96,
-          "valid_time_utc": "2026-12-04T12:00:00Z",
-          "pressure_hpa": 1023.9,
-          "latitude": 37.75,
-          "longitude": 33.25,
-          "classification": null,
-          "lifecycle": "güçleniyor"
-        },
-        {
-          "forecast_hour": 102,
-          "valid_time_utc": "2026-12-04T18:00:00Z",
-          "pressure_hpa": 1026.2,
-          "latitude": 37.25,
-          "longitude": 32.5,
-          "classification": null,
-          "lifecycle": "olgunlaşıyor"
-        },
-        {
-          "forecast_hour": 108,
-          "valid_time_utc": "2026-12-05T00:00:00Z",
-          "pressure_hpa": 1024.7,
-          "latitude": 37.0,
-          "longitude": 32.5,
-          "classification": null,
-          "lifecycle": "zayıflıyor"
+          "lifecycle": "sabit"
         }
       ],
-      "movement_km": 22.2,
+      "movement_km": 41.5,
       "movement_bearing_deg": 90.0,
       "movement_direction": "D",
-      "pressure_change_hpa": -3.1,
-      "min_pressure_hpa": 1023.9,
+      "pressure_change_hpa": -0.7,
+      "min_pressure_hpa": 1027.1,
       "max_pressure_hpa": 1027.8,
-      "lifecycle": "zayıflıyor",
-      "peak_forecast_hour": 90
+      "lifecycle": "aktif",
+      "peak_forecast_hour": 84
+    },
+    {
+      "id": "high-28",
+      "type": "high",
+      "points": [
+        {
+          "forecast_hour": 84,
+          "valid_time_utc": "2026-12-04T00:00:00Z",
+          "pressure_hpa": 1023.2,
+          "latitude": 30.25,
+          "longitude": 35.5,
+          "classification": null,
+          "lifecycle": "veri yetersiz"
+        }
+      ],
+      "movement_km": 0.0,
+      "movement_bearing_deg": 0.0,
+      "movement_direction": "K",
+      "pressure_change_hpa": 0.0,
+      "min_pressure_hpa": 1023.2,
+      "max_pressure_hpa": 1023.2,
+      "lifecycle": "veri yetersiz",
+      "peak_forecast_hour": 84
     },
     {
       "id": "low-18",
@@ -12414,56 +12838,6 @@
       "peak_forecast_hour": 96
     },
     {
-      "id": "high-27",
-      "type": "high",
-      "points": [
-        {
-          "forecast_hour": 96,
-          "valid_time_utc": "2026-12-04T12:00:00Z",
-          "pressure_hpa": 1024.5,
-          "latitude": 41.25,
-          "longitude": 41.25,
-          "classification": null,
-          "lifecycle": "güçleniyor"
-        },
-        {
-          "forecast_hour": 102,
-          "valid_time_utc": "2026-12-04T18:00:00Z",
-          "pressure_hpa": 1029.8,
-          "latitude": 41.0,
-          "longitude": 42.75,
-          "classification": null,
-          "lifecycle": "güçleniyor"
-        },
-        {
-          "forecast_hour": 108,
-          "valid_time_utc": "2026-12-05T00:00:00Z",
-          "pressure_hpa": 1029.2,
-          "latitude": 41.0,
-          "longitude": 42.75,
-          "classification": null,
-          "lifecycle": "zayıflıyor"
-        },
-        {
-          "forecast_hour": 114,
-          "valid_time_utc": "2026-12-05T06:00:00Z",
-          "pressure_hpa": 1025.1,
-          "latitude": 43.0,
-          "longitude": 43.0,
-          "classification": null,
-          "lifecycle": "zayıflıyor"
-        }
-      ],
-      "movement_km": 242.3,
-      "movement_bearing_deg": 36.0,
-      "movement_direction": "KD",
-      "pressure_change_hpa": 0.6,
-      "min_pressure_hpa": 1024.5,
-      "max_pressure_hpa": 1029.8,
-      "lifecycle": "aktif",
-      "peak_forecast_hour": 102
-    },
-    {
       "id": "low-20",
       "type": "low",
       "points": [
@@ -12523,7 +12897,7 @@
       "peak_forecast_hour": 120
     },
     {
-      "id": "high-28",
+      "id": "high-29",
       "type": "high",
       "points": [
         {
@@ -12564,7 +12938,7 @@
       "peak_forecast_hour": 102
     },
     {
-      "id": "high-29",
+      "id": "high-30",
       "type": "high",
       "points": [
         {
@@ -12605,7 +12979,7 @@
       "peak_forecast_hour": 102
     },
     {
-      "id": "high-30",
+      "id": "high-31",
       "type": "high",
       "points": [
         {
@@ -12678,7 +13052,7 @@
       "peak_forecast_hour": 114
     },
     {
-      "id": "high-31",
+      "id": "high-32",
       "type": "high",
       "points": [
         {
@@ -12701,7 +13075,7 @@
       "peak_forecast_hour": 114
     },
     {
-      "id": "high-32",
+      "id": "high-33",
       "type": "high",
       "points": [
         {
