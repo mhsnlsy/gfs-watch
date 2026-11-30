@@ -276,7 +276,10 @@ def main() -> None:
     istanbul = json.loads(read("istanbul-gfs-worker/wrangler.jsonc"))
     koy = json.loads(read("koy-gfs-worker/wrangler.jsonc"))
     stations = json.loads(read("station-worker/wrangler.jsonc"))
-    assert istanbul["triggers"]["crons"] == ["*/5 * * * *"]
+    assert istanbul["triggers"]["crons"] == ["* * * * *"]
+    assert "isAifsRefreshDue(controller.scheduledTime)" in gfs_worker
+    assert "if (utcMinute % 5 === 0)" in gfs_worker
+    assert "models: selectedModels" in gfs_worker
     assert {"binding": "STATIONS", "service": "gfs-watch-stations"} in istanbul.get("services", [])
     assert "fetchActiveEnkaStationObservation(env)" in gfs_worker
     assert "env.STATIONS.fetch" in gfs_worker
@@ -293,6 +296,8 @@ def main() -> None:
     koy_page = read("site/koy.js")
     forecast_table = read("site/forecast-model-table.js")
     ai_models = read("istanbul-gfs-worker/src/ai-models.js")
+    assert "AIFS_FAST_WINDOWS = [[2, 5], [8, 11], [14, 17], [20, 23]]" in ai_models
+    assert "gfs_collection_cron: \"*/5 * * * *\"" in gfs_worker
     assert "gfs-watch-web.muhsin-ulusoy.workers.dev" in api_config
     assert "/gfs/latest" in home_app
     assert "DATA_API_BASE=(window.ISTANBUL_GFS_API_BASE||window.location.origin)" in home_app
