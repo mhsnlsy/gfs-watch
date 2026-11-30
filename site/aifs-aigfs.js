@@ -13,7 +13,7 @@ const VARS={
 };
 const PAIRS={aifsEcmwf:["aifs","ecmwf"],aigfsGfs:["aigfs","gfs"]};
 const MODELS=["aifs","ecmwf","gfs","aigfs"];
-const SOURCES={ai:"/ai/verification?runs=4",gfs:"/gfs/comparison",ecmwf:"/api/ecmwf/comparison"};
+const SOURCES={ai:"/ai/verification?runs=4&force_table_enrich=1",gfs:"/gfs/comparison",ecmwf:"/api/ecmwf/comparison"};
 const LEAD_LIMIT=240;
 const TABLE_LIMIT=180;
 const HOUR=3600000;
