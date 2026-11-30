@@ -189,11 +189,17 @@ function wetBulbSnowline(surfaceDoc, surfaceRow, upperRow) {
     const temperature = finite(row["temperature_" + item.level + "hPa"]);
     if (temperature === null) continue;
     const humidity = finite(row["relative_humidity_" + item.level + "hPa"]);
-    const wetBulb = wetBulbC(temperature, humidity);
-    // When the model omits pressure-level humidity, dry-bulb temperature is
-    // a conservative fallback, explicitly marked in the data source label.
-    const value = wetBulb === null ? temperature : wetBulb;
-    if (wetBulb === null) usedDryBulbFallback = true;
+    let value;
+    if (humidity === null) {
+      // Explicit dry-bulb fallback only when the provider omits RH.
+      value = temperature;
+      usedDryBulbFallback = true;
+    } else {
+      // Skip levels outside the Stull wet-bulb approximation's validity
+      // range; do not silently relabel them as dry-bulb fallback levels.
+      value = wetBulbC(temperature, humidity);
+      if (value === null) continue;
+    }
     const height = finite(row["geopotential_height_" + item.level + "hPa"]) ?? item.fallbackHeight;
     if (height !== null) profile.push({ height, wetBulb: value });
   }
