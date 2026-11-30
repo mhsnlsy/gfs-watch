@@ -15,11 +15,11 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 ISTANBUL_TZ = ZoneInfo("Europe/Istanbul")
-LATITUDE = 41.0901
-LONGITUDE = 28.9436
+LATITUDE = 41.09068801924453
+LONGITUDE = 28.94343618192323
 MAX_FORECAST_HOUR = 360
 SCHEMA = "gfs-watch.ecmwf-eps.v1"
-SOURCE_URL = "https://www.meteopt.com/modelos/ecmwf?lat=41.0901&lon=28.9436"
+SOURCE_URL = "https://www.meteopt.com/modelos/ecmwf?lat=41.09068801924453&lon=28.94343618192323"
 LICENSE_URL = "https://www.meteopt.com/modelos/ecmwf"
 
 
@@ -125,8 +125,8 @@ def fetch_meteopt_ecmwf_document(run_dt: datetime) -> dict:
 
     run_dt = run_dt.astimezone(timezone.utc).replace(minute=0, second=0, microsecond=0)
     query = urllib.parse.urlencode({
-        "lat": f"{LATITUDE:.4f}",
-        "lon": f"{LONGITUDE:.4f}",
+        "lat": str(LATITUDE),
+        "lon": str(LONGITUDE),
         "date": run_dt.strftime("%Y%m%d"),
         "run": run_dt.strftime("%H"),
         "lang": "en",
