@@ -553,37 +553,15 @@ export async function readAiRuns(env, locationName = "istanbul") {
   const object = await env.ECMWF_ARCHIVE?.get(location.key);
   if (!object) return null;
   const doc = await object.json();
-  if (doc?.schema === AI_RUNS_SCHEMA) return doc;
+  const matchesPoint = Math.abs(Number(doc?.location?.latitude) - location.latitude) < 1e-8 &&
+    Math.abs(Number(doc?.location?.longitude) - location.longitude) < 1e-8;
+  if (!matchesPoint) return null;
 
-  // Backward-compatible read for archives created before the common-point
-  // coordinate/schema update. Do not discard the stored four-cycle history:
-  // normalize its metadata and mark recent 3-hour tables for re-enrichment
-  // from the current provider point. refreshAiRuns() persists v2 on its next
-  // successful pass.
-  if (doc?.schema === "istanbul-ai-model-runs.v1") {
-    const models = {};
-    for (const [modelName, model] of Object.entries(doc.models || {})) {
-      const runs = Array.isArray(model?.runs) ? model.runs : [];
-      models[modelName] = {
-        ...model,
-        runs: runs.map((run, index) => ({
-          ...run,
-          ...(index >= runs.length - 4
-            ? { table_enrichment_checked_at_utc: "1970-01-01T00:00:00Z" }
-            : {}),
-        })),
-      };
-    }
-    return {
-      ...doc,
-      schema: AI_RUNS_SCHEMA,
-      location: {
-        name: location.name,
-        latitude: location.latitude,
-        longitude: location.longitude,
-      },
-      models,
-    };
+  // A Köy v1 archive can be read without changing its already-correct point.
+  // Istanbul's old v1 point is different, so it is rejected and rebuilt.
+  if (doc?.schema === AI_RUNS_SCHEMA) return doc;
+  if (locationName === "koy" && doc?.schema === "istanbul-ai-model-runs.v1") {
+    return { ...doc, schema: AI_RUNS_SCHEMA };
   }
   return null;
 }
@@ -600,7 +578,12 @@ export async function refreshAiRuns(env, nowMs = Date.now(), fetcher = fetch, op
   for (const [model, meta] of Object.entries(AI_MODELS)) {
     const kept = new Map((previous?.models?.[model]?.runs || []).map(run => [run.run_id_utc, run]));
     let attempts = 0;
+    let addedForModel = 0;
     let lastError = null;
+    // A point/schema migration starts with an empty matching archive. Fill the
+    // four cycles the homepage displays in one bootstrap pass; after that,
+    // keep the steady-state one-new-cycle-per-cron behaviour.
+    const bootstrapCycleTarget = previous ? 1 : 4;
     for (const runMs of cycles) {
       if (kept.has(iso(runMs))) continue;
       if (attempts >= MAX_ATTEMPTS) break;
@@ -608,7 +591,8 @@ export async function refreshAiRuns(env, nowMs = Date.now(), fetcher = fetch, op
       try {
         kept.set(iso(runMs), await fetchCycle(fetcher, model, runMs, location));
         added += 1;
-        break; // one new cycle per model per tick; older gaps fill on later ticks
+        addedForModel += 1;
+        if (addedForModel >= bootstrapCycleTarget) break;
       } catch (error) {
         if (error instanceof NotReady) continue;
         lastError = String(error?.message || error).slice(0, 200);
