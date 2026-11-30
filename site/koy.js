@@ -1097,7 +1097,7 @@ function buildPressureCommentKoy(centers){
   const parts=[];
   if(highs.length){const s=highs[0];parts.push("İstanbul merkezli 3000 km çapındaki alanda "+highs.length+" yüksek basınç merkezi öne çıkıyor. En güçlü merkez "+Number(s.pressure_hpa).toFixed(1)+" hPa ile "+pressureRegionNameKoy(s.latitude,s.longitude)+" üzerinde; İstanbul'un yaklaşık "+Number(s.distance_km).toFixed(0)+" km "+esc(String(s.direction||""))+" yönünde.");}
   if(lows.length){const s=lows[0];parts.push(lows.length+" alçak basınç merkezi de tespit ediliyor. En belirgin merkez "+Number(s.pressure_hpa).toFixed(1)+" hPa ile "+pressureRegionNameKoy(s.latitude,s.longitude)+" üzerinde.");}
-  else parts.push("Bu analiz alanında 1013 hPa ve altına inen belirgin bir alçak basınç merkezi yok.");
+  else parts.push("Bu analiz alanında belirgin bir alçak basınç merkezi veya 10 m yeryüzü rüzgârıyla doğrulanmış siklonik dolaşım yok.");
   const dirs=centers.map(c=>String(c.direction||"")).filter(Boolean),east=dirs.filter(d=>["D","DGD","DKD"].includes(d)).length;
   if(east===centers.length)parts.push("Merkezlerin tamamının İstanbul'un doğu-kuzeydoğu tarafında toplanması, bölgesel basınç alanında doğu sektörü yüksek basınç açısından baskın olduğunu gösteriyor.");
   return parts.join(" ");
@@ -1108,7 +1108,7 @@ function renderPressureTextKoy(centers){
   const comment=buildPressureCommentKoy(centers);
   list.innerHTML='<li class="pressure-comment">'+esc(comment)+'</li>'+centers.map(c=>{
     const low=c.type==="low";
-    return '<li class="pressure-center-item"><span class="pressure-icon '+(low?"low":"high")+'">'+(low?"↘":"↗")+'</span><span><strong>'+(low?"Alçak basınç":"Yüksek basınç")+' · '+esc(pressureRegionNameKoy(c.latitude,c.longitude))+'</strong><br><span class="pressure-center-value">'+Number(c.pressure_hpa).toFixed(1)+' hPa</span> · İstanbul\'a '+Number(c.distance_km).toFixed(0)+' km '+esc(String(c.direction||""))+' yönünde</span></li>';
+    return '<li class="pressure-center-item"><span class="pressure-icon '+(low?"low":"high")+'">'+(low?"↘":"↗")+'</span><span><strong>'+(low?(c.classification==="surface_wind_confirmed_cyclonic_vortex"?"Yeryüzü rüzgârı doğrulamalı siklon":"Alçak basınç"):"Yüksek basınç")+' · '+esc(pressureRegionNameKoy(c.latitude,c.longitude))+'</strong><br><span class="pressure-center-value">'+Number(c.pressure_hpa).toFixed(1)+' hPa</span> · İstanbul\'a '+Number(c.distance_km).toFixed(0)+' km '+esc(String(c.direction||""))+' yönünde</span></li>';
   }).join("");
 }
 async function loadGithubPressureCentersKoy(){

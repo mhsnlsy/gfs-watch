@@ -10,7 +10,7 @@ from eccodes import (
     codes_release,
 )
 
-from detector import (DETECTOR_VERSION, RADIUS_KM, CENTER_SCAN_RADIUS_KM, ISTANBUL_LAT, ISTANBUL_LON, MIN_CYCLONIC_VORTICITY_S1, MIN_CYCLONIC_TANGENTIAL_WIND_MS, MIN_CYCLONE_PRESSURE_PROMINENCE_HPA, detect_centers, detect_low_pressure_areas, detect_cyclonic_vortices, relative_vorticity_850mb, haversine_km)
+from detector import (DETECTOR_VERSION, RADIUS_KM, CENTER_SCAN_RADIUS_KM, ISTANBUL_LAT, ISTANBUL_LON, MIN_CYCLONIC_VORTICITY_S1, MIN_CYCLONIC_TANGENTIAL_WIND_MS, MIN_CYCLONE_PRESSURE_PROMINENCE_HPA, detect_centers, detect_low_pressure_areas, detect_surface_cyclonic_vortices, relative_vorticity_10m, haversine_km)
 
 
 def read_mslp(path):
@@ -80,8 +80,8 @@ def read_mslp(path):
 
 
 
-def read_850mb_winds(path, reference_lats, reference_lons):
-    """Read 850 hPa U/V components and verify they share the MSLP grid."""
+def read_10m_winds(path, reference_lats, reference_lons):
+    """Read 10 m U/V components and verify they share the MSLP grid."""
     fields = {}
     with open(path, "rb") as handle:
         while True:
@@ -90,11 +90,12 @@ def read_850mb_winds(path, reference_lats, reference_lons):
                 break
             try:
                 short_name = str(codes_get(gid, "shortName"))
-                if short_name not in ("u", "v"):
+                component = {"10u": "u", "u10": "u", "10v": "v", "v10": "v"}.get(short_name)
+                if component is None:
                     continue
-                if str(codes_get(gid, "typeOfLevel")) != "isobaricInhPa":
+                if str(codes_get(gid, "typeOfLevel")) not in ("heightAboveGround", "heightAboveGroundLayer"):
                     continue
-                if int(codes_get(gid, "level")) != 850:
+                if int(codes_get(gid, "level")) != 10:
                     continue
                 ni, nj = int(codes_get(gid, "Ni")), int(codes_get(gid, "Nj"))
                 latitudes = np.asarray(codes_get_array(gid, "latitudes"), dtype=float).reshape(nj, ni)
@@ -102,23 +103,23 @@ def read_850mb_winds(path, reference_lats, reference_lons):
                 field = np.asarray(codes_get_array(gid, "values"), dtype=float).reshape(nj, ni)
                 lats, lons = latitudes[:, 0].copy(), longitudes[0, :].copy()
                 if not np.allclose(latitudes, lats[:, None], atol=1e-4):
-                    raise RuntimeError("Unexpected 850 hPa wind latitude layout")
+                    raise RuntimeError("Unexpected 10 m wind latitude layout")
                 if not np.allclose(longitudes, lons[None, :], atol=1e-4):
-                    raise RuntimeError("Unexpected 850 hPa wind longitude layout")
+                    raise RuntimeError("Unexpected 10 m wind longitude layout")
                 if lats[0] < lats[-1]:
                     field, lats = field[::-1, :], lats[::-1]
                 if lons[0] > lons[-1]:
                     field, lons = field[:, ::-1], lons[::-1]
                 if not np.allclose(lats, reference_lats, atol=1e-4):
-                    raise RuntimeError("850 hPa wind latitude grid differs from MSLP")
+                    raise RuntimeError("10 m wind latitude grid differs from MSLP")
                 if not np.allclose(lons, reference_lons, atol=1e-4):
-                    raise RuntimeError("850 hPa wind longitude grid differs from MSLP")
-                fields[short_name] = field
+                    raise RuntimeError("10 m wind longitude grid differs from MSLP")
+                fields[component] = field
             finally:
                 codes_release(gid)
     missing = {"u", "v"} - set(fields)
     if missing:
-        raise RuntimeError("GFS GRIB2 is missing 850 hPa wind components: " + ", ".join(sorted(missing)))
+        raise RuntimeError("GFS GRIB2 is missing 10 m wind components: " + ", ".join(sorted(missing)))
     return fields["u"], fields["v"]
 
 
@@ -216,11 +217,11 @@ def analyze_file(path):
     values, lats, lons, grid = read_mslp(path)
     centers = detect_centers(values, lats, lons)
     low_areas = detect_low_pressure_areas(values, lats, lons)
-    u850, v850 = read_850mb_winds(path, lats, lons)
-    vorticity850 = relative_vorticity_850mb(u850, v850, lats, lons)
-    wind_confirmed_lows = detect_cyclonic_vortices(values, vorticity850, u850, v850, lats, lons)
+    u10m, v10m = read_10m_winds(path, lats, lons)
+    vorticity850 = relative_vorticity_10m(u10m, v10m, lats, lons)
+    wind_confirmed_lows = detect_surface_cyclonic_vortices(values, vorticity850, u10m, v10m, lats, lons)
 
-    # Merge independent 850 hPa confirmation into an existing low, or add a
+    # Merge independent 10 m confirmation into an existing low, or add a
     # new shallow cyclone that the absolute MSLP threshold would otherwise miss.
     for vortex in wind_confirmed_lows:
         duplicate_index = next((
@@ -238,7 +239,7 @@ def analyze_file(path):
                                "prominence_hpa", "bearing_deg", "direction")
             })
             if not centers[duplicate_index].get("classification"):
-                centers[duplicate_index]["classification"] = "wind_confirmed_cyclonic_vortex"
+                centers[duplicate_index]["classification"] = "surface_wind_confirmed_cyclonic_vortex"
 
     # A connected low-pressure basin may not contain a closed local minimum
     # inside the 1500 km circle. Add it only when it is not already represented
@@ -267,18 +268,18 @@ def analyze_file(path):
 
     audit = regional_audit(values, lats, lons)
     audit["synoptic_low_areas"] = low_areas
-    audit["wind_detection_850mb"] = {
+    audit["wind_detection_10m"] = {
         "method": "relative_vorticity_plus_counter_clockwise_flow_and_mslp_depression",
         "minimum_relative_vorticity_s1": MIN_CYCLONIC_VORTICITY_S1,
         "minimum_mean_cyclonic_wind_ms": MIN_CYCLONIC_TANGENTIAL_WIND_MS,
         "minimum_pressure_prominence_hpa": MIN_CYCLONE_PRESSURE_PROMINENCE_HPA,
         "detected_centres": len(wind_confirmed_lows),
     }
-    grid["wind_components"] = "UGRD/VGRD at 850 hPa"
+    grid["wind_components"] = "UGRD/VGRD at 10 m above ground"
     return {
         "status": "ok",
         "detector_version": DETECTOR_VERSION,
-        "source": "NOAA GFS 0.25° GRIB2 · MSLP + 850 hPa wind",
+        "source": "NOAA GFS 0.25° GRIB2 · MSLP + 10 m surface wind",
         "analysis": {
             "center_latitude": ISTANBUL_LAT,
             "center_longitude": ISTANBUL_LON,
