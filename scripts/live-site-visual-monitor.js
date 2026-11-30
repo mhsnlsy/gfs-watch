@@ -141,6 +141,8 @@ const report = {
           headers,
           run: document.querySelector("#meteopt-table-run")?.textContent || "",
           status: document.querySelector("#meteopt-table-status")?.textContent || "",
+          active_model: document.querySelector("#meteopt-table-model-buttons .ai-model-button.active")?.dataset.model || "",
+          table_heading: document.querySelector("#meteopt-table-heading")?.textContent || "",
           rows: rows.length,
           last_step: Number.parseInt((rows[rows.length - 1]?.cells[0]?.innerText || "").replace(/^F/i, ""), 10),
           columns: document.querySelectorAll("#meteopt-gfs-table thead th").length,
@@ -196,8 +198,12 @@ const report = {
       await koyPage.locator("#meteopt-table-status").waitFor({ state: "visible", timeout: 30000 });
       await koyPage.waitForFunction(() => {
         const status = document.querySelector("#meteopt-table-status")?.textContent || "";
-        return status.includes("180. saate kadar");
-      }, { timeout: 60000 });
+        const rows = document.querySelectorAll("#meteopt-table-body tr").length;
+        const activeModel = document.querySelector("#meteopt-table-model-buttons .ai-model-button.active")?.dataset.model;
+        const heading = document.querySelector("#meteopt-table-heading")?.textContent || "";
+        return status.includes("F180") && rows === 60 &&
+          activeModel === "aifs" && heading.includes("AIFS");
+      }, { timeout: 90000 });
       const koyTable = koyPage.locator("#meteopt-gfs-table");
       await koyTable.scrollIntoViewIfNeeded();
       await koyPage.waitForTimeout(500);
@@ -224,6 +230,8 @@ const report = {
           title: document.title,
           run: document.querySelector("#meteopt-table-run")?.textContent || "",
           status: document.querySelector("#meteopt-table-status")?.textContent || "",
+          active_model: document.querySelector("#meteopt-table-model-buttons .ai-model-button.active")?.dataset.model || "",
+          table_heading: document.querySelector("#meteopt-table-heading")?.textContent || "",
           rows: rows.length,
           last_step: Number.parseInt((rows[rows.length - 1]?.cells[0]?.innerText || "").replace(/^F/i, ""), 10),
           columns: document.querySelectorAll("#meteopt-gfs-table thead th").length,
@@ -251,9 +259,10 @@ const report = {
       await context.close();
     }
 
-    if (report.viewports.desktop.rows < 30 || report.viewports.mobile.rows < 30 ||
-        report.viewports.desktop.last_step < 180 || report.viewports.mobile.last_step < 180) {
-      throw new Error("The real homepage did not render 24 forecast rows on desktop and mobile.");
+    if (report.viewports.desktop.rows !== 60 || report.viewports.mobile.rows !== 60 ||
+        report.viewports.desktop.last_step !== 180 || report.viewports.mobile.last_step !== 180 ||
+        report.viewports.desktop.active_model !== "aifs" || report.viewports.mobile.active_model !== "aifs") {
+      throw new Error("The homepage must open on the complete 60-row AIFS F180 table on desktop and mobile.");
     }
     const expectedIstanbulHeaders = [
       "Steps", "Date/Hour (TSİ)", "T.2m", "Prec.", "W.10m", "T.850",
@@ -262,7 +271,8 @@ const report = {
     const expectedKoyHeaders = expectedIstanbulHeaders;
     for (const viewport of ["desktop", "mobile"]) {
       const istanbul = report.viewports[viewport];
-      if (!istanbul || istanbul.rows < 30 || istanbul.last_step < 180 || istanbul.columns !== 10 ||
+      if (!istanbul || istanbul.rows !== 60 || istanbul.last_step !== 180 || istanbul.columns !== 10 ||
+          istanbul.active_model !== "aifs" || !istanbul.table_heading.includes("AIFS") ||
           istanbul.numeric_humidity_count !== istanbul.rows || !istanbul.humidity_scale_valid ||
           istanbul.coloured_humidity_count !== istanbul.rows ||
           istanbul.coloured_wet_bulb_count !== istanbul.rows ||
@@ -270,17 +280,18 @@ const report = {
           istanbul.numeric_wet_bulb_count < Math.max(1, istanbul.rows - 1) || istanbul.numeric_snowln_count !== istanbul.rows ||
           istanbul.wind10_arrows_count < 1 || istanbul.wind850_arrows_count < 1 ||
           JSON.stringify(istanbul.headers) !== JSON.stringify(expectedIstanbulHeaders)) {
-        throw new Error("The Istanbul GFS table must render the requested 10-column order and 24 RH.2m, Wet-bulb and Snowln values on " +
+        throw new Error("The Istanbul table must open on the complete AIFS F180 table with the 10-column design on " +
           viewport + ": " + JSON.stringify(istanbul));
       }
       const koy = report.koy_viewports[viewport];
-      if (!koy || koy.rows < 30 || koy.last_step < 180 || koy.columns !== 10 ||
+      if (!koy || koy.rows !== 60 || koy.last_step !== 180 || koy.columns !== 10 ||
+          koy.active_model !== "aifs" || !koy.table_heading.includes("AIFS") ||
           koy.numeric_humidity_count !== koy.rows || !koy.humidity_scale_valid ||
           koy.coloured_humidity_count !== koy.rows || koy.coloured_wet_bulb_count !== koy.rows ||
           koy.numeric_wet_bulb_count !== koy.rows ||
           koy.wind10_arrows_count < 1 || koy.wind850_arrows_count < 1 ||
           JSON.stringify(koy.headers) !== JSON.stringify(expectedKoyHeaders)) {
-        throw new Error("The Köy table must render the requested 10-column order, 24 RH.2m values and 24 wet-bulb values on " +
+        throw new Error("The Köy table must open on the complete AIFS F180 table with the 10-column design on " +
           viewport + ": " + JSON.stringify(koy));
       }
     }
