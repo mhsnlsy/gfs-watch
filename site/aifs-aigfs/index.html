@@ -8,6 +8,7 @@
 <title>İstanbul Havası — AIFS ↔ AIGFS</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/home.css?v=20261119-chartpad-1&app=1.6.1">
+<link rel="stylesheet" href="/meteopt-gfs-table.css?v=20261130-ai-table-shared-design-1&app=1.6.1">
 <link rel="stylesheet" href="/header-common.css?v=20261110-shared-header-1&app=1.6.1">
 <style>
   .ai-page{padding-bottom:42px}
@@ -38,6 +39,25 @@
   .ai-readout{min-height:48px;margin-top:8px;padding:9px 11px;background:#0a1b29;border:1px solid #29485b;border-radius:10px;color:#dceaf0;font-size:12px;line-height:1.5}
   .ai-note{margin-top:10px;color:#8299a7;font-size:11px;line-height:1.55}
   .ai-error{padding:28px 12px;text-align:center;color:#ffb4b4;font-size:12px}
+  #meteopt-gfs-table .ai-model-switch{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 7px}
+  #meteopt-gfs-table .ai-model-button,
+  #meteopt-gfs-table .ai-cycle-button{appearance:none;border:1px solid rgba(125,211,215,.2);background:#0a1b29;color:#a9bdc9;border-radius:8px;padding:6px 11px;font:700 10px "DM Sans",sans-serif;line-height:1.2;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+  #meteopt-gfs-table .ai-model-button:hover,
+  #meteopt-gfs-table .ai-cycle-button:hover{border-color:rgba(125,211,215,.48);color:#e5fbf8}
+  #meteopt-gfs-table .ai-model-button.active,
+  #meteopt-gfs-table .ai-cycle-button.active{background:rgba(125,211,215,.16);border-color:rgba(125,211,215,.55);color:#e5fbf8;box-shadow:inset 0 0 0 1px rgba(125,211,215,.08)}
+  #meteopt-gfs-table .ai-cycle-buttons{display:flex;gap:5px;flex-wrap:wrap;margin:0 0 7px}
+  #meteopt-gfs-table .ai-cycle-button{padding:5px 8px;font-size:9px}
+  #meteopt-gfs-table .ai-cycle-button:focus-visible,
+  #meteopt-gfs-table .ai-model-button:focus-visible{outline:2px solid #7dd3d7;outline-offset:2px}
+  #meteopt-gfs-table .meteopt-table-toolbar{flex-wrap:wrap}
+  #meteopt-gfs-table .meteopt-data-table th:nth-child(2),
+  #meteopt-gfs-table .meteopt-data-table td:nth-child(2){white-space:nowrap}
+  @media(max-width:850px),(pointer:coarse){
+    #meteopt-gfs-table .meteopt-table-cycle{align-items:flex-start!important;text-align:left!important}
+    #meteopt-gfs-table .ai-model-button{min-height:30px}
+    #meteopt-gfs-table .ai-cycle-button{min-height:28px}
+  }
   @media(min-width:900px){
     .ai-grid,.ai-pair-grid{grid-template-columns:1fr 1fr;align-items:start}
     .ai-card,.ai-pair-card{min-width:0}
@@ -117,27 +137,51 @@
     </div>
   </section>
 
-  <section class="ai-table-section" aria-label="AIFS ve AIGFS üç saatlik tahmin tabloları">
-    <div class="ai-subhead">
-      <div class="ai-kicker">3 SAATLİK TAHMİN TABLOSU</div>
-      <h2>AIFS / AIGFS · Önümüzdeki 180 saat</h2>
-      <p>Model düğmesiyle AIFS veya AIGFS'i seçin. Ardından ilgili döngü düğmesine basarak o döngünün 3 saatlik tahmin tablosunu açın. Her tablo 60 adım ve F+180'e kadar gider.</p>
-    </div>
-    <div class="ai-model-switch" id="ai-table-model-buttons" role="group" aria-label="Model seçimi">
-      <button class="ai-model-button active" data-model="aifs" type="button">AIFS</button>
-      <button class="ai-model-button" data-model="aigfs" type="button">AIGFS</button>
-    </div>
-    <div class="ai-cycle-buttons" id="ai-table-cycle-buttons" role="group" aria-label="Döngü seçimi"></div>
-    <div class="ai-table-status" id="ai-table-status">Tablo verisi yükleniyor…</div>
-    <div class="ai-table-wrap">
-      <table class="ai-table">
-        <thead><tr>
-          <th>Steps</th><th>Date/Hour (TSİ)</th><th>T.2m</th><th>Prec.</th><th>W.10m</th>
-          <th>T.850</th><th>W.850</th><th>RH.2m (%)</th><th>Dew Point (°C)</th><th>Snowln (m)</th>
-        </tr></thead>
-        <tbody id="ai-table-body"><tr><td colspan="10">Veri bekleniyor…</td></tr></tbody>
-      </table>
-    </div>
+  <section class="section gfs-table-section ai-table-section" id="meteopt-gfs-table" aria-label="AIFS ve AIGFS 3 saatlik 180 saatlik tahmin tablosu">
+    <article class="meteopt-table-card">
+      <div class="meteopt-table-panel-head">
+        <div class="meteopt-table-title">
+          <div class="section-kicker">3 SAATLİK TAHMİN TABLOSU</div>
+          <h2>AIFS / AIGFS · Önümüzdeki 180 saat</h2>
+        </div>
+        <div class="meteopt-table-cycle">
+          <span id="ai-table-run">Model döngüsü bekleniyor</span>
+          <span id="ai-table-updated">Veri kontrolü bekleniyor</span>
+        </div>
+      </div>
+
+      <div class="ai-model-switch" id="ai-table-model-buttons" role="group" aria-label="Tahmin modeli">
+        <button class="ai-model-button active" data-model="aifs" type="button" aria-pressed="true">AIFS</button>
+        <button class="ai-model-button" data-model="aigfs" type="button" aria-pressed="false">AIGFS</button>
+      </div>
+
+      <div class="meteopt-table-toolbar">
+        <span class="meteopt-table-source"><span class="meteopt-table-dot"></span> Kaynak: Open-Meteo Single Runs · AIFS / AIGFS</span>
+        <span id="ai-table-status" role="status" aria-live="polite">Tablo verisi yükleniyor…</span>
+      </div>
+
+      <div class="ai-cycle-buttons" id="ai-table-cycle-buttons" role="group" aria-label="Model döngüsü"></div>
+
+      <div class="meteopt-table-scroll" aria-label="AIFS veya AIGFS 3 saatlik tahmin tablosu">
+        <table class="meteopt-data-table koy-snowln-table">
+          <thead><tr>
+            <th>Steps</th>
+            <th>Date/Hour<br>(TSİ)</th>
+            <th>T.2m</th>
+            <th>Prec.</th>
+            <th>W.10m</th>
+            <th>T.850</th>
+            <th>W.850</th>
+            <th>RH.2m<br>(%)</th>
+            <th>Dew Point<br>(°C)</th>
+            <th>Snowln<br>(m)</th>
+          </tr></thead>
+          <tbody id="ai-table-body">
+            <tr><td colspan="10" class="meteopt-table-empty">AIFS / AIGFS verisi yükleniyor…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </article>
   </section>
 
   <section class="ai-history-section" aria-label="Modellerin son dört döngü grafikleri">
