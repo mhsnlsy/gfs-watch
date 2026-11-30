@@ -8,6 +8,7 @@ const report = {
   checked_at_utc: new Date().toISOString(),
   viewports: {},
   koy_viewports: {},
+  ai_page_viewports: {},
   f180: null,
   console_errors: [],
   page_errors: [],
@@ -294,6 +295,81 @@ const report = {
           document_width: document.documentElement.scrollWidth
         };
       });
+      // Check the dedicated AIFS ↔ AIGFS table separately from the
+      // homepage and Köy table. AIGFS must carry RH.2m and Wet-bulb on all
+      // 60 F003..F180 rows; a blank dependent column is a production failure.
+      const aiPage = await context.newPage();
+      aiPage.on("console", message => {
+        if (message.type() === "error") report.console_errors.push({
+          viewport: view.name + "-aifs-aigfs", text: message.text()
+        });
+      });
+      aiPage.on("pageerror", error => report.page_errors.push({
+        viewport: view.name + "-aifs-aigfs", text: String(error)
+      }));
+      aiPage.on("requestfailed", request => report.failed_requests.push({
+        viewport: view.name + "-aifs-aigfs",
+        url: request.url(),
+        error: request.failure()?.errorText || "failed"
+      }));
+      const aiResponse = await aiPage.goto(base + "/aifs-aigfs/?visual-check=" + Date.now(), {
+        waitUntil: "domcontentloaded",
+        timeout: 60000
+      });
+      if (!aiResponse || !aiResponse.ok()) {
+        throw new Error("AIFS/AIGFS page navigation failed: HTTP " + (aiResponse?.status() ?? "no response"));
+      }
+      await aiPage.locator("#ai-table-status").waitFor({ state: "visible", timeout: 30000 });
+      await aiPage.waitForFunction(() =>
+        (document.querySelector("#ai-table-status")?.textContent || "").includes("F+180") &&
+        document.querySelectorAll("#ai-table-body tr").length === 60,
+      { timeout: 120000 });
+      await aiPage.locator('#ai-table-model-buttons button[data-model="aigfs"]').click();
+      await aiPage.waitForFunction(() => {
+        const status = document.querySelector("#ai-table-status")?.textContent || "";
+        const rows = [...document.querySelectorAll("#ai-table-body tr")];
+        const active = document.querySelector("#ai-table-model-buttons .ai-model-button.active")?.dataset.model;
+        const numeric = index => rows.filter(row => {
+          const value = row.cells[index]?.innerText.trim() || "";
+          return value && value !== "—" && Number.isFinite(Number(value.replace(",", ".")));
+        }).length;
+        return status.includes("F+180") && rows.length === 60 && active === "aigfs" &&
+          numeric(7) === 60 && numeric(8) === 60;
+      }, { timeout: 120000 });
+      await aiPage.locator("#meteopt-gfs-table").scrollIntoViewIfNeeded();
+      await aiPage.waitForTimeout(300);
+      await aiPage.locator("#meteopt-gfs-table").screenshot({
+        path: path.join(out, "aifs-aigfs-table-" + view.name + ".png"),
+        animations: "disabled"
+      });
+      report.ai_page_viewports[view.name] = await aiPage.evaluate(() => {
+        const rows = [...document.querySelectorAll("#ai-table-body tr")];
+        const valuesAt = index => rows.map(row => row.cells[index]?.innerText.trim() || "");
+        const humidity = valuesAt(7);
+        const wetBulbs = valuesAt(8);
+        const numericCount = values => values.filter(value =>
+          value && value !== "—" && Number.isFinite(Number(value.replace(",", ".")))
+        ).length;
+        return {
+          title: document.title,
+          run: document.querySelector("#ai-table-run")?.textContent || "",
+          status: document.querySelector("#ai-table-status")?.textContent || "",
+          active_model: document.querySelector("#ai-table-model-buttons .ai-model-button.active")?.dataset.model || "",
+          rows: rows.length,
+          last_step: Number.parseInt((rows.at(-1)?.cells[0]?.innerText || "").replace(/^F/i, ""), 10),
+          humidity_values: humidity,
+          wet_bulb_values: wetBulbs,
+          numeric_humidity_count: numericCount(humidity),
+          numeric_wet_bulb_count: numericCount(wetBulbs),
+          estimated_humidity_rows: rows.filter(row =>
+            row.cells[7]?.querySelector(".meteopt-value[title*='yaklaşık yüzey nemi']")
+          ).length,
+          first_row: rows[0]?.innerText || "",
+          last_row: rows.at(-1)?.innerText || "",
+          viewport_width: window.innerWidth,
+          document_width: document.documentElement.scrollWidth
+        };
+      });
       await context.close();
     }
 
@@ -320,6 +396,12 @@ const report = {
           JSON.stringify(istanbul.headers) !== JSON.stringify(expectedIstanbulHeaders)) {
         throw new Error("The Istanbul table must open on the complete AIFS F180 table with the 10-column design on " +
           viewport + ": " + JSON.stringify(istanbul));
+      }
+      const ai = report.ai_page_viewports[viewport];
+      if (!ai || ai.rows !== 60 || ai.last_step !== 180 || ai.active_model !== "aigfs" ||
+          ai.numeric_humidity_count !== 60 || ai.numeric_wet_bulb_count !== 60) {
+        throw new Error("AIFS/AIGFS page must show 60 numeric AIGFS RH.2m and Wet-bulb values on " +
+          viewport + ": " + JSON.stringify(ai));
       }
       const koy = report.koy_viewports[viewport];
       if (!koy || koy.rows !== 60 || koy.last_step !== 180 || koy.columns !== 10 ||
@@ -353,6 +435,8 @@ const report = {
       mobile: report.viewports.mobile,
       koy_desktop: report.koy_viewports.desktop,
       koy_mobile: report.koy_viewports.mobile,
+      ai_page_desktop: report.ai_page_viewports.desktop,
+      ai_page_mobile: report.ai_page_viewports.mobile,
       console_errors: report.console_errors.length,
       page_errors: report.page_errors.length,
       failed_requests: report.failed_requests.length,
