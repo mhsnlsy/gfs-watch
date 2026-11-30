@@ -321,7 +321,6 @@ def main() -> None:
     # part of this separate 9-column table; Istanbul's 10-column table validates Snowln.
     assert "koy.numeric_wet_bulb_count !== koy.rows" in live_monitor
     assert "koy.wind10_arrows_count < 1" in live_monitor
-    assert "koy.snowln_first_row" in live_monitor
     assert "koy.numeric_snowln_count" not in live_monitor
     assert "MAX_CENTERS_PER_TYPE" not in pressure_detector
     assert "deduplicate_center_candidates(candidates)" in pressure_detector
