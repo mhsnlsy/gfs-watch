@@ -39,10 +39,10 @@ function trTime(value,options){
   return Number.isNaN(d.getTime())?"—":new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",...options}).format(d);
 }
 function runLabel(run){return trTime(run&&run.run_id_utc,{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})+" TSİ"}
-// Convert forecast records to a regular three-hour timeline. Scalar fields
-// are linearly interpolated only between neighbouring published valid times.
-// For rainfall, exact 3-hour accumulations are retained; a published 6-hour
-// accumulation is split into two equal 3-hour bins while preserving its total.
+// Convert instantaneous/scalar forecast fields to a regular three-hour
+// comparison timeline. Rainfall is deliberately excluded from this helper:
+// AIFS/AIGFS precipitation is retained as a native six-hour accumulation and
+// never interpolated or split into artificial three-hour half-totals.
 function interpolateThreeHourly(list){
   const rows=(Array.isArray(list)?list:[])
     .map(p=>({x:Date.parse(p.valid_time_utc||""),hour:num(p.forecast_hour),y:num(p.__value)}))
