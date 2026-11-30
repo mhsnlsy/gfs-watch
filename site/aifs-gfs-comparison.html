@@ -19,6 +19,7 @@
     .model-toggle button:focus-visible{outline:2px solid #7DD3D7;outline-offset:2px}
     .model-status{position:absolute;top:124px;left:28px;z-index:1200;color:#8198A7;font-size:9px;line-height:1.2;pointer-events:none}
     .model-error{padding:24px;color:#A9BDC7;font-size:12px;text-align:center;background:#0A1B29}
+    .gfs-chart-share-toolbar{display:none!important}
     @media(max-width:700px){
       .model-toggle{top:72px;right:12px;padding:2px}
       .model-toggle button{padding:6px 10px;font-size:9px}
@@ -34,9 +35,15 @@
     </div>
     <div class="model-status" id="model-status">AIFS · 4 döngü</div>
     <section class="comparison-chart" id="comparison-chart">
-      <div class="gfs-interactive-chart" id="comparison-host" data-chart-label="İstanbul AIFS dört döngü karşılaştırması">
-        <div class="gfs-chart-loading">AIFS dört döngülü etkileşimli grafik yükleniyor…</div>
-      </div>
+      <article class="notification-card notification-chart-only koy-gfs-report-card">
+        <div class="notification-images koy-fullframe-images koy-gfs-svg-images">
+          <div class="notification-image-item">
+            <div class="gfs-interactive-chart" id="comparison-host" data-chart-label="İstanbul AIFS dört döngü karşılaştırması">
+              <div class="gfs-chart-loading">AIFS dört döngülü etkileşimli grafik yükleniyor…</div>
+            </div>
+          </div>
+        </div>
+      </article>
     </section>
   </main>
   <script src="./gfs-comparison-tooltip.js?v=20261130-aifs-gfs-toggle-1"></script>
