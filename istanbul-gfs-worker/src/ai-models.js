@@ -94,7 +94,12 @@ function hasUsableTableFields(points) {
   const requiredCount = 20;
   const rainCount = rows.filter(point => finite(point?.precipitation_3h_mm) !== null).length;
   const snowCount = rows.filter(point => finite(point?.snowln_m) !== null).length;
-  return rainCount >= requiredCount && snowCount >= requiredCount;
+  // Keep retrying table enrichment until F180 itself has every field used by
+  // the four-panel Telegram comparison. A mostly-populated table with a
+  // missing terminal row must never be marked complete or strand the alert.
+  return rainCount >= requiredCount &&
+    snowCount >= requiredCount &&
+    aiCycleReadyAtF180({ forecast_3_hourly: rows });
 }
 
 // Let the first page visit repair legacy cycles immediately, while throttling
