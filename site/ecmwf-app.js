@@ -576,30 +576,51 @@ function buildSvg(runs) {
   }
 
   function dewpointTextColor(value) {
-    // Dedicated Dew Point palette: sub-zero values are red,
-    // exactly 0 °C is purple, and positive values move through
-    // blue, cyan, teal, green, yellow and orange.
+    // High-contrast Dew Point palette: zero is unmistakably purple.
+    // Any positive displayed tenth immediately switches to vivid blue;
+    // negative values stay in the red family.
     const v = Number(value);
     if (!Number.isFinite(v)) return "";
-    const stops = [
-      [-30, [185, 28, 28]],
-      [-20, [220, 38, 38]],
-      [-10, [239, 68, 68]],
-      [-5,  [248, 113, 113]],
-      [-1,  [252, 165, 165]],
-      [0,   [192, 132, 252]],
-      [1,   [167, 139, 250]],
-      [5,   [129, 140, 248]],
-      [10,  [96, 165, 250]],
-      [15,  [34, 211, 238]],
-      [20,  [45, 212, 191]],
-      [25,  [74, 222, 128]],
-      [30,  [250, 204, 21]],
-      [35,  [251, 146, 60]],
-      [40,  [239, 68, 68]]
+    const roundedTenth = Math.round(v * 10) / 10;
+    if (roundedTenth === 0) return "rgb(192,132,252)";
+
+    const stops = v < 0 ? [
+      [-30, [153, 27, 27]],
+      [-20, [185, 28, 28]],
+      [-10, [220, 38, 38]],
+      [-5,  [239, 68, 68]],
+      [-1,  [248, 113, 113]],
+      [-0.1,[252, 165, 165]]
+    ] : [
+      [0.1, [37, 99, 235]],    // vivid royal blue, clearly separate from purple
+      [5,   [14, 165, 233]],   // sky blue
+      [10,  [6, 182, 212]],    // cyan
+      [15,  [20, 184, 166]],   // turquoise
+      [20,  [34, 197, 94]],    // green
+      [25,  [132, 204, 22]],   // lime
+      [30,  [234, 179, 8]],    // yellow
+      [35,  [249, 115, 22]],   // orange
+      [40,  [220, 38, 38]]     // red
     ];
-    if (v <= stops[0][0]) return "rgb(" + stops[0][1].join(",") + ")";
-    if (v >= stops[stops.length - 1][0]) return "rgb(" + stops[stops.length - 1][1].join(",") + ")";
+
+    if (v < 0 && v <= stops[0][0]) return "rgb(" + stops[0][1].join(",") + ")";
+    if (v > 0 && v >= stops[stops.length - 1][0]) return "rgb(" + stops[stops.length - 1][1].join(",") + ")";
+
+    if (v < 0) {
+      for (let i = 1; i < stops.length; i++) {
+        const [upperValue, upperColor] = stops[i];
+        const [lowerValue, lowerColor] = stops[i - 1];
+        if (v <= upperValue) {
+          const t = (v - lowerValue) / (upperValue - lowerValue);
+          const rgb = lowerColor.map((channel, index) =>
+            Math.round(channel + (upperColor[index] - channel) * t)
+          );
+          return "rgb(" + rgb.join(",") + ")";
+        }
+      }
+      return "rgb(252,165,165)";
+    }
+
     for (let i = 1; i < stops.length; i++) {
       const [upperValue, upperColor] = stops[i];
       const [lowerValue, lowerColor] = stops[i - 1];
@@ -611,9 +632,8 @@ function buildSvg(runs) {
         return "rgb(" + rgb.join(",") + ")";
       }
     }
-    return "rgb(192,132,252)";
+    return "rgb(220,38,38)";
   }
-
   function t850TextColor(value) {
     // Dedicated upper-air temperature palette, anchored at -10 °C purple.
     // Colder air moves through blue; warmer air moves through violet, pink,
