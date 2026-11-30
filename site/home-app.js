@@ -531,14 +531,21 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         allAt(step,"low").forEach(low=>retainOnePerBasin(lowByBasin,low,"low",isCurrent,dateLabel));
         allAt(step,"high").forEach(high=>retainOnePerBasin(highByBasin,high,"high",isCurrent,dateLabel));
       });
+      const chronologicalOrder=(a,b)=>{
+        // Current observations are always pinned to the top. Forecast entries
+        // then follow the model timeline from the nearest future step onward.
+        if(Boolean(a.isCurrent)!==Boolean(b.isCurrent))return a.isCurrent?-1:1;
+        return Number(a.center.forecast_hour??a.point.forecast_hour??0)
+          - Number(b.center.forecast_hour??b.point.forecast_hour??0);
+      };
       const lowRows=[...lowByBasin.values()]
-        .sort((a,b)=>Number(a.center.pressure_hpa)-Number(b.center.pressure_hpa))
+        .sort(chronologicalOrder)
         .map(low=>{
           const systemLabel=low.basin.blackSea?"🔴 KARADENİZ SİKLONU":"Siklon";
           return "<li><span style='display:block;flex:1;min-width:0'><strong>"+low.dateLabel+" · "+systemLabel+"</strong> · <strong>"+esc(low.basin.label)+"</strong><br><span style='display:block;margin:3px 0;color:#9fb5c1;font-size:10px;line-height:1.5'>"+esc(pressureLocationDetails(low.center))+"</span><span>~"+Number(low.center.pressure_hpa).toFixed(1)+" hPa "+lifecycleBadge(low)+"</span></span></li>";
         });
       const highRows=[...highByBasin.values()]
-        .sort((a,b)=>Number(b.center.pressure_hpa)-Number(a.center.pressure_hpa))
+        .sort(chronologicalOrder)
         .map(high=>{
           return "<li><span style='display:block;flex:1;min-width:0'><strong>"+high.dateLabel+" · Yüksek basınç</strong> · <strong>"+esc(high.basin.label)+"</strong><br><span style='display:block;margin:3px 0;color:#9fb5c1;font-size:10px;line-height:1.5'>"+esc(pressureLocationDetails(high.center))+"</span><span>~"+Number(high.center.pressure_hpa).toFixed(1)+" hPa "+lifecycleBadge(high)+"</span></span></li>";
         });
