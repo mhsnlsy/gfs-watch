@@ -67,7 +67,16 @@ function sixHourRain(list){
 function points(run,model,varKey){
   const v=VARS[varKey];
   let result;
-  if(v.rain&&(model==="ecmwf"||model==="gfs")){
+  // AIFS/AIGFS four-cycle charts use the native three-hour archive.
+  // GFS/ECMWF keep their existing six-hour comparison normalization.
+  if(model==="aifs"||model==="aigfs"){
+    const source=Array.isArray(run.forecast_3_hourly)?run.forecast_3_hourly:[];
+    result=source.map(p=>({
+      x:Date.parse(p.valid_time_utc||""),
+      hour:num(p.forecast_hour),
+      y:num(v.rain?p.precipitation_3h_mm:p[v.field])
+    }));
+  }else if(v.rain&&(model==="ecmwf"||model==="gfs")){
     result=sixHourRain(run.forecast_6_hourly);
   }else{
     const hasField=list=>Array.isArray(list)&&list.some(p=>num(p[v.field])!==null);
@@ -100,10 +109,14 @@ function niceScale(values,floor){
   return {lo:start,hi:ticks[ticks.length-1],ticks,digits:Number.isInteger(step)?0:1};
 }
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+function chartVarLabel(id,key){
+  const v=VARS[key];
+  return (id==="aifs"||id==="aigfs")&&key==="rain6h" ? "3 saatlik yağış" : v.label;
+}
 function renderTabs(id){
   const holder=$(id+"-tabs");
   if(!holder.firstChild){
-    holder.innerHTML=Object.entries(VARS).map(([key,v])=>'<button type="button" class="ai-tab" data-var="'+key+'">'+esc(v.label)+'</button>').join("");
+    holder.innerHTML=Object.entries(VARS).map(([key,v])=>'<button type="button" class="ai-tab" data-var="'+key+'">'+esc(chartVarLabel(id,key))+'</button>').join("");
     holder.addEventListener("click",ev=>{
       const button=ev.target.closest("button[data-var]");
       if(!button)return;
@@ -227,7 +240,7 @@ function renderCycles(model){
   })).filter(s=>s.points.length);
   $(model+"-legend").innerHTML=series.map(s=>'<span><i style="background:'+s.color+'"></i>'+esc(s.name)+'</span>').join("");
   if(!series.length){message(model,runs.length?"Seçilen değişken için veri yok.":unavailable(model));return}
-  paint(model,series,MODEL_NAMES[model]+" "+v.label+" dört döngü karşılaştırması");
+  paint(model,series,MODEL_NAMES[model]+" "+chartVarLabel(model,key)+" dört döngü karşılaştırması");
 }
 function renderPair(pair){
   renderTabs(pair);
