@@ -7,10 +7,14 @@ import { loadIstanbulTelegramFont, renderIstanbulPhotoPng, renderIstanbulBriefin
 // Istanbul GFS Worker: canonical MeteoPT collector + D1 event dispatcher
 const SITE_HOME_URL = "https://istanbulunhavasi.com/";
 const API_BASE = METEOPT_GFS_API;
+const ISTANBUL_MODEL_POINT = {
+  latitude: 41.09068801924453,
+  longitude: 28.94343618192323,
+};
 const LOCATION = {
   name: "Istanbul",
-  latitude: 41.014,
-  longitude: 28.950,
+  ...ISTANBUL_MODEL_POINT,
+  // MeteoPT receives the exact requested point; GFS has a 0.25° native grid.
   nearest_gfs_grid_latitude: 41.0,
   nearest_gfs_grid_longitude: 29.0,
 };
@@ -22,16 +26,16 @@ const GFS_RUN_RETENTION = 224; // four GFS cycles per day × 56 days
 const ECMWF_VERIFICATION_RUN_RETENTION = 112; // two ECMWF cycles per day × 56 days
 const UTC_OFFSET_MS = 3 * 60 * 60 * 1000;
 const ECMWF_API_BASE = METEOPT_ECMWF_API;
-const ECMWF_SOURCE_URL = METEOPT_ECMWF_WEB + "?lat=41.0901&lon=28.9436";
+const ECMWF_SOURCE_URL = METEOPT_ECMWF_WEB + "?lat=" + ISTANBUL_MODEL_POINT.latitude + "&lon=" + ISTANBUL_MODEL_POINT.longitude;
 const ECMWF_LOCATION = {
   name: "Istanbul",
-  latitude: 41.0901,
-  longitude: 28.9436,
+  ...ISTANBUL_MODEL_POINT,
 };
+// Upper-air model fields must use the same point as every other homepage model.
+// The observed radiosonde data itself remains sourced from station TUM00017064.
 const RADIOSONDE_LOCATION = {
-  name: "Istanbul Bolge radiosonde (NOAA IGRA TUM00017064)",
-  latitude: 40.9113,
-  longitude: 29.1558,
+  name: "İstanbul ortak model noktası",
+  ...ISTANBUL_MODEL_POINT,
 };
 const KOY_ECMWF_LOCATION = {
   name: "Giresun / Çanakçı",
@@ -876,8 +880,8 @@ function ecmwfSeries(document, name) {
 
 async function fetchEcmwfDocument(runDt, location = ECMWF_LOCATION) {
   const url = new URL(ECMWF_API_BASE);
-  url.searchParams.set("lat", location.latitude.toFixed(4));
-  url.searchParams.set("lon", location.longitude.toFixed(4));
+  url.searchParams.set("lat", String(location.latitude));
+  url.searchParams.set("lon", String(location.longitude));
   url.searchParams.set("date", runDt.toISOString().slice(0, 10).replaceAll("-", ""));
   url.searchParams.set("run", String(runDt.getUTCHours()).padStart(2, "0"));
   url.searchParams.set("lang", "en");
@@ -1065,13 +1069,16 @@ async function collectEcmwf(env) {
           item?.geopotential_height_500hpa_m !== undefined &&
           Number.isFinite(Number(item.geopotential_height_500hpa_m))
         );
+      const cacheHasRequestedPoint = sameModelPoint(cachedDocument?.location, ECMWF_LOCATION) &&
+        sameModelPoint(cachedDocument?.radiosonde_location, RADIOSONDE_LOCATION);
       const cacheHasRadiosondeForecast = radiosondeForecastComplete(
         cachedDocument?.radiosonde_forecast_6_hourly, runId
       );
       const cacheHasF360 = Array.isArray(cachedDocument?.forecasts) &&
         cachedDocument.forecasts.some(item => Number(item?.forecast_hour) === ECMWF_MAX_FORECAST_HOURS);
       if (currentHorizon >= ECMWF_MAX_FORECAST_HOURS && cacheHasTableFields &&
-          cacheHasVerificationFields && cacheHasF360 && cacheHasRadiosondeForecast) {
+          cacheHasVerificationFields && cacheHasF360 && cacheHasRequestedPoint &&
+          cacheHasRadiosondeForecast) {
         return { updated: false, run_id_utc: runId, source: "meteopt", forecast_horizon_hours: currentHorizon };
       }
       errors.push(runId + ": cached cycle is incomplete or outdated (+" + currentHorizon + "h)");
@@ -1083,7 +1090,7 @@ async function collectEcmwf(env) {
           const radiosondeCycle = await fetchEcmwfDocument(runDt, RADIOSONDE_LOCATION);
           payload.radiosonde_forecast_6_hourly = radiosondeCycle.upper_air_forecast_3hourly;
           payload.radiosonde_location = RADIOSONDE_LOCATION;
-          payload.radiosonde_forecast_source = "MeteoPT ECMWF at NOAA IGRA TUM00017064 station coordinates";
+          payload.radiosonde_forecast_source = "MeteoPT ECMWF at the shared Istanbul model point";
         } catch (error) {
           console.warn(JSON.stringify({
             event: "ecmwf_radiosonde_point_unavailable",
@@ -1164,6 +1171,14 @@ function upperAirForecastReach(points) {
 
 // A cycle that is still the newest on MeteoPT can be refetched in full, so it
 // must reach F+240. Older cycles cannot be refetched, so any paired data counts.
+function sameModelPoint(actual, expected) {
+  return Boolean(actual) &&
+    Number.isFinite(Number(actual.latitude)) &&
+    Number.isFinite(Number(actual.longitude)) &&
+    Math.abs(Number(actual.latitude) - Number(expected.latitude)) < 1e-8 &&
+    Math.abs(Number(actual.longitude) - Number(expected.longitude)) < 1e-8;
+}
+
 function radiosondeForecastComplete(points, runId) {
   if (!hasRadiosondeUpperAirForecast(points)) return false;
   const ageMs = Date.now() - Date.parse(runId || "");
@@ -1193,13 +1208,13 @@ function hasRadiosondeUpperAirForecast(points) {
 async function withGfsRadiosondeForecast(env, payload) {
   const runDate = new Date(payload.run_id_utc);
   if (![0, 12].includes(runDate.getUTCHours())) return payload;
-  if (radiosondeForecastComplete(payload.radiosonde_forecast_6_hourly, payload.run_id_utc)) return payload;
+  if (radiosondeForecastComplete(payload.radiosonde_forecast_6_hourly, payload.run_id_utc) &&\n      sameModelPoint(payload.radiosonde_location, RADIOSONDE_LOCATION)) return payload;
   const existing = await env.GFS_DB.prepare(
     "SELECT payload_json FROM gfs_runs WHERE run_id_utc = ?"
   ).bind(payload.run_id_utc).first();
   if (existing) {
     const archived = JSON.parse(existing.payload_json);
-    if (radiosondeForecastComplete(archived.radiosonde_forecast_6_hourly, payload.run_id_utc)) {
+    if (radiosondeForecastComplete(archived.radiosonde_forecast_6_hourly, payload.run_id_utc) &&\n        sameModelPoint(archived.radiosonde_location, RADIOSONDE_LOCATION)) {
       return {
         ...payload,
         radiosonde_forecast_6_hourly: archived.radiosonde_forecast_6_hourly,
@@ -1210,13 +1225,13 @@ async function withGfsRadiosondeForecast(env, payload) {
   const candidate = await fetchCycleAt(runDate, RADIOSONDE_LOCATION);
   const points = extractUpperAirForecast(candidate);
   if (!hasRadiosondeUpperAirForecast(points)) {
-    throw new Error("GFS radiosonde-point cycle did not contain paired 500/850 hPa fields");
+    throw new Error("GFS shared-point cycle did not contain paired 500/850 hPa fields");
   }
   return {
     ...payload,
     radiosonde_forecast_6_hourly: points,
     radiosonde_location: RADIOSONDE_LOCATION,
-    radiosonde_forecast_source: "MeteoPT GFS at NOAA IGRA TUM00017064 station coordinates",
+    radiosonde_forecast_source: "MeteoPT GFS at the shared Istanbul model point",
   };
 }
 
@@ -1323,6 +1338,8 @@ async function backfillOneGfsVerificationRun(env, requiredRunIds) {
     env, "gfs_runs", requiredRunIds, GFS_RUN_RETENTION
   );
   const missing = candidates.filter(row =>
+    !sameModelPoint(row.payload?.location, LOCATION) ||
+    !sameModelPoint(row.payload?.radiosonde_location, RADIOSONDE_LOCATION) ||
     !radiosondeForecastComplete(row.payload?.radiosonde_forecast_6_hourly, row.run_id_utc)
   );
   if (!missing.length) return {
@@ -1339,7 +1356,8 @@ async function backfillOneGfsVerificationRun(env, requiredRunIds) {
     if (!Number.isFinite(runDt.getTime())) throw new Error("Invalid archived GFS run id");
 
     let basePayload = target.payload;
-    if (!Array.isArray(basePayload?.forecast_6_hourly) || !basePayload.forecast_6_hourly.length) {
+    if (!sameModelPoint(basePayload?.location, LOCATION) ||
+        !Array.isArray(basePayload?.forecast_6_hourly) || !basePayload.forecast_6_hourly.length) {
       const baseCandidate = await fetchCycleAt(runDt, LOCATION);
       try {
         basePayload = normalize(baseCandidate, new Date()).payload;
@@ -1358,7 +1376,7 @@ async function backfillOneGfsVerificationRun(env, requiredRunIds) {
     const stationCandidate = await fetchCycleAt(runDt, RADIOSONDE_LOCATION);
     const points = extractUpperAirForecast(stationCandidate);
     if (!hasRadiosondeUpperAirForecast(points)) {
-      throw new Error("Historical GFS radiosonde-point cycle has no paired 500/850 hPa values");
+      throw new Error("Historical GFS shared-point cycle has no paired 500/850 hPa values");
     }
     const archived = {
       ...basePayload,
@@ -1367,7 +1385,7 @@ async function backfillOneGfsVerificationRun(env, requiredRunIds) {
       forecast_6_hourly: basePayload.forecast_6_hourly?.length ? basePayload.forecast_6_hourly : points,
       radiosonde_forecast_6_hourly: points,
       radiosonde_location: RADIOSONDE_LOCATION,
-      radiosonde_forecast_source: "MeteoPT GFS at NOAA IGRA TUM00017064 station coordinates",
+      radiosonde_forecast_source: "MeteoPT GFS at the shared Istanbul model point",
     };
     await archiveRun(env, archived);
     await writeVerificationBackfillCursor(env, "gfs_current", target.run_id_utc);
@@ -1392,6 +1410,8 @@ async function backfillOneEcmwfVerificationRun(env, requiredRunIds) {
     env, "ecmwf_runs", requiredRunIds, ECMWF_VERIFICATION_RUN_RETENTION
   );
   const missing = candidates.filter(row =>
+    !sameModelPoint(row.payload?.location, ECMWF_LOCATION) ||
+    !sameModelPoint(row.payload?.radiosonde_location, RADIOSONDE_LOCATION) ||
     !radiosondeForecastComplete(row.payload?.radiosonde_forecast_6_hourly, row.run_id_utc)
   );
   if (!missing.length) return {
@@ -1408,13 +1428,14 @@ async function backfillOneEcmwfVerificationRun(env, requiredRunIds) {
     if (!Number.isFinite(runDt.getTime())) throw new Error("Invalid archived ECMWF run id");
 
     let basePayload = target.payload;
-    if (!Array.isArray(basePayload?.forecast_6_hourly) || !basePayload.forecast_6_hourly.length) {
+    if (!sameModelPoint(basePayload?.location, ECMWF_LOCATION) ||
+        !Array.isArray(basePayload?.forecast_6_hourly) || !basePayload.forecast_6_hourly.length) {
       basePayload = await fetchEcmwfDocument(runDt);
     }
     const stationDocument = await fetchEcmwfDocument(runDt, RADIOSONDE_LOCATION);
     const points = stationDocument.upper_air_forecast_3hourly;
     if (!hasRadiosondeUpperAirForecast(points)) {
-      throw new Error("Historical ECMWF radiosonde-point cycle has no paired 500/850 hPa values");
+      throw new Error("Historical ECMWF shared-point cycle has no paired 500/850 hPa values");
     }
     const archived = {
       ...basePayload,
@@ -1423,7 +1444,7 @@ async function backfillOneEcmwfVerificationRun(env, requiredRunIds) {
         ? basePayload.forecast_6_hourly : points,
       radiosonde_forecast_6_hourly: points,
       radiosonde_location: RADIOSONDE_LOCATION,
-      radiosonde_forecast_source: "MeteoPT ECMWF at NOAA IGRA TUM00017064 station coordinates",
+      radiosonde_forecast_source: "MeteoPT ECMWF at the shared Istanbul model point",
     };
     const now = new Date().toISOString();
     await env.GFS_DB.prepare(
@@ -1572,13 +1593,14 @@ async function collectData(env) {
     if (entry.result.hasF72) {
       const currentF72 = await getCurrent(env, "f72");
       const sameRunNeedsTableFields = currentF72?.run_id_utc === payload.run_id_utc &&
+        (!sameModelPoint(currentF72.payload?.location, LOCATION) ||
         (currentF72.payload?.forecast_6_hourly || []).some(point =>
           Number(point.forecast_hour) > 0 &&
           Number(point.forecast_hour) <= 72 &&
           Number(point.forecast_hour) % 3 === 0 &&
           (point.humidity_2m_percent === null || point.humidity_2m_percent === undefined ||
            point.snowln === null || point.snowln === undefined)
-        ) ||
+        )) ||
         currentF72?.run_id_utc === payload.run_id_utc &&
         (
           Number(currentF72.payload?.wind_direction_10m_numeric_points || 0) < 1 ||
