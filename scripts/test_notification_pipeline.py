@@ -312,6 +312,19 @@ def main() -> None:
     assert 'return "/ai/verification?runs=4"' in forecast_table
     assert 'return "/gfs/comparison"' in forecast_table
     assert 'return "/api/ecmwf/comparison"' in forecast_table
+    # All four homepage models must be requested from one exact Istanbul point.
+    shared_lat = "41.09068801924453"
+    shared_lon = "28.94343618192323"
+    assert shared_lat in forecast_table and shared_lon in forecast_table
+    for model in ("aifs", "aigfs", "gfs", "ecmwf"):
+        assert shared_lat in forecast_table[forecast_table.index("const COORDINATE_DETAILS"):], model
+    assert shared_lat in ai_models and shared_lon in ai_models
+    assert "upperPoint: SURFACE_POINT" in ai_models
+    assert shared_lat in gfs_worker and shared_lon in gfs_worker
+    assert "nearest_gfs_grid_latitude: 41.0" in gfs_worker
+    assert "nearest_gfs_grid_longitude: 29.0" in gfs_worker
+    assert shared_lat in read("scripts/update_ai_models.py")
+    assert shared_lon in read("scripts/update_ai_models.py")
     assert 'AI_KOY_RUNS_KEY = "data/ai/koy-model-runs.json"' in ai_models
     assert 'latitude: KOY_LAT_REMOVED' in ai_models and 'longitude: KOY_LON_REMOVED' in ai_models
     assert 'path === "/ai/koy-verification"' in gfs_worker
