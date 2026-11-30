@@ -4,6 +4,25 @@
 // longer history. The parsing rules must match that script.
 
 export const AI_RUNS_KEY = "data/ai/model-runs.json";
+export const AI_KOY_RUNS_KEY = "data/ai/koy-model-runs.json";
+export const AI_LOCATIONS = {
+  istanbul: {
+    key: AI_RUNS_KEY,
+    name: "İstanbul / Eyüpsultan",
+    latitude: 41.0901,
+    longitude: 28.9436,
+    surfacePoint: SURFACE_POINT,
+    upperPoint: RADIOSONDE_POINT,
+  },
+  koy: {
+    key: AI_KOY_RUNS_KEY,
+    name: "Giresun / Çanakçı",
+    latitude: 40.955664,
+    longitude: 39.006648,
+    surfacePoint: [40.955664, 39.006648],
+    upperPoint: [40.955664, 39.006648],
+  },
+};
 export const AI_RUNS_SCHEMA = "istanbul-ai-model-runs.v1";
 export const AI_MODELS = {
   aifs: { id: "ecmwf_aifs025_single", label: "ECMWF AIFS Single 0.25°" },
@@ -350,9 +369,9 @@ async function getJson(fetcher, url) {
   return response.json();
 }
 
-async function fetchCycle(fetcher, model, runMs) {
-  const surfaceDoc = await getJson(fetcher, requestUrl(model, runMs, SURFACE_POINT, SURFACE_HOURLY));
-  const upperDoc = await getJson(fetcher, requestUrl(model, runMs, RADIOSONDE_POINT, UPPER_HOURLY));
+async function fetchCycle(fetcher, model, runMs, location = AI_LOCATIONS.istanbul) {
+  const surfaceDoc = await getJson(fetcher, requestUrl(model, runMs, location.surfacePoint, SURFACE_HOURLY));
+  const upperDoc = await getJson(fetcher, requestUrl(model, runMs, location.upperPoint, UPPER_HOURLY));
   const surface = surfacePoints(surfaceDoc, runMs);
   if (!completeSeries(surface, ["temperature_2m_c", "wind_speed_10m_kmh", "precipitation_6h_mm"])) {
     throw new NotReady("surface series does not reach F+180");
@@ -395,8 +414,9 @@ export function aiForceAllowed(doc, nowMs = Date.now()) {
   return !Number.isFinite(checkedAt) || nowMs - checkedAt >= FORCE_COOLDOWN_MS;
 }
 
-export async function readAiRuns(env) {
-  const object = await env.ECMWF_ARCHIVE?.get(AI_RUNS_KEY);
+export async function readAiRuns(env, locationName = "istanbul") {
+  const location = AI_LOCATIONS[locationName] || AI_LOCATIONS.istanbul;
+  const object = await env.ECMWF_ARCHIVE?.get(location.key);
   if (!object) return null;
   const doc = await object.json();
   return doc?.schema === AI_RUNS_SCHEMA ? doc : null;
@@ -404,7 +424,9 @@ export async function readAiRuns(env) {
 
 export async function refreshAiRuns(env, nowMs = Date.now(), fetcher = fetch, options = {}) {
   if (!env.ECMWF_ARCHIVE) return null;
-  const previous = await readAiRuns(env);
+  const locationName = options?.location === "koy" ? "koy" : "istanbul";
+  const location = AI_LOCATIONS[locationName];
+  const previous = await readAiRuns(env, locationName);
   const forceTableEnrichment = options?.forceTableEnrichment === true;
   const cycles = candidateCycles(nowMs);
   const models = {};
@@ -418,7 +440,7 @@ export async function refreshAiRuns(env, nowMs = Date.now(), fetcher = fetch, op
       if (attempts >= MAX_ATTEMPTS) break;
       attempts += 1;
       try {
-        kept.set(iso(runMs), await fetchCycle(fetcher, model, runMs));
+        kept.set(iso(runMs), await fetchCycle(fetcher, model, runMs, location));
         added += 1;
         break; // one new cycle per model per tick; older gaps fill on later ticks
       } catch (error) {
@@ -438,8 +460,8 @@ export async function refreshAiRuns(env, nowMs = Date.now(), fetcher = fetch, op
       try {
         const runMs = Date.parse(run.run_id_utc);
         const [tableDoc, upperDoc] = await Promise.all([
-          getJson(fetcher, requestUrl(model, runMs, SURFACE_POINT, SURFACE_HOURLY)),
-          getJson(fetcher, requestUrl(model, runMs, RADIOSONDE_POINT, UPPER_HOURLY)),
+          getJson(fetcher, requestUrl(model, runMs, location.surfacePoint, SURFACE_HOURLY)),
+          getJson(fetcher, requestUrl(model, runMs, location.upperPoint, UPPER_HOURLY)),
         ]);
         run.forecast_3_hourly = tablePoints(tableDoc, upperDoc, runMs);
         run.table_enrichment_checked_at_utc = iso(nowMs);
@@ -459,13 +481,18 @@ export async function refreshAiRuns(env, nowMs = Date.now(), fetcher = fetch, op
   }
   const doc = {
     schema: AI_RUNS_SCHEMA,
+    location: {
+      name: location.name,
+      latitude: location.latitude,
+      longitude: location.longitude,
+    },
     checked_at_utc: iso(Math.floor(nowMs / 1000) * 1000),
     generated_at_utc: added || !previous
       ? iso(Math.floor(nowMs / 1000) * 1000) : previous.generated_at_utc,
     attribution: { provider: "Open-Meteo Single Runs API", url: "https://open-meteo.com/", licence: "CC BY 4.0" },
     models,
   };
-  await env.ECMWF_ARCHIVE.put(AI_RUNS_KEY, JSON.stringify(doc), {
+  await env.ECMWF_ARCHIVE.put(location.key, JSON.stringify(doc), {
     httpMetadata: { contentType: "application/json; charset=utf-8" },
   });
   return { added };
