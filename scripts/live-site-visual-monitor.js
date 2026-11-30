@@ -104,17 +104,18 @@ const report = {
         throw new Error("Homepage navigation failed: HTTP " + (response?.status() ?? "no response"));
       }
       await page.locator("#meteopt-table-status").waitFor({ state: "visible", timeout: 30000 });
-      await page.waitForFunction(() => {
+      const homepageDefaultModel = await page.locator("#meteopt-gfs-table").getAttribute("data-default-model") || "gfs";
+      await page.waitForFunction(expectedModel => {
         const status = document.querySelector("#meteopt-table-status")?.textContent || "";
         const rows = document.querySelectorAll("#meteopt-table-body tr").length;
         const activeModel = document.querySelector("#meteopt-table-model-buttons .ai-model-button.active")?.dataset.model;
         const heading = document.querySelector("#meteopt-table-heading")?.textContent || "";
         return status.includes("F180") && rows === 60 &&
-          activeModel === "aifs" && heading.includes("AIFS");
-      }, { timeout: 60000 });
+          activeModel === expectedModel && heading.toUpperCase().includes(expectedModel.toUpperCase());
+      }, homepageDefaultModel, { timeout: 60000 });
 
       const modelSwitches = [];
-      for (const model of ["aigfs", "gfs", "ecmwf"]) {
+      for (const model of ["aifs", "aigfs", "gfs", "ecmwf"].filter(model => model !== homepageDefaultModel)) {
         await page.locator('#meteopt-table-model-buttons button[data-model="' + model + '"]').click();
         await page.waitForFunction(selected => {
           const status = document.querySelector("#meteopt-table-status")?.textContent || "";
@@ -125,11 +126,11 @@ const report = {
         }, model, { timeout: 45000 });
         modelSwitches.push(model);
       }
-      await page.locator('#meteopt-table-model-buttons button[data-model="aifs"]').click();
-      await page.waitForFunction(() =>
-        document.querySelector("#meteopt-table-model-buttons .ai-model-button.active")?.dataset.model === "aifs" &&
+      await page.locator('#meteopt-table-model-buttons button[data-model="' + homepageDefaultModel + '"]').click();
+      await page.waitForFunction(expectedModel =>
+        document.querySelector("#meteopt-table-model-buttons .ai-model-button.active")?.dataset.model === expectedModel &&
         document.querySelectorAll("#meteopt-table-body tr").length === 60,
-      { timeout: 45000 });
+      homepageDefaultModel, { timeout: 45000 });
 
       const table = page.locator("#meteopt-gfs-table");
       await table.scrollIntoViewIfNeeded();
