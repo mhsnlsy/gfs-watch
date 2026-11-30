@@ -1,7 +1,7 @@
 {
   "status": "ok",
   "source": "NOAA GFS 0.25° GRIB2 · NOMADS",
-  "detector_version": "2026-11-30-v8",
+  "detector_version": "2026-11-30-v10",
   "tracking_version": "2026-11-25-track-v3",
   "analysis": {
     "center_latitude": 41.014,
@@ -22,7 +22,17 @@
         "prominence_hpa": 2.07,
         "detection_scale_cells": 8,
         "bearing_deg": 193,
-        "direction": "GGB"
+        "direction": "GGB",
+        "classification": "surface_wind_confirmed_cyclonic_vortex",
+        "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+        "pressure_prominence_hpa": 2.71,
+        "pressure_vorticity_offset_km": 27.8,
+        "relative_vorticity_s1": 0.00039011,
+        "vorticity_prominence_s1": 0.00032611,
+        "mean_cyclonic_wind_ms": 4.5,
+        "wind_height_m": 10,
+        "center_within_search_radius": true,
+        "intersects_search_radius": true
       },
       {
         "type": "high",
@@ -78,6 +88,86 @@
         "detection_scale_cells": 4,
         "bearing_deg": 86,
         "direction": "D"
+      },
+      {
+        "type": "low",
+        "classification": "surface_wind_confirmed_cyclonic_vortex",
+        "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+        "pressure_hpa": 1013.9,
+        "latitude": 34.0,
+        "longitude": 42.75,
+        "distance_km": 1443.0,
+        "prominence_hpa": 1.19,
+        "pressure_prominence_hpa": 1.19,
+        "pressure_vorticity_offset_km": 0.0,
+        "relative_vorticity_s1": 0.00016576,
+        "vorticity_prominence_s1": 0.00011136,
+        "mean_cyclonic_wind_ms": 3.4,
+        "wind_height_m": 10,
+        "center_within_search_radius": true,
+        "intersects_search_radius": true,
+        "bearing_deg": 118,
+        "direction": "DGD"
+      },
+      {
+        "type": "low",
+        "classification": "surface_wind_confirmed_cyclonic_vortex",
+        "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+        "pressure_hpa": 1015.3,
+        "latitude": 38.0,
+        "longitude": 26.75,
+        "distance_km": 384.6,
+        "prominence_hpa": 5.02,
+        "pressure_prominence_hpa": 5.02,
+        "pressure_vorticity_offset_km": 59.7,
+        "relative_vorticity_s1": 0.00030177,
+        "vorticity_prominence_s1": 0.00023866,
+        "mean_cyclonic_wind_ms": 4.9,
+        "wind_height_m": 10,
+        "center_within_search_radius": true,
+        "intersects_search_radius": true,
+        "bearing_deg": 210,
+        "direction": "GGB"
+      },
+      {
+        "type": "low",
+        "classification": "surface_wind_confirmed_cyclonic_vortex",
+        "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+        "pressure_hpa": 1018.1,
+        "latitude": 43.5,
+        "longitude": 39.0,
+        "distance_km": 871.4,
+        "prominence_hpa": 8.95,
+        "pressure_prominence_hpa": 8.95,
+        "pressure_vorticity_offset_km": 0.0,
+        "relative_vorticity_s1": 0.00066225,
+        "vorticity_prominence_s1": 0.0005102,
+        "mean_cyclonic_wind_ms": 8.0,
+        "wind_height_m": 10,
+        "center_within_search_radius": true,
+        "intersects_search_radius": true,
+        "bearing_deg": 68,
+        "direction": "DKD"
+      },
+      {
+        "type": "low",
+        "classification": "surface_wind_confirmed_cyclonic_vortex",
+        "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+        "pressure_hpa": 1024.4,
+        "latitude": 40.75,
+        "longitude": 31.75,
+        "distance_km": 237.2,
+        "prominence_hpa": 3.19,
+        "pressure_prominence_hpa": 3.19,
+        "pressure_vorticity_offset_km": 59.4,
+        "relative_vorticity_s1": 0.00035869,
+        "vorticity_prominence_s1": 0.00034524,
+        "mean_cyclonic_wind_ms": 3.2,
+        "wind_height_m": 10,
+        "center_within_search_radius": true,
+        "intersects_search_radius": true,
+        "bearing_deg": 96,
+        "direction": "D"
       }
     ]
   },
@@ -91,7 +181,8 @@
     "lat_min": 20.0,
     "lat_max": 66.0,
     "lon_min": 0.0,
-    "lon_max": 60.0
+    "lon_max": 60.0,
+    "wind_components": "UGRD/VGRD at 10 m above ground"
   },
   "diagnostic_windy_target": {
     "target": {
@@ -574,7 +665,14 @@
         "bearing_deg": 194,
         "direction": "GGB"
       }
-    ]
+    ],
+    "wind_detection_10m": {
+      "method": "relative_vorticity_plus_counter_clockwise_flow_and_mslp_depression",
+      "minimum_relative_vorticity_s1": 3.5e-05,
+      "minimum_mean_cyclonic_wind_ms": 3.0,
+      "minimum_pressure_prominence_hpa": 0.5,
+      "detected_centres": 5
+    }
   },
   "forecast_steps": [
     {
@@ -590,7 +688,17 @@
           "prominence_hpa": 2.07,
           "detection_scale_cells": 8,
           "bearing_deg": 193,
-          "direction": "GGB"
+          "direction": "GGB",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_prominence_hpa": 2.71,
+          "pressure_vorticity_offset_km": 27.8,
+          "relative_vorticity_s1": 0.00039011,
+          "vorticity_prominence_s1": 0.00032611,
+          "mean_cyclonic_wind_ms": 4.5,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true
         },
         {
           "type": "high",
@@ -645,6 +753,86 @@
           "prominence_hpa": 3.01,
           "detection_scale_cells": 4,
           "bearing_deg": 86,
+          "direction": "D"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1013.9,
+          "latitude": 34.0,
+          "longitude": 42.75,
+          "distance_km": 1443.0,
+          "prominence_hpa": 1.19,
+          "pressure_prominence_hpa": 1.19,
+          "pressure_vorticity_offset_km": 0.0,
+          "relative_vorticity_s1": 0.00016576,
+          "vorticity_prominence_s1": 0.00011136,
+          "mean_cyclonic_wind_ms": 3.4,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 118,
+          "direction": "DGD"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1015.3,
+          "latitude": 38.0,
+          "longitude": 26.75,
+          "distance_km": 384.6,
+          "prominence_hpa": 5.02,
+          "pressure_prominence_hpa": 5.02,
+          "pressure_vorticity_offset_km": 59.7,
+          "relative_vorticity_s1": 0.00030177,
+          "vorticity_prominence_s1": 0.00023866,
+          "mean_cyclonic_wind_ms": 4.9,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 210,
+          "direction": "GGB"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1018.1,
+          "latitude": 43.5,
+          "longitude": 39.0,
+          "distance_km": 871.4,
+          "prominence_hpa": 8.95,
+          "pressure_prominence_hpa": 8.95,
+          "pressure_vorticity_offset_km": 0.0,
+          "relative_vorticity_s1": 0.00066225,
+          "vorticity_prominence_s1": 0.0005102,
+          "mean_cyclonic_wind_ms": 8.0,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 68,
+          "direction": "DKD"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1024.4,
+          "latitude": 40.75,
+          "longitude": 31.75,
+          "distance_km": 237.2,
+          "prominence_hpa": 3.19,
+          "pressure_prominence_hpa": 3.19,
+          "pressure_vorticity_offset_km": 59.4,
+          "relative_vorticity_s1": 0.00035869,
+          "vorticity_prominence_s1": 0.00034524,
+          "mean_cyclonic_wind_ms": 3.2,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 96,
           "direction": "D"
         }
       ],
@@ -1129,7 +1317,14 @@
             "bearing_deg": 194,
             "direction": "GGB"
           }
-        ]
+        ],
+        "wind_detection_10m": {
+          "method": "relative_vorticity_plus_counter_clockwise_flow_and_mslp_depression",
+          "minimum_relative_vorticity_s1": 3.5e-05,
+          "minimum_mean_cyclonic_wind_ms": 3.0,
+          "minimum_pressure_prominence_hpa": 0.5,
+          "detected_centres": 5
+        }
       },
       "grid": {
         "shortName": "prmsl",
@@ -1141,9 +1336,10 @@
         "lat_min": 20.0,
         "lat_max": 66.0,
         "lon_min": 0.0,
-        "lon_max": 60.0
+        "lon_max": 60.0,
+        "wind_components": "UGRD/VGRD at 10 m above ground"
       },
-      "download_bytes": 83776
+      "download_bytes": 223463
     },
     {
       "forecast_hour": 6,
@@ -1158,7 +1354,17 @@
           "prominence_hpa": 2.79,
           "detection_scale_cells": 8,
           "bearing_deg": 187,
-          "direction": "G"
+          "direction": "G",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_prominence_hpa": 3.54,
+          "pressure_vorticity_offset_km": 0.0,
+          "relative_vorticity_s1": 0.00051598,
+          "vorticity_prominence_s1": 0.00039911,
+          "mean_cyclonic_wind_ms": 6.3,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true
         },
         {
           "type": "low",
@@ -1181,6 +1387,86 @@
           "detection_scale_cells": 2,
           "bearing_deg": 89,
           "direction": "D"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1007.5,
+          "latitude": 31.5,
+          "longitude": 32.0,
+          "distance_km": 1092.5,
+          "prominence_hpa": 1.43,
+          "pressure_prominence_hpa": 1.43,
+          "pressure_vorticity_offset_km": 0.0,
+          "relative_vorticity_s1": 0.00018439,
+          "vorticity_prominence_s1": 0.00014615,
+          "mean_cyclonic_wind_ms": 3.1,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 165,
+          "direction": "GGD"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1009.8,
+          "latitude": 31.25,
+          "longitude": 23.5,
+          "distance_km": 1190.3,
+          "prominence_hpa": 3.48,
+          "pressure_prominence_hpa": 3.48,
+          "pressure_vorticity_offset_km": 55.0,
+          "relative_vorticity_s1": 0.00011446,
+          "vorticity_prominence_s1": 6.446e-05,
+          "mean_cyclonic_wind_ms": 4.8,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 206,
+          "direction": "GGB"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1012.2,
+          "latitude": 37.25,
+          "longitude": 27.0,
+          "distance_km": 451.0,
+          "prominence_hpa": 5.58,
+          "pressure_prominence_hpa": 5.58,
+          "pressure_vorticity_offset_km": 71.0,
+          "relative_vorticity_s1": 0.00030387,
+          "vorticity_prominence_s1": 0.00021521,
+          "mean_cyclonic_wind_ms": 5.8,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 203,
+          "direction": "GGB"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1019.3,
+          "latitude": 43.5,
+          "longitude": 38.75,
+          "distance_km": 852.0,
+          "prominence_hpa": 8.75,
+          "pressure_prominence_hpa": 8.75,
+          "pressure_vorticity_offset_km": 27.8,
+          "relative_vorticity_s1": 0.00067734,
+          "vorticity_prominence_s1": 0.00053796,
+          "mean_cyclonic_wind_ms": 7.7,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 68,
+          "direction": "DKD"
         }
       ],
       "diagnostic_windy_target": {
@@ -1664,7 +1950,14 @@
             "bearing_deg": 187,
             "direction": "G"
           }
-        ]
+        ],
+        "wind_detection_10m": {
+          "method": "relative_vorticity_plus_counter_clockwise_flow_and_mslp_depression",
+          "minimum_relative_vorticity_s1": 3.5e-05,
+          "minimum_mean_cyclonic_wind_ms": 3.0,
+          "minimum_pressure_prominence_hpa": 0.5,
+          "detected_centres": 5
+        }
       },
       "grid": {
         "shortName": "prmsl",
@@ -1676,9 +1969,10 @@
         "lat_min": 20.0,
         "lat_max": 66.0,
         "lon_min": 0.0,
-        "lon_max": 60.0
+        "lon_max": 60.0,
+        "wind_components": "UGRD/VGRD at 10 m above ground"
       },
-      "download_bytes": 83776
+      "download_bytes": 223463
     },
     {
       "forecast_hour": 12,
@@ -1693,7 +1987,17 @@
           "prominence_hpa": 2.96,
           "detection_scale_cells": 8,
           "bearing_deg": 175,
-          "direction": "G"
+          "direction": "G",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_prominence_hpa": 3.98,
+          "pressure_vorticity_offset_km": 23.4,
+          "relative_vorticity_s1": 0.00053057,
+          "vorticity_prominence_s1": 0.00051011,
+          "mean_cyclonic_wind_ms": 5.0,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true
         },
         {
           "type": "high",
@@ -1760,6 +2064,86 @@
           "detection_scale_cells": 2,
           "bearing_deg": 89,
           "direction": "D"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1010.5,
+          "latitude": 30.0,
+          "longitude": 27.0,
+          "distance_km": 1237.3,
+          "prominence_hpa": 2.7,
+          "pressure_prominence_hpa": 2.7,
+          "pressure_vorticity_offset_km": 24.1,
+          "relative_vorticity_s1": 0.00023503,
+          "vorticity_prominence_s1": 0.00018885,
+          "mean_cyclonic_wind_ms": 3.2,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 189,
+          "direction": "G"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1016.1,
+          "latitude": 36.5,
+          "longitude": 25.75,
+          "distance_km": 573.4,
+          "prominence_hpa": 3.62,
+          "pressure_prominence_hpa": 3.62,
+          "pressure_vorticity_offset_km": 71.2,
+          "relative_vorticity_s1": 0.00015508,
+          "vorticity_prominence_s1": 0.00011687,
+          "mean_cyclonic_wind_ms": 3.4,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 210,
+          "direction": "GGB"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1020.0,
+          "latitude": 39.0,
+          "longitude": 28.5,
+          "distance_km": 227.2,
+          "prominence_hpa": 4.48,
+          "pressure_prominence_hpa": 4.48,
+          "pressure_vorticity_offset_km": 70.3,
+          "relative_vorticity_s1": 0.00026414,
+          "vorticity_prominence_s1": 0.00018987,
+          "mean_cyclonic_wind_ms": 3.8,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 190,
+          "direction": "G"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1020.7,
+          "latitude": 43.25,
+          "longitude": 38.25,
+          "distance_km": 805.7,
+          "prominence_hpa": 8.23,
+          "pressure_prominence_hpa": 8.23,
+          "pressure_vorticity_offset_km": 0.0,
+          "relative_vorticity_s1": 0.00071529,
+          "vorticity_prominence_s1": 0.00056194,
+          "mean_cyclonic_wind_ms": 7.1,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 69,
+          "direction": "DKD"
         }
       ],
       "diagnostic_windy_target": {
@@ -2243,7 +2627,14 @@
             "bearing_deg": 175,
             "direction": "G"
           }
-        ]
+        ],
+        "wind_detection_10m": {
+          "method": "relative_vorticity_plus_counter_clockwise_flow_and_mslp_depression",
+          "minimum_relative_vorticity_s1": 3.5e-05,
+          "minimum_mean_cyclonic_wind_ms": 3.0,
+          "minimum_pressure_prominence_hpa": 0.5,
+          "detected_centres": 5
+        }
       },
       "grid": {
         "shortName": "prmsl",
@@ -2255,9 +2646,10 @@
         "lat_min": 20.0,
         "lat_max": 66.0,
         "lon_min": 0.0,
-        "lon_max": 60.0
+        "lon_max": 60.0,
+        "wind_components": "UGRD/VGRD at 10 m above ground"
       },
-      "download_bytes": 78203
+      "download_bytes": 217890
     },
     {
       "forecast_hour": 18,
@@ -2272,7 +2664,17 @@
           "prominence_hpa": 3.21,
           "detection_scale_cells": 8,
           "bearing_deg": 173,
-          "direction": "G"
+          "direction": "G",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_prominence_hpa": 4.32,
+          "pressure_vorticity_offset_km": 0.0,
+          "relative_vorticity_s1": 0.00059839,
+          "vorticity_prominence_s1": 0.0005351,
+          "mean_cyclonic_wind_ms": 5.6,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true
         },
         {
           "type": "high",
@@ -2328,6 +2730,66 @@
           "detection_scale_cells": 4,
           "bearing_deg": 90,
           "direction": "D"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1015.0,
+          "latitude": 37.25,
+          "longitude": 27.0,
+          "distance_km": 451.0,
+          "prominence_hpa": 6.55,
+          "pressure_prominence_hpa": 6.55,
+          "pressure_vorticity_offset_km": 71.0,
+          "relative_vorticity_s1": 0.00032747,
+          "vorticity_prominence_s1": 0.00024086,
+          "mean_cyclonic_wind_ms": 6.3,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 203,
+          "direction": "GGB"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1021.6,
+          "latitude": 43.25,
+          "longitude": 37.75,
+          "distance_km": 766.6,
+          "prominence_hpa": 7.38,
+          "pressure_prominence_hpa": 7.38,
+          "pressure_vorticity_offset_km": 0.0,
+          "relative_vorticity_s1": 0.00065691,
+          "vorticity_prominence_s1": 0.00051952,
+          "mean_cyclonic_wind_ms": 6.8,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 68,
+          "direction": "DKD"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1024.4,
+          "latitude": 40.0,
+          "longitude": 29.0,
+          "distance_km": 112.8,
+          "prominence_hpa": 2.68,
+          "pressure_prominence_hpa": 2.68,
+          "pressure_vorticity_offset_km": 69.9,
+          "relative_vorticity_s1": 0.00023365,
+          "vorticity_prominence_s1": 0.00018759,
+          "mean_cyclonic_wind_ms": 3.0,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 178,
+          "direction": "G"
         }
       ],
       "diagnostic_windy_target": {
@@ -2811,7 +3273,14 @@
             "bearing_deg": 173,
             "direction": "G"
           }
-        ]
+        ],
+        "wind_detection_10m": {
+          "method": "relative_vorticity_plus_counter_clockwise_flow_and_mslp_depression",
+          "minimum_relative_vorticity_s1": 3.5e-05,
+          "minimum_mean_cyclonic_wind_ms": 3.0,
+          "minimum_pressure_prominence_hpa": 0.5,
+          "detected_centres": 4
+        }
       },
       "grid": {
         "shortName": "prmsl",
@@ -2823,9 +3292,10 @@
         "lat_min": 20.0,
         "lat_max": 66.0,
         "lon_min": 0.0,
-        "lon_max": 60.0
+        "lon_max": 60.0,
+        "wind_components": "UGRD/VGRD at 10 m above ground"
       },
-      "download_bytes": 78203
+      "download_bytes": 212317
     },
     {
       "forecast_hour": 24,
@@ -2840,7 +3310,17 @@
           "prominence_hpa": 2.68,
           "detection_scale_cells": 8,
           "bearing_deg": 168,
-          "direction": "GGD"
+          "direction": "GGD",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_prominence_hpa": 3.69,
+          "pressure_vorticity_offset_km": 0.0,
+          "relative_vorticity_s1": 0.00048918,
+          "vorticity_prominence_s1": 0.00044806,
+          "mean_cyclonic_wind_ms": 4.9,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true
         },
         {
           "type": "high",
@@ -2896,6 +3376,46 @@
           "detection_scale_cells": 8,
           "bearing_deg": 84,
           "direction": "D"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1013.2,
+          "latitude": 36.5,
+          "longitude": 28.0,
+          "distance_km": 508.6,
+          "prominence_hpa": 3.84,
+          "pressure_prominence_hpa": 3.84,
+          "pressure_vorticity_offset_km": 52.7,
+          "relative_vorticity_s1": 0.00026632,
+          "vorticity_prominence_s1": 0.0001786,
+          "mean_cyclonic_wind_ms": 4.7,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 190,
+          "direction": "G"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1022.1,
+          "latitude": 42.75,
+          "longitude": 37.0,
+          "distance_km": 693.5,
+          "prominence_hpa": 5.5,
+          "pressure_prominence_hpa": 5.5,
+          "pressure_vorticity_offset_km": 0.0,
+          "relative_vorticity_s1": 0.00057156,
+          "vorticity_prominence_s1": 0.00044785,
+          "mean_cyclonic_wind_ms": 5.9,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 71,
+          "direction": "DKD"
         },
         {
           "type": "low",
@@ -3415,7 +3935,14 @@
             "bearing_deg": 156,
             "direction": "GGD"
           }
-        ]
+        ],
+        "wind_detection_10m": {
+          "method": "relative_vorticity_plus_counter_clockwise_flow_and_mslp_depression",
+          "minimum_relative_vorticity_s1": 3.5e-05,
+          "minimum_mean_cyclonic_wind_ms": 3.0,
+          "minimum_pressure_prominence_hpa": 0.5,
+          "detected_centres": 3
+        }
       },
       "grid": {
         "shortName": "prmsl",
@@ -3427,9 +3954,10 @@
         "lat_min": 20.0,
         "lat_max": 66.0,
         "lon_min": 0.0,
-        "lon_max": 60.0
+        "lon_max": 60.0,
+        "wind_components": "UGRD/VGRD at 10 m above ground"
       },
-      "download_bytes": 83776
+      "download_bytes": 217890
     },
     {
       "forecast_hour": 30,
@@ -3444,7 +3972,17 @@
           "prominence_hpa": 2.04,
           "detection_scale_cells": 4,
           "bearing_deg": 169,
-          "direction": "G"
+          "direction": "G",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_prominence_hpa": 3.9,
+          "pressure_vorticity_offset_km": 44.8,
+          "relative_vorticity_s1": 0.00031653,
+          "vorticity_prominence_s1": 0.00022457,
+          "mean_cyclonic_wind_ms": 5.6,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true
         },
         {
           "type": "high",
@@ -3467,6 +4005,46 @@
           "detection_scale_cells": 4,
           "bearing_deg": 84,
           "direction": "D"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1008.3,
+          "latitude": 32.0,
+          "longitude": 32.0,
+          "distance_km": 1038.5,
+          "prominence_hpa": 2.67,
+          "pressure_prominence_hpa": 2.67,
+          "pressure_vorticity_offset_km": 0.0,
+          "relative_vorticity_s1": 0.0004677,
+          "vorticity_prominence_s1": 0.0004112,
+          "mean_cyclonic_wind_ms": 4.5,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 164,
+          "direction": "GGD"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1021.9,
+          "latitude": 42.75,
+          "longitude": 36.75,
+          "distance_km": 673.7,
+          "prominence_hpa": 3.73,
+          "pressure_prominence_hpa": 3.73,
+          "pressure_vorticity_offset_km": 20.4,
+          "relative_vorticity_s1": 0.00047899,
+          "vorticity_prominence_s1": 0.00037577,
+          "mean_cyclonic_wind_ms": 4.9,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 71,
+          "direction": "DKD"
         },
         {
           "type": "low",
@@ -3968,7 +4546,14 @@
             "bearing_deg": 137,
             "direction": "GD"
           }
-        ]
+        ],
+        "wind_detection_10m": {
+          "method": "relative_vorticity_plus_counter_clockwise_flow_and_mslp_depression",
+          "minimum_relative_vorticity_s1": 3.5e-05,
+          "minimum_mean_cyclonic_wind_ms": 3.0,
+          "minimum_pressure_prominence_hpa": 0.5,
+          "detected_centres": 3
+        }
       },
       "grid": {
         "shortName": "prmsl",
@@ -3980,9 +4565,10 @@
         "lat_min": 20.0,
         "lat_max": 66.0,
         "lon_min": 0.0,
-        "lon_max": 60.0
+        "lon_max": 60.0,
+        "wind_components": "UGRD/VGRD at 10 m above ground"
       },
-      "download_bytes": 83776
+      "download_bytes": 223463
     },
     {
       "forecast_hour": 36,
@@ -4056,6 +4642,66 @@
         },
         {
           "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1011.9,
+          "latitude": 32.25,
+          "longitude": 31.25,
+          "distance_km": 995.8,
+          "prominence_hpa": 1.78,
+          "pressure_prominence_hpa": 1.78,
+          "pressure_vorticity_offset_km": 54.6,
+          "relative_vorticity_s1": 0.00017127,
+          "vorticity_prominence_s1": 0.00012337,
+          "mean_cyclonic_wind_ms": 3.6,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 167,
+          "direction": "GGD"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1015.8,
+          "latitude": 37.25,
+          "longitude": 27.0,
+          "distance_km": 451.0,
+          "prominence_hpa": 7.13,
+          "pressure_prominence_hpa": 7.13,
+          "pressure_vorticity_offset_km": 71.0,
+          "relative_vorticity_s1": 0.00034052,
+          "vorticity_prominence_s1": 0.0002387,
+          "mean_cyclonic_wind_ms": 6.2,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 203,
+          "direction": "GGB"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1022.7,
+          "latitude": 42.25,
+          "longitude": 36.0,
+          "distance_km": 601.6,
+          "prominence_hpa": 2.8,
+          "pressure_prominence_hpa": 2.8,
+          "pressure_vorticity_offset_km": 20.6,
+          "relative_vorticity_s1": 0.00046095,
+          "vorticity_prominence_s1": 0.00042518,
+          "mean_cyclonic_wind_ms": 4.1,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 74,
+          "direction": "DKD"
+        },
+        {
+          "type": "low",
           "classification": "low_pressure_area",
           "detection_method": "connected_pressure_basin_with_outer_buffer",
           "pressure_hpa": 1009.4,
@@ -4071,24 +4717,6 @@
           "center_confirmation": "possible_outside_scan_buffer",
           "bearing_deg": 129,
           "direction": "GD"
-        },
-        {
-          "type": "low",
-          "classification": "low_pressure_area",
-          "detection_method": "connected_pressure_basin_with_outer_buffer",
-          "pressure_hpa": 1010.5,
-          "latitude": 32.0,
-          "longitude": 33.0,
-          "distance_km": 1065.3,
-          "prominence_hpa": 2.81,
-          "gridpoint_count": 372,
-          "center_within_search_radius": true,
-          "intersects_search_radius": true,
-          "scan_radius_km": 2000.0,
-          "touches_search_boundary": false,
-          "center_confirmation": "confirmed_inside_search_radius",
-          "bearing_deg": 159,
-          "direction": "GGD"
         }
       ],
       "diagnostic_windy_target": {
@@ -4289,7 +4917,14 @@
             "bearing_deg": 159,
             "direction": "GGD"
           }
-        ]
+        ],
+        "wind_detection_10m": {
+          "method": "relative_vorticity_plus_counter_clockwise_flow_and_mslp_depression",
+          "minimum_relative_vorticity_s1": 3.5e-05,
+          "minimum_mean_cyclonic_wind_ms": 3.0,
+          "minimum_pressure_prominence_hpa": 0.5,
+          "detected_centres": 3
+        }
       },
       "grid": {
         "shortName": "prmsl",
@@ -4301,9 +4936,10 @@
         "lat_min": 20.0,
         "lat_max": 66.0,
         "lon_min": 0.0,
-        "lon_max": 60.0
+        "lon_max": 60.0,
+        "wind_components": "UGRD/VGRD at 10 m above ground"
       },
-      "download_bytes": 83776
+      "download_bytes": 217890
     },
     {
       "forecast_hour": 42,
@@ -4318,7 +4954,17 @@
           "prominence_hpa": 3.12,
           "detection_scale_cells": 8,
           "bearing_deg": 180,
-          "direction": "G"
+          "direction": "G",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_prominence_hpa": 4.36,
+          "pressure_vorticity_offset_km": 35.7,
+          "relative_vorticity_s1": 0.00027813,
+          "vorticity_prominence_s1": 0.00019825,
+          "mean_cyclonic_wind_ms": 4.7,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true
         },
         {
           "type": "high",
@@ -4388,21 +5034,83 @@
         },
         {
           "type": "low",
-          "classification": "low_pressure_area",
-          "detection_method": "connected_pressure_basin_with_outer_buffer",
-          "pressure_hpa": 1010.6,
-          "latitude": 32.75,
-          "longitude": 34.0,
-          "distance_km": 1022.3,
-          "prominence_hpa": 2.75,
-          "gridpoint_count": 331,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1011.3,
+          "latitude": 34.25,
+          "longitude": 32.0,
+          "distance_km": 798.5,
+          "prominence_hpa": 1.82,
+          "pressure_prominence_hpa": 1.82,
+          "pressure_vorticity_offset_km": 53.8,
+          "relative_vorticity_s1": 0.00020153,
+          "vorticity_prominence_s1": 0.0001266,
+          "mean_cyclonic_wind_ms": 3.8,
+          "wind_height_m": 10,
           "center_within_search_radius": true,
           "intersects_search_radius": true,
-          "scan_radius_km": 2000.0,
-          "touches_search_boundary": false,
-          "center_confirmation": "confirmed_inside_search_radius",
-          "bearing_deg": 152,
+          "bearing_deg": 159,
           "direction": "GGD"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1020.8,
+          "latitude": 32.5,
+          "longitude": 17.25,
+          "distance_km": 1405.7,
+          "prominence_hpa": 2.22,
+          "pressure_prominence_hpa": 2.22,
+          "pressure_vorticity_offset_km": 55.6,
+          "relative_vorticity_s1": 0.00028547,
+          "vorticity_prominence_s1": 0.00020602,
+          "mean_cyclonic_wind_ms": 3.0,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 231,
+          "direction": "GB"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1022.7,
+          "latitude": 42.0,
+          "longitude": 35.75,
+          "distance_km": 576.6,
+          "prominence_hpa": 1.85,
+          "pressure_prominence_hpa": 1.85,
+          "pressure_vorticity_offset_km": 0.0,
+          "relative_vorticity_s1": 0.00031324,
+          "vorticity_prominence_s1": 0.00027647,
+          "mean_cyclonic_wind_ms": 3.4,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 77,
+          "direction": "DKD"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1024.5,
+          "latitude": 41.25,
+          "longitude": 31.0,
+          "distance_km": 173.7,
+          "prominence_hpa": 0.78,
+          "pressure_prominence_hpa": 0.78,
+          "pressure_vorticity_offset_km": 0.0,
+          "relative_vorticity_s1": 0.00036426,
+          "vorticity_prominence_s1": 0.00032647,
+          "mean_cyclonic_wind_ms": 3.6,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 81,
+          "direction": "D"
         },
         {
           "type": "low",
@@ -4621,7 +5329,14 @@
             "bearing_deg": 126,
             "direction": "GD"
           }
-        ]
+        ],
+        "wind_detection_10m": {
+          "method": "relative_vorticity_plus_counter_clockwise_flow_and_mslp_depression",
+          "minimum_relative_vorticity_s1": 3.5e-05,
+          "minimum_mean_cyclonic_wind_ms": 3.0,
+          "minimum_pressure_prominence_hpa": 0.5,
+          "detected_centres": 5
+        }
       },
       "grid": {
         "shortName": "prmsl",
@@ -4633,9 +5348,10 @@
         "lat_min": 20.0,
         "lat_max": 66.0,
         "lon_min": 0.0,
-        "lon_max": 60.0
+        "lon_max": 60.0,
+        "wind_components": "UGRD/VGRD at 10 m above ground"
       },
-      "download_bytes": 83776
+      "download_bytes": 217890
     },
     {
       "forecast_hour": 48,
@@ -4650,7 +5366,17 @@
           "prominence_hpa": 2.29,
           "detection_scale_cells": 8,
           "bearing_deg": 148,
-          "direction": "GGD"
+          "direction": "GGD",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_prominence_hpa": 3.46,
+          "pressure_vorticity_offset_km": 0.0,
+          "relative_vorticity_s1": 0.00048435,
+          "vorticity_prominence_s1": 0.00043735,
+          "mean_cyclonic_wind_ms": 3.6,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true
         },
         {
           "type": "low",
@@ -4661,7 +5387,17 @@
           "prominence_hpa": 2.3,
           "detection_scale_cells": 8,
           "bearing_deg": 177,
-          "direction": "G"
+          "direction": "G",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_prominence_hpa": 4.1,
+          "pressure_vorticity_offset_km": 35.8,
+          "relative_vorticity_s1": 0.00034426,
+          "vorticity_prominence_s1": 0.0002613,
+          "mean_cyclonic_wind_ms": 4.6,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true
         },
         {
           "type": "high",
@@ -4728,6 +5464,66 @@
           "detection_scale_cells": 4,
           "bearing_deg": 258,
           "direction": "BGB"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1021.1,
+          "latitude": 32.0,
+          "longitude": 16.5,
+          "distance_km": 1494.8,
+          "prominence_hpa": 2.3,
+          "pressure_prominence_hpa": 2.3,
+          "pressure_vorticity_offset_km": 27.8,
+          "relative_vorticity_s1": 0.00021269,
+          "vorticity_prominence_s1": 0.00013766,
+          "mean_cyclonic_wind_ms": 4.0,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 232,
+          "direction": "GB"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1023.6,
+          "latitude": 41.75,
+          "longitude": 34.0,
+          "distance_km": 429.1,
+          "prominence_hpa": 0.82,
+          "pressure_prominence_hpa": 0.82,
+          "pressure_vorticity_offset_km": 49.9,
+          "relative_vorticity_s1": 0.00021811,
+          "vorticity_prominence_s1": 0.00020911,
+          "mean_cyclonic_wind_ms": 3.2,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 77,
+          "direction": "DKD"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1023.8,
+          "latitude": 40.5,
+          "longitude": 29.5,
+          "distance_km": 73.6,
+          "prominence_hpa": 1.14,
+          "pressure_prominence_hpa": 1.14,
+          "pressure_vorticity_offset_km": 69.7,
+          "relative_vorticity_s1": 0.00032662,
+          "vorticity_prominence_s1": 0.00029373,
+          "mean_cyclonic_wind_ms": 3.3,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 141,
+          "direction": "GD"
         }
       ],
       "diagnostic_windy_target": {
@@ -4910,7 +5706,14 @@
             "bearing_deg": 148,
             "direction": "GGD"
           }
-        ]
+        ],
+        "wind_detection_10m": {
+          "method": "relative_vorticity_plus_counter_clockwise_flow_and_mslp_depression",
+          "minimum_relative_vorticity_s1": 3.5e-05,
+          "minimum_mean_cyclonic_wind_ms": 3.0,
+          "minimum_pressure_prominence_hpa": 0.5,
+          "detected_centres": 5
+        }
       },
       "grid": {
         "shortName": "prmsl",
@@ -4922,9 +5725,10 @@
         "lat_min": 20.0,
         "lat_max": 66.0,
         "lon_min": 0.0,
-        "lon_max": 60.0
+        "lon_max": 60.0,
+        "wind_components": "UGRD/VGRD at 10 m above ground"
       },
-      "download_bytes": 83776
+      "download_bytes": 217890
     },
     {
       "forecast_hour": 54,
@@ -4939,7 +5743,17 @@
           "prominence_hpa": 2.51,
           "detection_scale_cells": 8,
           "bearing_deg": 142,
-          "direction": "GD"
+          "direction": "GD",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_prominence_hpa": 3.35,
+          "pressure_vorticity_offset_km": 0.0,
+          "relative_vorticity_s1": 0.00049565,
+          "vorticity_prominence_s1": 0.0004341,
+          "mean_cyclonic_wind_ms": 3.6,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true
         },
         {
           "type": "high",
@@ -4984,6 +5798,66 @@
           "detection_scale_cells": 2,
           "bearing_deg": 81,
           "direction": "D"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1012.0,
+          "latitude": 35.25,
+          "longitude": 29.5,
+          "distance_km": 642.7,
+          "prominence_hpa": 3.47,
+          "pressure_prominence_hpa": 3.47,
+          "pressure_vorticity_offset_km": 53.2,
+          "relative_vorticity_s1": 0.00034957,
+          "vorticity_prominence_s1": 0.00029389,
+          "mean_cyclonic_wind_ms": 5.2,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 176,
+          "direction": "G"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1020.6,
+          "latitude": 31.5,
+          "longitude": 17.5,
+          "distance_km": 1471.6,
+          "prominence_hpa": 1.46,
+          "pressure_prominence_hpa": 1.46,
+          "pressure_vorticity_offset_km": 73.1,
+          "relative_vorticity_s1": 0.00020297,
+          "vorticity_prominence_s1": 0.00013922,
+          "mean_cyclonic_wind_ms": 3.2,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 228,
+          "direction": "GB"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1022.4,
+          "latitude": 41.5,
+          "longitude": 31.25,
+          "distance_km": 199.7,
+          "prominence_hpa": 0.84,
+          "pressure_prominence_hpa": 0.84,
+          "pressure_vorticity_offset_km": 50.1,
+          "relative_vorticity_s1": 0.00032428,
+          "vorticity_prominence_s1": 0.00027818,
+          "mean_cyclonic_wind_ms": 3.6,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 74,
+          "direction": "DKD"
         },
         {
           "type": "low",
@@ -5215,7 +6089,14 @@
             "bearing_deg": 142,
             "direction": "GD"
           }
-        ]
+        ],
+        "wind_detection_10m": {
+          "method": "relative_vorticity_plus_counter_clockwise_flow_and_mslp_depression",
+          "minimum_relative_vorticity_s1": 3.5e-05,
+          "minimum_mean_cyclonic_wind_ms": 3.0,
+          "minimum_pressure_prominence_hpa": 0.5,
+          "detected_centres": 4
+        }
       },
       "grid": {
         "shortName": "prmsl",
@@ -5227,9 +6108,10 @@
         "lat_min": 20.0,
         "lat_max": 66.0,
         "lon_min": 0.0,
-        "lon_max": 60.0
+        "lon_max": 60.0,
+        "wind_components": "UGRD/VGRD at 10 m above ground"
       },
-      "download_bytes": 83776
+      "download_bytes": 217890
     },
     {
       "forecast_hour": 60,
@@ -5310,6 +6192,66 @@
           "prominence_hpa": 2.38,
           "detection_scale_cells": 8,
           "bearing_deg": 64,
+          "direction": "DKD"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1013.9,
+          "latitude": 35.0,
+          "longitude": 30.25,
+          "distance_km": 678.3,
+          "prominence_hpa": 2.93,
+          "pressure_prominence_hpa": 2.93,
+          "pressure_vorticity_offset_km": 53.4,
+          "relative_vorticity_s1": 0.00037308,
+          "vorticity_prominence_s1": 0.00033348,
+          "mean_cyclonic_wind_ms": 4.7,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 170,
+          "direction": "G"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1017.4,
+          "latitude": 37.0,
+          "longitude": 27.0,
+          "distance_km": 477.0,
+          "prominence_hpa": 5.37,
+          "pressure_prominence_hpa": 5.37,
+          "pressure_vorticity_offset_km": 71.1,
+          "relative_vorticity_s1": 0.00025149,
+          "vorticity_prominence_s1": 0.00017685,
+          "mean_cyclonic_wind_ms": 5.2,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 201,
+          "direction": "GGB"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1022.7,
+          "latitude": 41.5,
+          "longitude": 31.5,
+          "distance_km": 219.9,
+          "prominence_hpa": 1.32,
+          "pressure_prominence_hpa": 1.32,
+          "pressure_vorticity_offset_km": 0.0,
+          "relative_vorticity_s1": 0.00032113,
+          "vorticity_prominence_s1": 0.00028369,
+          "mean_cyclonic_wind_ms": 4.1,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 75,
           "direction": "DKD"
         }
       ],
@@ -5493,7 +6435,14 @@
             "bearing_deg": 137,
             "direction": "GD"
           }
-        ]
+        ],
+        "wind_detection_10m": {
+          "method": "relative_vorticity_plus_counter_clockwise_flow_and_mslp_depression",
+          "minimum_relative_vorticity_s1": 3.5e-05,
+          "minimum_mean_cyclonic_wind_ms": 3.0,
+          "minimum_pressure_prominence_hpa": 0.5,
+          "detected_centres": 3
+        }
       },
       "grid": {
         "shortName": "prmsl",
@@ -5505,9 +6454,10 @@
         "lat_min": 20.0,
         "lat_max": 66.0,
         "lon_min": 0.0,
-        "lon_max": 60.0
+        "lon_max": 60.0,
+        "wind_components": "UGRD/VGRD at 10 m above ground"
       },
-      "download_bytes": 83776
+      "download_bytes": 217890
     },
     {
       "forecast_hour": 66,
@@ -5522,7 +6472,17 @@
           "prominence_hpa": 4.52,
           "detection_scale_cells": 8,
           "bearing_deg": 134,
-          "direction": "GD"
+          "direction": "GD",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_prominence_hpa": 2.17,
+          "pressure_vorticity_offset_km": 0.0,
+          "relative_vorticity_s1": 0.0002285,
+          "vorticity_prominence_s1": 0.00019597,
+          "mean_cyclonic_wind_ms": 4.2,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true
         },
         {
           "type": "high",
@@ -5588,6 +6548,66 @@
           "prominence_hpa": 3.12,
           "detection_scale_cells": 4,
           "bearing_deg": 68,
+          "direction": "DKD"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1018.5,
+          "latitude": 37.0,
+          "longitude": 27.0,
+          "distance_km": 477.0,
+          "prominence_hpa": 4.3,
+          "pressure_prominence_hpa": 4.3,
+          "pressure_vorticity_offset_km": 71.1,
+          "relative_vorticity_s1": 0.00028728,
+          "vorticity_prominence_s1": 0.00019469,
+          "mean_cyclonic_wind_ms": 5.3,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 201,
+          "direction": "GGB"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1021.1,
+          "latitude": 31.5,
+          "longitude": 17.75,
+          "distance_km": 1456.2,
+          "prominence_hpa": 2.62,
+          "pressure_prominence_hpa": 2.62,
+          "pressure_vorticity_offset_km": 27.8,
+          "relative_vorticity_s1": 0.00032572,
+          "vorticity_prominence_s1": 0.00025582,
+          "mean_cyclonic_wind_ms": 3.8,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 227,
+          "direction": "GB"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1022.4,
+          "latitude": 41.75,
+          "longitude": 32.25,
+          "distance_km": 287.2,
+          "prominence_hpa": 1.27,
+          "pressure_prominence_hpa": 1.27,
+          "pressure_vorticity_offset_km": 20.7,
+          "relative_vorticity_s1": 0.00028239,
+          "vorticity_prominence_s1": 0.00025335,
+          "mean_cyclonic_wind_ms": 3.1,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 72,
           "direction": "DKD"
         }
       ],
@@ -5752,7 +6772,14 @@
           "at_or_below_1013_hpa": 3
         },
         "strong_low_gridpoints": [],
-        "synoptic_low_areas": []
+        "synoptic_low_areas": [],
+        "wind_detection_10m": {
+          "method": "relative_vorticity_plus_counter_clockwise_flow_and_mslp_depression",
+          "minimum_relative_vorticity_s1": 3.5e-05,
+          "minimum_mean_cyclonic_wind_ms": 3.0,
+          "minimum_pressure_prominence_hpa": 0.5,
+          "detected_centres": 4
+        }
       },
       "grid": {
         "shortName": "prmsl",
@@ -5764,9 +6791,10 @@
         "lat_min": 20.0,
         "lat_max": 66.0,
         "lon_min": 0.0,
-        "lon_max": 60.0
+        "lon_max": 60.0,
+        "wind_components": "UGRD/VGRD at 10 m above ground"
       },
-      "download_bytes": 83776
+      "download_bytes": 217890
     },
     {
       "forecast_hour": 72,
@@ -5837,6 +6865,86 @@
           "detection_scale_cells": 4,
           "bearing_deg": 255,
           "direction": "BGB"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1015.8,
+          "latitude": 34.5,
+          "longitude": 32.5,
+          "distance_km": 788.5,
+          "prominence_hpa": 2.3,
+          "pressure_prominence_hpa": 2.3,
+          "pressure_vorticity_offset_km": 72.1,
+          "relative_vorticity_s1": 0.00018708,
+          "vorticity_prominence_s1": 0.00013196,
+          "mean_cyclonic_wind_ms": 3.6,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 156,
+          "direction": "GGD"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1017.2,
+          "latitude": 36.5,
+          "longitude": 28.25,
+          "distance_km": 505.6,
+          "prominence_hpa": 3.36,
+          "pressure_prominence_hpa": 3.36,
+          "pressure_vorticity_offset_km": 59.9,
+          "relative_vorticity_s1": 0.00016537,
+          "vorticity_prominence_s1": 9.839e-05,
+          "mean_cyclonic_wind_ms": 4.8,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 187,
+          "direction": "G"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1021.1,
+          "latitude": 31.5,
+          "longitude": 17.5,
+          "distance_km": 1471.6,
+          "prominence_hpa": 3.23,
+          "pressure_prominence_hpa": 3.23,
+          "pressure_vorticity_offset_km": 0.0,
+          "relative_vorticity_s1": 0.00046374,
+          "vorticity_prominence_s1": 0.00038913,
+          "mean_cyclonic_wind_ms": 4.9,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 228,
+          "direction": "GB"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1022.7,
+          "latitude": 41.5,
+          "longitude": 31.75,
+          "distance_km": 240.2,
+          "prominence_hpa": 1.12,
+          "pressure_prominence_hpa": 1.12,
+          "pressure_vorticity_offset_km": 50.1,
+          "relative_vorticity_s1": 0.00032075,
+          "vorticity_prominence_s1": 0.00029076,
+          "mean_cyclonic_wind_ms": 3.5,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 76,
+          "direction": "DKD"
         }
       ],
       "diagnostic_windy_target": {
@@ -6000,7 +7108,14 @@
           "at_or_below_1013_hpa": 0
         },
         "strong_low_gridpoints": [],
-        "synoptic_low_areas": []
+        "synoptic_low_areas": [],
+        "wind_detection_10m": {
+          "method": "relative_vorticity_plus_counter_clockwise_flow_and_mslp_depression",
+          "minimum_relative_vorticity_s1": 3.5e-05,
+          "minimum_mean_cyclonic_wind_ms": 3.0,
+          "minimum_pressure_prominence_hpa": 0.5,
+          "detected_centres": 4
+        }
       },
       "grid": {
         "shortName": "prmsl",
@@ -6012,9 +7127,10 @@
         "lat_min": 20.0,
         "lat_max": 66.0,
         "lon_min": 0.0,
-        "lon_max": 60.0
+        "lon_max": 60.0,
+        "wind_components": "UGRD/VGRD at 10 m above ground"
       },
-      "download_bytes": 83776
+      "download_bytes": 217890
     },
     {
       "forecast_hour": 78,
@@ -6052,6 +7168,46 @@
           "detection_scale_cells": 4,
           "bearing_deg": 74,
           "direction": "DKD"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1015.1,
+          "latitude": 36.75,
+          "longitude": 30.0,
+          "distance_km": 482.8,
+          "prominence_hpa": 3.53,
+          "pressure_prominence_hpa": 3.53,
+          "pressure_vorticity_offset_km": 59.9,
+          "relative_vorticity_s1": 0.00019693,
+          "vorticity_prominence_s1": 0.0001523,
+          "mean_cyclonic_wind_ms": 3.9,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 169,
+          "direction": "G"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1020.3,
+          "latitude": 31.25,
+          "longitude": 17.75,
+          "distance_km": 1477.5,
+          "prominence_hpa": 3.62,
+          "pressure_prominence_hpa": 3.62,
+          "pressure_vorticity_offset_km": 36.6,
+          "relative_vorticity_s1": 0.00040539,
+          "vorticity_prominence_s1": 0.00031816,
+          "mean_cyclonic_wind_ms": 5.4,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 226,
+          "direction": "GB"
         }
       ],
       "diagnostic_windy_target": {
@@ -6215,7 +7371,14 @@
           "at_or_below_1013_hpa": 0
         },
         "strong_low_gridpoints": [],
-        "synoptic_low_areas": []
+        "synoptic_low_areas": [],
+        "wind_detection_10m": {
+          "method": "relative_vorticity_plus_counter_clockwise_flow_and_mslp_depression",
+          "minimum_relative_vorticity_s1": 3.5e-05,
+          "minimum_mean_cyclonic_wind_ms": 3.0,
+          "minimum_pressure_prominence_hpa": 0.5,
+          "detected_centres": 2
+        }
       },
       "grid": {
         "shortName": "prmsl",
@@ -6227,9 +7390,10 @@
         "lat_min": 20.0,
         "lat_max": 66.0,
         "lon_min": 0.0,
-        "lon_max": 60.0
+        "lon_max": 60.0,
+        "wind_components": "UGRD/VGRD at 10 m above ground"
       },
-      "download_bytes": 83776
+      "download_bytes": 217890
     },
     {
       "forecast_hour": 84,
@@ -6300,6 +7464,26 @@
           "detection_scale_cells": 8,
           "bearing_deg": 136,
           "direction": "GD"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1018.8,
+          "latitude": 36.0,
+          "longitude": 27.25,
+          "distance_km": 576.8,
+          "prominence_hpa": 3.7,
+          "pressure_prominence_hpa": 3.7,
+          "pressure_vorticity_offset_km": 45.0,
+          "relative_vorticity_s1": 0.00029984,
+          "vorticity_prominence_s1": 0.00019773,
+          "mean_cyclonic_wind_ms": 5.3,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 195,
+          "direction": "GGB"
         }
       ],
       "diagnostic_windy_target": {
@@ -6463,7 +7647,14 @@
           "at_or_below_1013_hpa": 0
         },
         "strong_low_gridpoints": [],
-        "synoptic_low_areas": []
+        "synoptic_low_areas": [],
+        "wind_detection_10m": {
+          "method": "relative_vorticity_plus_counter_clockwise_flow_and_mslp_depression",
+          "minimum_relative_vorticity_s1": 3.5e-05,
+          "minimum_mean_cyclonic_wind_ms": 3.0,
+          "minimum_pressure_prominence_hpa": 0.5,
+          "detected_centres": 1
+        }
       },
       "grid": {
         "shortName": "prmsl",
@@ -6475,9 +7666,10 @@
         "lat_min": 20.0,
         "lat_max": 66.0,
         "lon_min": 0.0,
-        "lon_max": 60.0
+        "lon_max": 60.0,
+        "wind_components": "UGRD/VGRD at 10 m above ground"
       },
-      "download_bytes": 78203
+      "download_bytes": 212317
     },
     {
       "forecast_hour": 90,
@@ -6548,6 +7740,46 @@
           "detection_scale_cells": 8,
           "bearing_deg": 136,
           "direction": "GD"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1017.7,
+          "latitude": 35.75,
+          "longitude": 28.75,
+          "distance_km": 585.6,
+          "prominence_hpa": 2.82,
+          "pressure_prominence_hpa": 2.82,
+          "pressure_vorticity_offset_km": 27.8,
+          "relative_vorticity_s1": 0.00019578,
+          "vorticity_prominence_s1": 0.00011702,
+          "mean_cyclonic_wind_ms": 4.8,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 182,
+          "direction": "G"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1022.8,
+          "latitude": 30.5,
+          "longitude": 18.5,
+          "distance_km": 1499.6,
+          "prominence_hpa": 2.57,
+          "pressure_prominence_hpa": 2.57,
+          "pressure_vorticity_offset_km": 24.0,
+          "relative_vorticity_s1": 0.00022558,
+          "vorticity_prominence_s1": 0.00016607,
+          "mean_cyclonic_wind_ms": 3.2,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 222,
+          "direction": "GB"
         }
       ],
       "diagnostic_windy_target": {
@@ -6711,7 +7943,14 @@
           "at_or_below_1013_hpa": 0
         },
         "strong_low_gridpoints": [],
-        "synoptic_low_areas": []
+        "synoptic_low_areas": [],
+        "wind_detection_10m": {
+          "method": "relative_vorticity_plus_counter_clockwise_flow_and_mslp_depression",
+          "minimum_relative_vorticity_s1": 3.5e-05,
+          "minimum_mean_cyclonic_wind_ms": 3.0,
+          "minimum_pressure_prominence_hpa": 0.5,
+          "detected_centres": 2
+        }
       },
       "grid": {
         "shortName": "prmsl",
@@ -6723,9 +7962,10 @@
         "lat_min": 20.0,
         "lat_max": 66.0,
         "lon_min": 0.0,
-        "lon_max": 60.0
+        "lon_max": 60.0,
+        "wind_components": "UGRD/VGRD at 10 m above ground"
       },
-      "download_bytes": 78203
+      "download_bytes": 212317
     },
     {
       "forecast_hour": 96,
@@ -6796,6 +8036,46 @@
           "detection_scale_cells": 8,
           "bearing_deg": 102,
           "direction": "DGD"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1017.6,
+          "latitude": 36.0,
+          "longitude": 29.25,
+          "distance_km": 558.1,
+          "prominence_hpa": 3.19,
+          "pressure_prominence_hpa": 3.19,
+          "pressure_vorticity_offset_km": 45.0,
+          "relative_vorticity_s1": 0.00015069,
+          "vorticity_prominence_s1": 8.885e-05,
+          "mean_cyclonic_wind_ms": 5.2,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 177,
+          "direction": "G"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1018.4,
+          "latitude": 45.0,
+          "longitude": 46.0,
+          "distance_km": 1452.3,
+          "prominence_hpa": 2.74,
+          "pressure_prominence_hpa": 2.74,
+          "pressure_vorticity_offset_km": 0.0,
+          "relative_vorticity_s1": 0.00027061,
+          "vorticity_prominence_s1": 0.00021043,
+          "mean_cyclonic_wind_ms": 3.1,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 67,
+          "direction": "DKD"
         }
       ],
       "diagnostic_windy_target": {
@@ -6959,7 +8239,14 @@
           "at_or_below_1013_hpa": 0
         },
         "strong_low_gridpoints": [],
-        "synoptic_low_areas": []
+        "synoptic_low_areas": [],
+        "wind_detection_10m": {
+          "method": "relative_vorticity_plus_counter_clockwise_flow_and_mslp_depression",
+          "minimum_relative_vorticity_s1": 3.5e-05,
+          "minimum_mean_cyclonic_wind_ms": 3.0,
+          "minimum_pressure_prominence_hpa": 0.5,
+          "detected_centres": 2
+        }
       },
       "grid": {
         "shortName": "prmsl",
@@ -6971,9 +8258,10 @@
         "lat_min": 20.0,
         "lat_max": 66.0,
         "lon_min": 0.0,
-        "lon_max": 60.0
+        "lon_max": 60.0,
+        "wind_components": "UGRD/VGRD at 10 m above ground"
       },
-      "download_bytes": 78203
+      "download_bytes": 212317
     },
     {
       "forecast_hour": 102,
@@ -7011,6 +8299,26 @@
           "detection_scale_cells": 8,
           "bearing_deg": 84,
           "direction": "D"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1015.9,
+          "latitude": 36.25,
+          "longitude": 30.25,
+          "distance_km": 541.6,
+          "prominence_hpa": 2.1,
+          "pressure_prominence_hpa": 2.1,
+          "pressure_vorticity_offset_km": 55.6,
+          "relative_vorticity_s1": 0.00021898,
+          "vorticity_prominence_s1": 0.00014477,
+          "mean_cyclonic_wind_ms": 4.4,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 168,
+          "direction": "GGD"
         }
       ],
       "diagnostic_windy_target": {
@@ -7193,7 +8501,14 @@
             "bearing_deg": 99,
             "direction": "D"
           }
-        ]
+        ],
+        "wind_detection_10m": {
+          "method": "relative_vorticity_plus_counter_clockwise_flow_and_mslp_depression",
+          "minimum_relative_vorticity_s1": 3.5e-05,
+          "minimum_mean_cyclonic_wind_ms": 3.0,
+          "minimum_pressure_prominence_hpa": 0.5,
+          "detected_centres": 1
+        }
       },
       "grid": {
         "shortName": "prmsl",
@@ -7205,9 +8520,10 @@
         "lat_min": 20.0,
         "lat_max": 66.0,
         "lon_min": 0.0,
-        "lon_max": 60.0
+        "lon_max": 60.0,
+        "wind_components": "UGRD/VGRD at 10 m above ground"
       },
-      "download_bytes": 78203
+      "download_bytes": 212317
     },
     {
       "forecast_hour": 108,
@@ -7278,6 +8594,46 @@
           "detection_scale_cells": 2,
           "bearing_deg": 80,
           "direction": "D"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1015.1,
+          "latitude": 35.5,
+          "longitude": 31.75,
+          "distance_km": 660.0,
+          "prominence_hpa": 2.27,
+          "pressure_prominence_hpa": 2.27,
+          "pressure_vorticity_offset_km": 55.6,
+          "relative_vorticity_s1": 0.00012661,
+          "vorticity_prominence_s1": 5.89e-05,
+          "mean_cyclonic_wind_ms": 3.7,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 157,
+          "direction": "GGD"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1018.6,
+          "latitude": 37.0,
+          "longitude": 27.0,
+          "distance_km": 477.0,
+          "prominence_hpa": 5.57,
+          "pressure_prominence_hpa": 5.57,
+          "pressure_vorticity_offset_km": 71.1,
+          "relative_vorticity_s1": 0.00029231,
+          "vorticity_prominence_s1": 0.00023118,
+          "mean_cyclonic_wind_ms": 4.2,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 201,
+          "direction": "GGB"
         }
       ],
       "diagnostic_windy_target": {
@@ -7441,7 +8797,14 @@
           "at_or_below_1013_hpa": 0
         },
         "strong_low_gridpoints": [],
-        "synoptic_low_areas": []
+        "synoptic_low_areas": [],
+        "wind_detection_10m": {
+          "method": "relative_vorticity_plus_counter_clockwise_flow_and_mslp_depression",
+          "minimum_relative_vorticity_s1": 3.5e-05,
+          "minimum_mean_cyclonic_wind_ms": 3.0,
+          "minimum_pressure_prominence_hpa": 0.5,
+          "detected_centres": 2
+        }
       },
       "grid": {
         "shortName": "prmsl",
@@ -7453,9 +8816,10 @@
         "lat_min": 20.0,
         "lat_max": 66.0,
         "lon_min": 0.0,
-        "lon_max": 60.0
+        "lon_max": 60.0,
+        "wind_components": "UGRD/VGRD at 10 m above ground"
       },
-      "download_bytes": 78203
+      "download_bytes": 212317
     },
     {
       "forecast_hour": 114,
@@ -7470,7 +8834,17 @@
           "prominence_hpa": 2.34,
           "detection_scale_cells": 8,
           "bearing_deg": 156,
-          "direction": "GGD"
+          "direction": "GGD",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_prominence_hpa": 2.36,
+          "pressure_vorticity_offset_km": 60.0,
+          "relative_vorticity_s1": 0.00028734,
+          "vorticity_prominence_s1": 0.0002203,
+          "mean_cyclonic_wind_ms": 3.3,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true
         },
         {
           "type": "high",
@@ -7537,6 +8911,46 @@
           "detection_scale_cells": 8,
           "bearing_deg": 163,
           "direction": "GGD"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1015.5,
+          "latitude": 48.75,
+          "longitude": 37.5,
+          "distance_km": 1091.1,
+          "prominence_hpa": 2.8,
+          "pressure_prominence_hpa": 2.8,
+          "pressure_vorticity_offset_km": 33.3,
+          "relative_vorticity_s1": 0.0001139,
+          "vorticity_prominence_s1": 5.844e-05,
+          "mean_cyclonic_wind_ms": 3.4,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 35,
+          "direction": "KD"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1016.0,
+          "latitude": 35.75,
+          "longitude": 27.75,
+          "distance_km": 594.6,
+          "prominence_hpa": 3.27,
+          "pressure_prominence_hpa": 3.27,
+          "pressure_vorticity_offset_km": 71.7,
+          "relative_vorticity_s1": 0.00017842,
+          "vorticity_prominence_s1": 0.00012675,
+          "mean_cyclonic_wind_ms": 3.5,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 191,
+          "direction": "G"
         }
       ],
       "diagnostic_windy_target": {
@@ -7700,7 +9114,14 @@
           "at_or_below_1013_hpa": 6
         },
         "strong_low_gridpoints": [],
-        "synoptic_low_areas": []
+        "synoptic_low_areas": [],
+        "wind_detection_10m": {
+          "method": "relative_vorticity_plus_counter_clockwise_flow_and_mslp_depression",
+          "minimum_relative_vorticity_s1": 3.5e-05,
+          "minimum_mean_cyclonic_wind_ms": 3.0,
+          "minimum_pressure_prominence_hpa": 0.5,
+          "detected_centres": 3
+        }
       },
       "grid": {
         "shortName": "prmsl",
@@ -7712,9 +9133,10 @@
         "lat_min": 20.0,
         "lat_max": 66.0,
         "lon_min": 0.0,
-        "lon_max": 60.0
+        "lon_max": 60.0,
+        "wind_components": "UGRD/VGRD at 10 m above ground"
       },
-      "download_bytes": 78203
+      "download_bytes": 212317
     },
     {
       "forecast_hour": 120,
@@ -7774,6 +9196,66 @@
           "detection_scale_cells": 8,
           "bearing_deg": 95,
           "direction": "D"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1012.6,
+          "latitude": 35.25,
+          "longitude": 34.25,
+          "distance_km": 790.6,
+          "prominence_hpa": 2.31,
+          "pressure_prominence_hpa": 2.31,
+          "pressure_vorticity_offset_km": 35.9,
+          "relative_vorticity_s1": 0.00021113,
+          "vorticity_prominence_s1": 0.00013986,
+          "mean_cyclonic_wind_ms": 4.3,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 142,
+          "direction": "GD"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1015.3,
+          "latitude": 35.75,
+          "longitude": 28.25,
+          "distance_km": 588.5,
+          "prominence_hpa": 3.81,
+          "pressure_prominence_hpa": 3.81,
+          "pressure_vorticity_offset_km": 52.9,
+          "relative_vorticity_s1": 0.00021056,
+          "vorticity_prominence_s1": 0.00013599,
+          "mean_cyclonic_wind_ms": 4.7,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 186,
+          "direction": "G"
+        },
+        {
+          "type": "low",
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "detection_method": "10m_vorticity_ccw_wind_and_mslp_depression",
+          "pressure_hpa": 1016.7,
+          "latitude": 48.75,
+          "longitude": 37.5,
+          "distance_km": 1091.1,
+          "prominence_hpa": 2.96,
+          "pressure_prominence_hpa": 2.96,
+          "pressure_vorticity_offset_km": 33.3,
+          "relative_vorticity_s1": 0.00012575,
+          "vorticity_prominence_s1": 7.3e-05,
+          "mean_cyclonic_wind_ms": 3.5,
+          "wind_height_m": 10,
+          "center_within_search_radius": true,
+          "intersects_search_radius": true,
+          "bearing_deg": 35,
+          "direction": "KD"
         }
       ],
       "diagnostic_windy_target": {
@@ -7937,7 +9419,14 @@
           "at_or_below_1013_hpa": 38
         },
         "strong_low_gridpoints": [],
-        "synoptic_low_areas": []
+        "synoptic_low_areas": [],
+        "wind_detection_10m": {
+          "method": "relative_vorticity_plus_counter_clockwise_flow_and_mslp_depression",
+          "minimum_relative_vorticity_s1": 3.5e-05,
+          "minimum_mean_cyclonic_wind_ms": 3.0,
+          "minimum_pressure_prominence_hpa": 0.5,
+          "detected_centres": 3
+        }
       },
       "grid": {
         "shortName": "prmsl",
@@ -7949,9 +9438,10 @@
         "lat_min": 20.0,
         "lat_max": 66.0,
         "lon_min": 0.0,
-        "lon_max": 60.0
+        "lon_max": 60.0,
+        "wind_components": "UGRD/VGRD at 10 m above ground"
       },
-      "download_bytes": 78203
+      "download_bytes": 212317
     }
   ],
   "cycle_utc": "2026-11-30T06:00:00Z",
@@ -7969,7 +9459,7 @@
           "pressure_hpa": 1006.7,
           "latitude": 33.25,
           "longitude": 26.75,
-          "classification": null,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
           "lifecycle": "güçleniyor"
         },
         {
@@ -7978,7 +9468,7 @@
           "pressure_hpa": 1005.3,
           "latitude": 33.25,
           "longitude": 27.75,
-          "classification": null,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
           "lifecycle": "olgunlaşıyor"
         },
         {
@@ -7987,7 +9477,7 @@
           "pressure_hpa": 1006.4,
           "latitude": 32.5,
           "longitude": 29.75,
-          "classification": null,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
           "lifecycle": "zayıflıyor"
         },
         {
@@ -7996,7 +9486,7 @@
           "pressure_hpa": 1006.6,
           "latitude": 32.5,
           "longitude": 30.25,
-          "classification": null,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
           "lifecycle": "zayıflıyor"
         },
         {
@@ -8005,16 +9495,88 @@
           "pressure_hpa": 1008.3,
           "latitude": 32.0,
           "longitude": 31.25,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "zayıflıyor"
+        },
+        {
+          "forecast_hour": 30,
+          "valid_time_utc": "2026-12-01T12:00:00Z",
+          "pressure_hpa": 1008.3,
+          "latitude": 32.0,
+          "longitude": 32.0,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "zayıflıyor"
+        },
+        {
+          "forecast_hour": 36,
+          "valid_time_utc": "2026-12-01T18:00:00Z",
+          "pressure_hpa": 1011.9,
+          "latitude": 32.25,
+          "longitude": 31.25,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "zayıflıyor"
+        },
+        {
+          "forecast_hour": 42,
+          "valid_time_utc": "2026-12-02T00:00:00Z",
+          "pressure_hpa": 1011.3,
+          "latitude": 34.25,
+          "longitude": 32.0,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "sabit"
+        },
+        {
+          "forecast_hour": 48,
+          "valid_time_utc": "2026-12-02T06:00:00Z",
+          "pressure_hpa": 1010.9,
+          "latitude": 33.5,
+          "longitude": 34.5,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 54,
+          "valid_time_utc": "2026-12-02T12:00:00Z",
+          "pressure_hpa": 1009.9,
+          "latitude": 34.75,
+          "longitude": 34.75,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "olgunlaşıyor"
+        },
+        {
+          "forecast_hour": 60,
+          "valid_time_utc": "2026-12-02T18:00:00Z",
+          "pressure_hpa": 1011.3,
+          "latitude": 35.75,
+          "longitude": 34.75,
           "classification": null,
+          "lifecycle": "zayıflıyor"
+        },
+        {
+          "forecast_hour": 66,
+          "valid_time_utc": "2026-12-03T00:00:00Z",
+          "pressure_hpa": 1011.9,
+          "latitude": 36.5,
+          "longitude": 34.5,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "zayıflıyor"
+        },
+        {
+          "forecast_hour": 72,
+          "valid_time_utc": "2026-12-03T06:00:00Z",
+          "pressure_hpa": 1015.8,
+          "latitude": 34.5,
+          "longitude": 32.5,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
           "lifecycle": "zayıflıyor"
         }
       ],
-      "movement_km": 443.7,
-      "movement_bearing_deg": 107.0,
-      "movement_direction": "DGD",
-      "pressure_change_hpa": 1.6,
+      "movement_km": 548.6,
+      "movement_bearing_deg": 74.0,
+      "movement_direction": "DKD",
+      "pressure_change_hpa": 9.1,
       "min_pressure_hpa": 1005.3,
-      "max_pressure_hpa": 1008.3,
+      "max_pressure_hpa": 1015.8,
       "lifecycle": "olgunlaşıyor",
       "peak_forecast_hour": 6
     },
@@ -8192,12 +9754,12 @@
       "type": "low",
       "points": [
         {
-          "forecast_hour": 6,
-          "valid_time_utc": "2026-11-30T12:00:00Z",
-          "pressure_hpa": 1010.5,
-          "latitude": 36.75,
-          "longitude": 31.75,
-          "classification": null,
+          "forecast_hour": 0,
+          "valid_time_utc": "2026-11-30T06:00:00Z",
+          "pressure_hpa": 1013.9,
+          "latitude": 34.0,
+          "longitude": 42.75,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
           "lifecycle": "veri yetersiz"
         }
       ],
@@ -8205,9 +9767,322 @@
       "movement_bearing_deg": 0.0,
       "movement_direction": "K",
       "pressure_change_hpa": 0.0,
-      "min_pressure_hpa": 1010.5,
-      "max_pressure_hpa": 1010.5,
+      "min_pressure_hpa": 1013.9,
+      "max_pressure_hpa": 1013.9,
       "lifecycle": "veri yetersiz",
+      "peak_forecast_hour": 0
+    },
+    {
+      "id": "low-3",
+      "type": "low",
+      "points": [
+        {
+          "forecast_hour": 0,
+          "valid_time_utc": "2026-11-30T06:00:00Z",
+          "pressure_hpa": 1015.3,
+          "latitude": 38.0,
+          "longitude": 26.75,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 6,
+          "valid_time_utc": "2026-11-30T12:00:00Z",
+          "pressure_hpa": 1012.2,
+          "latitude": 37.25,
+          "longitude": 27.0,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "olgunlaşıyor"
+        },
+        {
+          "forecast_hour": 12,
+          "valid_time_utc": "2026-11-30T18:00:00Z",
+          "pressure_hpa": 1016.1,
+          "latitude": 36.5,
+          "longitude": 25.75,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 18,
+          "valid_time_utc": "2026-12-01T00:00:00Z",
+          "pressure_hpa": 1015.0,
+          "latitude": 37.25,
+          "longitude": 27.0,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 24,
+          "valid_time_utc": "2026-12-01T06:00:00Z",
+          "pressure_hpa": 1013.2,
+          "latitude": 36.5,
+          "longitude": 28.0,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 30,
+          "valid_time_utc": "2026-12-01T12:00:00Z",
+          "pressure_hpa": 1011.0,
+          "latitude": 36.75,
+          "longitude": 30.0,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "olgunlaşıyor"
+        },
+        {
+          "forecast_hour": 36,
+          "valid_time_utc": "2026-12-01T18:00:00Z",
+          "pressure_hpa": 1015.8,
+          "latitude": 37.25,
+          "longitude": 27.0,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 42,
+          "valid_time_utc": "2026-12-02T00:00:00Z",
+          "pressure_hpa": 1012.3,
+          "latitude": 36.25,
+          "longitude": 29.0,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 48,
+          "valid_time_utc": "2026-12-02T06:00:00Z",
+          "pressure_hpa": 1012.3,
+          "latitude": 35.5,
+          "longitude": 29.25,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "sabit"
+        },
+        {
+          "forecast_hour": 54,
+          "valid_time_utc": "2026-12-02T12:00:00Z",
+          "pressure_hpa": 1012.0,
+          "latitude": 35.25,
+          "longitude": 29.5,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "zayıflıyor"
+        },
+        {
+          "forecast_hour": 60,
+          "valid_time_utc": "2026-12-02T18:00:00Z",
+          "pressure_hpa": 1013.9,
+          "latitude": 35.0,
+          "longitude": 30.25,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "zayıflıyor"
+        }
+      ],
+      "movement_km": 457.3,
+      "movement_bearing_deg": 136.0,
+      "movement_direction": "GD",
+      "pressure_change_hpa": -1.4,
+      "min_pressure_hpa": 1011.0,
+      "max_pressure_hpa": 1016.1,
+      "lifecycle": "olgunlaşıyor",
+      "peak_forecast_hour": 30
+    },
+    {
+      "id": "low-4",
+      "type": "low",
+      "points": [
+        {
+          "forecast_hour": 0,
+          "valid_time_utc": "2026-11-30T06:00:00Z",
+          "pressure_hpa": 1018.1,
+          "latitude": 43.5,
+          "longitude": 39.0,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "zayıflıyor"
+        },
+        {
+          "forecast_hour": 6,
+          "valid_time_utc": "2026-11-30T12:00:00Z",
+          "pressure_hpa": 1019.3,
+          "latitude": 43.5,
+          "longitude": 38.75,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "zayıflıyor"
+        },
+        {
+          "forecast_hour": 12,
+          "valid_time_utc": "2026-11-30T18:00:00Z",
+          "pressure_hpa": 1020.7,
+          "latitude": 43.25,
+          "longitude": 38.25,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "zayıflıyor"
+        },
+        {
+          "forecast_hour": 18,
+          "valid_time_utc": "2026-12-01T00:00:00Z",
+          "pressure_hpa": 1021.6,
+          "latitude": 43.25,
+          "longitude": 37.75,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "sabit"
+        },
+        {
+          "forecast_hour": 24,
+          "valid_time_utc": "2026-12-01T06:00:00Z",
+          "pressure_hpa": 1022.1,
+          "latitude": 42.75,
+          "longitude": 37.0,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "sabit"
+        },
+        {
+          "forecast_hour": 30,
+          "valid_time_utc": "2026-12-01T12:00:00Z",
+          "pressure_hpa": 1021.9,
+          "latitude": 42.75,
+          "longitude": 36.75,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "sabit"
+        },
+        {
+          "forecast_hour": 36,
+          "valid_time_utc": "2026-12-01T18:00:00Z",
+          "pressure_hpa": 1022.7,
+          "latitude": 42.25,
+          "longitude": 36.0,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "sabit"
+        },
+        {
+          "forecast_hour": 42,
+          "valid_time_utc": "2026-12-02T00:00:00Z",
+          "pressure_hpa": 1022.7,
+          "latitude": 42.0,
+          "longitude": 35.75,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "sabit"
+        },
+        {
+          "forecast_hour": 48,
+          "valid_time_utc": "2026-12-02T06:00:00Z",
+          "pressure_hpa": 1023.6,
+          "latitude": 41.75,
+          "longitude": 34.0,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "sabit"
+        }
+      ],
+      "movement_km": 452.9,
+      "movement_bearing_deg": 246.0,
+      "movement_direction": "BGB",
+      "pressure_change_hpa": 5.5,
+      "min_pressure_hpa": 1018.1,
+      "max_pressure_hpa": 1023.6,
+      "lifecycle": "zayıflıyor",
+      "peak_forecast_hour": 0
+    },
+    {
+      "id": "low-5",
+      "type": "low",
+      "points": [
+        {
+          "forecast_hour": 0,
+          "valid_time_utc": "2026-11-30T06:00:00Z",
+          "pressure_hpa": 1024.4,
+          "latitude": 40.75,
+          "longitude": 31.75,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 6,
+          "valid_time_utc": "2026-11-30T12:00:00Z",
+          "pressure_hpa": 1010.5,
+          "latitude": 36.75,
+          "longitude": 31.75,
+          "classification": null,
+          "lifecycle": "olgunlaşıyor"
+        },
+        {
+          "forecast_hour": 12,
+          "valid_time_utc": "2026-11-30T18:00:00Z",
+          "pressure_hpa": 1020.0,
+          "latitude": 39.0,
+          "longitude": 28.5,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "zayıflıyor"
+        },
+        {
+          "forecast_hour": 18,
+          "valid_time_utc": "2026-12-01T00:00:00Z",
+          "pressure_hpa": 1024.4,
+          "latitude": 40.0,
+          "longitude": 29.0,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "zayıflıyor"
+        }
+      ],
+      "movement_km": 247.4,
+      "movement_bearing_deg": 251.0,
+      "movement_direction": "BGB",
+      "pressure_change_hpa": 0.0,
+      "min_pressure_hpa": 1010.5,
+      "max_pressure_hpa": 1024.4,
+      "lifecycle": "olgunlaşıyor",
+      "peak_forecast_hour": 6
+    },
+    {
+      "id": "low-6",
+      "type": "low",
+      "points": [
+        {
+          "forecast_hour": 6,
+          "valid_time_utc": "2026-11-30T12:00:00Z",
+          "pressure_hpa": 1007.5,
+          "latitude": 31.5,
+          "longitude": 32.0,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "veri yetersiz"
+        }
+      ],
+      "movement_km": 0.0,
+      "movement_bearing_deg": 0.0,
+      "movement_direction": "K",
+      "pressure_change_hpa": 0.0,
+      "min_pressure_hpa": 1007.5,
+      "max_pressure_hpa": 1007.5,
+      "lifecycle": "veri yetersiz",
+      "peak_forecast_hour": 6
+    },
+    {
+      "id": "low-7",
+      "type": "low",
+      "points": [
+        {
+          "forecast_hour": 6,
+          "valid_time_utc": "2026-11-30T12:00:00Z",
+          "pressure_hpa": 1009.8,
+          "latitude": 31.25,
+          "longitude": 23.5,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "sabit"
+        },
+        {
+          "forecast_hour": 12,
+          "valid_time_utc": "2026-11-30T18:00:00Z",
+          "pressure_hpa": 1010.5,
+          "latitude": 30.0,
+          "longitude": 27.0,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "sabit"
+        }
+      ],
+      "movement_km": 362.6,
+      "movement_bearing_deg": 112.0,
+      "movement_direction": "DGD",
+      "pressure_change_hpa": 0.7,
+      "min_pressure_hpa": 1009.8,
+      "max_pressure_hpa": 1010.5,
+      "lifecycle": "aktif",
       "peak_forecast_hour": 6
     },
     {
@@ -8484,7 +10359,7 @@
       "peak_forecast_hour": 24
     },
     {
-      "id": "low-3",
+      "id": "low-8",
       "type": "low",
       "points": [
         {
@@ -8507,30 +10382,7 @@
       "peak_forecast_hour": 24
     },
     {
-      "id": "low-4",
-      "type": "low",
-      "points": [
-        {
-          "forecast_hour": 30,
-          "valid_time_utc": "2026-12-01T12:00:00Z",
-          "pressure_hpa": 1011.0,
-          "latitude": 36.75,
-          "longitude": 30.0,
-          "classification": null,
-          "lifecycle": "veri yetersiz"
-        }
-      ],
-      "movement_km": 0.0,
-      "movement_bearing_deg": 0.0,
-      "movement_direction": "K",
-      "pressure_change_hpa": 0.0,
-      "min_pressure_hpa": 1011.0,
-      "max_pressure_hpa": 1011.0,
-      "lifecycle": "veri yetersiz",
-      "peak_forecast_hour": 30
-    },
-    {
-      "id": "low-5",
+      "id": "low-9",
       "type": "low",
       "points": [
         {
@@ -8852,106 +10704,6 @@
       "peak_forecast_hour": 36
     },
     {
-      "id": "low-6",
-      "type": "low",
-      "points": [
-        {
-          "forecast_hour": 36,
-          "valid_time_utc": "2026-12-01T18:00:00Z",
-          "pressure_hpa": 1010.5,
-          "latitude": 32.0,
-          "longitude": 33.0,
-          "classification": "low_pressure_area",
-          "lifecycle": "sabit"
-        },
-        {
-          "forecast_hour": 42,
-          "valid_time_utc": "2026-12-02T00:00:00Z",
-          "pressure_hpa": 1010.6,
-          "latitude": 32.75,
-          "longitude": 34.0,
-          "classification": "low_pressure_area",
-          "lifecycle": "sabit"
-        },
-        {
-          "forecast_hour": 48,
-          "valid_time_utc": "2026-12-02T06:00:00Z",
-          "pressure_hpa": 1010.9,
-          "latitude": 33.5,
-          "longitude": 34.5,
-          "classification": null,
-          "lifecycle": "güçleniyor"
-        },
-        {
-          "forecast_hour": 54,
-          "valid_time_utc": "2026-12-02T12:00:00Z",
-          "pressure_hpa": 1009.9,
-          "latitude": 34.75,
-          "longitude": 34.75,
-          "classification": null,
-          "lifecycle": "olgunlaşıyor"
-        },
-        {
-          "forecast_hour": 60,
-          "valid_time_utc": "2026-12-02T18:00:00Z",
-          "pressure_hpa": 1011.3,
-          "latitude": 35.75,
-          "longitude": 34.75,
-          "classification": null,
-          "lifecycle": "zayıflıyor"
-        },
-        {
-          "forecast_hour": 66,
-          "valid_time_utc": "2026-12-03T00:00:00Z",
-          "pressure_hpa": 1011.9,
-          "latitude": 36.5,
-          "longitude": 34.5,
-          "classification": null,
-          "lifecycle": "sabit"
-        }
-      ],
-      "movement_km": 519.0,
-      "movement_bearing_deg": 15.0,
-      "movement_direction": "KKD",
-      "pressure_change_hpa": 1.4,
-      "min_pressure_hpa": 1009.9,
-      "max_pressure_hpa": 1011.9,
-      "lifecycle": "aktif",
-      "peak_forecast_hour": 54
-    },
-    {
-      "id": "low-7",
-      "type": "low",
-      "points": [
-        {
-          "forecast_hour": 42,
-          "valid_time_utc": "2026-12-02T00:00:00Z",
-          "pressure_hpa": 1012.3,
-          "latitude": 36.25,
-          "longitude": 29.0,
-          "classification": null,
-          "lifecycle": "sabit"
-        },
-        {
-          "forecast_hour": 48,
-          "valid_time_utc": "2026-12-02T06:00:00Z",
-          "pressure_hpa": 1012.3,
-          "latitude": 35.5,
-          "longitude": 29.25,
-          "classification": null,
-          "lifecycle": "sabit"
-        }
-      ],
-      "movement_km": 86.4,
-      "movement_bearing_deg": 165.0,
-      "movement_direction": "GGD",
-      "pressure_change_hpa": 0.0,
-      "min_pressure_hpa": 1012.3,
-      "max_pressure_hpa": 1012.3,
-      "lifecycle": "aktif",
-      "peak_forecast_hour": 42
-    },
-    {
       "id": "high-16",
       "type": "high",
       "points": [
@@ -8973,6 +10725,115 @@
       "max_pressure_hpa": 1036.9,
       "lifecycle": "veri yetersiz",
       "peak_forecast_hour": 42
+    },
+    {
+      "id": "low-10",
+      "type": "low",
+      "points": [
+        {
+          "forecast_hour": 42,
+          "valid_time_utc": "2026-12-02T00:00:00Z",
+          "pressure_hpa": 1020.8,
+          "latitude": 32.5,
+          "longitude": 17.25,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "sabit"
+        },
+        {
+          "forecast_hour": 48,
+          "valid_time_utc": "2026-12-02T06:00:00Z",
+          "pressure_hpa": 1021.1,
+          "latitude": 32.0,
+          "longitude": 16.5,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "sabit"
+        },
+        {
+          "forecast_hour": 54,
+          "valid_time_utc": "2026-12-02T12:00:00Z",
+          "pressure_hpa": 1020.6,
+          "latitude": 31.5,
+          "longitude": 17.5,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "sabit"
+        }
+      ],
+      "movement_km": 113.7,
+      "movement_bearing_deg": 168.0,
+      "movement_direction": "GGD",
+      "pressure_change_hpa": -0.2,
+      "min_pressure_hpa": 1020.6,
+      "max_pressure_hpa": 1021.1,
+      "lifecycle": "sabit",
+      "peak_forecast_hour": 54
+    },
+    {
+      "id": "low-11",
+      "type": "low",
+      "points": [
+        {
+          "forecast_hour": 42,
+          "valid_time_utc": "2026-12-02T00:00:00Z",
+          "pressure_hpa": 1024.5,
+          "latitude": 41.25,
+          "longitude": 31.0,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "sabit"
+        },
+        {
+          "forecast_hour": 48,
+          "valid_time_utc": "2026-12-02T06:00:00Z",
+          "pressure_hpa": 1023.8,
+          "latitude": 40.5,
+          "longitude": 29.5,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 54,
+          "valid_time_utc": "2026-12-02T12:00:00Z",
+          "pressure_hpa": 1022.4,
+          "latitude": 41.5,
+          "longitude": 31.25,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 60,
+          "valid_time_utc": "2026-12-02T18:00:00Z",
+          "pressure_hpa": 1022.7,
+          "latitude": 41.5,
+          "longitude": 31.5,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "sabit"
+        },
+        {
+          "forecast_hour": 66,
+          "valid_time_utc": "2026-12-03T00:00:00Z",
+          "pressure_hpa": 1022.4,
+          "latitude": 41.75,
+          "longitude": 32.25,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "sabit"
+        },
+        {
+          "forecast_hour": 72,
+          "valid_time_utc": "2026-12-03T06:00:00Z",
+          "pressure_hpa": 1022.7,
+          "latitude": 41.5,
+          "longitude": 31.75,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "sabit"
+        }
+      ],
+      "movement_km": 68.5,
+      "movement_bearing_deg": 66.0,
+      "movement_direction": "DKD",
+      "pressure_change_hpa": -1.8,
+      "min_pressure_hpa": 1022.4,
+      "max_pressure_hpa": 1024.5,
+      "lifecycle": "aktif",
+      "peak_forecast_hour": 54
     },
     {
       "id": "high-17",
@@ -8998,7 +10859,7 @@
       "peak_forecast_hour": 48
     },
     {
-      "id": "low-8",
+      "id": "low-12",
       "type": "low",
       "points": [
         {
@@ -9094,6 +10955,119 @@
       "peak_forecast_hour": 60
     },
     {
+      "id": "low-13",
+      "type": "low",
+      "points": [
+        {
+          "forecast_hour": 60,
+          "valid_time_utc": "2026-12-02T18:00:00Z",
+          "pressure_hpa": 1017.4,
+          "latitude": 37.0,
+          "longitude": 27.0,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "zayıflıyor"
+        },
+        {
+          "forecast_hour": 66,
+          "valid_time_utc": "2026-12-03T00:00:00Z",
+          "pressure_hpa": 1018.5,
+          "latitude": 37.0,
+          "longitude": 27.0,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 72,
+          "valid_time_utc": "2026-12-03T06:00:00Z",
+          "pressure_hpa": 1017.2,
+          "latitude": 36.5,
+          "longitude": 28.25,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 78,
+          "valid_time_utc": "2026-12-03T12:00:00Z",
+          "pressure_hpa": 1015.1,
+          "latitude": 36.75,
+          "longitude": 30.0,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "olgunlaşıyor"
+        },
+        {
+          "forecast_hour": 84,
+          "valid_time_utc": "2026-12-03T18:00:00Z",
+          "pressure_hpa": 1018.8,
+          "latitude": 36.0,
+          "longitude": 27.25,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 90,
+          "valid_time_utc": "2026-12-04T00:00:00Z",
+          "pressure_hpa": 1017.7,
+          "latitude": 35.75,
+          "longitude": 28.75,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 96,
+          "valid_time_utc": "2026-12-04T06:00:00Z",
+          "pressure_hpa": 1017.6,
+          "latitude": 36.0,
+          "longitude": 29.25,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 102,
+          "valid_time_utc": "2026-12-04T12:00:00Z",
+          "pressure_hpa": 1015.9,
+          "latitude": 36.25,
+          "longitude": 30.25,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 108,
+          "valid_time_utc": "2026-12-04T18:00:00Z",
+          "pressure_hpa": 1015.1,
+          "latitude": 35.5,
+          "longitude": 31.75,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 114,
+          "valid_time_utc": "2026-12-05T00:00:00Z",
+          "pressure_hpa": 1012.9,
+          "latitude": 35.5,
+          "longitude": 32.0,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 120,
+          "valid_time_utc": "2026-12-05T06:00:00Z",
+          "pressure_hpa": 1012.6,
+          "latitude": 35.25,
+          "longitude": 34.25,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "sabit"
+        }
+      ],
+      "movement_km": 679.4,
+      "movement_bearing_deg": 104.0,
+      "movement_direction": "DGD",
+      "pressure_change_hpa": -4.8,
+      "min_pressure_hpa": 1012.6,
+      "max_pressure_hpa": 1018.8,
+      "lifecycle": "derinleşiyor",
+      "peak_forecast_hour": 120
+    },
+    {
       "id": "high-20",
       "type": "high",
       "points": [
@@ -9124,6 +11098,47 @@
       "max_pressure_hpa": 1032.4,
       "lifecycle": "aktif",
       "peak_forecast_hour": 66
+    },
+    {
+      "id": "low-14",
+      "type": "low",
+      "points": [
+        {
+          "forecast_hour": 66,
+          "valid_time_utc": "2026-12-03T00:00:00Z",
+          "pressure_hpa": 1021.1,
+          "latitude": 31.5,
+          "longitude": 17.75,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "sabit"
+        },
+        {
+          "forecast_hour": 72,
+          "valid_time_utc": "2026-12-03T06:00:00Z",
+          "pressure_hpa": 1021.1,
+          "latitude": 31.5,
+          "longitude": 17.5,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "sabit"
+        },
+        {
+          "forecast_hour": 78,
+          "valid_time_utc": "2026-12-03T12:00:00Z",
+          "pressure_hpa": 1020.3,
+          "latitude": 31.25,
+          "longitude": 17.75,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "sabit"
+        }
+      ],
+      "movement_km": 27.8,
+      "movement_bearing_deg": 180.0,
+      "movement_direction": "G",
+      "pressure_change_hpa": -0.8,
+      "min_pressure_hpa": 1020.3,
+      "max_pressure_hpa": 1021.1,
+      "lifecycle": "sabit",
+      "peak_forecast_hour": 78
     },
     {
       "id": "high-21",
@@ -9422,6 +11437,29 @@
       "peak_forecast_hour": 90
     },
     {
+      "id": "low-15",
+      "type": "low",
+      "points": [
+        {
+          "forecast_hour": 90,
+          "valid_time_utc": "2026-12-04T00:00:00Z",
+          "pressure_hpa": 1022.8,
+          "latitude": 30.5,
+          "longitude": 18.5,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "veri yetersiz"
+        }
+      ],
+      "movement_km": 0.0,
+      "movement_bearing_deg": 0.0,
+      "movement_direction": "K",
+      "pressure_change_hpa": 0.0,
+      "min_pressure_hpa": 1022.8,
+      "max_pressure_hpa": 1022.8,
+      "lifecycle": "veri yetersiz",
+      "peak_forecast_hour": 90
+    },
+    {
       "id": "high-28",
       "type": "high",
       "points": [
@@ -9445,7 +11483,30 @@
       "peak_forecast_hour": 96
     },
     {
-      "id": "low-9",
+      "id": "low-16",
+      "type": "low",
+      "points": [
+        {
+          "forecast_hour": 96,
+          "valid_time_utc": "2026-12-04T06:00:00Z",
+          "pressure_hpa": 1018.4,
+          "latitude": 45.0,
+          "longitude": 46.0,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "veri yetersiz"
+        }
+      ],
+      "movement_km": 0.0,
+      "movement_bearing_deg": 0.0,
+      "movement_direction": "K",
+      "pressure_change_hpa": 0.0,
+      "min_pressure_hpa": 1018.4,
+      "max_pressure_hpa": 1018.4,
+      "lifecycle": "veri yetersiz",
+      "peak_forecast_hour": 96
+    },
+    {
+      "id": "low-17",
       "type": "low",
       "points": [
         {
@@ -9664,27 +11725,45 @@
       "peak_forecast_hour": 114
     },
     {
-      "id": "low-10",
+      "id": "low-18",
       "type": "low",
       "points": [
         {
+          "forecast_hour": 108,
+          "valid_time_utc": "2026-12-04T18:00:00Z",
+          "pressure_hpa": 1018.6,
+          "latitude": 37.0,
+          "longitude": 27.0,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "güçleniyor"
+        },
+        {
           "forecast_hour": 114,
           "valid_time_utc": "2026-12-05T00:00:00Z",
-          "pressure_hpa": 1012.9,
-          "latitude": 35.5,
-          "longitude": 32.0,
-          "classification": null,
-          "lifecycle": "veri yetersiz"
+          "pressure_hpa": 1016.0,
+          "latitude": 35.75,
+          "longitude": 27.75,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "güçleniyor"
+        },
+        {
+          "forecast_hour": 120,
+          "valid_time_utc": "2026-12-05T06:00:00Z",
+          "pressure_hpa": 1015.3,
+          "latitude": 35.75,
+          "longitude": 28.25,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "sabit"
         }
       ],
-      "movement_km": 0.0,
-      "movement_bearing_deg": 0.0,
-      "movement_direction": "K",
-      "pressure_change_hpa": 0.0,
-      "min_pressure_hpa": 1012.9,
-      "max_pressure_hpa": 1012.9,
-      "lifecycle": "veri yetersiz",
-      "peak_forecast_hour": 114
+      "movement_km": 178.4,
+      "movement_bearing_deg": 141.0,
+      "movement_direction": "GD",
+      "pressure_change_hpa": -3.3,
+      "min_pressure_hpa": 1015.3,
+      "max_pressure_hpa": 1018.6,
+      "lifecycle": "derinleşiyor",
+      "peak_forecast_hour": 120
     },
     {
       "id": "high-34",
@@ -9708,6 +11787,38 @@
       "max_pressure_hpa": 1029.1,
       "lifecycle": "veri yetersiz",
       "peak_forecast_hour": 114
+    },
+    {
+      "id": "low-19",
+      "type": "low",
+      "points": [
+        {
+          "forecast_hour": 114,
+          "valid_time_utc": "2026-12-05T00:00:00Z",
+          "pressure_hpa": 1015.5,
+          "latitude": 48.75,
+          "longitude": 37.5,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "zayıflıyor"
+        },
+        {
+          "forecast_hour": 120,
+          "valid_time_utc": "2026-12-05T06:00:00Z",
+          "pressure_hpa": 1016.7,
+          "latitude": 48.75,
+          "longitude": 37.5,
+          "classification": "surface_wind_confirmed_cyclonic_vortex",
+          "lifecycle": "zayıflıyor"
+        }
+      ],
+      "movement_km": 0.0,
+      "movement_bearing_deg": 0.0,
+      "movement_direction": "K",
+      "pressure_change_hpa": 1.2,
+      "min_pressure_hpa": 1015.5,
+      "max_pressure_hpa": 1016.7,
+      "lifecycle": "aktif",
+      "peak_forecast_hour": 114
     }
   ],
   "checkpoint_hours": [
@@ -9719,6 +11830,6 @@
     96,
     120
   ],
-  "download_bytes": 1709139,
-  "download_url": "https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_0p25.pl?file=gfs.t06z.pgrb2.0p25.f000&var_PRMSL=on&lev_mean_sea_level=on&subregion=&leftlon=0&rightlon=60&toplat=66&bottomlat=20&dir=%2Fgfs.20261130%2F06%2Fatmos"
+  "download_bytes": 4547825,
+  "download_url": "https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_0p25.pl?file=gfs.t06z.pgrb2.0p25.f000&var_PRMSL=on&var_UGRD=on&var_VGRD=on&lev_10_m_above_ground=on&lev_mean_sea_level=on&subregion=&leftlon=0&rightlon=60&toplat=66&bottomlat=20&dir=%2Fgfs.20261130%2F06%2Fatmos"
 }
