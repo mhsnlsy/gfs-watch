@@ -171,6 +171,7 @@ def fetch_meteopt_ecmwf_document(run_dt: datetime) -> dict:
     for hour, source_index in steps:
         values = {
             "temp": _meteopt_number(temperature[source_index]) if source_index < len(temperature) else None,
+            "temp500": _meteopt_number(temperature_500[source_index]) if source_index < len(temperature_500) else None,
             "temp850": _meteopt_number(temperature_850[source_index]) if source_index < len(temperature_850) else None,
             "wind": _meteopt_number(wind[source_index]) if source_index < len(wind) else None,
             "wind_dir": _meteopt_number(wind_direction[source_index]) if source_index < len(wind_direction) else None,
