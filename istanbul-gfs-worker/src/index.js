@@ -1208,13 +1208,15 @@ function hasRadiosondeUpperAirForecast(points) {
 async function withGfsRadiosondeForecast(env, payload) {
   const runDate = new Date(payload.run_id_utc);
   if (![0, 12].includes(runDate.getUTCHours())) return payload;
-  if (radiosondeForecastComplete(payload.radiosonde_forecast_6_hourly, payload.run_id_utc) &&\n      sameModelPoint(payload.radiosonde_location, RADIOSONDE_LOCATION)) return payload;
+  if (radiosondeForecastComplete(payload.radiosonde_forecast_6_hourly, payload.run_id_utc) &&
+      sameModelPoint(payload.radiosonde_location, RADIOSONDE_LOCATION)) return payload;
   const existing = await env.GFS_DB.prepare(
     "SELECT payload_json FROM gfs_runs WHERE run_id_utc = ?"
   ).bind(payload.run_id_utc).first();
   if (existing) {
     const archived = JSON.parse(existing.payload_json);
-    if (radiosondeForecastComplete(archived.radiosonde_forecast_6_hourly, payload.run_id_utc) &&\n        sameModelPoint(archived.radiosonde_location, RADIOSONDE_LOCATION)) {
+    if (radiosondeForecastComplete(archived.radiosonde_forecast_6_hourly, payload.run_id_utc) &&
+        sameModelPoint(archived.radiosonde_location, RADIOSONDE_LOCATION)) {
       return {
         ...payload,
         radiosonde_forecast_6_hourly: archived.radiosonde_forecast_6_hourly,
