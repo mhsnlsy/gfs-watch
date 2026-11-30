@@ -205,7 +205,7 @@ jobs:
                       const valueText = row.cells[7]?.querySelector(".meteopt-value")?.textContent.trim() || "";
                       const value = Number(valueText.replace(",", "."));
                       const color = row.cells[7]?.querySelector(".meteopt-value")?.style.color || "";
-                      return Number.isFinite(value) && /^rgb\\(/.test(color);
+                      return Number.isFinite(value) && color.startsWith("rgb(");
                     }),
                     first_row: rows[0]?.innerText || "",
                     last_row: rows[rows.length - 1]?.innerText || "",
@@ -275,7 +275,7 @@ jobs:
                       const valueText = row.cells[7]?.querySelector(".meteopt-value")?.textContent.trim() || "";
                       const value = Number(valueText.replace(",", "."));
                       const color = row.cells[7]?.querySelector(".meteopt-value")?.style.color || "";
-                      return Number.isFinite(value) && /^rgb\\(/.test(color);
+                      return Number.isFinite(value) && color.startsWith("rgb(");
                     }),
                     dew_point_values: dewPoints,
                     numeric_dew_point_count: dewPoints.filter(value => value && value !== "—" && Number.isFinite(Number(value.replace(",", ".")))).length,
