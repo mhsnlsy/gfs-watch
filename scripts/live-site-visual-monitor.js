@@ -267,6 +267,7 @@ const report = {
           document_width: document.documentElement.scrollWidth
         };
       });
+      console.log("AIFS_AIGFS_VISUAL_RESULT", JSON.stringify(report.ai_page_viewports[view.name]));
 
       // The Köy page has its own MeteoPT table and must prove that the
       // Magnus dew-point column is populated across the complete F180 horizon.
