@@ -575,13 +575,53 @@ function buildSvg(runs) {
     return "hsl(" + hue + " 78% 72%)";
   }
 
+  function dewpointTextColor(value) {
+    // Dedicated Dew Point palette: sub-zero values are red,
+    // exactly 0 °C is purple, and positive values move through
+    // blue, cyan, teal, green, yellow and orange.
+    const v = Number(value);
+    if (!Number.isFinite(v)) return "";
+    const stops = [
+      [-30, [185, 28, 28]],
+      [-20, [220, 38, 38]],
+      [-10, [239, 68, 68]],
+      [-5,  [248, 113, 113]],
+      [-1,  [252, 165, 165]],
+      [0,   [192, 132, 252]],
+      [1,   [167, 139, 250]],
+      [5,   [129, 140, 248]],
+      [10,  [96, 165, 250]],
+      [15,  [34, 211, 238]],
+      [20,  [45, 212, 191]],
+      [25,  [74, 222, 128]],
+      [30,  [250, 204, 21]],
+      [35,  [251, 146, 60]],
+      [40,  [239, 68, 68]]
+    ];
+    if (v <= stops[0][0]) return "rgb(" + stops[0][1].join(",") + ")";
+    if (v >= stops[stops.length - 1][0]) return "rgb(" + stops[stops.length - 1][1].join(",") + ")";
+    for (let i = 1; i < stops.length; i++) {
+      const [upperValue, upperColor] = stops[i];
+      const [lowerValue, lowerColor] = stops[i - 1];
+      if (v <= upperValue) {
+        const t = (v - lowerValue) / (upperValue - lowerValue);
+        const rgb = lowerColor.map((channel, index) =>
+          Math.round(channel + (upperColor[index] - channel) * t)
+        );
+        return "rgb(" + rgb.join(",") + ")";
+      }
+    }
+    return "rgb(192,132,252)";
+  }
+
   function metricTextColor(field, value) {
     const v = Number(value);
     if (!Number.isFinite(v)) return "";
+    if (field === "dewpoint") return dewpointTextColor(v);
     let min, max, hueStart, hueEnd;
 
-    // Each column has its own physically intuitive colour progression.
-    if (field === "t2m" || field === "dewpoint") {
+    // Each remaining column has its own physically intuitive colour progression.
+    if (field === "t2m") {
       min = -10; max = 35; hueStart = 220; hueEnd = 5;       // cold blue → warm red
     } else if (field === "t850") {
       min = -25; max = 25; hueStart = 220; hueEnd = 5;       // cold blue → warm red
