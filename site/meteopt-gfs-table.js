@@ -31,22 +31,13 @@
   const finite = (value) => value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value));
   const number = (value) => finite(value) ? Number(value) : null;
 
-  function snowlnColour(value) {
-    // Snowline height: 0 m is the deepest purple; each 250 m band has its own colour.
-    if (value <= 0) return "snowln-0";
-    if (value <= 250) return "snowln-250";
-    if (value <= 500) return "snowln-500";
-    if (value <= 750) return "snowln-750";
-    if (value <= 1000) return "snowln-1000";
-    if (value <= 1250) return "snowln-1250";
-    if (value <= 1500) return "snowln-1500";
-    if (value <= 1750) return "snowln-1750";
-    if (value <= 2000) return "snowln-2000";
-    if (value <= 2250) return "snowln-2250";
-    if (value <= 2500) return "snowln-2500";
-    if (value <= 2750) return "snowln-2750";
-    if (value <= 3000) return "snowln-3000";
-    return "snowln-high";
+  function snowlnTextColor(value) {
+    // One distinct colour band per 100 m; 0 m starts purple.
+    // The 0–5000 m ramp traverses purple, blue, cyan, green, yellow,
+    // orange, red and pink. Values above 5000 m use the final tone.
+    const band = Math.max(0, Math.min(50, Math.floor(Number(value) / 100)));
+    const hue = (270 - band * 6 + 360) % 360;
+    return "hsl(" + hue + " 78% 72%)";
   }
 
   function colour(field, value) {
@@ -61,7 +52,7 @@
     else if (field === "t850") band = v < -10 ? "mt-blue" : v < -2 ? "mt-green" : v < 6 ? "mt-yellow" : v < 14 ? "mt-orange" : v < 22 ? "mt-red" : "mt-purple";
     else if (field === "t500") band = v < -35 ? "mt-blue" : v < -25 ? "mt-green" : v < -15 ? "mt-yellow" : v < -5 ? "mt-orange" : v < 5 ? "mt-red" : "mt-purple";
     else if (field === "clouds") band = v < 10 ? "mt-blue" : v < 30 ? "mt-green" : v < 50 ? "mt-yellow" : v < 75 ? "mt-orange" : v < 90 ? "mt-red" : "mt-purple";
-    else if (field === "snowln") band = snowlnColour(v);
+    else if (field === "snowln") band = "snowln-value";
     return band;
   }
 
@@ -81,7 +72,8 @@
   function valueCell(value, field, digits = 1) {
     if (value === null) return '<span class="meteopt-value">—</span>';
     const cls = colour(field, value);
-    return '<span class="meteopt-value ' + cls + '">' + display(value, digits) + '</span>';
+    const snowlnStyle = field === "snowln" ? ' style="color:' + snowlnTextColor(value) + '"' : "";
+    return '<span class="meteopt-value ' + cls + '"' + snowlnStyle + '>' + display(value, digits) + '</span>';
   }
 
   function windValueCell(speed, direction, digits = 0) {
