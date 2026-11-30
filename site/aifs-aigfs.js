@@ -6,7 +6,7 @@ const MODEL_COLORS={aifs:"#8b79ef",ecmwf:"#36b9d2",aigfs:"#d66a43",gfs:"#d6a13d"
 const MODEL_NAMES={aifs:"ECMWF AIFS",ecmwf:"ECMWF IFS",aigfs:"NOAA AIGFS",gfs:"NOAA GFS"};
 const VARS={
   tmp2m:{label:"2 m sıcaklık",unit:"°C",field:"temperature_2m_c",digits:1},
-  rain6h:{label:"6 saatlik yağış",unit:"mm",field:"precipitation_6h_mm",digits:1,rain:true,floor:0},
+  rain3h:{label:"3 saatlik yağış",unit:"mm",field:"precipitation_3h_mm",digits:1,rain:true,floor:0},
   wind10m:{label:"10 m rüzgâr",unit:"km/sa",field:"wind_speed_10m_kmh",digits:1,floor:0},
   tmp850:{label:"850 hPa sıcaklık",unit:"°C",field:"temperature_850hpa_c",digits:1,upper:true},
   hgt500:{label:"500 hPa yükseklik",unit:"m",field:"geopotential_height_500hpa_m",digits:0,upper:true}
@@ -38,55 +38,76 @@ function trTime(value,options){
   return Number.isNaN(d.getTime())?"—":new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",...options}).format(d);
 }
 function runLabel(run){return trTime(run&&run.run_id_utc,{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})+" TSİ"}
-// GFS and ECMWF publish rain per forecast interval (3 h, ECMWF 6 h after F144),
-// while AIFS/AIGFS arrive as 6 h totals. Build true 6 h totals ending at
-// 00/06/12/18Z so every line measures the same thing.
-function sixHourRain(list){
+// Convert forecast records to a regular three-hour timeline. Scalar fields
+// are linearly interpolated only between neighbouring published valid times.
+// For rainfall, exact 3-hour accumulations are retained; a published 6-hour
+// accumulation is split into two equal 3-hour bins while preserving its total.
+function interpolateThreeHourly(list){
+  const rows=(Array.isArray(list)?list:[])
+    .map(p=>({x:Date.parse(p.valid_time_utc||""),hour:num(p.forecast_hour),y:num(p.__value)}))
+    .filter(p=>Number.isFinite(p.x)&&p.hour!==null&&p.y!==null)
+    .sort((a,b)=>a.x-b.x);
+  if(rows.length<2)return rows;
+  const byTime=new Map(rows.map(p=>[p.x,p]));
+  for(let i=1;i<rows.length;i++){
+    const a=rows[i-1],b=rows[i],gapHours=(b.x-a.x)/HOUR;
+    if(gapHours<=3||Math.abs(gapHours/3-Math.round(gapHours/3))>1e-6)continue;
+    const steps=Math.round(gapHours/3);
+    for(let j=1;j<steps;j++){
+      const x=a.x+j*3*HOUR;
+      if(byTime.has(x))continue;
+      byTime.set(x,{x,hour:a.hour+j*3,y:a.y+(b.y-a.y)*(j/steps)});
+    }
+  }
+  return [...byTime.values()].sort((a,b)=>a.x-b.x);
+}
+function threeHourRain(list){
   const rows=(Array.isArray(list)?list:[])
     .map(p=>({p,x:Date.parse(p.valid_time_utc||""),hour:num(p.forecast_hour)}))
     .filter(r=>Number.isFinite(r.x)&&r.hour!==null)
     .sort((a,b)=>a.hour-b.hour);
-  const byHour=new Map(rows.map((r,i)=>[r.hour,{...r,gap:r.hour-(i?rows[i-1].hour:0)}]));
   const out=[];
-  byHour.forEach(r=>{
-    if(r.x%(6*HOUR)!==0)return;
-    const value=num(r.p.precipitation_6h_mm);
-    const interval=num(r.p.precipitation_interval_hours);
-    let total=null;
-    if(interval===6)total=value;
-    else if(interval===3||(interval===null&&r.gap===3)){
-      const before=byHour.get(r.hour-3);
-      const first=before?num(before.p.precipitation_6h_mm):null;
-      const firstInterval=before?(num(before.p.precipitation_interval_hours)??before.gap):null;
-      if(value!==null&&first!==null&&firstInterval===3)total=Math.round((value+first)*100)/100;
+  rows.forEach((r,i)=>{
+    const amount=num(r.p.precipitation_6h_mm);
+    if(amount===null)return;
+    const inferredGap=r.hour-(i?rows[i-1].hour:0);
+    const interval=num(r.p.precipitation_interval_hours)??inferredGap;
+    if(interval<3||Math.abs(interval/3-Math.round(interval/3))>1e-6)return;
+    const bins=Math.round(interval/3);
+    for(let j=1;j<=bins;j++){
+      out.push({
+        x:r.x-(bins-j)*3*HOUR,
+        hour:r.hour-(bins-j)*3,
+        y:amount/bins
+      });
     }
-    if(total!==null)out.push({x:r.x,hour:r.hour,y:total});
   });
-  return out;
+  const unique=new Map(out.map(p=>[p.x,p]));
+  return [...unique.values()].sort((a,b)=>a.x-b.x);
 }
 function points(run,model,varKey){
   const v=VARS[varKey];
   let result;
-  // AIFS/AIGFS four-cycle charts use the native three-hour archive.
-  // GFS/ECMWF keep their existing six-hour comparison normalization.
   if(model==="aifs"||model==="aigfs"){
+    // AIFS/AIGFS use the full three-hour archive for every displayed variable.
     const source=Array.isArray(run.forecast_3_hourly)?run.forecast_3_hourly:[];
     result=source.map(p=>({
       x:Date.parse(p.valid_time_utc||""),
       hour:num(p.forecast_hour),
       y:num(v.rain?p.precipitation_3h_mm:p[v.field])
     }));
-  }else if(v.rain&&(model==="ecmwf"||model==="gfs")){
-    result=sixHourRain(run.forecast_6_hourly);
+  }else if(v.rain){
+    result=threeHourRain(run.forecast_6_hourly);
   }else{
     const hasField=list=>Array.isArray(list)&&list.some(p=>num(p[v.field])!==null);
     const source=v.upper&&hasField(run.radiosonde_forecast_6_hourly)
       ?run.radiosonde_forecast_6_hourly:run.forecast_6_hourly;
-    result=(Array.isArray(source)?source:[]).map(p=>({
-      x:Date.parse(p.valid_time_utc||""),
-      hour:num(p.forecast_hour),
-      y:num(p[v.field])
+    const raw=(Array.isArray(source)?source:[]).map(p=>({
+      valid_time_utc:p.valid_time_utc,
+      forecast_hour:p.forecast_hour,
+      __value:p[v.field]
     }));
+    result=interpolateThreeHourly(raw);
   }
   return result
     .filter(p=>Number.isFinite(p.x)&&p.hour>=3&&p.hour<=LEAD_LIMIT&&p.y!==null)
@@ -110,8 +131,7 @@ function niceScale(values,floor){
 }
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
 function chartVarLabel(id,key){
-  const v=VARS[key];
-  return (id==="aifs"||id==="aigfs")&&key==="rain6h" ? "3 saatlik yağış" : v.label;
+  return VARS[key].label;
 }
 function renderTabs(id){
   const holder=$(id+"-tabs");
