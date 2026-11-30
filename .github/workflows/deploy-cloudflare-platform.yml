@@ -405,6 +405,24 @@ jobs:
             console.log("Verified live ECMWF payload.");
           NODE
 
+      - name: Report AIFS/AIGFS live collector status
+        # Informational: the worker fills this within a few cron ticks, and the
+        # panel falls back to the repository copy if it is unavailable.
+        continue-on-error: true
+        env:
+          WEB: https://gfs-watch-web.muhsin-ulusoy.workers.dev
+        run: |
+          code=$(curl --silent --show-error --max-time 30 -o "$RUNNER_TEMP/ai.json" -w '%{http_code}' "$WEB/ai/verification?check=$(date +%s)")
+          echo "AI endpoint HTTP $code"
+          node - "$RUNNER_TEMP/ai.json" <<'NODE'
+            const doc = JSON.parse(require("fs").readFileSync(process.argv[2], "utf8"));
+            console.log("AI collector ok=" + doc.ok + " checked=" + (doc.checked_at_utc || doc.error));
+            for (const [name, model] of Object.entries(doc.models || {})) {
+              console.log("AI " + name + " cycles=" + model.runs.length + " newest=" +
+                (model.runs.at(-1)?.run_id_utc || "none") + " error=" + (model.last_error || "none"));
+            }
+          NODE
+
       - name: Verify the production notification path is served Worker-first from D1
         env:
           WEB: https://gfs-watch-web.muhsin-ulusoy.workers.dev
