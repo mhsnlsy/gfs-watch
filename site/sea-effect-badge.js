@@ -13,8 +13,8 @@
       el.id = BADGE_ID;
       el.className = "delta-badge";
       el.hidden = true;
-      el.style.cssText = "background:#1e3a5f;color:#7dd3fc;border-color:#38bdf8";
-      el.textContent = "deniz etkili yağış olabilir";
+      el.style.cssText = "background:#1e3a5f;color:#7dd3fc;border-color:#38bdf8;display:inline-flex;width:fit-content;max-width:100%;align-self:flex-start;margin:6px 0;";
+      el.textContent = "Deniz etkili yağış olabilir";
       const alert = document.getElementById("station-alert");
       if (alert && alert.parentNode) alert.parentNode.insertBefore(el, alert.nextSibling);
       else document.body.appendChild(el);
