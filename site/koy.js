@@ -440,6 +440,7 @@ function meteoptTableDateLabel(point,runId,step) {
   return datePart+" "+hour+" TSİ";
 }
 function renderF180(d) {
+  if($("meteopt-table-model-buttons"))return;
   const points=Array.isArray(d&&d.forecast_6_hourly)?d.forecast_6_hourly:[];
   const pts=points.filter(point=>{
     const step=Number(point&&point.forecast_hour);
@@ -834,7 +835,7 @@ async function refresh(){if(busy)return;busy=true;
  }
  if(f180){
   renderF180(stationMode==="home"?homeGfsDocument(f180):f180);
- }else{
+ }else if(!$("meteopt-table-model-buttons")){
   const body=$("meteopt-table-body");
   if(body)body.innerHTML='<tr><td colspan="10" class="meteopt-table-empty">F180 tamamlanmış MeteoPT GFS döngüsü bekleniyor.</td></tr>';
   $("meteopt-table-status").textContent="F180 çıktısı bekleniyor";
