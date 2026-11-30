@@ -116,7 +116,7 @@ export function tablePoints(surfaceDoc, upperDoc, runMs) {
     const row = rows.get(lead) || {};
     const upperRow = upper?.get(lead) || {};
     const rain = [];
-    for (let hour = lead - 5; hour <= lead; hour += 1) {
+    for (let hour = lead - 2; hour <= lead; hour += 1) {
       rain.push(rows.get(hour)?.precipitation ?? null);
     }
     const total = rain.includes(null) ? null : Math.round(rain.reduce((a,b)=>a+b,0)*100)/100;
@@ -128,7 +128,7 @@ export function tablePoints(surfaceDoc, upperDoc, runMs) {
       humidity_2m_percent: row.relative_humidity_2m ?? null,
       wind_speed_10m_kmh: row.wind_speed_10m ?? null,
       wind_direction_10m_deg: row.wind_direction_10m ?? null,
-      precipitation_6h_mm: total,
+      precipitation_3h_mm: total,
       temperature_850hpa_c: upperRow.temperature_850hPa ?? null,
       wind_speed_850hpa_kmh: upperRow.wind_speed_850hPa ?? null,
       wind_direction_850hpa_deg: upperRow.wind_direction_850hPa ?? null,
