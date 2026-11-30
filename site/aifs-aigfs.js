@@ -2,6 +2,8 @@
 "use strict";
 const DATA_URL="/data/ai-model-runs.json";
 const COLORS=["#8b9cff","#b78cff","#66c7d9","#d8f06b"];
+const MODEL_COLORS={aifs:"#8b79ef",ecmwf:"#36b9d2",aigfs:"#d66a43",gfs:"#d6a13d"};
+const MODEL_NAMES={aifs:"ECMWF AIFS",ecmwf:"ECMWF IFS",aigfs:"NOAA AIGFS",gfs:"NOAA GFS"};
 const VARS={
   tmp2m:{label:"2 m sıcaklık",unit:"°C",field:"temperature_2m_c",digits:1},
   rain6h:{label:"6 saatlik yağış",unit:"mm",field:"precipitation_6h_mm",digits:1},
@@ -10,7 +12,14 @@ const VARS={
   hgt500:{label:"500 hPa yükseklik",unit:"m",field:"geopotential_height_500hpa_m",digits:0,upper:true}
 };
 const LEAD_LIMIT=240;
-const state={aifs:"tmp2m",aigfs:"tmp2m",data:null};
+const state={
+  aifs:"tmp2m",
+  aigfs:"tmp2m",
+  aifsEcmwf:"tmp2m",
+  aigfsGfs:"tmp2m",
+  data:null,
+  pairRuns:null
+};
 
 function $(id){return document.getElementById(id)}
 function num(v){const n=Number(v);return Number.isFinite(n)?n:null}
@@ -25,7 +34,9 @@ function runLabel(run){
 }
 function points(run,varKey){
   const v=VARS[varKey];
-  const source=v.upper?run.radiosonde_forecast_6_hourly:run.forecast_6_hourly;
+  const upper=Array.isArray(run.radiosonde_forecast_6_hourly)&&run.radiosonde_forecast_6_hourly.length
+    ?run.radiosonde_forecast_6_hourly:run.forecast_6_hourly;
+  const source=v.upper?upper:run.forecast_6_hourly;
   return (Array.isArray(source)?source:[]).map(p=>({
     x:Date.parse(p.valid_time_utc||""),
     hour:num(p.forecast_hour),
@@ -115,11 +126,102 @@ function render(model){
     readout.innerHTML='<strong>'+esc(new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",weekday:"short",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}).format(new Date(target)))+' TSİ</strong><br>'+rows;
   };
 }
+
+function collectRuns(doc){
+  if(!doc)return [];
+  const list=[...(Array.isArray(doc.comparison_runs)?doc.comparison_runs:[]),doc];
+  const byId=new Map();
+  list.forEach(run=>{
+    if(run&&run.run_id_utc&&Array.isArray(run.forecast_6_hourly)&&run.forecast_6_hourly.length){
+      byId.set(run.run_id_utc,run);
+    }
+  });
+  return [...byId.values()].sort((a,b)=>Date.parse(b.run_id_utc)-Date.parse(a.run_id_utc));
+}
+async function fetchJson(url){
+  const response=await fetch(url+(url.includes("?")?"&":"?")+"t="+Date.now(),{cache:"no-store"});
+  if(!response.ok)throw new Error("HTTP "+response.status+" · "+url);
+  return response.json();
+}
+function renderPairTabs(pair){
+  const holder=$(pair+"-tabs");
+  holder.innerHTML=Object.entries(VARS).map(([key,v])=>'<button class="ai-tab '+(state[pair]===key?"active":"")+'" data-var="'+key+'">'+esc(v.label)+'</button>').join("");
+  holder.querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{state[pair]=b.dataset.var;renderPair(pair)}));
+}
+function renderPair(pair){
+  renderPairTabs(pair);
+  const spec=pair==="aifsEcmwf"
+    ?[{key:"aifs",name:MODEL_NAMES.aifs},{key:"ecmwf",name:MODEL_NAMES.ecmwf}]
+    :[{key:"aigfs",name:MODEL_NAMES.aigfs},{key:"gfs",name:MODEL_NAMES.gfs}];
+  const v=VARS[state[pair]];
+  const series=spec.map(item=>{
+    const run=(state.pairRuns&&state.pairRuns[item.key]||[])[0];
+    return run?{...item,run,points:points(run,state[pair]),color:MODEL_COLORS[item.key]}:null;
+  }).filter(Boolean);
+  const valid=series.filter(s=>s.points.length);
+  $(pair+"-legend").innerHTML=series.map(s=>'<span><i style="background:'+s.color+'"></i>'+esc(s.name)+' · '+esc(runLabel(s.run))+'</span>').join("");
+  $(pair+"-status").textContent=series.map(s=>s.name+": "+runLabel(s.run)).join("  |  ")||"Döngüler yükleniyor…";
+  if(valid.length!==2){
+    $(pair+"-chart").innerHTML='<div class="ai-error">İki modelin ortak değişken verisi henüz hazır değil. '+esc(valid.map(s=>s.name).join(", ")||"Tahmin döngüsü bulunamadı")+'</div>';
+    $(pair+"-readout").textContent="Karşılaştırma için her iki modelde de seçilen değişkenin verisi gerekli.";
+    return;
+  }
+  const all=valid.flatMap(s=>s.points.map(p=>p.y));
+  const [y0,y1]=niceDomain(all);
+  const width=980,height=430,left=62,right=22,top=26,bottom=54;
+  const plotW=width-left-right,plotH=height-top-bottom;
+  const minX=Math.max(...valid.map(s=>Math.min(...s.points.map(p=>p.x))));
+  const maxX=Math.min(...valid.map(s=>Math.max(...s.points.map(p=>p.x))));
+  if(!(maxX>minX)){
+    $(pair+"-chart").innerHTML='<div class="ai-error">İki modelin ortak geçerlilik zaman aralığı bulunamadı.</div>';
+    return;
+  }
+  const xOf=x=>left+(x-minX)/(maxX-minX)*plotW;
+  const yOf=y=>top+(y1-y)/(y1-y0)*plotH;
+  let svg='<svg viewBox="0 0 '+width+' '+height+'" role="img" aria-label="'+esc(spec[0].name+" ve "+spec[1].name+" "+v.label+" kıyası")+'">';
+  for(let i=0;i<=5;i++){
+    const y=top+i/5*plotH,val=y1-(y1-y0)*i/5;
+    svg+='<line x1="'+left+'" x2="'+(width-right)+'" y1="'+y+'" y2="'+y+'" stroke="rgba(180,210,225,.12)" stroke-width="1"/>';
+    svg+='<text x="'+(left-9)+'" y="'+(y+4)+'" fill="#8299a7" font-size="10" text-anchor="end">'+esc(fmt(val,v.digits))+'</text>';
+  }
+  for(let i=0;i<=6;i++){
+    const x=left+i/6*plotW,d=new Date(minX+(maxX-minX)*i/6);
+    const label=new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",day:"2-digit",month:"2-digit",hour:"2-digit"}).format(d);
+    svg+='<line x1="'+x+'" x2="'+x+'" y1="'+top+'" y2="'+(height-bottom)+'" stroke="rgba(180,210,225,.07)" stroke-width="1"/>';
+    svg+='<text x="'+x+'" y="'+(height-31)+'" fill="#8299a7" font-size="10" text-anchor="middle">'+esc(label)+'</text>';
+  }
+  valid.forEach(s=>{
+    const pts=s.points.filter(p=>p.x>=minX&&p.x<=maxX);
+    const d=pts.map((p,i)=>(i?"L":"M")+xOf(p.x).toFixed(2)+" "+yOf(p.y).toFixed(2)).join(" ");
+    svg+='<path d="'+d+'" fill="none" stroke="'+s.color+'" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>';
+    pts.forEach(p=>{svg+='<circle cx="'+xOf(p.x).toFixed(2)+'" cy="'+yOf(p.y).toFixed(2)+'" r="2.4" fill="'+s.color+'"/>'});
+    s.visiblePoints=pts;
+  });
+  svg+='<text x="'+left+'" y="15" fill="#c8d9e1" font-size="11" font-weight="700">'+esc(v.label)+' · '+esc(v.unit)+'</text>';
+  svg+='<text x="'+(width-right)+'" y="'+(height-8)+'" fill="#8299a7" font-size="10" text-anchor="end">Ortak geçerlilik aralığı · TSİ</text>';
+  svg+='</svg>';
+  const chart=$(pair+"-chart");
+  chart.innerHTML=svg;
+  const readout=$(pair+"-readout");
+  readout.textContent="Grafiğin üzerinde gezinin; aynı geçerlilik saatindeki iki model değeri birlikte gösterilir.";
+  chart.onmousemove=function(ev){
+    const rect=this.getBoundingClientRect();
+    const svgX=(ev.clientX-rect.left)/rect.width*width;
+    const ratio=Math.max(0,Math.min(1,(svgX-left)/plotW));
+    const target=minX+(maxX-minX)*ratio;
+    const dateLabel=new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",weekday:"short",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}).format(new Date(target));
+    const rows=valid.map(s=>{
+      let best=s.visiblePoints[0];
+      s.visiblePoints.forEach(p=>{if(Math.abs(p.x-target)<Math.abs(best.x-target))best=p});
+      return '<span style="display:inline-block;margin-right:14px"><b style="color:'+s.color+'">'+esc(s.name)+'</b> '+fmt(best.y,v.digits)+' '+esc(v.unit)+'</span>';
+    }).join("");
+    readout.innerHTML='<strong>'+esc(dateLabel)+' TSİ</strong><br>'+rows;
+  };
+  chart.ontouchstart=function(){};
+}
 async function load(){
   try{
-    const response=await fetch(DATA_URL+"?v="+Date.now(),{cache:"no-store"});
-    if(!response.ok)throw new Error("Veri dosyası HTTP "+response.status);
-    state.data=await response.json();
+    state.data=await fetchJson(DATA_URL);
     ["aifs","aigfs"].forEach(model=>{
       const runs=latestFour(model);
       $(model+"-status").textContent=runs.length+" döngü · son: "+(runs[0]?runLabel(runs[0]):"—");
@@ -127,6 +229,25 @@ async function load(){
     });
   }catch(error){
     ["aifs","aigfs"].forEach(model=>$(model+"-chart").innerHTML='<div class="ai-error">'+esc(error.message||"Veriler yüklenemedi.")+'</div>');
+  }
+  try{
+    const apiBase=window.ISTANBUL_GFS_API_BASE||window.location.origin;
+    const [gfsDoc,ecmwfDoc]=await Promise.all([
+      fetchJson(apiBase+"/gfs/latest"),
+      fetchJson(apiBase+"/api/ecmwf/latest")
+    ]);
+    state.pairRuns={
+      aifs:latestFour("aifs"),
+      aigfs:latestFour("aigfs"),
+      gfs:collectRuns(gfsDoc),
+      ecmwf:collectRuns(ecmwfDoc)
+    };
+    ["aifsEcmwf","aigfsGfs"].forEach(renderPair);
+  }catch(error){
+    ["aifsEcmwf","aigfsGfs"].forEach(pair=>{
+      $(pair+"-status").textContent="Model verisi alınamadı";
+      $(pair+"-chart").innerHTML='<div class="ai-error">Doğrudan model kıyası yüklenemedi: '+esc(error.message||"geçici bağlantı sorunu")+'</div>';
+    });
   }
 }
 load();
