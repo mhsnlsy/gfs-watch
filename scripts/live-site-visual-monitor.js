@@ -105,7 +105,11 @@ const report = {
       await page.locator("#meteopt-table-status").waitFor({ state: "visible", timeout: 30000 });
       await page.waitForFunction(() => {
         const status = document.querySelector("#meteopt-table-status")?.textContent || "";
-        return status.includes("180. saate kadar");
+        const rows = document.querySelectorAll("#meteopt-table-body tr").length;
+        const activeModel = document.querySelector("#meteopt-table-model-buttons .ai-model-button.active")?.dataset.model;
+        const heading = document.querySelector("#meteopt-table-heading")?.textContent || "";
+        return status.includes("F180") && rows === 60 &&
+          activeModel === "aifs" && heading.includes("AIFS");
       }, { timeout: 60000 });
 
       const table = page.locator("#meteopt-gfs-table");
