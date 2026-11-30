@@ -806,7 +806,8 @@ async function renderKoyAifsFourCycle(force=false){
  aifsComparisonLastAt=Date.now();
  const status=$("koy-aifs-comparison-status");
  const expectedLat=KOY_LAT_REMOVED,expectedLon=KOY_LON_REMOVED;
- const configured=String(window.ISTANBUL_GFS_API_BASE||window.GFS_WATCH_API_BASE||window.location.origin).replace(/\/+$/,"");
+ let configured=String(window.ISTANBUL_GFS_API_BASE||window.GFS_WATCH_API_BASE||window.location.origin);
+ while(configured.endsWith("/"))configured=configured.slice(0,-1);
  const bases=[configured,"https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev"]
   .filter((value,index,array)=>value&&array.indexOf(value)===index);
  let lastError=null;
@@ -817,7 +818,7 @@ async function renderKoyAifsFourCycle(force=false){
     if(!response.ok)throw Error("HTTP "+response.status);
     const doc=await response.json();
     if(doc.ok!==true)throw Error(doc.error||"AIFS verisi kullanılamıyor");
-    if(Math.abs(Number(doc.location?.latitude)-expectedLat)>1e-10||
+    if(!Number.isFinite(Number(doc.location?.latitude))||!Number.isFinite(Number(doc.location?.longitude))||Math.abs(Number(doc.location.latitude)-expectedLat)>1e-10||Math.abs(Number(doc.location.longitude)-expectedLon)>1e-10){
        Math.abs(Number(doc.location?.longitude)-expectedLon)>1e-10){
       throw Error("AIFS koordinatı Köy için tanımlanan noktayla eşleşmiyor");
     }
