@@ -7,7 +7,7 @@ const NOW = Date.parse("2026-11-30T09:15:00Z");
 function doc(runMs, hours = 240, firstMissing = 6) {
   const time = Array.from({ length: hours + 1 }, (_, h) => new Date(runMs + h * HOUR).toISOString().slice(0, 16));
   const series = value => time.map((_, h) => (h < firstMissing ? null : value));
-  return { hourly: {
+  return { elevation: 40, hourly: {
     time,
     temperature_2m: series(10),
     relative_humidity_2m: series(80),
@@ -19,8 +19,24 @@ function doc(runMs, hours = 240, firstMissing = 6) {
     snowfall_water_equivalent: series(0.05),
     snowfall_height: series(1450),
     freezing_level_height: series(1650),
+    temperature_1000hPa: series(7),
+    relative_humidity_1000hPa: series(80),
+    geopotential_height_1000hPa: series(100),
+    temperature_925hPa: series(1),
+    relative_humidity_925hPa: series(80),
+    geopotential_height_925hPa: series(800),
+    temperature_850hPa: series(-4),
+    relative_humidity_850hPa: series(80),
+    geopotential_height_850hPa: series(1500),
+    temperature_700hPa: series(-12),
+    relative_humidity_700hPa: series(80),
+    geopotential_height_700hPa: series(3000),
+    temperature_600hPa: series(-20),
+    relative_humidity_600hPa: series(75),
+    geopotential_height_600hPa: series(4200),
+    temperature_500hPa: series(-28),
+    relative_humidity_500hPa: series(70),
     geopotential_height_500hPa: series(5600),
-    temperature_850hPa: series(3),
     wind_speed_850hPa: series(45),
     wind_direction_850hPa: series(260),
   } };
@@ -54,6 +70,13 @@ const fallbackDoc = doc(published, 240, 0);
 fallbackDoc.hourly.precipitation = fallbackDoc.hourly.time.map(() => null);
 const fallbackTable = tablePoints(fallbackDoc, fallbackDoc, published);
 assert.equal(fallbackTable[0].precipitation_3h_mm, 1.5, "rain, showers and snowfall water equivalent repair a missing total");
+const profileDoc = doc(published, 240, 0);
+profileDoc.hourly.snowfall_height = profileDoc.hourly.time.map(() => null);
+profileDoc.hourly.freezing_level_height = profileDoc.hourly.time.map(() => null);
+const profileTable = tablePoints(profileDoc, profileDoc, published);
+assert.equal(profileTable[0].snowln_source, "wet_bulb_profile");
+assert.ok(profileTable[0].snowln_m > 100 && profileTable[0].snowln_m < 800,
+  "wet-bulb profile interpolates a plausible snowfall-limit height");
 assert.equal(aiTableNeedsEnrichment({ models: { aifs: { runs: [{ forecast_3_hourly: [] }] } } }, NOW), true,
   "legacy cycles without table fields are scheduled for repair");
 
