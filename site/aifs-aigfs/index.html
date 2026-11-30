@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#081827">
+<meta name="description" content="İstanbul Havası · ECMWF AIFS ve NOAA AIGFS modellerinin son dört döngüsünü karşılaştıran grafikler.">
+<title>İstanbul Havası — AIFS ↔ AIGFS</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/home.css?v=20261119-chartpad-1&app=1.6.1">
+<link rel="stylesheet" href="/header-common.css?v=20261110-shared-header-1&app=1.6.1">
+<style>
+  .ai-page{padding-bottom:42px}
+  .ai-head{padding-top:26px}
+  .ai-head h1{margin:7px 0 5px}
+  .ai-intro{max-width:900px;color:#a9bdc9;font-size:12px;line-height:1.65}
+  .ai-grid{display:grid;gap:18px;margin-top:20px}
+  .ai-card{background:#0f2536;border:1px solid #29485b;border-radius:16px;padding:16px;overflow:hidden}
+  .ai-card-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;margin-bottom:12px}
+  .ai-kicker{font-size:10px;letter-spacing:.14em;color:#7dd3d7;font-weight:800}
+  .ai-card h2{margin:5px 0 3px;font-size:20px;color:#fff}
+  .ai-status{font-size:11px;color:#93aebb;text-align:right;white-space:nowrap}
+  .ai-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+  .ai-tab{appearance:none;border:1px solid rgba(125,211,215,.16);background:#0a1b29;color:#9db2bf;border-radius:9px;padding:8px 11px;font:700 11px "DM Sans",sans-serif;cursor:pointer}
+  .ai-tab.active{background:rgba(125,211,215,.16);border-color:rgba(125,211,215,.38);color:#e5fbf8}
+  .ai-legend{display:flex;flex-wrap:wrap;gap:7px 16px;margin:0 0 8px;color:#c8d9e1;font-size:11px}
+  .ai-legend span{display:inline-flex;align-items:center;gap:6px}
+  .ai-legend i{width:18px;height:3px;border-radius:3px;display:inline-block}
+  .ai-chart{background:#081827;border:1px solid #29485b;border-radius:12px;padding:6px;overflow:hidden}
+  .ai-chart svg{display:block;width:100%;height:auto;touch-action:pan-y}
+  .ai-readout{min-height:48px;margin-top:8px;padding:9px 11px;background:#0a1b29;border:1px solid #29485b;border-radius:10px;color:#dceaf0;font-size:12px;line-height:1.5}
+  .ai-note{margin-top:10px;color:#8299a7;font-size:11px;line-height:1.55}
+  .ai-error{padding:28px 12px;text-align:center;color:#ffb4b4;font-size:12px}
+  @media(min-width:900px){
+    .ai-grid{grid-template-columns:1fr 1fr;align-items:start}
+    .ai-card{min-width:0}
+  }
+  @media(max-width:560px){
+    .ai-card{padding:12px}
+    .ai-card-head{display:block}
+    .ai-status{text-align:left;margin-top:7px}
+    .ai-tab{padding:7px 9px;font-size:10px}
+  }
+</style>
+</head>
+<body>
+<header class="shell topbar">
+  <a class="brand" href="/" aria-label="İstanbul Havası · Şehir için hava tahmini">
+    <span class="brand-mark"><img src="/favicon-192x192.png" alt="" width="38" height="38" style="display:block;width:100%;height:100%;object-fit:contain;border-radius:inherit"></span>
+    <span>İstanbul Havası<small>Şehir için hava tahmini</small></span>
+  </a>
+  <nav aria-label="Ana gezinme">
+    <a href="/">Anasayfa</a>
+    <a href="/karsilastirma/">GFS ↔ ECMWF</a>
+    <a href="/aifs-aigfs/" aria-current="page">AIFS ↔ AIGFS</a>
+    <a href="/gfs-gerceklesme.html">GFS Gerçekleşme</a>
+    <a href="/koy.html">Köy</a>
+  </nav>
+  <div class="top-right"><span class="version"><span data-app-name>İstanbul Havası</span></span></div>
+</header>
+
+<main class="shell ai-page">
+  <section class="section ai-head">
+    <div class="section-head">
+      <div>
+        <div class="section-kicker">ECMWF AIFS ↔ NOAA AIGFS · SON 4 DÖNGÜ</div>
+        <h1>Yapay zekâ modelleri karşılaştırması</h1>
+        <p class="ai-intro">AIFS ve AIGFS için son dört tahmin döngüsü ayrı ayrı gösterilir. Aynı geçerlilik saatlerindeki tahminler üst üste çizilir; böylece her modelin döngüden döngüye ne kadar değiştiği ve tahmin çizgisinin nasıl evrildiği doğrudan görülebilir.</p>
+      </div>
+      <div class="section-note">Open-Meteo Single Runs<br>İstanbul · 41.0901°N, 28.9436°E</div>
+    </div>
+  </section>
+
+  <section class="ai-grid" aria-label="AIFS ve AIGFS karşılaştırmaları">
+    <article class="ai-card" id="aifs-card">
+      <div class="ai-card-head">
+        <div>
+          <div class="ai-kicker">ECMWF AIFS</div>
+          <h2>AIFS · Son 4 döngü</h2>
+        </div>
+        <div class="ai-status" id="aifs-status">Veriler yükleniyor…</div>
+      </div>
+      <div class="ai-tabs" id="aifs-tabs"></div>
+      <div class="ai-legend" id="aifs-legend"></div>
+      <div class="ai-chart" id="aifs-chart"><div class="gfs-chart-loading" style="padding:40px 12px;color:#E7F2F6">Veriler yükleniyor…</div></div>
+      <div class="ai-readout" id="aifs-readout">Grafiğin üzerinde gezinin.</div>
+      <div class="ai-note">Dört çizgi aynı modelin son dört başlangıç döngüsüdür. En yeni döngü kalın çizgiyle gösterilir.</div>
+    </article>
+
+    <article class="ai-card" id="aigfs-card">
+      <div class="ai-card-head">
+        <div>
+          <div class="ai-kicker">NOAA AIGFS</div>
+          <h2>AIGFS · Son 4 döngü</h2>
+        </div>
+        <div class="ai-status" id="aigfs-status">Veriler yükleniyor…</div>
+      </div>
+      <div class="ai-tabs" id="aigfs-tabs"></div>
+      <div class="ai-legend" id="aigfs-legend"></div>
+      <div class="ai-chart" id="aigfs-chart"><div class="gfs-chart-loading" style="padding:40px 12px;color:#E7F2F6">Veriler yükleniyor…</div></div>
+      <div class="ai-readout" id="aigfs-readout">Grafiğin üzerinde gezinin.</div>
+      <div class="ai-note">Dört çizgi aynı modelin son dört başlangıç döngüsüdür. En yeni döngü kalın çizgiyle gösterilir.</div>
+    </article>
+  </section>
+</main>
+
+<footer class="shell footer">
+  <span><strong data-app-name>İstanbul Havası</strong></span>
+  <span>Veri kaynağı: Open-Meteo Single Runs API · ECMWF AIFS · NOAA NCEP AIGFS</span>
+</footer>
+
+<script src="/aifs-aigfs.js?v=20261130-v1" defer></script>
+</body>
+</html>
