@@ -13,12 +13,26 @@ LOW_HPA = 1013.0
 HIGH_HPA = 1023.0
 
 # Bump this whenever the detection logic or its output contract changes.
-DETECTOR_VERSION = "2026-11-30-v10"
+DETECTOR_VERSION = "2026-11-30-v11-black-sea"
 
-NEIGHBORHOOD_SCALES = (2, 4, 8)  # 5x5, 9x9 and 17x17 grid cells
+NEIGHBORHOOD_SCALES = (1, 2, 4, 6, 8)  # 3x3, 5x5, 9x9, 13x13 and 17x17
 MIN_PROMINENCE_HPA = 2.0
 MIN_SEPARATION_KM = 350.0
 MAX_CENTERS_PER_TYPE = 6
+
+# Black Sea special detection envelope: the Black Sea spans about
+# 40.5–48.5 N, 27–42.5 E and supports shallow lows that a generic
+# 1013 hPa basin threshold can miss.
+BLACK_SEA_LAT_MIN = 40.5
+BLACK_SEA_LAT_MAX = 48.5
+BLACK_SEA_LON_MIN = 27.0
+BLACK_SEA_LON_MAX = 42.5
+BLACK_SEA_LOW_THRESHOLD_HPA = 1015.0
+BLACK_SEA_MIN_GRIDPOINTS = 3
+BLACK_SEA_MIN_PROMINENCE_HPA = 0.75
+BLACK_SEA_MIN_CYCLONIC_VORTICITY_S1 = 2.0e-5
+BLACK_SEA_MIN_CYCLONIC_TANGENTIAL_WIND_MS = 2.0
+BLACK_SEA_MIN_CYCLONE_PRESSURE_PROMINENCE_HPA = 0.25
 
 # Broader basin envelope: Black Sea cyclones can be 1010-1013 hPa
 # while still having a meaningful pressure contrast.
@@ -53,6 +67,13 @@ def direction(deg):
     names = ["K", "KKD", "KD", "DKD", "D", "DGD", "GD", "GGD",
              "G", "GGB", "GB", "BGB", "B", "BKB", "KB", "KKB"]
     return names[int((deg + 11.25) // 22.5) % 16]
+
+
+def is_black_sea(lat, lon):
+    return (
+        BLACK_SEA_LAT_MIN <= float(lat) <= BLACK_SEA_LAT_MAX
+        and BLACK_SEA_LON_MIN <= float(lon) <= BLACK_SEA_LON_MAX
+    )
 
 
 def _is_local_extreme(window, n, value, kind):
@@ -251,9 +272,14 @@ def detect_surface_cyclonic_vortices(pressure, zeta, u10m, v10m, lats, lons):
         ))) + 2
         for j in range(scale, cols - scale):
             peak = float(vort[i, j])
-            if not math.isfinite(peak) or peak < MIN_CYCLONIC_VORTICITY_S1:
-                continue
             lon0 = float(lo[j])
+            black_sea_candidate = is_black_sea(lat0, lon0)
+            min_vorticity = (
+                BLACK_SEA_MIN_CYCLONIC_VORTICITY_S1
+                if black_sea_candidate else MIN_CYCLONIC_VORTICITY_S1
+            )
+            if not math.isfinite(peak) or peak < min_vorticity:
+                continue
             if haversine_km(ISTANBUL_LAT, ISTANBUL_LON, lat0, lon0) > RADIUS_KM:
                 continue
 
@@ -277,7 +303,11 @@ def detect_surface_cyclonic_vortices(pressure, zeta, u10m, v10m, lats, lons):
             dy = earth * np.radians(sub_lats[:, None] - lat0)
             radius_km = np.hypot(dx, dy) / 1000.0
             patch = p[i0:i1, j0:j1]
-            pressure_ring = (radius_km >= 150.0) & (radius_km <= 350.0) & np.isfinite(patch)
+            pressure_ring = (
+                (radius_km >= (100.0 if black_sea_candidate else 150.0))
+                & (radius_km <= (300.0 if black_sea_candidate else 350.0))
+                & np.isfinite(patch)
+            )
             if np.count_nonzero(pressure_ring) < 20:
                 continue
             ring_median = float(np.nanmedian(patch[pressure_ring]))
@@ -294,16 +324,28 @@ def detect_surface_cyclonic_vortices(pressure, zeta, u10m, v10m, lats, lons):
             if offset > 120.0:
                 continue
             pressure_prominence = ring_median - pmin
-            if pressure_prominence < MIN_CYCLONE_PRESSURE_PROMINENCE_HPA:
+            min_pressure_prominence = (
+                BLACK_SEA_MIN_CYCLONE_PRESSURE_PROMINENCE_HPA
+                if black_sea_candidate else MIN_CYCLONE_PRESSURE_PROMINENCE_HPA
+            )
+            if pressure_prominence < min_pressure_prominence:
                 continue
 
             radius_m = radius_km * 1000.0
             tangential = (v[i0:i1, j0:j1] * dx - u[i0:i1, j0:j1] * dy) / np.maximum(radius_m, 1.0)
-            wind_ring = (radius_km >= 100.0) & (radius_km <= 300.0) & np.isfinite(tangential)
+            wind_ring = (
+                (radius_km >= (75.0 if black_sea_candidate else 100.0))
+                & (radius_km <= (300.0 if black_sea_candidate else 300.0))
+                & np.isfinite(tangential)
+            )
             if np.count_nonzero(wind_ring) < 20:
                 continue
             mean_tangential = float(np.nanmean(tangential[wind_ring]))
-            if mean_tangential < MIN_CYCLONIC_TANGENTIAL_WIND_MS:
+            min_tangential = (
+                BLACK_SEA_MIN_CYCLONIC_TANGENTIAL_WIND_MS
+                if black_sea_candidate else MIN_CYCLONIC_TANGENTIAL_WIND_MS
+            )
+            if mean_tangential < min_tangential:
                 continue
 
             clat, clon = float(la[mi]), float(lo[mj])
