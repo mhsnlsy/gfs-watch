@@ -158,18 +158,20 @@ export function aiTableNeedsEnrichment(doc, nowMs = Date.now()) {
       .sort((a, b) => Date.parse(b.run_id_utc) - Date.parse(a.run_id_utc))
       .slice(0, 4);
     for (const run of runs) {
-      const rows = Array.isArray(run.forecast_3_hourly) ? run.forecast_3_hourly : [];
-      const hasLegacySplitRain = rows.some(point => finite(point?.precipitation_3h_mm) !== null) &&
-        !rows.some(point => finite(point?.precipitation_6h_mm) !== null);
+      const rows = Array.isArray(run?.forecast_3_hourly) ? run.forecast_3_hourly : [];
+      // Legacy rows sometimes carried both synthetic 3-hour halves and the
+      // six-hour totals at native endpoints. Remove that representation only
+      // through a full provider rebuild, regardless of the previous check time.
+      const hasLegacySplitRain = rows.some(point =>
+        finite(point?.precipitation_3h_mm) !== null);
       if (hasLegacySplitRain) return true;
       if (hasUsableTableFields(rows)) continue;
-      const checkedAt = Date.parse(run.table_enrichment_checked_at_utc || "");
+      const checkedAt = Date.parse(run?.table_enrichment_checked_at_utc || "");
       if (!Number.isFinite(checkedAt) || nowMs - checkedAt >= 15 * 60 * 1000) return true;
     }
   }
   return false;
 }
-
 export function surfacePoints(doc, runMs) {
   const rows = hourlyRows(doc, runMs);
   const points = [];
