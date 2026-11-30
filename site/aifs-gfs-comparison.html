@@ -115,38 +115,33 @@
       try{
         const url=await sourceUrl(model);
         if(url==="ecmwf-live"){
-          // Load only the ECMWF 4-cycle chart by fetching data and embedding the chart section
+          // Load ECMWF chart directly without iframe
+          host.innerHTML='<div class="gfs-chart-loading">ECMWF grafiği yükleniyor…</div>';
           const r=await fetch("/api/ecmwf/latest?v="+Date.now(),{cache:"no-store"});
           if(!r.ok)throw new Error("ECMWF API HTTP "+r.status);
-          const doc=await r.json();
-          host.innerHTML='<div style="padding:12px;color:#A9BDC7;font-size:12px">ECMWF grafiği yükleniyor…</div>';
-          // Use the same chart container approach as the ECMWF page
-          const chartHost=document.createElement("div");
-          chartHost.className="gfs-interactive-chart";
-          chartHost.dataset.chartLabel="İstanbul ECMWF dört döngü karşılaştırması";
-          host.innerHTML="";
-          host.appendChild(chartHost);
-          // Trigger the ECMWF page's render if available, otherwise show status
-          chartHost.innerHTML='<div class="gfs-chart-loading">ECMWF dört döngü grafiği hazırlanıyor…</div>';
-          // For now, load the chart via a targeted iframe of just the chart area
+          // Use the chart-only page as a hidden source and extract the SVG
           const iframe=document.createElement("iframe");
           iframe.src="/ecmwf-chart-only.html?v="+Date.now();
-          iframe.style.cssText="width:100%;height:100%;min-height:480px;border:0;background:#0A1B29;overflow:hidden;display:block;margin:0;padding:0;";
-          iframe.setAttribute("scrolling","no");
-          iframe.title="ECMWF 4 döngü karşılaştırması";
-          host.innerHTML="";
-          host.appendChild(iframe);
-          // Size iframe to its content
-          iframe.addEventListener("load",()=>{
-            try{
-              const doc=iframe.contentDocument;
-              if(doc){
-                const h=Math.max(doc.body.scrollHeight,doc.documentElement.scrollHeight);
-                if(h>200)iframe.style.height=h+"px";
-              }
-            }catch(_){}
-            notifyParentHeight();
+          iframe.style.cssText="position:absolute;left:-9999px;width:1px;height:1px;border:0;";
+          document.body.appendChild(iframe);
+          await new Promise((resolve)=>{
+            iframe.addEventListener("load",()=>setTimeout(resolve,1200));
           });
+          try{
+            const doc=iframe.contentDocument;
+            const svg=doc&&doc.querySelector("svg");
+            if(svg){
+              host.innerHTML="";
+              host.appendChild(document.importNode(svg,true));
+              host.style.padding="0";
+              host.style.margin="0";
+            }else{
+              throw new Error("SVG bulunamadı");
+            }
+          }catch(e){
+            host.innerHTML='<div class="model-error">ECMWF grafiği alınamadı</div>';
+          }
+          iframe.remove();
           requestAnimationFrame(()=>requestAnimationFrame(notifyParentHeight));
         }else{
           host.dataset.svgSrc=url;
