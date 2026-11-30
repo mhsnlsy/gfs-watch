@@ -112,6 +112,24 @@ const report = {
           activeModel === "aifs" && heading.includes("AIFS");
       }, { timeout: 60000 });
 
+      const modelSwitches = [];
+      for (const model of ["aigfs", "gfs", "ecmwf"]) {
+        await page.locator('#meteopt-table-model-buttons button[data-model="' + model + '"]').click();
+        await page.waitForFunction(selected => {
+          const status = document.querySelector("#meteopt-table-status")?.textContent || "";
+          const rows = document.querySelectorAll("#meteopt-table-body tr").length;
+          const active = document.querySelector("#meteopt-table-model-buttons .ai-model-button.active")?.dataset.model;
+          const heading = document.querySelector("#meteopt-table-heading")?.textContent || "";
+          return status.includes("F180") && rows === 60 && active === selected && heading.includes(selected.toUpperCase());
+        }, model, { timeout: 45000 });
+        modelSwitches.push(model);
+      }
+      await page.locator('#meteopt-table-model-buttons button[data-model="aifs"]').click();
+      await page.waitForFunction(() =>
+        document.querySelector("#meteopt-table-model-buttons .ai-model-button.active")?.dataset.model === "aifs" &&
+        document.querySelectorAll("#meteopt-table-body tr").length === 60,
+      { timeout: 45000 });
+
       const table = page.locator("#meteopt-gfs-table");
       await table.scrollIntoViewIfNeeded();
       await page.waitForTimeout(500);
@@ -143,6 +161,7 @@ const report = {
           status: document.querySelector("#meteopt-table-status")?.textContent || "",
           active_model: document.querySelector("#meteopt-table-model-buttons .ai-model-button.active")?.dataset.model || "",
           table_heading: document.querySelector("#meteopt-table-heading")?.textContent || "",
+          model_switches: ["aigfs", "gfs", "ecmwf"],
           rows: rows.length,
           last_step: Number.parseInt((rows[rows.length - 1]?.cells[0]?.innerText || "").replace(/^F/i, ""), 10),
           columns: document.querySelectorAll("#meteopt-gfs-table thead th").length,
@@ -204,6 +223,24 @@ const report = {
         return status.includes("F180") && rows === 60 &&
           activeModel === "aifs" && heading.includes("AIFS");
       }, { timeout: 90000 });
+      const koyModelSwitches = [];
+      for (const model of ["aigfs", "gfs", "ecmwf"]) {
+        await koyPage.locator('#meteopt-table-model-buttons button[data-model="' + model + '"]').click();
+        await koyPage.waitForFunction(selected => {
+          const status = document.querySelector("#meteopt-table-status")?.textContent || "";
+          const rows = document.querySelectorAll("#meteopt-table-body tr").length;
+          const active = document.querySelector("#meteopt-table-model-buttons .ai-model-button.active")?.dataset.model;
+          const heading = document.querySelector("#meteopt-table-heading")?.textContent || "";
+          return status.includes("F180") && rows === 60 && active === selected && heading.includes(selected.toUpperCase());
+        }, model, { timeout: 60000 });
+        koyModelSwitches.push(model);
+      }
+      await koyPage.locator('#meteopt-table-model-buttons button[data-model="aifs"]').click();
+      await koyPage.waitForFunction(() =>
+        document.querySelector("#meteopt-table-model-buttons .ai-model-button.active")?.dataset.model === "aifs" &&
+        document.querySelectorAll("#meteopt-table-body tr").length === 60,
+      { timeout: 60000 });
+
       const koyTable = koyPage.locator("#meteopt-gfs-table");
       await koyTable.scrollIntoViewIfNeeded();
       await koyPage.waitForTimeout(500);
@@ -232,6 +269,7 @@ const report = {
           status: document.querySelector("#meteopt-table-status")?.textContent || "",
           active_model: document.querySelector("#meteopt-table-model-buttons .ai-model-button.active")?.dataset.model || "",
           table_heading: document.querySelector("#meteopt-table-heading")?.textContent || "",
+          model_switches: ["aigfs", "gfs", "ecmwf"],
           rows: rows.length,
           last_step: Number.parseInt((rows[rows.length - 1]?.cells[0]?.innerText || "").replace(/^F/i, ""), 10),
           columns: document.querySelectorAll("#meteopt-gfs-table thead th").length,
