@@ -213,7 +213,7 @@ def main_publish() -> None:
 
         comparison = {
             "schema": "istanbul-gfs.comparison.v1",
-            "location": {"name": "Istanbul", "latitude": 41.014, "longitude": 28.950},
+            "location": {"name": "Istanbul", "latitude": 41.09068801924453, "longitude": 28.94343618192323},
             "updated_at_utc": latest.get("published_at_utc"),
             "runs": list(reversed(docs)),
         }
