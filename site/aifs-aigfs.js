@@ -1,6 +1,6 @@
 (function(){
 "use strict";
-const DATA_URL="/data/ai-model-runs.json";
+const DATA_URL="/data/ai-model-runs.json"; // legacy fallback only; live Worker data is preferred
 const COLORS=["#8b9cff","#b78cff","#66c7d9","#d8f06b"];
 const MODEL_COLORS={aifs:"#8b79ef",ecmwf:"#36b9d2",aigfs:"#d66a43",gfs:"#d6a13d"};
 const MODEL_NAMES={aifs:"ECMWF AIFS",ecmwf:"ECMWF IFS",aigfs:"NOAA AIGFS",gfs:"NOAA GFS"};
@@ -46,6 +46,9 @@ function points(run,varKey){
 function latestFour(model){
   const runs=((state.data&&state.data.models&&state.data.models[model]&&state.data.models[model].runs)||[]).slice().sort((a,b)=>Date.parse(b.run_id_utc)-Date.parse(a.run_id_utc));
   return runs.slice(0,4);
+}
+function latestFourFromDoc(doc){
+  return (Array.isArray(doc?.runs)?doc.runs:[]).slice().sort((a,b)=>Date.parse(b.run_id_utc)-Date.parse(a.run_id_utc)).slice(0,4);
 }
 function niceDomain(values){
   const finite=values.filter(Number.isFinite);
@@ -220,30 +223,37 @@ function renderPair(pair){
   chart.ontouchstart=function(){};
 }
 async function load(){
+  const apiBase=window.ISTANBUL_GFS_API_BASE||window.location.origin;
   try{
-    state.data=await fetchJson(DATA_URL);
-    ["aifs","aigfs"].forEach(model=>{
-      const runs=latestFour(model);
-      $(model+"-status").textContent=runs.length+" döngü · son: "+(runs[0]?runLabel(runs[0]):"—");
-      render(model);
-    });
-  }catch(error){
-    ["aifs","aigfs"].forEach(model=>$(model+"-chart").innerHTML='<div class="ai-error">'+esc(error.message||"Veriler yüklenemedi.")+'</div>');
-  }
-  try{
-    const apiBase=window.ISTANBUL_GFS_API_BASE||window.location.origin;
-    const [gfsDoc,ecmwfDoc]=await Promise.all([
-      fetchJson(apiBase+"/gfs/latest"),
-      fetchJson(apiBase+"/api/ecmwf/latest")
+    // The live Worker archive is the source of truth for AIFS/AIGFS.
+    // This avoids waiting for the slower GitHub archive workflow and keeps
+    // the page on the newest provider-published cycles.
+    const [aiDoc,gfsDoc,ecmwfDoc]=await Promise.all([
+      fetchJson(apiBase+"/ai/verification"),
+      fetchJson(apiBase+"/gfs/comparison"),
+      fetchJson(apiBase+"/api/ecmwf/comparison")
     ]);
+    state.data=aiDoc;
+    ["aifs","aigfs","ecmwf","gfs"].forEach(model=>{
+      const runs=model==="aifs"||model==="aigfs"
+        ?latestFour(model)
+        :(model==="gfs"?latestFourFromDoc(gfsDoc):latestFourFromDoc(ecmwfDoc));
+      if($(model+"-status")){
+        $(model+"-status").textContent=runs.length+" döngü · son: "+(runs[0]?runLabel(runs[0]):"—");
+      }
+      if($(model+"-chart")) render(model);
+    });
     state.pairRuns={
       aifs:latestFour("aifs"),
       aigfs:latestFour("aigfs"),
-      gfs:collectRuns(gfsDoc),
-      ecmwf:collectRuns(ecmwfDoc)
+      gfs:latestFourFromDoc(gfsDoc),
+      ecmwf:latestFourFromDoc(ecmwfDoc)
     };
     ["aifsEcmwf","aigfsGfs"].forEach(renderPair);
   }catch(error){
+    ["aifs","aigfs","ecmwf","gfs"].forEach(model=>{
+      if($(model+"-chart")) $(model+"-chart").innerHTML='<div class="ai-error">Canlı model verisi yüklenemedi: '+esc(error.message||"geçici bağlantı sorunu")+'</div>';
+    });
     ["aifsEcmwf","aigfsGfs"].forEach(pair=>{
       $(pair+"-status").textContent="Model verisi alınamadı";
       $(pair+"-chart").innerHTML='<div class="ai-error">Doğrudan model kıyası yüklenemedi: '+esc(error.message||"geçici bağlantı sorunu")+'</div>';
@@ -251,5 +261,5 @@ async function load(){
   }
 }
 load();
-setInterval(load,15*60*1000);
+setInterval(load,5*60*1000);
 })();
