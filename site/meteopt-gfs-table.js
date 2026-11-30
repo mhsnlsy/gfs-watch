@@ -32,13 +32,53 @@
   const number = (value) => finite(value) ? Number(value) : null;
 
   function snowlnTextColor(value) {
-    // One distinct colour band per 100 m; 0 m starts purple.
-    // The 0–5000 m ramp traverses purple, blue, cyan, green, yellow,
-    // orange, red and pink. Values above 5000 m use the final tone.
-    const band = Math.max(0, Math.min(50, Math.floor(Number(value) / 100)));
-    const hue = (270 - band * 6 + 360) % 360;
-    return "hsl(" + hue + " 78% 72%)";
+    // Snowline near sea level is the strongest snow-favourable signal.
+    // 0–100 m is the Deep Purple core; higher snowlines move away through
+    // violet, blue, cyan, green, yellow, orange and red.
+    const v = Number(value);
+    if (!Number.isFinite(v)) return "";
+    const stops = [
+      [0,    [168, 85, 247]],
+      [100,  [168, 85, 247]],
+      [200,  [192, 132, 252]],
+      [300,  [167, 139, 250]],
+      [500,  [129, 140, 248]],
+      [750,  [59, 130, 246]],
+      [1000, [14, 165, 233]],
+      [1500, [6, 182, 212]],
+      [2000, [20, 184, 166]],
+      [2500, [34, 197, 94]],
+      [3000, [132, 204, 22]],
+      [3500, [234, 179, 8]],
+      [4000, [249, 115, 22]],
+      [5000, [220, 38, 38]]
+    ];
+    if (v <= stops[0][0]) return "rgb(" + stops[0][1].join(",") + ")";
+    if (v >= stops[stops.length - 1][0]) return "rgb(" + stops[stops.length - 1][1].join(",") + ")";
+    for (let i = 1; i < stops.length; i++) {
+      const [upperValue, upperColor] = stops[i];
+      const [lowerValue, lowerColor] = stops[i - 1];
+      if (v <= upperValue) {
+        const t = (v - lowerValue) / (upperValue - lowerValue);
+        const rgb = lowerColor.map((channel, index) =>
+          Math.round(channel + (upperColor[index] - channel) * t)
+        );
+        return "rgb(" + rgb.join(",") + ")";
+      }
+    }
+    return "rgb(220,38,38)";
   }
+
+  function isSnowSetup(t850, dewpointValue, snowline) {
+    // Combined scenario: T.850 near -10 °C, dew point near 0 °C,
+    // and snowline close to sea level. Highlight only when all three
+    // model fields agree in the same forecast row.
+    return t850 !== null && dewpointValue !== null && snowline !== null &&
+      t850 >= -11 && t850 <= -9 &&
+      dewpointValue >= -0.5 && dewpointValue <= 0.5 &&
+      snowline >= 0 && snowline <= 100;
+  }
+
 
   function dewpointTextColor(value) {
     // Dew Point: zero is vivid deep purple; +2 °C reaches clear blue.
@@ -54,10 +94,12 @@
       [-10, [220, 38, 38]],
       [-5,  [239, 68, 68]],
       [-1,  [248, 113, 113]],
-      [-0.1,[252, 165, 165]]
+      [-0.5,[168, 85, 247]],
+      [-0.1,[168, 85, 247]]
     ] : [
-      [0,   [168, 85, 247]],  // deep vivid purple
-      [0.5, [139, 92, 246]],  // violet
+      [0,   [168, 85, 247]],  // deep purple snow-favourable centre
+      [0.5, [168, 85, 247]],  // retain the core through +0.5 °C
+      [1,   [99, 102, 241]],  // indigo
       [1,   [99, 102, 241]],  // indigo
       [1.5, [79, 100, 246]],  // blue-violet
       [2,   [59, 130, 246]],  // clear blue from +2 °C
@@ -95,7 +137,8 @@
       [-20, [59, 130, 246]],
       [-15, [96, 165, 250]],
       [-12, [129, 140, 248]],
-      [-10, [192, 132, 252]],
+      [-11, [168, 85, 247]],
+      [-9,  [168, 85, 247]],
       [-8,  [216, 180, 254]],
       [-5,  [232, 121, 249]],
       [0,   [244, 114, 182]],
@@ -160,9 +203,12 @@
     return Number.isFinite(result) ? result : null;
   }
 
-  function valueCell(value, field, digits = 1) {
+  function valueCell(value, field, digits = 1, snowSetup = false) {
     if (value === null) return '<span class="meteopt-value">—</span>';
-    const textColor = field === "snowln" ? snowlnTextColor(value) : metricTextColor(field, value);
+    const snowSetupField = field === "t850" || field === "dewpoint" || field === "snowln";
+    const textColor = snowSetup && snowSetupField
+      ? "rgb(168,85,247)"
+      : (field === "snowln" ? snowlnTextColor(value) : metricTextColor(field, value));
     return '<span class="meteopt-value" style="color:' + textColor + '">' + display(value, digits) + '</span>';
   }
 
@@ -240,16 +286,18 @@
       const rh2m = point ? number(point.humidity_2m_percent) : null;
       const temp850 = point ? number(point.temperature_850hpa_c) : null;
       const snowln = point ? number(point.snowln) : null;
+      const dewPointValue = dewpoint(temp2, rh2m);
+      const snowSetup = isSnowSetup(temp850, dewPointValue, snowln);
 
       const values = [
         valueCell(temp2, "t2m"),
         valueCell(precip, "precip"),
         windValueCell(wind10, wind10Direction, 0),
-        valueCell(temp850, "t850"),
+        valueCell(temp850, "t850", 1, snowSetup),
         windValueCell(wind850, wind850Direction, 0),
         valueCell(rh2m, "rh2m", 0),
-        valueCell(dewpoint(temp2, rh2m), "dewpoint"),
-        valueCell(snowln, "snowln", 0)
+        valueCell(dewPointValue, "dewpoint", 1, snowSetup),
+        valueCell(snowln, "snowln", 0, snowSetup)
       ];
 
       rows.push(
