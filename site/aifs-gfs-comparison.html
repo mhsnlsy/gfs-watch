@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>İstanbul Havası · AIFS / GFS dört döngü karşılaştırması</title>
+  <link rel="stylesheet" href="./home.css?v=20261130-aifs-gfs-toggle-1">
+  <style>
+    :root{color-scheme:dark}
+    html,body{margin:0;padding:0;background:#0A1B29;color:#E7F2F6;min-height:100%;overflow:hidden}
+    body{font-family:"DM Sans",system-ui,sans-serif}
+    .comparison-frame{position:relative;width:100%;min-height:100vh;background:#0A1B29;overflow:hidden}
+    .comparison-chart{position:relative;width:100%;background:#0A1B29}
+    .comparison-chart .gfs-interactive-chart{width:100%!important;max-width:none!important;margin:0!important;min-width:0!important;background:#0A1B29!important}
+    .comparison-chart .gfs-interactive-svg{display:block;width:100%!important;height:auto!important;background:#0A1B29!important}
+    .model-toggle{position:absolute;top:124px;right:28px;z-index:1200;display:flex;gap:3px;padding:3px;border:1px solid rgba(126,181,196,.42);border-radius:999px;background:rgba(8,24,37,.94);box-shadow:0 5px 18px rgba(0,0,0,.28)}
+    .model-toggle button{appearance:none;border:0;border-radius:999px;background:transparent;color:#91AAB6;padding:6px 13px;font:800 10px/1 "DM Sans",sans-serif;letter-spacing:.04em;cursor:pointer}
+    .model-toggle button.active{background:#17384A;color:#F1F7F9;box-shadow:inset 0 0 0 1px rgba(125,211,215,.28)}
+    .model-toggle button:focus-visible{outline:2px solid #7DD3D7;outline-offset:2px}
+    .model-status{position:absolute;top:124px;left:28px;z-index:1200;color:#8198A7;font-size:9px;line-height:1.2;pointer-events:none}
+    .model-error{padding:24px;color:#A9BDC7;font-size:12px;text-align:center;background:#0A1B29}
+    @media(max-width:700px){
+      .model-toggle{top:72px;right:12px;padding:2px}
+      .model-toggle button{padding:6px 10px;font-size:9px}
+      .model-status{top:74px;left:12px;font-size:8px}
+    }
+  </style>
+</head>
+<body>
+  <main class="comparison-frame" aria-label="AIFS ve GFS dört döngü karşılaştırması">
+    <div class="model-toggle" role="group" aria-label="Karşılaştırma modeli">
+      <button type="button" data-model="aifs" class="active" aria-pressed="true">AIFS</button>
+      <button type="button" data-model="gfs" aria-pressed="false">GFS</button>
+    </div>
+    <div class="model-status" id="model-status">AIFS · 4 döngü</div>
+    <section class="comparison-chart" id="comparison-chart">
+      <div class="gfs-interactive-chart" id="comparison-host" data-chart-label="İstanbul AIFS dört döngü karşılaştırması">
+        <div class="gfs-chart-loading">AIFS dört döngülü etkileşimli grafik yükleniyor…</div>
+      </div>
+    </section>
+  </main>
+  <script src="./gfs-comparison-tooltip.js?v=20261130-aifs-gfs-toggle-1"></script>
+  <script>
+  (() => {
+    const host=document.getElementById("comparison-host");
+    const status=document.getElementById("model-status");
+    const buttons=[...document.querySelectorAll(".model-toggle button")];
+    const cache=new Map();
+
+    function apiBase(){
+      return String(window.ISTANBUL_GFS_API_BASE||window.location.origin).replace(/\/+$/,"");
+    }
+    function runStamp(runId){
+      const d=new Date(runId);
+      const p=n=>String(n).padStart(2,"0");
+      return d.getUTCFullYear()+p(d.getUTCMonth()+1)+p(d.getUTCDate())+"T"+p(d.getUTCHours())+"Z";
+    }
+    async function gfsSvgUrl(){
+      const response=await fetch(apiBase()+"/gfs/comparison?v="+Date.now(),{cache:"no-store"});
+      if(!response.ok)throw new Error("GFS karşılaştırma API HTTP "+response.status);
+      const doc=await response.json();
+      const runs=Array.isArray(doc&&doc.runs)?doc.runs:[];
+      const latest=runs[0];
+      if(!latest||!latest.run_id_utc)throw new Error("GFS döngü verisi bulunamadı");
+      return apiBase()+"/gfs/publication-asset/notifications/istanbul-gfs-"+runStamp(latest.run_id_utc)+"-comparison.svg?v="+Date.now();
+    }
+    async function sourceUrl(model){
+      if(cache.has(model))return cache.get(model);
+      let promise;
+      if(model==="aifs"){
+        promise=Promise.resolve(apiBase()+"/ai/comparison.svg?location=istanbul&v="+Date.now());
+      }else{
+        promise=gfsSvgUrl();
+      }
+      cache.set(model,promise);
+      return promise;
+    }
+    async function loadModel(model){
+      buttons.forEach(button=>{
+        const active=button.dataset.model===model;
+        button.classList.toggle("active",active);
+        button.setAttribute("aria-pressed",String(active));
+      });
+      status.textContent=model==="aifs"?"AIFS · 4 döngü":"GFS · 4 döngü";
+      host.removeAttribute("data-loaded");
+      host.dataset.svgSrc="";
+      host.innerHTML='<div class="gfs-chart-loading">'+(model==="aifs"?"AIFS":"GFS")+' dört döngülü etkileşimli grafik yükleniyor…</div>';
+      try{
+        const url=await sourceUrl(model);
+        host.dataset.svgSrc=url;
+        host.dataset.chartLabel="İstanbul "+model.toUpperCase()+" dört döngü karşılaştırması";
+        if(typeof loadInteractiveGfsCharts==="function"){
+          await loadInteractiveGfsCharts(document);
+        }else{
+          throw new Error("Grafik etkileşim katmanı yüklenemedi");
+        }
+      }catch(error){
+        console.error("[AIFS/GFS COMPARISON]",error);
+        host.innerHTML='<div class="model-error">'+(model==="aifs"?"AIFS":"GFS")+' dört döngü karşılaştırması şu anda yüklenemiyor.<br><small>'+String(error&&error.message||error)+'</small></div>';
+      }
+    }
+    buttons.forEach(button=>button.addEventListener("click",()=>loadModel(button.dataset.model)));
+    loadModel("aifs");
+  })();
+  </script>
+</body>
+</html>
