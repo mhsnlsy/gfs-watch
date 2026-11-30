@@ -17,3 +17,10 @@ CREATE INDEX IF NOT EXISTS idx_ai_report_publications_pending
 
 CREATE INDEX IF NOT EXISTS idx_ai_report_publications_lease
   ON ai_report_publications(status, lease_until_utc);
+
+-- Stop retrying unsent legacy GFS Telegram reports; the AIFS F180 queue is now authoritative.
+UPDATE gfs_report_publications
+SET status = 'archived',
+    last_error = 'GFS Telegram image delivery replaced by AIFS F180 comparison'
+WHERE status IN ('pending', 'partial', 'sending')
+  AND sent_at_utc IS NULL;
