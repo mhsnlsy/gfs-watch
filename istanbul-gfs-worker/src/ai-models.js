@@ -133,6 +133,9 @@ function hasUsableTableFields(points) {
   const rainCount = rows.filter(point => finite(point?.precipitation_6h_mm) !== null &&
     Number(point?.precipitation_interval_hours) === 6).length;
   const snowCount = rows.filter(point => finite(point?.snowln_m) !== null).length;
+  // Legacy AIFS archives stored 3-hour halves alongside native 6-hour
+  // endpoint totals. Those 3-hour values are synthetic; any presence means
+  // the row set must be rebuilt from the provider's original hourly series.
   const hasLegacySplitRain = rows.some(point => finite(point?.precipitation_3h_mm) !== null);
   // RH.2m and the derived Wet-bulb column must exist on all 60 rows. Rain
   // accumulation and snowfall-limit height are intermittent model products,
