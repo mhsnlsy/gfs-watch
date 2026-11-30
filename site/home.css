@@ -2996,8 +2996,8 @@ html.ios12 #enka-camera-panel .enka-camera-frame{
   .dashboard-right #meteopt-gfs-table .meteopt-data-table{
     display:table!important;
     width:100%!important;
-    min-width:900px!important;
-    max-width:none!important;
+    min-width:0!important;
+    max-width:100%!important;
     table-layout:fixed!important;
     margin:0!important;
   }
@@ -5697,5 +5697,19 @@ nav a:hover{color:#eef7f8}
   #bildirimler .koy-gfs-report-card:not(:has(#ecmwf-gfs-comparison-container)) .gfs-interactive-chart:not(.gfs-mobile-panel-stack){
     width:96%!important;
     max-width:96%!important;
+  }
+}
+
+/* Hidden rain badges must stay hidden (a badge rule forced display:block). */
+html body main .dashboard-top .dashboard-left #balmumcu #rain-brief > .delta-badge[hidden]{display:none!important}
+
+/* Two-column forecast summary: label above text, so the text gets the full column
+   and the share button sits on the label line instead of covering the text. */
+@media(min-width:561px){
+  .dashboard-left .station-briefing-inline #brief-rain,
+  .dashboard-left .station-briefing-inline #brief-temperature-trend-row{
+    grid-template-columns:minmax(0,1fr)!important;
+    align-content:start!important;
+    row-gap:5px!important;
   }
 }

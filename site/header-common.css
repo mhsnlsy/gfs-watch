@@ -24,7 +24,8 @@
     display:flex!important;
     gap:16px!important;
     margin:0!important;
-    padding:0!important;
+    padding:0 12px!important;
+    box-sizing:border-box!important;
     overflow-x:auto!important;
     white-space:nowrap!important;
     scrollbar-width:none!important;
