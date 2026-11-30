@@ -182,7 +182,7 @@ def fetch_meteopt_ecmwf_document(run_dt: datetime) -> dict:
             "rain": _meteopt_number(rain[source_index]) if source_index < len(rain) else None,
             "pressure": _meteopt_number(pressure[source_index]) if source_index < len(pressure) else None,
         }
-        if any(values[key] is None for key in ("temp", "temp850", "wind", "wind850", "rain", "pressure")):
+        if any(values[key] is None for key in ("temp", "temp500", "temp850", "wind", "wind850", "rain", "pressure")):
             continue
         valid = run_dt + timedelta(hours=hour)
         local = valid.astimezone(ISTANBUL_TZ)
