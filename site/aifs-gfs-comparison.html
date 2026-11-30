@@ -86,10 +86,16 @@
       return apiBase()+"/gfs/publication-asset/notifications/istanbul-gfs-"+runStamp(latest.run_id_utc)+"-comparison.svg?v="+Date.now();
     }
     async function ecmwfSvgUrl(){
-      // ECMWF 4-cycle chart is generated client-side on /ecmwf/. 
-      // Load the page and extract, or use the live API + known asset pattern.
-      // Fallback: return the ECMWF page URL so the host can iframe it if needed.
-      return "/ecmwf/?embed=chart&v="+Date.now();
+      const response=await fetch(apiBase()+"/ecmwf/comparison?v="+Date.now(),{cache:"no-store"}).catch(()=>null);
+      if(response&&response.ok){
+        const doc=await response.json();
+        const runs=Array.isArray(doc&&doc.runs)?doc.runs:[];
+        const latest=runs[0];
+        if(latest&&latest.run_id_utc){
+          return apiBase()+"/gfs/publication-asset/notifications/istanbul-ecmwf-"+runStamp(latest.run_id_utc)+"-comparison.svg?v="+Date.now();
+        }
+      }
+      return apiBase()+"/api/publication-asset/notifications/istanbul-ecmwf-comparison.svg?v="+Date.now();
     }
     async function sourceUrl(model){
       if(cache.has(model))return cache.get(model);
@@ -116,19 +122,13 @@
       host.innerHTML='<div class="gfs-chart-loading">'+(model==="aifs"?"AIFS":model==="ecmwf"?"ECMWF":"GFS")+' dört döngülü etkileşimli grafik yükleniyor…</div>';
       try{
         const url=await sourceUrl(model);
-        if(model==="ecmwf"){
-          // Embed the ECMWF page chart directly
-          host.innerHTML='<iframe src="'+url+'" style="width:100%;height:820px;border:0;background:#0A1B29;" title="ECMWF 4 döngü karşılaştırması"></iframe>';
+        host.dataset.svgSrc=url;
+        host.dataset.chartLabel="İstanbul "+model.toUpperCase()+" dört döngü karşılaştırması";
+        if(typeof loadInteractiveGfsCharts==="function"){
+          await loadInteractiveGfsCharts(document);
           requestAnimationFrame(()=>requestAnimationFrame(notifyParentHeight));
         }else{
-          host.dataset.svgSrc=url;
-          host.dataset.chartLabel="İstanbul "+model.toUpperCase()+" dört döngü karşılaştırması";
-          if(typeof loadInteractiveGfsCharts==="function"){
-            await loadInteractiveGfsCharts(document);
-            requestAnimationFrame(()=>requestAnimationFrame(notifyParentHeight));
-          }else{
-            throw new Error("Grafik etkileşim katmanı yüklenemedi");
-          }
+          throw new Error("Grafik etkileşim katmanı yüklenemedi");
         }
       }catch(error){
         console.error("[AIFS/GFS COMPARISON]",error);
