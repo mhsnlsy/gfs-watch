@@ -52,7 +52,7 @@ Canlı web arayüzü, API geçidi ve veri toplama Cloudflare üzerinde çalış�
 - D1 binding `GFS_DB`, veritabanı `gfs-watch-istanbul-gfs`.
 - R2 binding `ECMWF_ARCHIVE`, bucket `gfs-watch-live-archive`.
 - İstasyon binding'i: `STATIONS` → `gfs-watch-stations`.
-- Kaynak: MeteoPT GFS, 41.014°N / 28.950°E.
+- Kaynak: MeteoPT GFS, 41.09068801924453°N / 28.94343618192323°E (0.25° grid's nearest node: 41.000°N / 29.000°E).
 - Worker 00Z, 06Z, 12Z ve 18Z seçicilerini kontrol eder; kullanılabilir döngüleri D1'e arşivler.
 - F72 güncel paketi ve F180 tamamlanmış döngü arşivi D1'de tutulur.
 - API: `/gfs/f72` en yeni kullanılabilir 72 saatlik döngü; `/gfs/latest` en yeni döngü, F180 dolmadan da; `/gfs/comparison` dört F180 arşivi; `/api/health` sağlık.
@@ -91,7 +91,7 @@ Canlı web arayüzü, API geçidi ve veri toplama Cloudflare üzerinde çalış�
 
 ### ECMWF
 
-- Tek üretim kaynağı MeteoPT ECMWF JSON'dur: `https://api.meteopt.com/ecmwf/json`, nokta 41.0901°N / 28.9436°E.
+- Tek üretim kaynağı MeteoPT ECMWF JSON'dur: `https://api.meteopt.com/ecmwf/json`, nokta 41.09068801924453°N / 28.94343618192323°E.
 - Toplayan İstanbul GFS Worker'dır. Uçlar: `/ecmwf/latest` ve `/ecmwf/comparison` (site üzerinden `/api/ecmwf/latest` ve `/api/ecmwf/comparison`).
 - Son paket D1'e yazılır ve `ECMWF_ARCHIVE` ile R2'ye `data/ecmwf/latest.json` olarak kopyalanır.
 - ECMWF Open Data GRIB2/ecCodes hattı bu canlı akışta yoktur. Basınç merkezi işi ayrıdır ve aşağıdadır.
