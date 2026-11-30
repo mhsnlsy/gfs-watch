@@ -154,6 +154,8 @@ const report = {
         const humidityValues = rows.map(row => row.cells[7]?.innerText.trim() || "");
         const wetBulbs = rows.map(row => row.cells[8]?.innerText.trim() || "");
         const snowlines = rows.map(row => row.cells[9]?.innerText.trim() || "");
+        const precipitationValues = rows.map(row => row.cells[3]?.innerText.trim() || "");
+        const precipitationColours = rows.map(row => row.cells[3]?.querySelector(".meteopt-value")?.style.color || "");
         const hasInlineColour = cell => {
           const value = cell?.querySelector(".meteopt-value");
           return !!value && getComputedStyle(value).color.startsWith("rgb(");
@@ -170,6 +172,10 @@ const report = {
           last_step: Number.parseInt((rows[rows.length - 1]?.cells[0]?.innerText || "").replace(/^F/i, ""), 10),
           columns: document.querySelectorAll("#meteopt-gfs-table thead th").length,
           humidity_values: humidityValues,
+          precipitation_values: precipitationValues,
+          precipitation_colours: precipitationColours,
+          numeric_precipitation_count: precipitationValues.filter(value => value && value !== "—" && Number.isFinite(Number(value.replace(",", ".")))).length,
+          coloured_precipitation_count: precipitationColours.filter(Boolean).length,
           numeric_humidity_count: humidityValues.filter(value => value && value !== "—" && Number.isFinite(Number(value.replace(",", ".")))).length,
           numeric_wet_bulb_count: wetBulbs.filter(value => value && value !== "—" && Number.isFinite(Number(value.replace(",", ".")))).length,
           numeric_snowln_count: snowlines.filter(value => value && value !== "—" && Number.isFinite(Number(value.replace(",", ".")))).length,
@@ -340,6 +346,8 @@ const report = {
           .map(cell => cell.innerText.replace(/\s+/g, " ").trim());
         const humidityValues = rows.map(row => row.cells[7]?.innerText.trim() || "");
         const wetBulbs = rows.map(row => row.cells[8]?.innerText.trim() || "");
+        const precipitationValues = rows.map(row => row.cells[3]?.innerText.trim() || "");
+        const precipitationColours = rows.map(row => row.cells[3]?.querySelector(".meteopt-value")?.style.color || "");
         const hasInlineColour = cell => {
           const value = cell?.querySelector(".meteopt-value");
           return !!value && getComputedStyle(value).color.startsWith("rgb(");
@@ -356,6 +364,10 @@ const report = {
           columns: document.querySelectorAll("#meteopt-gfs-table thead th").length,
           headers,
           humidity_values: humidityValues,
+          precipitation_values: precipitationValues,
+          precipitation_colours: precipitationColours,
+          numeric_precipitation_count: precipitationValues.filter(value => value && value !== "—" && Number.isFinite(Number(value.replace(",", ".")))).length,
+          coloured_precipitation_count: precipitationColours.filter(Boolean).length,
           numeric_humidity_count: humidityValues.filter(value => value && value !== "—" && Number.isFinite(Number(value.replace(",", ".")))).length,
           coloured_humidity_count: rows.filter(row => hasInlineColour(row.cells[7])).length,
           coloured_wet_bulb_count: rows.filter(row => hasInlineColour(row.cells[8])).length,
@@ -389,7 +401,8 @@ const report = {
       "Steps", "Date/Hour (TSİ)", "T.2m", "Prec.", "W.10m", "T.850",
       "W.850", "RH.2m (%)", "Wet-bulb (°C)", "Snowln (m)"
     ];
-    const expectedKoyHeaders = expectedIstanbulHeaders;
+    const expectedKoyHeaders = [...expectedIstanbulHeaders];
+    expectedKoyHeaders[3] = "Prec. (6h)";
     for (const viewport of ["desktop", "mobile"]) {
       const istanbul = report.viewports[viewport];
       if (!istanbul || istanbul.rows !== 60 || istanbul.last_step !== 180 || istanbul.columns !== 10 ||
