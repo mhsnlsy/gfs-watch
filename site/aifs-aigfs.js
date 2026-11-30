@@ -133,25 +133,147 @@ function render(model){
   };
 }
 
-function dewPoint(temp,rh){
-  if(temp==null||rh==null||rh<=0||rh>100)return null;
+function tableNum(value){
+  return value===null||value===undefined||value===""||!Number.isFinite(Number(value))?null:Number(value);
+}
+function interpolateRgb(value,stops){
+  const v=Number(value);
+  if(!Number.isFinite(v))return "";
+  if(v<=stops[0][0])return "rgb("+stops[0][1].join(",")+")";
+  if(v>=stops[stops.length-1][0])return "rgb("+stops[stops.length-1][1].join(",")+")";
+  for(let i=1;i<stops.length;i++){
+    const [upperValue,upperColor]=stops[i];
+    const [lowerValue,lowerColor]=stops[i-1];
+    if(v<=upperValue){
+      const t=(v-lowerValue)/(upperValue-lowerValue);
+      const rgb=lowerColor.map((channel,index)=>Math.round(channel+(upperColor[index]-channel)*t));
+      return "rgb("+rgb.join(",")+")";
+    }
+  }
+  return "";
+}
+function snowlnTextColor(value){
+  return interpolateRgb(value,[
+    [0,[168,85,247]],[100,[168,85,247]],[200,[192,132,252]],[300,[167,139,250]],
+    [500,[129,140,248]],[750,[59,130,246]],[1000,[14,165,233]],[1500,[6,182,212]],
+    [2000,[20,184,166]],[2500,[34,197,94]],[3000,[132,204,22]],[3500,[234,179,8]],
+    [4000,[249,115,22]],[5000,[220,38,38]]
+  ]);
+}
+function isSnowSetup(t850,dewpointValue,snowline){
+  return t850!==null&&dewpointValue!==null&&snowline!==null&&
+    t850>=-11&&t850<=-9&&dewpointValue>=-0.5&&dewpointValue<=0.5&&snowline>=0&&snowline<=100;
+}
+function dewpointTextColor(value){
+  const v=Number(value);
+  if(!Number.isFinite(v))return "";
+  if(v===0)return "rgb(168,85,247)";
+  const stops=v<0?[
+    [-30,[153,27,27]],[-20,[185,28,28]],[-10,[220,38,38]],[-5,[239,68,68]],
+    [-1,[248,113,113]],[-0.5,[168,85,247]],[-0.1,[168,85,247]]
+  ]:[
+    [0,[168,85,247]],[0.5,[168,85,247]],[1,[99,102,241]],[1.5,[79,100,246]],
+    [2,[59,130,246]],[5,[37,99,235]],[10,[29,78,216]],[20,[30,64,175]],[30,[30,58,138]]
+  ];
+  if(v<0&&v<=stops[0][0])return "rgb("+stops[0][1].join(",")+")";
+  if(v>0&&v>=stops[stops.length-1][0])return "rgb("+stops[stops.length-1][1].join(",")+")";
+  for(let i=1;i<stops.length;i++){
+    const [upperValue,upperColor]=stops[i], [lowerValue,lowerColor]=stops[i-1];
+    if(v<=upperValue){
+      const t=(v-lowerValue)/(upperValue-lowerValue);
+      const rgb=lowerColor.map((channel,index)=>Math.round(channel+(upperColor[index]-channel)*t));
+      return "rgb("+rgb.join(",")+")";
+    }
+  }
+  return v<0?"rgb(252,165,165)":"rgb(30,58,138)";
+}
+function t850TextColor(value){
+  return interpolateRgb(value,[
+    [-40,[30,58,138]],[-30,[37,99,235]],[-20,[59,130,246]],[-15,[96,165,250]],
+    [-12,[129,140,248]],[-11,[168,85,247]],[-9,[168,85,247]],[-8,[216,180,254]],
+    [-5,[232,121,249]],[0,[244,114,182]],[5,[251,146,60]],[10,[239,68,68]],
+    [15,[185,28,28]],[20,[127,29,29]]
+  ]);
+}
+function windTextColor(value){
+  const v=Number(value);
+  if(!Number.isFinite(v))return "";
+  return interpolateRgb(v,[
+    [0,[156,163,175]],[10,[34,197,94]],[20,[250,204,21]],[30,[236,72,153]],[40,[168,85,247]]
+  ]);
+}
+function metricTextColor(field,value){
+  const v=Number(value);
+  if(!Number.isFinite(v))return "";
+  if(field==="dewpoint")return dewpointTextColor(v);
+  if(field==="t850")return t850TextColor(v);
+  if(field==="wind")return windTextColor(v);
+  let min,max,hueStart,hueEnd;
+  if(field==="t2m"){min=-10;max=35;hueStart=220;hueEnd=5;}
+  else if(field==="precip"){if(v<=0)return "hsl(205 18% 68%)";min=0.1;max=40;hueStart=205;hueEnd=285;}
+  else if(field==="rh2m"){min=0;max=100;hueStart=28;hueEnd=210;}
+  else return "";
+  const t=Math.max(0,Math.min(1,(v-min)/(max-min)));
+  const hue=hueStart+(hueEnd-hueStart)*t;
+  return "hsl("+hue.toFixed(1)+" 78% 72%)";
+}
+function dewpoint(temp,humidity){
+  if(temp===null||humidity===null||humidity<=0||humidity>100)return null;
   const a=17.62,b=243.12;
-  const gamma=Math.log(rh/100)+(a*temp)/(b+temp);
-  const value=(b*gamma)/(a-gamma);
-  return Number.isFinite(value)?value:null;
+  const gamma=Math.log(humidity/100)+(a*temp)/(b+temp);
+  const result=(b*gamma)/(a-gamma);
+  return Number.isFinite(result)?result:null;
+}
+function displayTable(value,digits=1){
+  return value===null?"—":Number(value).toLocaleString("en-GB",{minimumFractionDigits:digits,maximumFractionDigits:digits});
+}
+function valueCell(value,field,digits=1,snowSetup=false,noPrecipitation=false){
+  if(value===null)return '<span class="meteopt-value">—</span>';
+  const snowSetupField=field==="t850"||field==="dewpoint"||field==="snowln";
+  const noPrecipField=field==="dewpoint"||field==="snowln";
+  const textColor=noPrecipitation&&noPrecipField
+    ?"rgb(156,163,175)"
+    :(snowSetup&&snowSetupField
+      ?"rgb(168,85,247)"
+      :(field==="snowln"?snowlnTextColor(value):metricTextColor(field,value)));
+  return '<span class="meteopt-value" style="color:'+textColor+'">'+displayTable(value,digits)+'</span>';
+}
+function windValueCell(speed,direction,digits=0){
+  if(speed===null)return '<span class="meteopt-value">—</span>';
+  const textColor=metricTextColor("wind",speed);
+  const rawBearing=direction===null?NaN:Number(direction);
+  const bearing=Number.isFinite(rawBearing)?((rawBearing%360)+360)%360:null;
+  const travel=bearing===null?null:(bearing+180)%360;
+  const arrow=travel===null?"":'<span class="meteopt-wind-arrow" style="--wind-angle:'+travel+'deg" title="Rüzgârın gidiş yönü '+Math.round(travel)+'°" aria-label="Rüzgârın gidiş yönü '+Math.round(travel)+'°">↑</span>';
+  return '<span class="meteopt-value meteopt-wind-value" style="color:'+textColor+'">'+displayTable(speed,digits)+arrow+'</span>';
+}
+function tableDate(validTime,runId,step){
+  const d=validTime?new Date(validTime):new Date(new Date(runId).getTime()+step*3600000);
+  if(!Number.isFinite(d.getTime()))return "—";
+  const tz={timeZone:"Europe/Istanbul"};
+  const day=new Intl.DateTimeFormat("tr-TR",{...tz,day:"2-digit"}).format(d);
+  const month=new Intl.DateTimeFormat("tr-TR",{...tz,month:"2-digit"}).format(d);
+  const weekday=new Intl.DateTimeFormat("tr-TR",{...tz,weekday:"short"}).format(d);
+  const hour=new Intl.DateTimeFormat("tr-TR",{...tz,hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(d);
+  return day+"/"+month+" "+weekday+" "+hour+" TSİ";
+}
+function tableRunLabel(run){
+  const d=new Date(run?.run_id_utc||"");
+  if(!Number.isFinite(d.getTime()))return "—";
+  return new Intl.DateTimeFormat("en-GB",{
+    timeZone:"UTC",weekday:"short",day:"numeric",month:"short",year:"numeric",hour:"2-digit",hourCycle:"h23"
+  }).format(d)+"Z";
+}
+function tableTsLabel(value){
+  const d=new Date(value||"");
+  if(!Number.isFinite(d.getTime()))return "—";
+  return new Intl.DateTimeFormat("tr-TR",{
+    timeZone:"Europe/Istanbul",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"
+  }).format(d)+" TSİ";
 }
 function tableRuns(model){
-  // Keep each available cycle selectable even while its first 3-hour payload
-  // is being backfilled by the Worker cron.
+  // Keep each available cycle selectable while the three-hour data is backfilled.
   return latestFour(model);
-}
-function tableNumber(v,d=1){
-  return v==null||v===""||!Number.isFinite(Number(v))?"—":Number(v).toLocaleString("tr-TR",{minimumFractionDigits:d,maximumFractionDigits:d});
-}
-function tableDate(v){
-  const d=new Date(v);
-  if(Number.isNaN(d.getTime()))return "—";
-  return new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",weekday:"short",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}).format(d)+" TSİ";
 }
 function renderAiTable(model,run){
   const body=$("ai-table-body"),status=$("ai-table-status");
@@ -159,25 +281,40 @@ function renderAiTable(model,run){
   const points=(run&&Array.isArray(run.forecast_3_hourly)?run.forecast_3_hourly:[])
     .filter(p=>Number(p.forecast_hour)>0&&Number(p.forecast_hour)<=TABLE_LIMIT&&Number(p.forecast_hour)%3===0)
     .sort((a,b)=>Number(a.forecast_hour)-Number(b.forecast_hour));
+  $("ai-table-run").textContent=run?MODEL_NAMES[model]+" · Run: "+tableRunLabel(run):"Model döngüsü bekleniyor";
+  $("ai-table-updated").textContent=state.data?.checked_at_utc
+    ?"Veri kontrolü: "+tableTsLabel(state.data.checked_at_utc)
+    :(state.data?.generated_at_utc?"Veri yayını: "+tableTsLabel(state.data.generated_at_utc):"Veri kontrolü bekleniyor");
   if(!points.length){
-    body.innerHTML='<tr><td colspan="10">Bu döngünün 3 saatlik tahmin verisi hazırlanıyor. Worker arşiv güncellemesi tamamlandığında 60 satır burada görünecek.</td></tr>';
-    status.textContent=run?"3 saatlik veri hazırlanıyor · "+runLabel(run):"Tahmin döngüsü bulunamadı";
+    body.innerHTML='<tr><td colspan="10" class="meteopt-table-empty">Bu döngünün 3 saatlik tahmin verisi henüz hazır değil. Worker arşivi güncellendiğinde 60 satır burada görünecek.</td></tr>';
+    status.textContent=run?"3 saatlik veri bekleniyor · "+runLabel(run):"Tahmin döngüsü bulunamadı";
     return;
   }
   body.innerHTML=points.map(p=>{
-    const t=Number(p.temperature_2m_c),rh=Number(p.humidity_2m_percent);
-    const dp=dewPoint(Number.isFinite(t)?t:null,Number.isFinite(rh)?rh:null);
+    const t2=tableNum(p.temperature_2m_c);
+    const precip=tableNum(p.precipitation_3h_mm);
+    const wind10=tableNum(p.wind_speed_10m_kmh);
+    const t850=tableNum(p.temperature_850hpa_c);
+    const wind850=tableNum(p.wind_speed_850hpa_kmh);
+    const rh=tableNum(p.humidity_2m_percent);
+    const snowline=tableNum(p.snowln_m);
+    const dp=dewpoint(t2,rh);
+    const snowSetup=isSnowSetup(t850,dp,snowline);
+    const noPrecipitation=precip!==null&&Number(precip.toFixed(1))===0;
+    const values=[
+      valueCell(t2,"t2m",1),
+      valueCell(precip,"precip",1),
+      windValueCell(wind10,tableNum(p.wind_direction_10m_deg),0),
+      valueCell(t850,"t850",1,snowSetup),
+      windValueCell(wind850,tableNum(p.wind_direction_850hpa_deg),0),
+      valueCell(rh,"rh2m",0),
+      valueCell(dp,"dewpoint",1,snowSetup,noPrecipitation),
+      valueCell(snowline,"snowln",0,snowSetup,noPrecipitation)
+    ];
     return '<tr>'+
       '<td class="step">F'+String(p.forecast_hour).padStart(3,"0")+'</td>'+
-      '<td>'+tableDate(p.valid_time_utc)+'</td>'+
-      '<td>'+tableNumber(p.temperature_2m_c,1)+' °C</td>'+
-      '<td>'+tableNumber(p.precipitation_3h_mm,1)+' mm</td>'+
-      '<td>'+tableNumber(p.wind_speed_10m_kmh,0)+' km/sa</td>'+
-      '<td>'+tableNumber(p.temperature_850hpa_c,1)+' °C</td>'+
-      '<td>'+tableNumber(p.wind_speed_850hpa_kmh,0)+' km/sa</td>'+
-      '<td>'+tableNumber(p.humidity_2m_percent,0)+'</td>'+
-      '<td>'+tableNumber(dp,1)+'</td>'+
-      '<td>'+tableNumber(p.snowln_m,0)+'</td>'+
+      '<td>'+tableDate(p.valid_time_utc,run.run_id_utc,Number(p.forecast_hour))+'</td>'+
+      values.map(value=>'<td>'+value+'</td>').join("")+
       '</tr>';
   }).join("");
   status.textContent=points.length+" adım · 3 saat aralıklı · F+180 · "+runLabel(run);
@@ -188,8 +325,9 @@ function renderAiTableControls(){
   const model=window.__AI_TABLE_MODEL||"aifs";
   const selectedIds=window.__AI_TABLE_SELECTED_RUNS||(window.__AI_TABLE_SELECTED_RUNS={});
   $("ai-table-model-buttons")?.querySelectorAll("button").forEach(b=>{
-    b.classList.toggle("active",b.dataset.model===model);
-    b.setAttribute("aria-pressed",b.dataset.model===model?"true":"false");
+    const active=b.dataset.model===model;
+    b.classList.toggle("active",active);
+    b.setAttribute("aria-pressed",active?"true":"false");
   });
   const runs=tableRuns(model);
   const selected=runs.find(r=>r.run_id_utc===selectedIds[model])||runs[0]||null;
