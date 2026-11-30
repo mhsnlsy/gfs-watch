@@ -267,8 +267,8 @@ assert.match(after.models.aifs.last_error, /429/);
 
 // The Köy must have its own archive and provider coordinates; never reuse Istanbul rows.
 assert.equal(AI_LOCATIONS.koy.key, AI_KOY_RUNS_KEY);
-assert.equal(AI_LOCATIONS.koy.latitude, 40.955664);
-assert.equal(AI_LOCATIONS.koy.longitude, 39.006648);
+assert.equal(AI_LOCATIONS.koy.latitude, 40.95568999978863);
+assert.equal(AI_LOCATIONS.koy.longitude, 39.00662467093394);
 const koyEnv = { ECMWF_ARCHIVE: bucket() };
 const koyRequests = [];
 await refreshAiRuns(koyEnv, NOW, async url => {
@@ -278,14 +278,14 @@ await refreshAiRuns(koyEnv, NOW, async url => {
 }, { location: "koy" });
 const koyStored = JSON.parse(koyEnv.ECMWF_ARCHIVE.store.get(AI_KOY_RUNS_KEY));
 assert.equal(koyStored.location.name, "Giresun / Çanakçı");
-assert.equal(koyStored.location.latitude, 40.955664);
-assert.equal(koyStored.location.longitude, 39.006648);
+assert.equal(koyStored.location.latitude, 40.95568999978863);
+assert.equal(koyStored.location.longitude, 39.00662467093394);
 assert.ok(!koyEnv.ECMWF_ARCHIVE.store.has(AI_RUNS_KEY),
   "the Köy collector must not write into the Istanbul AIFS archive");
 assert.ok(koyRequests.length > 0);
 assert.ok(koyRequests.every(url =>
-  url.searchParams.get("latitude") === "40.955664" &&
-  url.searchParams.get("longitude") === "39.006648"
+  url.searchParams.get("latitude") === "40.95568999978863" &&
+  url.searchParams.get("longitude") === "39.00662467093394"
 ), "all Köy AIFS/AIGFS requests use the Çanakçı coordinates");
 
 // The two collectors must use the same points and provider model ids.
