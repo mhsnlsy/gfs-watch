@@ -203,7 +203,7 @@ document.addEventListener("DOMContentLoaded", () => {
   <header class="shell topbar">
     <a class="brand" href="/?station=eyupsultan" aria-label="İstanbul Havası · Şehir için hava tahmini"><span class="brand-mark" aria-hidden="true"><img src="/favicon-192x192.png?v=20261108-city-icon-3" alt="" width="38" height="38" style="display:block;width:100%;height:100%;object-fit:contain;border-radius:inherit"></span><span>İstanbul Havası<small>Şehir için hava tahmini</small></span></a>
     <nav aria-label="Ana gezinme"><a href="./index.html" aria-current="page">Anasayfa</a><a href="./karsilastirma/">GFS ↔ ECMWF</a><a href="./aifs-aigfs/">AIFS ↔ AIGFS</a><a href="./gfs-gerceklesme.html">GFS Gerçekleşme</a><a href="./koy.html">Köy</a></nav>
-    <div class="top-right"><div class="model-picker" role="group" aria-label="Tahmin modeli"><button type="button" id="model-gfs-button" class="active" aria-pressed="true">GFS</button><button type="button" id="model-ecmwf-button" class="model-picker-link" aria-label="ECMWF IFS modeline geç">ECMWF IFS</button></div><span class="version" data-app-identity-source="./version.json"><span data-app-name>İstanbul Havası</span> <span data-app-version>1.6.1</span></span></div>
+    <div class="top-right"><div class="model-picker" role="group" aria-label="Tahmin modeli"><button type="button" id="model-gfs-button" class="active" aria-pressed="true" aria-label="GFS · Anasayfanın varsayılan modeli" title="Anasayfa her açıldığında GFS seçilir">GFS</button><button type="button" id="model-ecmwf-button" class="model-picker-link" aria-label="ECMWF IFS modeline geç">ECMWF IFS</button></div><span class="version" data-app-identity-source="./version.json"><span data-app-name>İstanbul Havası</span> <span data-app-version>1.6.1</span></span></div>
   </header>
   <main class="shell" data-ui-build="responsive-2026-11-22-istanbul-climatology-v1">
     <section class="dashboard-top" aria-label="İstanbul canlı gözlem ve GFS tahmini">
@@ -340,12 +340,12 @@ document.addEventListener("DOMContentLoaded", () => {
         </article>
       </div></section>
       <div class="water-gfs-layout">
-          <section class="section gfs-table-section" id="meteopt-gfs-table" data-forecast-model-table="true" data-model-table-location="istanbul" aria-label="AIFS, AIGFS, GFS ve ECMWF 180 saatlik tahmin tablosu">
+          <section class="section gfs-table-section" id="meteopt-gfs-table" data-forecast-model-table="true" data-model-table-location="istanbul" data-default-model="gfs" data-default-locked="true" aria-label="AIFS, AIGFS, GFS ve ECMWF 180 saatlik tahmin tablosu">
             <article class="meteopt-table-card">
               <div class="meteopt-table-panel-head">
                 <div class="meteopt-table-title">
                   <div class="section-kicker">3 SAATLİK TAHMİN TABLOSU</div>
-                  <h2 id="meteopt-table-heading">AIFS · Önümüzdeki 180 saat</h2>
+                  <h2 id="meteopt-table-heading">GFS · Önümüzdeki 180 saat</h2>
                 </div>
                 <div class="meteopt-table-cycle">
                   <span id="meteopt-table-run">Model döngüsü bekleniyor</span>
@@ -353,14 +353,14 @@ document.addEventListener("DOMContentLoaded", () => {
                 </div>
               </div>
         <div class="ai-model-switch" id="meteopt-table-model-buttons" role="group" aria-label="Tahmin modeli">
-          <button class="ai-model-button active" data-model="aifs" type="button" aria-pressed="true">AIFS</button>
+          <button class="ai-model-button" data-model="aifs" type="button" aria-pressed="false">AIFS</button>
           <button class="ai-model-button" data-model="aigfs" type="button" aria-pressed="false">AIGFS</button>
-          <button class="ai-model-button" data-model="gfs" type="button" aria-pressed="false">GFS</button>
+          <button class="ai-model-button active" data-model="gfs" type="button" aria-pressed="true" title="Anasayfa varsayılanı">GFS</button>
           <button class="ai-model-button" data-model="ecmwf" type="button" aria-pressed="false">ECMWF</button>
         </div>
               <div class="meteopt-table-toolbar">
-                <span class="meteopt-table-source"><span class="meteopt-table-dot"></span> <span id="meteopt-table-source-label">Kaynak: Open-Meteo Single Runs · ECMWF AIFS</span></span>
-                <span id="meteopt-table-status" role="status" aria-live="polite">AIFS verisi yükleniyor…</span>
+                <span class="meteopt-table-source"><span class="meteopt-table-dot"></span> <span id="meteopt-table-source-label">Kaynak: MeteoPT GFS</span></span>
+                <span id="meteopt-table-status" role="status" aria-live="polite">GFS verisi yükleniyor…</span>
               </div>
         <div class="ai-cycle-buttons" id="meteopt-table-cycle-buttons" role="group" aria-label="Tahmin döngüsü"></div>
               <div class="meteopt-table-scroll" aria-label="Seçili modelin üç saatlik tahmin tablosu">
@@ -368,7 +368,7 @@ document.addEventListener("DOMContentLoaded", () => {
                   <thead><tr>
                     <th>Steps</th><th>Date/Hour<br>(TSİ)</th><th>T.2m</th><th id="meteopt-precip-heading">Prec.</th><th>W.10m</th><th>T.850</th><th>W.850</th><th>RH.2m<br>(%)</th><th>Wet-bulb<br>(°C)</th><th>Snowln<br>(m)</th>
                   </tr></thead>
-                  <tbody id="meteopt-table-body"><tr><td colspan="10" class="meteopt-table-empty">AIFS verisi yükleniyor…</td></tr></tbody>
+                  <tbody id="meteopt-table-body"><tr><td colspan="10" class="meteopt-table-empty">GFS verisi yükleniyor…</td></tr></tbody>
                 </table>
               </div>
               <p class="ai-note">Model düğmeleri aynı tabloyu seçilen kaynağın son dört döngüsüyle günceller. Satırlar F003–F180 arasında üç saatlik zaman çizelgesidir; AIFS/AIGFS yağışı yalnızca F006, F012, ... gibi gerçek altı saatlik birikim uçlarında gösterilir.</p>
@@ -501,7 +501,7 @@ document.addEventListener("DOMContentLoaded", () => {
   <script src="./gfs-api-config.js?v=20261107-cloudflare-edge-2&app=1.6.1" defer></script>
   <script src="./gfs-comparison-tooltip.js?v=20261114-gfs-share-3&app=1.6.1" defer></script>
     <script type="module" src="./istanbul-sky.js?v=20261111-station-weather-icons-1"></script>
-    <script src="./home-app.js?v=20261130-aifs-gfs-iframe-toggle-1&app=1.6.1" defer></script>
+    <script src="./home-app.js?v=20261130-home-gfs-default-2&app=1.6.1" defer></script>
     <script src="./koy-climate.js?v=20261126-mean-2dp-1&app=1.6.1" defer></script>
     <script src="./home-observation-history.js?v=20261127-precip-fix-1&app=1.6.1" defer></script>
   
@@ -565,7 +565,7 @@ document.addEventListener("DOMContentLoaded", () => {
   </script>
 
   <script src="./meteopt-gfs-table.js?v=20261130-wetbulb-stull-1&app=1.6.1" defer></script>
-  <script src="./forecast-model-table.js?v=20261130-native-6h-rain-1&app=1.6.1" defer></script>
+  <script src="./forecast-model-table.js?v=20261130-home-gfs-default-2&app=1.6.1" defer></script>
 
     
     
