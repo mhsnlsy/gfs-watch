@@ -56,6 +56,7 @@ const tsGfsValid=v=>{if(!v)return "—";const d=new Date(v);if(!Number.isFinite(
 const dayKey=v=>{const d=new Date(v);return Number.isFinite(d.getTime())?new Intl.DateTimeFormat("en-CA",{timeZone:"UTC",year:"numeric",month:"2-digit",day:"2-digit"}).format(d):"—"};
 const dayLabel=k=>{const p=k.split("-");return p[2]+"."+p[1]};
 let busy=false, f180=null, comparison=null, stationHistory=null, rainHistory=null, evObservation=null, evHistory=null, stationMode="home";
+let aifsComparisonBusy=false,aifsComparisonLastAt=0;
 // Köy Ev is the only initial state. Do not derive the initial station from DOM, cache, or prior UI state.
 window.__KOY_DEFAULT_STATION="home";
 async function get(path){
@@ -797,7 +798,65 @@ function renderRuns(d,f180){
  }
  renderRunLegend(source);
 }
-async function refresh(){if(busy)return;busy=true;
+async function renderKoyAifsFourCycle(force=false){
+ const host=$("koy-aifs-comparison-container");
+ if(!host||aifsComparisonBusy)return;
+ if(!force&&Date.now()-aifsComparisonLastAt<5*60*1000)return;
+ aifsComparisonBusy=true;
+ aifsComparisonLastAt=Date.now();
+ const status=$("koy-aifs-comparison-status");
+ const expectedLat=KOY_LAT_REMOVED,expectedLon=KOY_LON_REMOVED;
+ const configured=String(window.ISTANBUL_GFS_API_BASE||window.GFS_WATCH_API_BASE||window.location.origin).replace(/\\/+$/,"");
+ const bases=[configured,"https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev"]
+  .filter((value,index,array)=>value&&array.indexOf(value)===index);
+ let lastError=null;
+ try{
+  for(const base of bases){
+   try{
+    const response=await fetch(base+"/ai/koy-verification?runs=4&aifs-chart-check="+Date.now(),{cache:"no-store"});
+    if(!response.ok)throw Error("HTTP "+response.status);
+    const doc=await response.json();
+    if(doc.ok!==true)throw Error(doc.error||"AIFS verisi kullanılamıyor");
+    if(Math.abs(Number(doc.location?.latitude)-expectedLat)>1e-10||
+       Math.abs(Number(doc.location?.longitude)-expectedLon)>1e-10){
+      throw Error("AIFS koordinatı Köy için tanımlanan noktayla eşleşmiyor");
+    }
+    const runs=(doc.models?.aifs?.runs||[]).slice(-4);
+    const ready=runs.filter(run=>Array.isArray(run.forecast_3_hourly)&&
+      run.forecast_3_hourly.length===60&&
+      Number(run.forecast_3_hourly[0]?.forecast_hour)===3&&
+      Number(run.forecast_3_hourly.at(-1)?.forecast_hour)===180);
+    if(ready.length<4)throw Error("Dört tam AIFS F180 döngüsü bekleniyor ("+ready.length+"/4)");
+    const latest=ready.at(-1);
+    const version=encodeURIComponent((doc.checked_at_utc||latest.run_id_utc)+"|koy-aifs-four-cycle-v1");
+    const svgUrl=base+"/ai/comparison.svg?location=koy&v="+version;
+    if(host.dataset.svgSrc!==svgUrl||!host.querySelector(".gfs-interactive-chart")){
+      host.dataset.svgSrc=svgUrl;
+      host.innerHTML="";
+      const chart=document.createElement("div");
+      chart.className="gfs-interactive-chart";
+      chart.dataset.svgSrc=svgUrl;
+      chart.dataset.chartLabel="Köy AIFS · Giresun / Çanakçı son dört döngü karşılaştırması";
+      const loading=document.createElement("div");
+      loading.className="gfs-chart-loading";
+      loading.textContent="Köy AIFS dört döngülü etkileşimli grafik yükleniyor…";
+      chart.appendChild(loading);
+      host.appendChild(chart);
+      if(typeof loadInteractiveGfsCharts==="function")loadInteractiveGfsCharts(host);
+    }
+    if(status)status.textContent="AIFS · 4 tam döngü · en yeni: "+ts(latest.run_id_utc);
+    return;
+   }catch(error){lastError=error;}
+  }
+  if(status)status.textContent="AIFS kıyası bekleniyor";
+  if(!host.querySelector(".gfs-interactive-chart")){
+    host.innerHTML='<div class="gfs-chart-loading">'+esc(lastError&&lastError.message||"AIFS dört döngü verisi henüz hazır değil.")+'</div>';
+  }
+ }finally{
+  aifsComparisonBusy=false;
+ }
+}
+async function refresh(){if(busy)return;busy=true;renderKoyAifsFourCycle();
  try {
  const results=await Promise.allSettled([
   get("comparison"),get("meteopt-f180-live"),get("f72"),
@@ -817,7 +876,7 @@ async function refresh(){if(busy)return;busy=true;
    source_url:"https://www.meteopt.com/modelos/gfs?lat=KOY_LAT_REMOVED&lon=KOY_LON_REMOVED"
   };
  }
- // Canonical Köy source: the exact MeteoPT GFS point at KOY_LAT_REMOVED, KOY_LON_REMOVED.
+ // Canonical Köy source: MeteoPT GFS at KOY_LAT_REMOVED, KOY_LON_REMOVED.
  // Prefer the live F180 endpoint. If it is temporarily unavailable, use the
  // newest completed MeteoPT run from the same comparison payload so the table
  // does not go blank. This fallback never switches to another source.
