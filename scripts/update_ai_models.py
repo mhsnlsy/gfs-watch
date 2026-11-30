@@ -25,6 +25,8 @@ from pathlib import Path
 import backfill_model_score_history as history
 from update_igra_observations import (
     STATION_ID,
+    STATION_LATITUDE,
+    STATION_LONGITUDE,
     parse_zip,
     validate_climatology,
 )
@@ -242,8 +244,12 @@ def update_recent(now: datetime, workers: int, errors: list) -> dict:
         "generated_at_utc": previous.get("generated_at_utc") if unchanged else history.iso_utc(now),
         "attribution": ATTRIBUTION,
         "surface_point": {"latitude": SURFACE_POINT[0], "longitude": SURFACE_POINT[1]},
-        "radiosonde_point": {"station_id": STATION_ID,
-                             "latitude": RADIOSONDE_POINT[0], "longitude": RADIOSONDE_POINT[1]},
+        "upper_air_model_point": {"latitude": RADIOSONDE_POINT[0], "longitude": RADIOSONDE_POINT[1]},
+        "radiosonde_observation_station": {
+            "station_id": STATION_ID,
+            "latitude": STATION_LATITUDE,
+            "longitude": STATION_LONGITUDE,
+        },
         "models": models,
     }
     write_json(RUNS_PATH, doc)
