@@ -30,7 +30,8 @@
     ecmwf: "MeteoPT tahmin noktası: 41.09068801924453°N, 28.94343618192323°E"
   };
   const state = {
-    selected: "aifs",
+    // HARD DEFAULT: homepage forecast table opens on GFS.
+    selected: "gfs",
     selectedRuns: {},
     runs: { aifs: [], aigfs: [], gfs: [], ecmwf: [] },
     docs: {},
