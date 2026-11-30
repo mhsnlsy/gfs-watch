@@ -443,6 +443,13 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         return y+"-"+m+"-"+d;
       };
       const todayKey=todayIstanbulKey();
+      const forecastDateRange=document.getElementById("pressure-forecast-date-range");
+      if(forecastDateRange && steps.length){
+        const firstDate=new Date(steps[0].valid_time_utc);
+        const lastDate=new Date(steps[steps.length-1].valid_time_utc);
+        const fmt=new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",day:"2-digit",month:"2-digit"});
+        forecastDateRange.textContent=fmt.format(firstDate)+"–"+fmt.format(lastDate)+" burada görünecek";
+      }
       const futureSteps=steps.filter(step=>step&&step.valid_time_utc&&istanbulDateKey(step.valid_time_utc)>=todayKey);
       const lowRows=[],highRows=[];
       const currentHour=Number(currentStep&&currentStep.forecast_hour||0);
