@@ -41,13 +41,13 @@
   }
 
   function dewpointTextColor(value) {
-    // High-contrast Dew Point palette: zero is unmistakably purple.
-    // Any positive displayed tenth immediately switches to vivid blue;
-    // negative values stay in the red family.
+    // Dew Point: zero is vivid deep purple; +2 °C reaches clear blue.
+    // Higher positive values progress through increasingly deep blues.
+    // Sub-zero values retain the red scale.
     const v = Number(value);
     if (!Number.isFinite(v)) return "";
     const roundedTenth = Math.round(v * 10) / 10;
-    if (roundedTenth === 0) return "rgb(192,132,252)";
+    if (roundedTenth === 0) return "rgb(168,85,247)";
 
     const stops = v < 0 ? [
       [-30, [153, 27, 27]],
@@ -57,34 +57,19 @@
       [-1,  [248, 113, 113]],
       [-0.1,[252, 165, 165]]
     ] : [
-      [0,   [37, 99, 235]],    // vivid royal blue, clearly separate from purple
-      [5,   [14, 165, 233]],   // sky blue
-      [10,  [6, 182, 212]],    // cyan
-      [15,  [20, 184, 166]],   // turquoise
-      [20,  [34, 197, 94]],    // green
-      [25,  [132, 204, 22]],   // lime
-      [30,  [234, 179, 8]],    // yellow
-      [35,  [249, 115, 22]],   // orange
-      [40,  [220, 38, 38]]     // red
+      [0,   [168, 85, 247]],  // deep vivid purple
+      [0.5, [139, 92, 246]],  // violet
+      [1,   [99, 102, 241]],  // indigo
+      [1.5, [79, 100, 246]],  // blue-violet
+      [2,   [59, 130, 246]],  // clear blue from +2 °C
+      [5,   [37, 99, 235]],   // royal blue
+      [10,  [29, 78, 216]],   // strong blue
+      [20,  [30, 64, 175]],   // deep blue
+      [30,  [30, 58, 138]]    // darkest blue
     ];
 
     if (v < 0 && v <= stops[0][0]) return "rgb(" + stops[0][1].join(",") + ")";
     if (v > 0 && v >= stops[stops.length - 1][0]) return "rgb(" + stops[stops.length - 1][1].join(",") + ")";
-
-    if (v < 0) {
-      for (let i = 1; i < stops.length; i++) {
-        const [upperValue, upperColor] = stops[i];
-        const [lowerValue, lowerColor] = stops[i - 1];
-        if (v <= upperValue) {
-          const t = (v - lowerValue) / (upperValue - lowerValue);
-          const rgb = lowerColor.map((channel, index) =>
-            Math.round(channel + (upperColor[index] - channel) * t)
-          );
-          return "rgb(" + rgb.join(",") + ")";
-        }
-      }
-      return "rgb(252,165,165)";
-    }
 
     for (let i = 1; i < stops.length; i++) {
       const [upperValue, upperColor] = stops[i];
@@ -97,7 +82,7 @@
         return "rgb(" + rgb.join(",") + ")";
       }
     }
-    return "rgb(220,38,38)";
+    return v < 0 ? "rgb(252,165,165)" : "rgb(30,58,138)";
   }
   function t850TextColor(value) {
     // Dedicated upper-air temperature palette, anchored at -10 °C purple.
