@@ -130,7 +130,8 @@ function hasUsableTableFields(points) {
   // legacy runs are automatically rebuilt from the provider.
   const temperatureCount = rows.filter(point => finite(point?.temperature_2m_c) !== null).length;
   const humidityCount = rows.filter(point => finite(point?.humidity_2m_percent) !== null).length;
-  const rainCount = rows.filter(point => finite(point?.precipitation_3h_mm) !== null).length;
+  const rainCount = rows.filter(point => finite(point?.precipitation_6h_mm) !== null &&
+    Number(point?.precipitation_interval_hours) === 6).length;
   const snowCount = rows.filter(point => finite(point?.snowln_m) !== null).length;
   // RH.2m and the derived Wet-bulb column must exist on all 60 rows. Rain
   // accumulation and snowfall-limit height are intermittent model products,
@@ -363,15 +364,22 @@ export function tablePoints(surfaceDoc, upperDoc, runMs) {
   for (let lead = TABLE_STEP; lead <= TABLE_MAX_HOUR; lead += TABLE_STEP) {
     const row = rows.get(lead) || {};
     const upperRow = upper?.get(lead) || {};
-    const rain = [];
-    // Open-Meteo hourly precipitation is the preceding-hour sum.
-    // Three consecutive hourly values therefore form one three-hour total.
-    for (let hour = lead - 2; hour <= lead; hour += 1) {
-      rain.push(hourlyPrecipitation(rows.get(hour)));
+    let total = null;
+    // AIFS and AIGFS are natively six-hourly. Open-Meteo interpolates their
+    // hourly precipitation series, but those interpolated hourly values do
+    // not contain independent three-hour forecast information. Sum the full
+    // six preceding hourly accumulations only at F006/F012/...; leave the
+    // intervening F003/F009/... rows empty instead of splitting one six-hour
+    // total into two fabricated three-hour amounts.
+    if (lead % 6 === 0) {
+      const rain = [];
+      for (let hour = lead - 5; hour <= lead; hour += 1) {
+        rain.push(hourlyPrecipitation(rows.get(hour)));
+      }
+      total = rain.includes(null)
+        ? null
+        : Math.round(rain.reduce((a, b) => a + b, 0) * 100) / 100;
     }
-    const total = rain.includes(null)
-      ? null
-      : Math.round(rain.reduce((a, b) => a + b, 0) * 100) / 100;
 
     // Preserve every requested 3-hour forecast step. If the provider has no
     // value for this valid time, render an explicit em dash instead of
@@ -444,7 +452,8 @@ export function tablePoints(surfaceDoc, upperDoc, runMs) {
         : estimatedHumiditySource,
       wind_speed_10m_kmh: row.wind_speed_10m ?? null,
       wind_direction_10m_deg: row.wind_direction_10m ?? null,
-      precipitation_3h_mm: total,
+      precipitation_6h_mm: total,
+      precipitation_interval_hours: 6,
       temperature_500hpa_c: upperRow.temperature_500hPa ?? null,
       temperature_850hpa_c: upperRow.temperature_850hPa ?? null,
       wind_speed_850hpa_kmh: upperRow.wind_speed_850hPa ?? null,
@@ -497,7 +506,7 @@ export function aiCycleReadyAtF180(run) {
   const required = [
     "temperature_2m_c",
     "temperature_850hpa_c",
-    "precipitation_3h_mm",
+    "precipitation_6h_mm",
     "wind_speed_10m_kmh",
   ];
   return required.every(field =>
@@ -623,7 +632,11 @@ export async function refreshAiRuns(env, nowMs = Date.now(), fetcher = fetch, op
     for (const run of orderedRuns.slice(0, 4)) {
       if (hasUsableTableFields(run.forecast_3_hourly)) continue;
       const checkedAt = Date.parse(run.table_enrichment_checked_at_utc || "");
-      if (!forceTableEnrichment && Number.isFinite(checkedAt) && nowMs - checkedAt < 15 * 60 * 1000) continue;
+      const hasLegacySplitRain = Array.isArray(run.forecast_3_hourly) &&
+        run.forecast_3_hourly.some(point => finite(point?.precipitation_3h_mm) !== null) &&
+        !run.forecast_3_hourly.some(point => finite(point?.precipitation_6h_mm) !== null);
+      if (!forceTableEnrichment && !hasLegacySplitRain &&
+          Number.isFinite(checkedAt) && nowMs - checkedAt < 15 * 60 * 1000) continue;
       try {
         const runMs = Date.parse(run.run_id_utc);
         const [tableDoc, upperDoc] = await Promise.all([
