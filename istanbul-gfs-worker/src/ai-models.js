@@ -43,8 +43,9 @@ const HOUR_MS = 3600000;
 const WINDOW_HOURS = 72;
 const KEEP_RUNS = 12;
 const EARLIEST_AGE_HOURS = 3;
-// Bounds subrequests per cron tick: at most 3 cycles x 2 requests per model.
-const MAX_ATTEMPTS = 3;
+// On first point migration, allow enough candidates to fill four public cycles
+// per model even when the newest provider runs are not published yet.
+const MAX_ATTEMPTS = 6;
 
 const iso = ms => new Date(ms).toISOString().replace(".000Z", "Z");
 const finite = value => (typeof value === "number" && Number.isFinite(value) ? value : null);
