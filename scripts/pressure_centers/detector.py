@@ -262,7 +262,10 @@ def detect_surface_cyclonic_vortices(pressure, zeta, u10m, v10m, lats, lons):
             if peak < float(np.nanmax(window)) - 1e-10:
                 continue
             vort_prominence = peak - float(np.nanmedian(window))
-            if vort_prominence < 1e-6:
+            # Broad 10 m cyclonic circulations can have a shallow local
+            # vorticity gradient on the 0.25-degree grid; absolute vorticity,
+            # the closed MSLP depression and ring-mean cyclonic wind still gate.
+            if vort_prominence < 1e-7:
                 continue
 
             i0, i1 = max(0, i-di), min(rows, i+di+1)
