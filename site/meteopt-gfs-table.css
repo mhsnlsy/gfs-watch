@@ -2104,3 +2104,24 @@ html,body{
   }
 }
 
+/* Shared four-model selector for the homepage and Köy 180-hour forecast table. */
+#meteopt-gfs-table .ai-model-switch{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 7px}
+#meteopt-gfs-table .ai-model-button,
+#meteopt-gfs-table .ai-cycle-button{appearance:none;border:1px solid rgba(125,211,215,.2);background:#0a1b29;color:#a9bdc9;border-radius:8px;padding:6px 11px;font:700 10px "DM Sans",sans-serif;line-height:1.2;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+#meteopt-gfs-table .ai-model-button:hover,
+#meteopt-gfs-table .ai-cycle-button:hover{border-color:rgba(125,211,215,.48);color:#e5fbf8}
+#meteopt-gfs-table .ai-model-button.active,
+#meteopt-gfs-table .ai-cycle-button.active{background:rgba(125,211,215,.16);border-color:rgba(125,211,215,.55);color:#e5fbf8;box-shadow:inset 0 0 0 1px rgba(125,211,215,.08)}
+#meteopt-gfs-table .ai-cycle-buttons{display:flex;gap:5px;flex-wrap:wrap;margin:0 0 7px}
+#meteopt-gfs-table .ai-cycle-button{padding:5px 8px;font-size:9px}
+#meteopt-gfs-table .ai-cycle-button:focus-visible,
+#meteopt-gfs-table .ai-model-button:focus-visible{outline:2px solid #7dd3d7;outline-offset:2px}
+#meteopt-gfs-table .meteopt-table-toolbar{flex-wrap:wrap}
+#meteopt-gfs-table .meteopt-table-title h2{white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
+#meteopt-gfs-table .meteopt-data-table th:nth-child(2),
+#meteopt-gfs-table .meteopt-data-table td:nth-child(2){white-space:nowrap}
+@media(max-width:850px),(pointer:coarse){
+  #meteopt-gfs-table .meteopt-table-cycle{align-items:flex-start!important;text-align:left!important}
+  #meteopt-gfs-table .ai-model-button{min-height:30px}
+  #meteopt-gfs-table .ai-cycle-button{min-height:28px}
+}
