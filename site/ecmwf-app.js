@@ -661,8 +661,6 @@ function buildSvg(runs) {
     // Each remaining column has its own physically intuitive colour progression.
     if (field === "t2m") {
       min = -10; max = 35; hueStart = 220; hueEnd = 5;       // cold blue → warm red
-    } else if (field === "t850") {
-      return t850TextColor(v);
     } else if (field === "precip") {
       if (v <= 0) return "hsl(205 18% 68%)";
       min = 0.1; max = 40; hueStart = 205; hueEnd = 285;     // blue → cyan → green → yellow → orange → purple
