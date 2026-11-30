@@ -94,6 +94,14 @@ assert.ok(profileTable[0].snowln_m > 100 && profileTable[0].snowln_m < 1500,
   "surface wet-bulb temperature and upper-air profile interpolate snowfall-limit height");
 assert.equal(aiTableNeedsEnrichment({ models: { aifs: { runs: [{ forecast_3_hourly: [] }] } } }, NOW), true,
   "legacy cycles without table fields are scheduled for repair");
+const almostComplete = Array.from({ length: 59 }, (_, i) => ({
+  forecast_hour: (i + 1) * 3,
+  precipitation_3h_mm: 0.2,
+  snowln_m: 900,
+}));
+assert.equal(aiTableNeedsEnrichment({ models: { aifs: { runs: [{
+  run_id_utc: "2026-11-29T06:00:00Z", forecast_3_hourly: almostComplete,
+}] } } }, NOW), true, "59-row archived cycles are rebuilt to exactly 60 steps");
 
 const throttledEnv = { ECMWF_ARCHIVE: bucket() };
 const throttledSeed = {
