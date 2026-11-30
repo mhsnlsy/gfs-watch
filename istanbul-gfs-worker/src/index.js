@@ -1878,20 +1878,31 @@ async function handleApi(request, env, ctx) {
   const path = url.pathname.replace(/\/+$/, "") || "/";
   if (request.method === "OPTIONS") return json({ ok: true });
 
-  if (path === "/ai/verification" && request.method === "GET") {
+  if ((path === "/ai/verification" || path === "/ai/koy-verification") && request.method === "GET") {
     try {
-      let doc = await readAiRuns(env);
-      if (!doc) return json({ ok: false, error: "AI cycles not collected yet" }, 503);
+      const locationName = path === "/ai/koy-verification" ? "koy" : "istanbul";
       const params = new URL(request.url).searchParams;
       const now = Date.now();
+      let doc = await readAiRuns(env, locationName);
+      if (!doc && locationName === "koy") {
+        // First Köy page visit bootstraps its own coordinate-specific AIFS/AIGFS archive.
+        await refreshAiRuns(env, now, fetch, { location: "koy" });
+        doc = await readAiRuns(env, "koy");
+      }
+      if (!doc) return json({ ok: false, error: "AI cycles not collected yet", location: locationName }, 503);
       if (params.get("force_table_enrich") === "1" && aiForceAllowed(doc, now)) {
-        // Deploy verification: rebuild before answering so CI sees the result.
-        await refreshAiRuns(env, now, fetch, { forceTableEnrichment: true });
-        doc = await readAiRuns(env) || doc;
+        await refreshAiRuns(env, now, fetch, {
+          forceTableEnrichment: true,
+          location: locationName,
+        });
+        doc = await readAiRuns(env, locationName) || doc;
       } else if (aiTableNeedsEnrichment(doc, now) && aiForceAllowed(doc, now) && ctx?.waitUntil) {
-        // Visitors get the stored cycles at once; missing fields are repaired afterwards.
-        ctx.waitUntil(refreshAiRuns(env, now).catch(error => {
-          console.error(JSON.stringify({ event: "ai_models_repair_error", message: String(error?.message || error) }));
+        ctx.waitUntil(refreshAiRuns(env, now, fetch, { location: locationName }).catch(error => {
+          console.error(JSON.stringify({
+            event: "ai_models_repair_error",
+            location: locationName,
+            message: String(error?.message || error),
+          }));
         }));
       }
       doc = viewAiRuns(doc, { runs: params.get("runs"), table: params.get("table") !== "0" });
@@ -2201,13 +2212,20 @@ export default {
     if (new Date(controller.scheduledTime).getUTCMinutes() % 15 === 0) {
       ctx.waitUntil((async () => {
         try {
-          const refreshed = await refreshAiRuns(env, controller.scheduledTime);
+          const refreshed = await Promise.allSettled([
+            refreshAiRuns(env, controller.scheduledTime),
+            refreshAiRuns(env, controller.scheduledTime, fetch, { location: "koy" }),
+          ]);
           const publication = await queueAifsF180TelegramPublication(env);
           const delivery = await deliverPendingTelegram(env);
           console.log(JSON.stringify({
             event: "aifs_f180_cron_check",
             scheduled_time_utc: new Date(controller.scheduledTime).toISOString(),
-            refreshed,
+            refreshed: refreshed.map((item, index) => ({
+              location: index === 0 ? "istanbul" : "koy",
+              status: item.status,
+              result: item.status === "fulfilled" ? item.value : String(item.reason?.message || item.reason),
+            })),
             publication,
             telegram_delivery: delivery,
           }));
