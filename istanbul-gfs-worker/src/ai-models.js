@@ -319,13 +319,25 @@ export function tablePoints(surfaceDoc, upperDoc, runMs) {
     const profileSnowline = wetBulbSnowline(surfaceDoc, row, upperRow);
     const snowline = row.snowfall_height ?? row.freezing_level_height ?? profileSnowline?.height ?? null;
     const directHumidity = finite(row.relative_humidity_2m);
-    const estimatedHumidity = directHumidity === null
-      ? nearSurfaceHumidityFrom1000hPa(
+    let estimatedHumidity = null;
+    let estimatedHumiditySource = null;
+    if (directHumidity === null) {
+      // 1000 hPa is the closest standard level to the Istanbul surface.
+      // If it is absent at an individual AIGFS lead, fall back to 925 hPa
+      // instead of leaving a single isolated RH.2m / Wet-bulb gap.
+      for (const level of [1000, 925]) {
+        const candidate = nearSurfaceHumidityFrom1000hPa(
           row.temperature_2m,
-          row.temperature_1000hPa,
-          row.relative_humidity_1000hPa,
-        )
-      : null;
+          row["temperature_" + level + "hPa"],
+          row["relative_humidity_" + level + "hPa"],
+        );
+        if (candidate !== null) {
+          estimatedHumidity = candidate;
+          estimatedHumiditySource = level + "hPa_near_surface_estimate";
+          break;
+        }
+      }
+    }
     const humidity = directHumidity ?? estimatedHumidity;
 
     points.push({
@@ -335,7 +347,7 @@ export function tablePoints(surfaceDoc, upperDoc, runMs) {
       humidity_2m_percent: humidity,
       humidity_2m_source: directHumidity !== null
         ? "direct_2m"
-        : (estimatedHumidity !== null ? "1000hPa_near_surface_estimate" : null),
+        : estimatedHumiditySource,
       wind_speed_10m_kmh: row.wind_speed_10m ?? null,
       wind_direction_10m_deg: row.wind_direction_10m ?? null,
       precipitation_3h_mm: total,
