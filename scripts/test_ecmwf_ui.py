@@ -52,6 +52,7 @@ def main() -> None:
         'localStorage.removeItem("istanbul-hava-model-view")',
         'activeModel="gfs";',
         'setModelView("gfs",false);',
+        'const tableGfsButton=document.querySelector(\'#meteopt-table-model-buttons button[data-model="gfs"]\');',
         'document.forecasts.length<8',
         'MeteoPT ECMWF',
         'İstanbul ECMWF noktası 41.09068801924453°N 28.94343618192323°E',
