@@ -436,7 +436,11 @@ export function buildIstanbulAifsInteractiveSvg(runs, options = {}) {
       precipitation_6h_mm: numeric(point?.precipitation_3h_mm),
     })),
   }));
-  return buildIstanbulInteractiveSvg(normalized, {\n    modelName: "AIFS",\n    locationName: options.locationName || "İstanbul",\n    sourceLabel: options.sourceLabel || "Open-Meteo Single Runs · ECMWF AIFS",\n  });
+  return buildIstanbulInteractiveSvg(normalized, {
+    modelName: "AIFS",
+    locationName: options.locationName || "İstanbul",
+    sourceLabel: options.sourceLabel || "Open-Meteo Single Runs · ECMWF AIFS",
+  });
 }
 
 
