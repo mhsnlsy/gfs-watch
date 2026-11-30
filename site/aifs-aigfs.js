@@ -15,6 +15,8 @@ const LEAD_LIMIT=240;
 const state={
   aifs:"tmp2m",
   aigfs:"tmp2m",
+  ecmwf:"tmp2m",
+  gfs:"tmp2m",
   aifsEcmwf:"tmp2m",
   aigfsGfs:"tmp2m",
   data:null,
