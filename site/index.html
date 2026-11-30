@@ -23,8 +23,6 @@
   <meta name="msapplication-config" content="/browserconfig.xml?v=20261108-city-icon-3">
   <meta name="description" content="İstanbul için GFS ve ECMWF hava tahmini, 72 saatlik GFS; 72 saatlik istasyon ve bölgesel analiz.">
   <title>İstanbul Havası — İstanbul Hava Tahmini</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
   <script id="ios12-compatibility">
 (function(){
   if(!Promise.allSettled){
@@ -68,7 +66,7 @@
 })();
 </script>
   
-  <link rel="stylesheet" href="./meteopt-gfs-table.css?v=20261130-one-model-point-1&app=1.6.1">
+  <link rel="stylesheet" href="./meteopt-gfs-table.css?v=20261130-home-debug-1&app=1.6.1">
 
     
   
@@ -80,14 +78,14 @@
 
 
 
-  <link rel="stylesheet" href="./home.css?v=20261119-chartpad-1&app=1.6.1">
+  <link rel="stylesheet" href="./home.css?v=20261130-home-debug-2&app=1.6.1">
 <link rel="stylesheet" href="./mobile-share.css?v=20261116-share-celsius-1&app=1.6.1">
 <style id="station-card-share-style">
 #station-card-share-button{position:static!important;font:700 6px/1 "DM Sans",system-ui,sans-serif!important;padding:3px 5px!important;min-height:14px!important;height:auto!important;min-width:0!important}
 .station-card-share-stack{position:relative;z-index:3}
 </style>
 
-<link rel="stylesheet" href="./header-common.css?v=20261110-shared-header-1&app=1.6.1">
+<link rel="stylesheet" href="./header-common.css?v=20261130-home-debug-1&app=1.6.1">
 <!-- desktop-dashboard-width-cache --><!-- desktop-dashboard-width-600 --><style id="pressure-center-dashboard-style">
 .pressure-center-dashboard{padding:18px}
 .pressure-summary{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
@@ -371,7 +369,7 @@ document.addEventListener("DOMContentLoaded", () => {
                   <tbody id="meteopt-table-body"><tr><td colspan="10" class="meteopt-table-empty">GFS verisi yükleniyor…</td></tr></tbody>
                 </table>
               </div>
-              <p class="ai-note">Model düğmeleri aynı tabloyu seçilen kaynağın son dört döngüsüyle günceller. Satırlar F003–F180 arasında üç saatlik zaman çizelgesidir; AIFS/AIGFS yağışı yalnızca F006, F012, ... gibi gerçek altı saatlik birikim uçlarında gösterilir.</p>
+              <p class="ai-note">Model düğmeleri aynı tabloyu seçilen kaynağın son dört döngüsüyle günceller. Satırlar F003–F180 arasında üç saatlik zaman çizelgesidir; AIFS/AIGFS yağışı yalnızca F006, F012, ... gibi gerçek altı saatlik birikim uçlarında gösterilir. Kaynağın 6 saatlik yayımladığı ileri adımlarda ara satırlar hesaplanır ve yağış iki eşit parçaya bölünür.</p>
             </article>
           </section>
 
@@ -501,7 +499,7 @@ document.addEventListener("DOMContentLoaded", () => {
   <script src="./gfs-api-config.js?v=20261107-cloudflare-edge-2&app=1.6.1" defer></script>
   <script src="./gfs-comparison-tooltip.js?v=20261114-gfs-share-3&app=1.6.1" defer></script>
     <script type="module" src="./istanbul-sky.js?v=20261111-station-weather-icons-1"></script>
-    <script src="./home-app.js?v=20261130-current-first-chronology-2&app=1.6.1" defer></script>
+    <script src="./home-app.js?v=20261130-home-debug-1&app=1.6.1" defer></script>
     <script src="./koy-climate.js?v=20261126-mean-2dp-1&app=1.6.1" defer></script>
     <script src="./home-observation-history.js?v=20261127-precip-fix-1&app=1.6.1" defer></script>
   
@@ -565,7 +563,7 @@ document.addEventListener("DOMContentLoaded", () => {
   </script>
 
   <script src="./meteopt-gfs-table.js?v=20261130-precip-blue-purple-red-1&app=1.6.1" defer></script>
-  <script src="./forecast-model-table.js?v=20261130-precip-blue-purple-red-2&app=1.6.1" defer></script>
+  <script src="./forecast-model-table.js?v=20261130-home-debug-1&app=1.6.1" defer></script>
 
     
     
@@ -579,8 +577,7 @@ document.addEventListener("DOMContentLoaded", () => {
   
 
 <script id="remove-stray-literal-newline">(()=>{const w=document.createTreeWalker(document,NodeFilter.SHOW_TEXT);const n=[];while(w.nextNode())if(w.currentNode.nodeValue.trim()==="\\n")n.push(w.currentNode);n.forEach(x=>x.remove())})();</script>
+<script src="./sea-effect-badge.js?v=20261130-1" defer></script>
 <script src="/analytics.js" defer></script>
-
-<script src="/sea-effect-badge.js" defer></script>
 </body>
 </html>

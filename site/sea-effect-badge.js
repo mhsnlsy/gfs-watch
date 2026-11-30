@@ -22,21 +22,28 @@
     return el;
   }
 
+  let sstValue = NaN, sstReadAt = 0;
   async function loadSst() {
+    if (Number.isFinite(sstValue) && Date.now() - sstReadAt < 3600000) return sstValue;
     try {
       const r = await fetch(SST_URL + "?v=" + Date.now(), { cache: "no-store" });
-      if (!r.ok) return 14.2;
+      if (!r.ok) return NaN;
       const data = await r.json();
-      return Number(data.average_c) || 14.2;
+      // No sea temperature means no badge; never assume a default value.
+      sstValue = Number(data.average_c) || NaN;
+      sstReadAt = Date.now();
+      return sstValue;
     } catch (_) {
-      return 14.2;
+      return NaN;
     }
   }
 
   function isNortherly(cardinal) {
     if (!cardinal) return false;
     const c = String(cardinal).toUpperCase().replace(/[İI]/g, "I");
-    return ["N", "NNW", "NW", "WNW", "NNE", "NE", "ENE", "KUZEY", "KARAYEL", "POYRAZ", "YILDIZ"].some(k => c.includes(k));
+    // Exact compass codes: a substring test would also match "GÜNEY" (contains N).
+    return ["N", "NNW", "NW", "WNW", "NNE", "NE", "ENE", "KARAYEL", "POYRAZ", "YILDIZ"].includes(c) ||
+      c.startsWith("KUZEY");
   }
 
   function checkAndShow() {
@@ -46,8 +53,10 @@
     const dirEl = document.getElementById("wind-direction");
     if (!tempEl || !windEl || !dirEl) return;
 
-    const landTemp = parseFloat((tempEl.textContent || "").replace(/[^\d.-]/g, ""));
-    const windSpeed = parseFloat((windEl.textContent || "").replace(/[^\d.-]/g, ""));
+    // The card prints Turkish decimals ("10,4°").
+    const reading = el => parseFloat((el.textContent || "").replace(",", ".").replace(/[^\d.-]/g, ""));
+    const landTemp = reading(tempEl);
+    const windSpeed = reading(windEl);
     const direction = (dirEl.textContent || "").trim();
 
     loadSst().then(sst => {
