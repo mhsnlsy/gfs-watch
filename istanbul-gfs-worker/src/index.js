@@ -2035,6 +2035,7 @@ async function handleApi(request, env, ctx) {
       }
       const chart = buildIstanbulAifsInteractiveSvg(runs, {
         locationName: location.name,
+        locationSlug: locationName,
         sourceLabel: "Open-Meteo Single Runs · ECMWF AIFS",
       });
       return new Response(chart.body, {
