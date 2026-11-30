@@ -182,32 +182,33 @@ jobs:
             warnings: result.warnings
           }));
           NODE
-      - name: Verify current 12Z publication and Telegram delivery
+      - name: Verify AIFS F180 Telegram delivery is the active publication target
         env:
           ISTANBUL_GFS_API: https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev
         run: |
           set -euo pipefail
-          curl --silent --show-error --fail --max-time 30             "$ISTANBUL_GFS_API/api/health?verify=$(date +%s)"             -o "$RUNNER_TEMP/istanbul-health-after-reconcile.json"
+          curl --silent --show-error --fail --max-time 30 \
+            "$ISTANBUL_GFS_API/api/health?verify=$(date +%s)" \
+            -o "$RUNNER_TEMP/istanbul-health-after-reconcile.json"
           node - "$RUNNER_TEMP/istanbul-health-after-reconcile.json" <<'NODE'
           const fs = require("fs");
           const doc = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
-          const latestRun = String(doc.latest_run_id_utc || "");
-          const latestPublication = doc.latest_report_publication || {};
-          const local = new Date(Date.now() + 3 * 60 * 60 * 1000);
-          const expectedCycle = local.getUTCHours() >= 19 || local.getUTCHours() < 1 ? "12:00:00+00:00" :
-            local.getUTCHours() >= 13 ? "06:00:00+00:00" :
-            local.getUTCHours() >= 7 ? "00:00:00+00:00" : "18:00:00+00:00";
-          if (!doc.ok || !latestRun.endsWith(expectedCycle) ||
-              latestPublication.run_id_utc !== latestRun ||
-              latestPublication.status !== "sent") {
-            throw new Error("Current GFS publication/Telegram delivery is not complete: " + JSON.stringify({
-              latestRun, expectedCycle, latestPublication
-            }));
+          if (!doc.ok ||
+              doc.telegram_configured !== true ||
+              doc.cron !== "*/5 * * * *" ||
+              doc.telegram_delivery_model !== "ECMWF AIFS · F180" ||
+              doc.aifs_telegram_delivery_enabled !== true ||
+              doc.aifs_f180_trigger_hour !== 180 ||
+              doc.gfs_telegram_image_delivery_enabled !== false) {
+            throw new Error("AIFS F180 Telegram delivery is not configured as the active report: " + JSON.stringify(doc));
           }
           console.log(JSON.stringify({
-            latest_run_id_utc: latestRun,
-            publication_status: latestPublication.status,
-            telegram_delivery: "sent"
+            cron: doc.cron,
+            telegram_delivery_model: doc.telegram_delivery_model,
+            trigger_forecast_hour: doc.aifs_f180_trigger_hour,
+            aifs_pending: doc.aifs_pending_report_publications,
+            aifs_sent: doc.aifs_sent_report_publications,
+            gfs_image_delivery_enabled: doc.gfs_telegram_image_delivery_enabled
           }));
           NODE
       - name: Verify latest GFS data after collection
@@ -345,7 +346,7 @@ jobs:
           const fs = require("fs");
           const doc = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
           if (doc.ok !== true || doc.service !== "gfs-watch-istanbul-gfs" || doc.storage !== "D1" ||
-              doc.cron !== "*/10 * * * *" || doc.report_dispatch_configured !== true ||
+              doc.cron !== "*/5 * * * *" || doc.report_dispatch_configured !== true ||
               doc.native_report_generation !== true || doc.telegram_configured !== true ||
               doc.station_service_configured !== true ||
               doc.photo_archive_configured !== true || doc.telegram_photo_mode !== "sendPhoto/png" ||
