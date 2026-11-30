@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { AI_RUNS_KEY, aiTableNeedsEnrichment, candidateCycles, refreshAiRuns, surfacePoints, tablePoints, upperPoints } from "../istanbul-gfs-worker/src/ai-models.js";
+import { aiForceAllowed, viewAiRuns, AI_RUNS_KEY, aiTableNeedsEnrichment, candidateCycles, refreshAiRuns, surfacePoints, tablePoints, upperPoints } from "../istanbul-gfs-worker/src/ai-models.js";
 
 const HOUR = 3600000;
 const NOW = Date.parse("2026-11-30T09:15:00Z");
@@ -142,6 +142,18 @@ for (const model of ["aifs", "aigfs"]) {
   assert.equal(runs.at(-1).forecast_3_hourly[0].snowln_m, 1450);
   assert.equal(aiTableNeedsEnrichment(stored), false, "new AI runs carry precipitation and Snowln data");
 }
+// Pages download only what they draw.
+const full = JSON.parse(env.ECMWF_ARCHIVE.store.get(AI_RUNS_KEY));
+assert.equal(viewAiRuns(full), full);
+const four = viewAiRuns(full, { runs: "4" }).models.aifs.runs;
+assert.equal(four.length, 4);
+assert.equal(four.at(-1).run_id_utc, "2026-11-30T00:00:00Z", "keeps the newest cycles");
+assert.ok(four.at(-1).forecast_3_hourly.length);
+assert.ok(viewAiRuns(full, { table: false }).models.aigfs.runs.every(run => !("forecast_3_hourly" in run)));
+assert.ok(full.models.aifs.runs.at(-1).forecast_3_hourly.length, "the stored document is not modified");
+assert.equal(viewAiRuns(full, { runs: "-1" }).models.aifs.runs.length, full.models.aifs.runs.length);
+assert.equal(aiForceAllowed({ checked_at_utc: "2026-11-30T09:15:00Z" }, NOW + 60000), false);
+assert.equal(aiForceAllowed({ checked_at_utc: "2026-11-30T09:15:00Z" }, NOW + 180000), true);
 // A provider error is recorded and keeps the stored cycles.
 await refreshAiRuns(env, NOW, async () => ({ ok: false, status: 429 }));
 const after = JSON.parse(env.ECMWF_ARCHIVE.store.get(AI_RUNS_KEY));

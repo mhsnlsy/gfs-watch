@@ -883,7 +883,7 @@
       }),
       optionalJson("/data/model-score-backfill.json"),
       optionalJson("/data/ai-model-runs.json"),
-      optionalJson("/ai/verification"),
+      optionalJson("/ai/verification?table=0"),
       optionalJson("/data/ai-score-backfill.json")
     ]).then(function (results) {
       if (results.slice(0, 4).some(function (document) { return document && document.ok === false; })) {

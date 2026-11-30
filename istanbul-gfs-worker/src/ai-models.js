@@ -345,6 +345,30 @@ async function fetchCycle(fetcher, model, runMs) {
   };
 }
 
+// Response shaping. ?runs=N keeps the newest N cycles and ?table=0 drops the
+// 3-hour table rows, so each page downloads only what it draws.
+export function viewAiRuns(doc, { runs = null, table = true } = {}) {
+  const limit = Number(runs);
+  const trim = Number.isInteger(limit) && limit > 0;
+  if (!trim && table) return doc;
+  const models = {};
+  for (const [name, model] of Object.entries(doc.models || {})) {
+    let list = model.runs || []; // stored oldest first
+    if (trim) list = list.slice(-limit);
+    if (!table) list = list.map(({ forecast_3_hourly, ...rest }) => rest);
+    models[name] = { ...model, runs: list };
+  }
+  return { ...doc, models };
+}
+
+// A forced rebuild (deploy verification) is ignored if one has just run, so the
+// public query parameter cannot be used to hammer the provider.
+export const FORCE_COOLDOWN_MS = 120000;
+export function aiForceAllowed(doc, nowMs = Date.now()) {
+  const checkedAt = Date.parse(doc?.checked_at_utc || "");
+  return !Number.isFinite(checkedAt) || nowMs - checkedAt >= FORCE_COOLDOWN_MS;
+}
+
 export async function readAiRuns(env) {
   const object = await env.ECMWF_ARCHIVE?.get(AI_RUNS_KEY);
   if (!object) return null;

@@ -120,6 +120,7 @@ jobs:
           node --check istanbul-gfs-worker/src/publication.js
           node --check istanbul-gfs-worker/src/ai-models.js
           node --check site/model-score.js
+          node --check site/aifs-aigfs.js
           node --check koy-gfs-worker/src/index.js
           node --check koy-gfs-worker/src/climate-nightly.js
           node --check shared/koy-climate-core.js
