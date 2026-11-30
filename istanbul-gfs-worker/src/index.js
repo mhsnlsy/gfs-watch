@@ -1951,12 +1951,26 @@ async function handleApi(request, env, ctx) {
         doc = await readAiRuns(env, locationName);
       }
       if (!doc) return json({ ok: false, error: "AI cycles not collected yet", location: locationName }, 503);
+      let repairError = null;
       if (params.get("force_table_enrich") === "1" && aiForceAllowed(doc, now)) {
-        await refreshAiRuns(env, now, fetch, {
-          forceTableEnrichment: true,
-          location: locationName,
-        });
-        doc = await readAiRuns(env, locationName) || doc;
+        try {
+          await refreshAiRuns(env, now, fetch, {
+            forceTableEnrichment: true,
+            location: locationName,
+          });
+          doc = await readAiRuns(env, locationName) || doc;
+        } catch (error) {
+          // The archive is still useful even when the model provider or R2
+          // briefly fails during repair. Keep the page/API responsive and
+          // let the next page refresh or scheduled Worker retry enrichment.
+          repairError = String(error?.message || error).slice(0, 240);
+          console.error(JSON.stringify({
+            event: "ai_models_forced_repair_error",
+            location: locationName,
+            message: repairError,
+          }));
+          doc = await readAiRuns(env, locationName) || doc;
+        }
       } else if (aiTableNeedsEnrichment(doc, now) && aiForceAllowed(doc, now) && ctx?.waitUntil) {
         ctx.waitUntil(refreshAiRuns(env, now, fetch, { location: locationName }).catch(error => {
           console.error(JSON.stringify({
@@ -1967,7 +1981,11 @@ async function handleApi(request, env, ctx) {
         }));
       }
       doc = viewAiRuns(doc, { runs: params.get("runs"), table: params.get("table") !== "0" });
-      return json({ ok: true, ...doc });
+      return json({
+        ok: true,
+        ...doc,
+        ...(repairError ? { repair_error: repairError } : {}),
+      });
     } catch (error) {
       return json({ ok: false, error: String(error?.message || error) }, 503);
     }
