@@ -326,7 +326,7 @@ def main() -> None:
     assert shared_lat in read("scripts/update_ai_models.py")
     assert shared_lon in read("scripts/update_ai_models.py")
     assert 'AI_KOY_RUNS_KEY = "data/ai/koy-model-runs.json"' in ai_models
-    assert 'latitude: 40.955664' in ai_models and 'longitude: 39.006648' in ai_models
+    assert 'latitude: 40.95568999978863' in ai_models and 'longitude: 39.00662467093394' in ai_models
     assert 'path === "/ai/koy-verification"' in gfs_worker
     assert 'path === "/ai/koy-verification"' in web_worker
     assert 'KOY_ECMWF_LOCATION' in gfs_worker
