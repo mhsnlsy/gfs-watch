@@ -163,11 +163,40 @@
     return "rgb(192,132,252)";
   }
 
+  function windTextColor(value) {
+    // Wind speed scale in km/h: calm grey, then green, yellow, pink,
+    // and Deep Purple from 40 km/h upward.
+    const v = Number(value);
+    if (!Number.isFinite(v)) return "";
+    const stops = [
+      [0,  [156, 163, 175]], // grey
+      [10, [34, 197, 94]],   // green
+      [20, [250, 204, 21]],  // yellow
+      [30, [236, 72, 153]],  // pink
+      [40, [168, 85, 247]]   // Deep Purple
+    ];
+    if (v <= 0) return "rgb(" + stops[0][1].join(",") + ")";
+    if (v >= 40) return "rgb(" + stops[4][1].join(",") + ")";
+    for (let i = 1; i < stops.length; i++) {
+      const [upperValue, upperColor] = stops[i];
+      const [lowerValue, lowerColor] = stops[i - 1];
+      if (v <= upperValue) {
+        const t = (v - lowerValue) / (upperValue - lowerValue);
+        const rgb = lowerColor.map((channel, index) =>
+          Math.round(channel + (upperColor[index] - channel) * t)
+        );
+        return "rgb(" + rgb.join(",") + ")";
+      }
+    }
+    return "rgb(168,85,247)";
+  }
+
   function metricTextColor(field, value) {
     const v = Number(value);
     if (!Number.isFinite(v)) return "";
     if (field === "dewpoint") return dewpointTextColor(v);
     if (field === "t850") return t850TextColor(v);
+    if (field === "wind") return windTextColor(v);
     let min, max, hueStart, hueEnd;
 
     // Each remaining column has its own physically intuitive colour progression.
@@ -176,8 +205,6 @@
     } else if (field === "precip") {
       if (v <= 0) return "hsl(205 18% 68%)";
       min = 0.1; max = 40; hueStart = 205; hueEnd = 285;     // blue → cyan → green → yellow → orange → purple
-    } else if (field === "wind") {
-      min = 0; max = 70; hueStart = 205; hueEnd = 5;         // blue → cyan → green → yellow → orange → red
     } else if (field === "rh2m") {
       min = 0; max = 100; hueStart = 28; hueEnd = 210;       // dry orange → green → humid blue
     } else {
