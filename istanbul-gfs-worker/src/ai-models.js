@@ -183,6 +183,27 @@ function saturationVapourPressure(tempC) {
 // moisture estimate down to the surface using its vapour pressure. This is
 // explicitly tagged as a proxy; it is not misrepresented as a direct 2 m
 // model output. AIFS and any AIGFS run with direct RH2m keep the exact field.
+function interpolateHourlyValue(rows, forecastHour, field) {
+  const exact = finite(rows?.get(forecastHour)?.[field]);
+  if (exact !== null) return exact;
+  let lower = null;
+  let upper = null;
+  for (let offset = 1; offset <= 2; offset += 1) {
+    if (lower === null) {
+      const value = finite(rows?.get(forecastHour - offset)?.[field]);
+      if (value !== null) lower = { hour: forecastHour - offset, value };
+    }
+    if (upper === null) {
+      const value = finite(rows?.get(forecastHour + offset)?.[field]);
+      if (value !== null) upper = { hour: forecastHour + offset, value };
+    }
+    if (lower && upper) break;
+  }
+  if (!lower || !upper) return null;
+  const fraction = (forecastHour - lower.hour) / (upper.hour - lower.hour);
+  return lower.value + (upper.value - lower.value) * fraction;
+}
+
 function nearSurfaceHumidityFrom1000hPa(surfaceTemp, levelTemp, levelRh) {
   const t2 = finite(surfaceTemp);
   const t1000 = finite(levelTemp);
@@ -318,6 +339,11 @@ export function tablePoints(surfaceDoc, upperDoc, runMs) {
     // extrapolation is substituted here.
     const profileSnowline = wetBulbSnowline(surfaceDoc, row, upperRow);
     const snowline = row.snowfall_height ?? row.freezing_level_height ?? profileSnowline?.height ?? null;
+    const directTemperature = finite(row.temperature_2m);
+    const estimatedTemperature = directTemperature === null
+      ? interpolateHourlyValue(rows, lead, "temperature_2m")
+      : null;
+    const temperature2m = directTemperature ?? estimatedTemperature;
     const directHumidity = finite(row.relative_humidity_2m);
     let estimatedHumidity = null;
     let estimatedHumiditySource = null;
@@ -327,7 +353,7 @@ export function tablePoints(surfaceDoc, upperDoc, runMs) {
       // instead of leaving a single isolated RH.2m / Wet-bulb gap.
       for (const level of [1000, 925]) {
         const candidate = nearSurfaceHumidityFrom1000hPa(
-          row.temperature_2m,
+          temperature2m,
           row["temperature_" + level + "hPa"],
           row["relative_humidity_" + level + "hPa"],
         );
@@ -343,7 +369,10 @@ export function tablePoints(surfaceDoc, upperDoc, runMs) {
     points.push({
       forecast_hour: lead,
       valid_time_utc: iso(runMs + lead * HOUR_MS),
-      temperature_2m_c: row.temperature_2m ?? null,
+      temperature_2m_c: temperature2m,
+      temperature_2m_source: directTemperature !== null
+        ? "direct_2m"
+        : (estimatedTemperature !== null ? "hourly_interpolated" : null),
       humidity_2m_percent: humidity,
       humidity_2m_source: directHumidity !== null
         ? "direct_2m"
