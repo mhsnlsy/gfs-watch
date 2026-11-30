@@ -11,8 +11,36 @@ from detector import (
     detect_black_sea_low_pressure_areas,
     relative_vorticity_10m,
     detect_surface_cyclonic_vortices,
+    deduplicate_center_candidates,
     haversine_km,
 )
+
+
+class SingleCentrePerCycloneTests(unittest.TestCase):
+    def test_seven_distinct_basins_are_not_cut_to_a_global_top_six(self):
+        centres = [
+            {
+                "type": "low",
+                "pressure_hpa": 1000.0 + index,
+                "latitude": 43.0,
+                "longitude": 8.0 + index * 5.0,
+            }
+            for index in range(7)
+        ]
+        # A nearby duplicate of the first low is the same physical centre.
+        centres.append({
+            "type": "low",
+            "pressure_hpa": 999.5,
+            "latitude": 43.05,
+            "longitude": 8.05,
+        })
+
+        kept = deduplicate_center_candidates(centres)
+        self.assertEqual(
+            len(kept), 7,
+            "All spatially distinct cyclones must survive; nearby duplicates collapse",
+        )
+        self.assertEqual(kept[0]["pressure_hpa"], 1000.0)
 
 
 class BufferedCycloneDetectionTests(unittest.TestCase):
