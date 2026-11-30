@@ -32,6 +32,9 @@ def build_url(cycle, forecast_hour):
     params = {
         "file": f"gfs.t{hh}z.pgrb2.0p25.f{forecast_hour:03d}",
         "var_PRMSL": "on",
+        "var_UGRD": "on",
+        "var_VGRD": "on",
+        "lev_850_mb": "on",
         "lev_mean_sea_level": "on",
         "subregion": "",
         "leftlon": LEFT_LON,
