@@ -20,16 +20,8 @@ const legacyRead = await readAiRuns({
     get: async key => key === AI_RUNS_KEY ? { json: async () => legacyArchive } : null
   }
 });
-assert.equal(legacyRead.schema, AI_RUNS_SCHEMA,
-  "v1 archive remains readable after the schema bump instead of making the live endpoint return 503");
-assert.equal(legacyRead.location.latitude, AI_LOCATIONS.istanbul.latitude,
-  "legacy archive metadata migrates to the current common Istanbul point");
-assert.equal(legacyRead.location.longitude, AI_LOCATIONS.istanbul.longitude);
-assert.equal(legacyRead.models.aigfs.runs.length, 4,
-  "the existing AIGFS four-cycle history is preserved during migration");
-assert.ok(legacyRead.models.aigfs.runs.every(run =>
-  run.table_enrichment_checked_at_utc === "1970-01-01T00:00:00Z"
-), "legacy AIGFS tables are marked for immediate re-enrichment");
+assert.equal(legacyRead, null,
+  "the old Istanbul archive is rejected because its forecast values belong to the previous coordinate");
 function doc(runMs, hours = 240, firstMissing = 6) {
   const time = Array.from({ length: hours + 1 }, (_, h) => new Date(runMs + h * HOUR).toISOString().slice(0, 16));
   const series = value => time.map((_, h) => (h < firstMissing ? null : value));
@@ -212,7 +204,12 @@ assert.equal(aiTableNeedsEnrichment({ models: { aifs: { runs: [{
 
 const throttledEnv = { ECMWF_ARCHIVE: bucket() };
 const throttledSeed = {
-  schema: "istanbul-ai-model-runs.v1",
+  schema: AI_RUNS_SCHEMA,
+  location: {
+    name: AI_LOCATIONS.istanbul.name,
+    latitude: AI_LOCATIONS.istanbul.latitude,
+    longitude: AI_LOCATIONS.istanbul.longitude,
+  },
   models: {
     aifs: { runs: [{
       run_id_utc: "2026-11-29T06:00:00Z",
