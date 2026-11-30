@@ -162,6 +162,29 @@ assert.ok(rainPanel.series.every(series =>
       : value === null
   )
 ), "only native six-hour AIFS endpoints carry rainfall; intermediate three-hour rows remain empty");
+
+// Old cached tables stored fabricated three-hour halves. The SVG adapter must
+// ignore those legacy values and recover the full native totals from the
+// retained six-hour surface series.
+const legacyAifsRuns = aifsRuns.map(run => ({
+  ...run,
+  forecast_3_hourly: run.forecast_3_hourly.map(point => ({
+    ...point,
+    precipitation_6h_mm: null,
+    precipitation_3h_mm: 0.6,
+  })),
+}));
+const legacyAifsChart = buildIstanbulAifsInteractiveSvg(legacyAifsRuns);
+const legacyAifsMetadata = legacyAifsChart.body.match(/<metadata id="gfs-interactive-data"><!\[CDATA\[([\s\S]*?)\]\]><\/metadata>/);
+assert.ok(legacyAifsMetadata, "legacy AIFS chart still exposes interactive metadata");
+const legacyRainPanel = JSON.parse(legacyAifsMetadata[1]).panels.find(panel => panel.id === "precipitation");
+assert.ok(legacyRainPanel.series.every(series =>
+  series.values.every((value, index) =>
+    Number(series.lead_hours[index]) % 6 === 0
+      ? typeof value === "number" && value >= 1.2
+      : value === null
+  )
+), "legacy half-values are replaced by full native six-hour totals");
 const koyAifsChart = buildIstanbulAifsInteractiveSvg(aifsRuns, {
   locationName: "Giresun / Çanakçı",
   locationSlug: "koy",
