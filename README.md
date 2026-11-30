@@ -68,7 +68,7 @@ Canlı web arayüzü, API geçidi ve veri toplama Cloudflare üzerinde çalış�
 - Worker: `gfs-watch-koy-gfs` (`koy-gfs-worker/`)
 - Cron: `*/10 * * * *`.
 - D1 binding `GFS_DB`, veritabanı `gfs-watch-koy-gfs`.
-- Konum: Giresun / Çanakçı, 40.9557°N / 39.0065°E. Kaynak MeteoPT GFS.
+- Konum: Giresun / Çanakçı, 40.95568999978863°N / 39.00662467093394°E. Kaynak MeteoPT GFS.
 - Genel site yolları: `/api/koy-gfs/f72`, `/api/koy-gfs/comparison`, `/api/koy-gfs/latest`, `/api/koy-gfs/health`. Worker içindeki karşılıkları `/api/f72`, `/api/comparison`, `/api/latest`, `/api/health`.
 - Dört döngü D1'e yazılır. Karşılaştırma eksikse Worker MeteoPT'ten doldurmayı dener.
 - Dört panelli SVG Worker içinde üretilir ve `gfs_publication_assets` tablosuna `media/koy-gfs-…-comparison.svg` anahtarıyla yazılır. Eksen kuralı İstanbul ile aynı `shared/gfs-chart-axis.js` dosyasıdır.
@@ -205,7 +205,7 @@ Köy ve ana sayfa aynı klimatoloji arayüzünü ve aynı hesaplama motorunu kul
 
 | Anahtar | Konum | Koordinat | Gerçekleşen istasyon |
 |---|---|---|---|
-| `koy` | Giresun / Çanakçı | 40.955700, 39.006500 | Mevcut MGM Çanakçı akışı |
+| `koy` | Giresun / Çanakçı | 40.95568999978863, 39.00662467093394 | Mevcut MGM Çanakçı akışı |
 | `istanbul` | İstanbul / Eyüpsultan | 41.090884, 28.943407 | MGM Eyüpsultan 18101 |
 
 Her iki konum için CERRA, ERA5 ve ERA5-Land aynı tarih/gün/model kurallarıyla hesaplanır. MGM ay içi ölçümleri yeniden analizden ayrı tutulur. ERA5-Land için desteklenmeyen yağış ve rüzgâr değerleri üretilmez.
