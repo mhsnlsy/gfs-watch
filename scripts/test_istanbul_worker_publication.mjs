@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { buildIstanbulInteractiveSvg, buildIstanbulReportText } from "../istanbul-gfs-worker/src/publication.js";
+import { buildIstanbulInteractiveSvg, buildIstanbulAifsInteractiveSvg, buildIstanbulReportText } from "../istanbul-gfs-worker/src/publication.js";
 import { loadIstanbulTelegramFont, renderIstanbulPhotoPng } from "../istanbul-gfs-worker/src/photo.js";
 import { buildPanelAxis, seriesCalloutPlacement } from "../shared/gfs-chart-axis.js";
 
@@ -110,6 +110,31 @@ assert.ok(chart.body.includes("fill: #0a1b29"));
 assert.ok(chart.body.includes("fill: #102a3a"));
 assert.ok(!chart.body.includes('data-latest-peak="true"'), "Y-axis ticks must not be bound to the latest-cycle peak");
 assert.ok(chart.body.includes('class="gfs-latest-peak-marker"'), "latest-cycle peak should be marked on the series");
+
+const aifsRuns = runs.map((run, cycle) => ({
+  run_id_utc: run.run_id_utc,
+  forecast_3_hourly: Array.from({ length: 60 }, (_, index) => {
+    const lead = (index + 1) * 3;
+    const valid = new Date(Date.parse(run.run_id_utc) + lead * 3600000);
+    const localHour = (valid.getUTCHours() + 3) % 24;
+    return {
+      forecast_hour: lead,
+      valid_time_utc: valid.toISOString(),
+      temperature_2m_c: 12 + Math.sin(lead / 18) * 5 + cycle * 0.4,
+      temperature_850hpa_c: -2 + Math.cos(lead / 20) * 4 + cycle * 0.2,
+      precipitation_3h_mm: localHour >= 12 && localHour <= 18 ? 0.6 + cycle * 0.05 : 0,
+      wind_speed_10m_kmh: 15 + Math.abs(Math.sin(lead / 12)) * 18 + cycle,
+      wind_direction_10m_deg: (210 + lead + cycle * 8) % 360,
+    };
+  }),
+}));
+const aifsChart = buildIstanbulAifsInteractiveSvg(aifsRuns);
+assert.match(aifsChart.key, /^notifications\\/istanbul-aifs-20261101T18Z-comparison\\.svg$/);
+assert.ok(aifsChart.common_valid_time_count >= 40, "AIFS native 3-hour valid times should align across all four cycles");
+assert.ok(aifsChart.body.includes("AIFS · İSTANBUL"));
+assert.ok(aifsChart.body.includes("Son AIFS raporu · 4 döngü karşılaştırması"));
+assert.ok(aifsChart.body.includes("mm / 3 saat"), "the existing rainfall panel keeps its three-hour unit");
+assert.ok(aifsChart.body.includes("cloudflare-js-v4"), "AIFS keeps the original homepage SVG interaction renderer");
 
 const fontCache = new Map();
 const fontArchive = {
