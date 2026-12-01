@@ -21,6 +21,7 @@ def doc(first_missing=6, hours=240, rain=0.5):
         "wind_speed_10m": series(12.0),
         "precipitation": precipitation,
         "geopotential_height_500hPa": series(5600.0),
+        "temperature_500hPa": series(-22.0),
         "temperature_850hPa": series(3.0),
     }}
 
@@ -44,6 +45,16 @@ class AiModelTests(unittest.TestCase):
         points = ai.upper_points(doc(hours=120), RUN)
         self.assertFalse(ai.complete_series(points, ("temperature_850hpa_c",)))
         self.assertTrue(ai.complete_series(ai.upper_points(doc(), RUN), ("temperature_850hpa_c",)))
+
+    def test_every_required_upper_field_is_requested(self):
+        # The provider only returns what is asked for; a field that is checked
+        # but not requested rejects every cycle as incomplete.
+        requested = ai.UPPER_HOURLY.split(",")
+        full = doc()["hourly"]
+        answer = {"hourly": {key: full[key] for key in ["time", *requested]}}
+        self.assertTrue(ai.complete_series(
+            ai.upper_points(answer, RUN),
+            ("geopotential_height_500hpa_m", "temperature_500hpa_c", "temperature_850hpa_c")))
 
     def test_cycles_cover_four_daily_runs(self):
         found = ai.cycles(RUN + timedelta(hours=1), RUN + timedelta(hours=24))
