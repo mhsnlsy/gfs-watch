@@ -28,7 +28,7 @@ assert.throws(() => resolve(2026, 13, now), /invalid/i);
 assert.throws(() => resolve(2027, 1, now), /future/i);
 assert.throws(() => resolve(2025, 11, now), /retained/i);
 
-const snapshotTargetMatch = source.match(/function getLocalMonthSnapshotTarget\\(scheduledTime\\)\\s*\\{[\\s\\S]*?\\n\\}/);
+const snapshotTargetMatch = source.match(/function getLocalMonthSnapshotTarget\(scheduledTime\)\s*\{[\s\S]*?\n\}/);
 assert.ok(snapshotTargetMatch, "month-end snapshot cron target helper not found");
 const getSnapshotTarget = new Function(snapshotTargetMatch[0] + "; return getLocalMonthSnapshotTarget;")();
 assert.deepEqual(
