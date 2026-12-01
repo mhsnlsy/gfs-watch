@@ -3,6 +3,7 @@ import vm from "node:vm";
 import assert from "node:assert/strict";
 
 const source = fs.readFileSync("site/weather-alerts.js", "utf8");
+const styles = fs.readFileSync("site/home.css", "utf8");
 const sandbox = {
   window: { setInterval() {} },
   document: {
@@ -190,4 +191,12 @@ assert.match(api.conciseReason({
   marineSupport: true, temp2: 3.5, wet: 1.7, temp850: -8.2, snowline: 100
 }), /deniz etkisini destekliyor · yüzey sıcaklığı sınırda/);
 
-console.log("Weather alerts: optimized GFS/AIFS model cards and concise rationale passed.");
+assert.match(styles, /\.weather-alert-models\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}/,
+  "mobile layout keeps GFS and AIFS visible side by side from 360px");
+assert.match(styles, /\.weather-alert-metrics\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}/,
+  "mobile model cards use a compact two-column metric grid");
+assert.match(styles, /\.weather-alert-metric>strong\{font-size:10px/,
+  "metric values remain readable on mobile");
+assert.match(styles, /\.weather-alert-models\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}/,
+  "model comparison uses two visible columns on mobile");
+console.log("Weather alerts: compact mobile GFS/AIFS comparison and concise rationale passed.");
