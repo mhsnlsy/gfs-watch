@@ -19,7 +19,7 @@
       el.textContent = "Deniz etkili yağış olabilir";
       // Keep the sea-effect notice inside the live forecast stack:
       // directly below the MeteoPT GFS message and before the statistics/history.
-      const host = document.getElementById("rain-brief");
+      const host = document.getElementById("weather-alerts-sea-effect") || document.getElementById("rain-brief");
       if (host) host.appendChild(el);
       else {
         const alert = document.getElementById("station-alert");
@@ -87,6 +87,8 @@
                    Number.isFinite(windSpeed) && windSpeed > WIND_MIN &&
                    isNortherly(direction);
       badge.hidden = !show;
+      const warningRow = document.getElementById("weather-alerts-sea-effect");
+      if (warningRow) warningRow.hidden = !show;
       badge.title = sea ? "Kuzey kıyısı deniz suyu " +
         sea.average_c.toLocaleString("tr-TR", { minimumFractionDigits: 1 }) +
         " °C · Open-Meteo / Copernicus Marine" : "";
