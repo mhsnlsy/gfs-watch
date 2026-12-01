@@ -1,9 +1,9 @@
 // Named local winds for the existing tomorrow-weather note.
 // 10 m direction is meteorological (degrees from north, the direction the wind comes from).
-// Sectors are the standard 8-point compass, 45° wide and half-open:
+// Sectors are half-open. Poyraz also takes in ENE and karayel WNW:
 //   lodos   S [157.5, 202.5) and SW [202.5, 247.5)
-//   poyraz  NE [22.5, 67.5)
-//   karayel NW [292.5, 337.5)
+//   poyraz  NE and ENE [22.5, 78.75)
+//   karayel WNW and NW [281.25, 337.5)
 // Only hours strictly above 10 km/h vote. The phrase is the named group with the
 // most such hours; a speed-sum tie, or a winning unnamed sector, omits the phrase.
 
@@ -13,8 +13,8 @@ export function windSector(directionDeg) {
   const deg = ((Number(directionDeg) % 360) + 360) % 360;
   if (!Number.isFinite(deg)) return "other";
   if (deg >= 157.5 && deg < 247.5) return "lodos";
-  if (deg >= 292.5 && deg < 337.5) return "karayel";
-  if (deg >= 22.5 && deg < 67.5) return "poyraz";
+  if (deg >= 281.25 && deg < 337.5) return "karayel";
+  if (deg >= 22.5 && deg < 78.75) return "poyraz";
   return "other";
 }
 

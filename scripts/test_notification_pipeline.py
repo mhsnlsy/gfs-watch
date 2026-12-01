@@ -330,7 +330,7 @@ def main() -> None:
     assert "const chronologicalOrder=(a,b)=>" in home_app
     assert "a.isCurrent?-1:1" in home_app
     assert "sort(chronologicalOrder)" in home_app
-    assert "home-app.js?v=20261201-home-debug-3" in index
+    assert "home-app.js?v=20261201-karayel-poyraz-1" in index
     forecast_table = read("site/forecast-model-table.js")
     ai_models = read("istanbul-gfs-worker/src/ai-models.js")
     assert "AIFS_FAST_WINDOWS = [[2, 5], [8, 11], [14, 17], [20, 23]]" in ai_models
