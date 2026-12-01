@@ -5714,3 +5714,44 @@ html body main .dashboard-top .dashboard-left #balmumcu #sea-effect-precip-badge
     row-gap:5px!important;
   }
 }
+
+
+/* Expandable forecast and warning summary inside the live observation card. */
+.weather-alerts{position:relative;z-index:1;margin-top:14px}
+.weather-alerts-toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:12px 14px;border:1px solid rgba(125,211,215,.34);border-radius:13px;background:rgba(5,20,31,.34);color:#e3f2f4;text-align:left;cursor:pointer;font:inherit;transition:background .18s ease,border-color .18s ease}
+.weather-alerts-toggle:hover,.weather-alerts-toggle[aria-expanded="true"]{background:rgba(125,211,215,.1);border-color:rgba(125,211,215,.58)}
+.weather-alerts-toggle-copy{display:grid;gap:3px;min-width:0}
+.weather-alerts-toggle-copy strong{font:800 11px Manrope,sans-serif;letter-spacing:.12em}
+.weather-alerts-toggle-copy span{font-size:10px;line-height:1.4;color:#9db9c5}
+.weather-alerts-chevron{flex:0 0 auto;color:#9fced2;font-size:21px;line-height:1;transition:transform .18s ease}
+.weather-alerts-toggle[aria-expanded="true"] .weather-alerts-chevron{transform:rotate(180deg)}
+.weather-alerts-panel{display:grid;gap:9px;margin-top:9px}
+.weather-alerts-panel[hidden],.weather-alert-item[hidden],.weather-alerts-status[hidden]{display:none!important}
+.weather-alert-item{min-width:0;padding:12px 13px;border:1px solid rgba(171,205,216,.13);border-radius:13px;background:rgba(4,18,29,.4)}
+.weather-alert-item-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:9px}
+.weather-alert-item-head strong{font-size:11px;line-height:1.45;color:#dcecf0}
+.weather-alert-total{font:800 16px Manrope,sans-serif;color:#9bd5df;white-space:nowrap}
+.weather-alert-day-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.weather-alert-day{display:grid;gap:5px;min-width:0;padding:8px 5px;border-radius:9px;background:rgba(255,255,255,.045);text-align:center}
+.weather-alert-day span{font-size:9px;color:#9bb2bf;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.weather-alert-day strong{font:700 10px Manrope,sans-serif;color:#e2edf0;white-space:nowrap}
+.weather-alert-sea{border-color:rgba(56,189,248,.32);background:rgba(16,62,88,.26)}
+.weather-alert-sea .delta-badge{display:inline-flex;width:fit-content;max-width:100%;margin:0;padding:6px 9px;background:rgba(30,58,95,.8);color:#a8e3ff;border-color:rgba(56,189,248,.5);font-size:10px;white-space:normal}
+.weather-alert-sea p{margin:7px 0 0;color:#91b8c7;font-size:10px;line-height:1.5}
+.weather-alert-snow{border-color:rgba(168,85,247,.38);background:rgba(72,35,105,.18)}
+.weather-alert-snow .weather-alert-item-head strong{color:#e2c7ff}
+.weather-alert-snow-list{display:grid;gap:7px}
+.weather-alert-snow-day{display:grid;gap:3px;padding:8px 9px;border-radius:9px;background:rgba(168,85,247,.09)}
+.weather-alert-snow-day strong{font-size:10px;color:#e8d7ff}
+.weather-alert-snow-day span{font-size:9px;line-height:1.45;color:#c4b3d9}
+.weather-alerts-status{font-size:9px;color:#819ba8;line-height:1.4}
+@media(max-width:560px){
+  .weather-alerts{margin-top:11px}
+  .weather-alerts-toggle{padding:11px 12px}
+  .weather-alerts-day-grid{gap:4px}
+  .weather-alert-day{padding:7px 2px}
+  .weather-alert-day span{font-size:8px}
+  .weather-alert-day strong{font-size:9px}
+  .weather-alert-item{padding:10px}
+  .weather-alert-snow-day span{font-size:8px}
+}
