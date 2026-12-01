@@ -2898,7 +2898,7 @@ if(typeof renderBriefing==="function")renderBriefing();
       iframe.dataset.version=String(cacheVersion);
       iframe.className="aifs-gfs-comparison-iframe";
       iframe.title="İstanbul GFS ve AIFS dört döngü karşılaştırması";
-      iframe.src="./aifs-gfs-comparison.html?v="+encodeURIComponent(cacheVersion||item.run_id_utc||Date.now())+"&ui=20261130-gfs-default-2&model="+model;
+      iframe.src="./aifs-gfs-comparison.html?v="+encodeURIComponent(cacheVersion||item.run_id_utc||Date.now())+"&ui=20261201-ecmwf-panels-1&model="+model;
       iframe.loading="eager";
       iframe.referrerPolicy="same-origin";
       iframe.setAttribute("allowtransparency","true");

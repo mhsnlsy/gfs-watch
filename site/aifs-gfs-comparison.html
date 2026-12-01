@@ -54,7 +54,6 @@
   <script src="./gfs-comparison-tooltip.js?v=20261130-home-gfs-default-1"></script>
   <script>
   (() => {
-    const host=document.getElementById("comparison-host");
     const status=document.getElementById("model-status");
     const buttons=[...document.querySelectorAll(".model-toggle button")];
     const cache=new Map();
@@ -85,9 +84,30 @@
       if(!latest||!latest.run_id_utc)throw new Error("GFS döngü verisi bulunamadı");
       return apiBase()+"/gfs/publication-asset/notifications/istanbul-gfs-"+runStamp(latest.run_id_utc)+"-comparison.svg?v="+Date.now();
     }
+    let ecmwfLibrary=null;
+    function loadEcmwfLibrary(){
+      if(!ecmwfLibrary)ecmwfLibrary=new Promise((resolve,reject)=>{
+        window.ECMWF_CHART_LIBRARY_ONLY=true;
+        const script=document.createElement("script");
+        script.src="./ecmwf-app.js?v=20261201-home-ecmwf-1";
+        script.onload=()=>typeof window.buildEcmwfComparisonSvg==="function"?resolve():reject(new Error("ECMWF grafik kodu yüklenemedi"));
+        script.onerror=()=>{ecmwfLibrary=null;script.remove();reject(new Error("ECMWF grafik kodu indirilemedi"));};
+        document.head.appendChild(script);
+      });
+      return ecmwfLibrary;
+    }
     async function ecmwfSvgUrl(){
-      // ECMWF chart is generated client-side. Signal special handling.
-      return "ecmwf-live";
+      // The ECMWF chart is built in the browser, then goes through the same loader as GFS/AIFS.
+      const controller=new AbortController();
+      const timer=setTimeout(()=>controller.abort(),25000);
+      try{
+        await loadEcmwfLibrary();
+        const response=await fetch(apiBase()+"/api/ecmwf/latest?v="+Date.now(),{cache:"no-store",signal:controller.signal});
+        if(!response.ok)throw new Error("ECMWF API HTTP "+response.status);
+        const doc=await response.json();
+        if(!doc||doc.status!=="ready")throw new Error("ECMWF veri paketi hazır değil");
+        return URL.createObjectURL(new Blob([window.buildEcmwfComparisonSvg(doc)],{type:"image/svg+xml"}));
+      }finally{clearTimeout(timer);}
     }
     async function sourceUrl(model){
       if(cache.has(model))return cache.get(model);
@@ -100,69 +120,49 @@
         promise=gfsSvgUrl();
       }
       cache.set(model,promise);
+      // A failed request must be retried on the next click.
+      promise.catch(()=>cache.delete(model));
       return promise;
     }
+    let host=document.getElementById("comparison-host");
+    let loadToken=0;
     async function loadModel(model){
+      const token=++loadToken;
+      const name=model.toUpperCase();
       buttons.forEach(button=>{
         const active=button.dataset.model===model;
         button.classList.toggle("active",active);
         button.setAttribute("aria-pressed",String(active));
       });
-      status.textContent=model==="aifs"?"AIFS · 4 döngü":model==="ecmwf"?"ECMWF · 4 döngü":"GFS · 4 döngü";
-      host.removeAttribute("data-loaded");
-      host.dataset.svgSrc="";
-      host.innerHTML='<div class="gfs-chart-loading">'+(model==="aifs"?"AIFS":model==="ecmwf"?"ECMWF":"GFS")+' dört döngülü etkileşimli grafik yükleniyor…</div>';
+      status.textContent=name+" · 4 döngü";
+      // A fresh element per selection: a slower earlier request can no longer draw over this one.
+      const fresh=document.createElement("div");
+      fresh.className="gfs-interactive-chart";
+      fresh.id="comparison-host";
+      fresh.dataset.chartLabel="İstanbul "+name+" dört döngü karşılaştırması";
+      fresh.innerHTML='<div class="gfs-chart-loading">'+name+' dört döngülü etkileşimli grafik yükleniyor…</div>';
+      host.replaceWith(fresh);
+      host=fresh;
       try{
         const url=await sourceUrl(model);
-        if(url==="ecmwf-live"){
-          // Load ECMWF chart directly without iframe
-          host.innerHTML='<div class="gfs-chart-loading">ECMWF grafiği yükleniyor…</div>';
-          const r=await fetch("/api/ecmwf/latest?v="+Date.now(),{cache:"no-store"});
-          if(!r.ok)throw new Error("ECMWF API HTTP "+r.status);
-          // Use the chart-only page as a hidden source and extract the SVG
-          const iframe=document.createElement("iframe");
-          iframe.src="/ecmwf-chart-only.html?v="+Date.now();
-          iframe.style.cssText="position:absolute;left:-9999px;width:1px;height:1px;border:0;";
-          document.body.appendChild(iframe);
-          await new Promise((resolve)=>{
-            iframe.addEventListener("load",()=>setTimeout(resolve,1200));
-          });
-          try{
-            const doc=iframe.contentDocument;
-            const svg=doc&&doc.querySelector("svg");
-            if(svg){
-              host.innerHTML="";
-              host.appendChild(document.importNode(svg,true));
-              host.style.padding="0";
-              host.style.margin="0";
-            }else{
-              throw new Error("SVG bulunamadı");
-            }
-          }catch(e){
-            host.innerHTML='<div class="model-error">ECMWF grafiği alınamadı</div>';
-          }
-          iframe.remove();
-          requestAnimationFrame(()=>requestAnimationFrame(notifyParentHeight));
-        }else{
-          host.dataset.svgSrc=url;
-          host.dataset.chartLabel="İstanbul "+model.toUpperCase()+" dört döngü karşılaştırması";
-          if(typeof loadInteractiveGfsCharts==="function"){
-            await loadInteractiveGfsCharts(document);
-            requestAnimationFrame(()=>requestAnimationFrame(notifyParentHeight));
-          }else{
-            throw new Error("Grafik etkileşim katmanı yüklenemedi");
-          }
-        }
+        if(token!==loadToken)return;
+        fresh.dataset.svgSrc=url;
+        if(typeof loadInteractiveGfsCharts!=="function")throw new Error("Grafik etkileşim katmanı yüklenemedi");
+        await loadInteractiveGfsCharts(document);
+        requestAnimationFrame(()=>requestAnimationFrame(notifyParentHeight));
       }catch(error){
+        if(token!==loadToken)return;
         console.error("[AIFS/GFS COMPARISON]",error);
-        host.innerHTML='<div class="model-error">'+(model==="aifs"?"AIFS":model==="ecmwf"?"ECMWF":"GFS")+' dört döngü karşılaştırması şu anda yüklenemiyor.<br><small>'+String(error&&error.message||error)+'</small></div>';
+        fresh.innerHTML='<div class="model-error">'+name+' dört döngü karşılaştırması şu anda yüklenemiyor.<br><small></small></div>';
+        fresh.querySelector("small").textContent=error&&error.name==="AbortError"?"zaman aşımı":String(error&&error.message||error);
         requestAnimationFrame(notifyParentHeight);
       }
     }
     buttons.forEach(button=>button.addEventListener("click",()=>loadModel(button.dataset.model)));
     // The frame height must follow the chart both ways (growing and shrinking).
     if(window.ResizeObserver)new ResizeObserver(notifyParentHeight).observe(document.querySelector(".comparison-frame"));
-    loadModel(new URLSearchParams(location.search).get("model")==="aifs"?"aifs":"gfs");
+    const wanted=new URLSearchParams(location.search).get("model");
+    loadModel(wanted==="aifs"||wanted==="ecmwf"?wanted:"gfs");
   })();
   </script>
 </body>
