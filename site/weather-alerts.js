@@ -6,6 +6,10 @@
     "/gfs/latest",
     "https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev/gfs/latest"
   ];
+  const AIFS_URLS = [
+    "/ai/verification?runs=4",
+    "https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev/ai/verification?runs=4"
+  ];
   const SST_URL = "/data/istanbul-north-sst.json";
   const SEVEN_DAYS_MS = 168 * 3600000;
   const SST_MAX_AGE_MS = 48 * 3600000;
@@ -215,8 +219,63 @@
       wind,
       direction,
       marineSupport,
-      reasons
+      reasons,
+      aifs: aifsSummaryAtTime(window.__ISTANBUL_HAVASI_AIFS_DOC__, stamp)
     };
+  }
+
+  function latestAifsRun(doc) {
+    const runs = Array.isArray(doc?.models?.aifs?.runs) ? doc.models.aifs.runs : [];
+    return runs
+      .filter(run => run?.run_id_utc && Array.isArray(run.forecast_3_hourly) && run.forecast_3_hourly.length)
+      .sort((a, b) => Date.parse(b.run_id_utc) - Date.parse(a.run_id_utc))[0] || null;
+  }
+
+  function aifsPointAtTime(run, targetMs) {
+    if (!run || !Array.isArray(run.forecast_3_hourly) || !Number.isFinite(targetMs)) return null;
+    let best = null;
+    let bestDiff = Infinity;
+    for (const point of run.forecast_3_hourly) {
+      const stamp = Date.parse(point?.valid_time_utc || "");
+      if (!Number.isFinite(stamp)) continue;
+      const diff = Math.abs(stamp - targetMs);
+      if (diff < bestDiff) {
+        best = point;
+        bestDiff = diff;
+      }
+    }
+    // GFS alert steps are 6-hourly and AIFS is 3-hourly; they should align
+    // exactly. Keep a small tolerance only for provider timestamp quirks.
+    return best && bestDiff <= 90 * 60000 ? best : null;
+  }
+
+  function classifyAifsPoint(point) {
+    if (!point) return null;
+    const temp2 = num(point.temperature_2m_c);
+    const precip = num(point.precipitation_6h_mm ?? point.precipitation_interval_mm);
+    const t850 = num(point.temperature_850hpa_c);
+    if (temp2 === null && precip === null) return null;
+    if (precip !== null && precip < 0.2) return {
+      summary: "Yağış yok",
+      temp2,
+      precip
+    };
+    if (temp2 !== null && temp2 > MAX_SNOW_SURFACE_TEMP_C) return {
+      summary: "Yağmur",
+      temp2,
+      precip
+    };
+    let summary = "Karla karışık yağmur ihtimali";
+    if (temp2 !== null && temp2 <= 1.5 && (t850 === null || t850 <= -7)) {
+      summary = "Kar ihtimali";
+    }
+    return { summary, temp2, precip };
+  }
+
+  function aifsSummaryAtTime(doc, targetMs) {
+    const run = latestAifsRun(doc);
+    const point = aifsPointAtTime(run, targetMs);
+    return classifyAifsPoint(point);
   }
 
   function evaluateForecast(doc, nowMs, seaDocument) {
@@ -267,7 +326,14 @@
         ' · Wet-bulb ' + (item.wet === null ? "—" : fmt(item.wet) + "°C") +
         ' · Snowln ' + (item.snowline === null ? "—" : Math.round(item.snowline) + " m") +
         ' · Yağış ' + fmt(item.rain) + ' mm</span>' +
-        '<span class="weather-alert-reason">' + item.reasons.join(" ") + '</span></div>'
+        '<span class="weather-alert-reason">' + item.reasons.join(" ") + '</span>' +
+        (item.aifs
+          ? '<span class="weather-alert-aifs"><strong>AIFS:</strong> ' +
+            (item.aifs.temp2 === null ? "—" : fmt(item.aifs.temp2) + "°C") +
+            ' · ' + (item.aifs.precip === null ? "yağış —" : 'yağış ' + fmt(item.aifs.precip) + ' mm') +
+            ' → ' + item.aifs.summary + '</span>'
+          : '') +
+        '</div>'
       ).join("");
     }
 
@@ -294,6 +360,21 @@
     } catch (_) {
       return null;
     }
+  }
+
+  async function loadAifsForecast() {
+    for (const url of AIFS_URLS) {
+      try {
+        const response = await fetch(url + (url.includes("?") ? "&" : "?") + "weather-alerts=" + Date.now(), {
+          cache: "no-store",
+          mode: url.startsWith("/") ? "same-origin" : "cors"
+        });
+        if (!response.ok) continue;
+        const doc = await response.json();
+        if (doc?.models?.aifs?.runs?.length) return doc;
+      } catch (_) {}
+    }
+    return null;
   }
 
   let lastLoadedAt = 0;
@@ -325,7 +406,11 @@
             lastError = new Error("GFS F168+ tahmin paketi henüz hazır değil.");
             continue;
           }
-          const seaDocument = await loadSeaTemperature();
+          const [seaDocument, aifsDocument] = await Promise.all([
+            loadSeaTemperature(),
+            loadAifsForecast()
+          ]);
+          window.__ISTANBUL_HAVASI_AIFS_DOC__ = aifsDocument;
           lastDocument = doc;
           lastLoadedAt = Date.now();
           render(evaluateForecast(doc, Date.now(), seaDocument));
@@ -364,7 +449,8 @@
 
   // Pure evaluator is exposed for offline contract tests; the page UI remains private.
   window.__ISTANBUL_HAVASI_ALERTS__ = {
-    evaluateForecast, wetBulb, scoreSnowPotential, isNortherly, usableSeaTemperature
+    evaluateForecast, wetBulb, scoreSnowPotential, isNortherly, usableSeaTemperature,
+    aifsSummaryAtTime, classifyAifsPoint
   };
 
   if (document.readyState === "loading") {
