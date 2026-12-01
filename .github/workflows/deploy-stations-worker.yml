@@ -108,7 +108,7 @@ jobs:
         working-directory: station-worker
         run: npm install --no-audit --no-fund --no-progress
 
-      - name: Deploy the two-minute-cron Worker
+      - name: Deploy the two-minute collection + month-end snapshot Worker
         working-directory: station-worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -237,6 +237,49 @@ jobs:
             latest_fetched_at_utc: latest.latest_fetched_at_utc
           }));
           NODE
+
+      - name: Materialize the previous closed-month snapshots once
+        env:
+          STATIONS_API: https://gfs-watch-stations.muhsin-ulusoy.workers.dev/api
+        run: |
+          set -euo pipefail
+          read -r SNAPSHOT_YEAR SNAPSHOT_MONTH <<< "$(node <<'NODE'
+          const parts = new Intl.DateTimeFormat("en-US", {
+            timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit"
+          }).formatToParts(new Date());
+          const local = {};
+          for (const part of parts) if (part.type !== "literal") local[part.type] = Number(part.value);
+          const previous = new Date(Date.UTC(local.year, local.month - 2, 1));
+          process.stdout.write(previous.getUTCFullYear() + " " + (previous.getUTCMonth() + 1));
+          NODE
+          )"
+          for station in eyupsultan canakci; do
+            echo "Ensuring immutable snapshot for $station $SNAPSHOT_YEAR-$SNAPSHOT_MONTH..."
+            curl --silent --show-error --fail --retry 5 --retry-all-errors --retry-delay 3 --max-time 90 \
+              "$STATIONS_API/climate/month/$station?year=$SNAPSHOT_YEAR&month=$SNAPSHOT_MONTH" \
+              -o "$RUNNER_TEMP/$station-previous-month-snapshot.json"
+            node - "$RUNNER_TEMP/$station-previous-month-snapshot.json" "$station" "$SNAPSHOT_YEAR" "$SNAPSHOT_MONTH" <<'NODE'
+          const fs = require("fs");
+          const doc = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+          const station = process.argv[3];
+          const year = Number(process.argv[4]);
+          const month = Number(process.argv[5]);
+          if (doc.ok !== true || doc.station?.key !== station ||
+              Number(doc.month?.year) !== year || Number(doc.month?.month) !== month ||
+              doc.is_current_month !== false || doc.snapshot?.status !== "final") {
+            throw new Error("Historical monthly snapshot did not materialize correctly: " +
+              JSON.stringify({station:doc.station,month:doc.month,snapshot:doc.snapshot}));
+          }
+          console.log(JSON.stringify({
+            station,
+            period: year + "-" + String(month).padStart(2, "0"),
+            period_end_local: doc.snapshot.period_end_local,
+            captured_at_utc: doc.snapshot.captured_at_utc,
+            sample_count: doc.month.sample_count,
+            precipitation_mm: doc.month.precipitation_mm
+          }));
+          NODE
+          done
 
       - name: Verify the live Çanakçı monthly observation summary
         env:
