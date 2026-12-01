@@ -89,6 +89,7 @@ jobs:
         run: |
           node scripts/test_observation_history_precipitation.mjs
           node scripts/test_station_daily_rainfall.mjs
+          node scripts/test_station_month_selection.mjs
 
       - name: Test 5-day temperature swings and rain hours
         run: node scripts/test_briefing_swings.mjs
