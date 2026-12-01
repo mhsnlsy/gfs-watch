@@ -305,6 +305,12 @@ jobs:
           if (doc.month.precipitation_mm !== null && !numeric(doc.month.precipitation_mm)) {
             throw new Error("Monthly precipitation must be numeric or null, never a fabricated zero");
           }
+          if (doc.rainfall_accounting?.day_boundary !== "Europe/Istanbul 00:00" ||
+              doc.rainfall_accounting?.source_counter !== "MGM yagis00Now" ||
+              Number(doc.rainfall_accounting?.max_poll_gap_minutes) !== 15) {
+            throw new Error("Eyüpsultan local-midnight rainfall accounting contract is missing: " +
+              JSON.stringify(doc.rainfall_accounting));
+          }
           console.log(JSON.stringify({ station: doc.station, period_date: doc.period_date,
             month: doc.month, today: doc.today, coverage: doc.coverage,
             current_status: doc.current?.status || "no-current-reading" }));
