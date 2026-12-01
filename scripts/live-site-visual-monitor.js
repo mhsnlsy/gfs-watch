@@ -137,6 +137,31 @@ const report = {
       // Exercise the climatology month selector against the production API.
       const previousMonthButton = page.locator("#climate-prev-month");
       await previousMonthButton.waitFor({ state: "visible", timeout: 30000 });
+      const climateLayout = await page.evaluate(() => {
+        const panel = document.querySelector("#istanbul-climate");
+        const main = document.querySelector("main.shell");
+        if (!panel || !main) return null;
+        const panelRect = panel.getBoundingClientRect();
+        const mainRect = main.getBoundingClientRect();
+        return {
+          panel_width: Math.round(panelRect.width),
+          main_width: Math.round(mainRect.width),
+          width_ratio: Number((panelRect.width / mainRect.width).toFixed(3)),
+          left_offset: Math.round(panelRect.left - mainRect.left)
+        };
+      });
+      if (!climateLayout) throw new Error("The Istanbul climate panel could not be measured.");
+      if (view.name === "desktop" &&
+          (climateLayout.width_ratio < 0.48 || climateLayout.width_ratio > 0.52 ||
+           climateLayout.left_offset > 2)) {
+        throw new Error("Desktop climate panel must be half-width and left-aligned: " +
+          JSON.stringify(climateLayout));
+      }
+      if (view.name === "mobile" && climateLayout.width_ratio < 0.95) {
+        throw new Error("Mobile climate panel must remain full-width: " + JSON.stringify(climateLayout));
+      }
+      report.climate_layout = report.climate_layout || {};
+      report.climate_layout[view.name] = climateLayout;
       await page.waitForFunction(() => {
         const period = document.querySelector("#climate-period")?.textContent || "";
         const status = document.querySelector("#climate-status")?.textContent || "";
@@ -505,6 +530,7 @@ const report = {
       checked_at_utc: report.checked_at_utc,
       f180: report.f180,
       climate_month_switch: report.climate_month_switch,
+      climate_layout: report.climate_layout,
       desktop: report.viewports.desktop,
       mobile: report.viewports.mobile,
       koy_desktop: report.koy_viewports.desktop,
