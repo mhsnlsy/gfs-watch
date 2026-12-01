@@ -2,7 +2,7 @@ import fs from "node:fs";
 import assert from "node:assert/strict";
 
 const source = fs.readFileSync("station-worker/src/index.js", "utf8");
-const match = source.match(/function resolveLocalMonthWindow\\(requestedYear, requestedMonth, now = new Date\\(\\)\\)\\s*\\{[\\s\\S]*?\\n\\}/);
+const match = source.match(/function resolveLocalMonthWindow\(requestedYear, requestedMonth, now = new Date\(\)\)\s*\{[\s\S]*?\n\}/);
 assert.ok(match, "resolveLocalMonthWindow helper not found");
 const resolve = new Function("MAX_HISTORY_HOURS", match[0] + "; return resolveLocalMonthWindow;")(8760);
 
@@ -40,7 +40,7 @@ assert.ok(html.includes('id="climate-prev-month"'), "homepage must render the pr
 assert.ok(html.includes('id="climate-current-month"'), "homepage must render the return-to-current-month button");
 assert.ok(ui.includes('$("climate-prev-month")?.addEventListener("click", selectPreviousMonth)'),
   "previous-month button must have a working click handler");
-assert.ok(ui.includes('getJSON(monthlyEndpoint(target))'), "previous-month click must retrieve historical station data");
+assert.ok(ui.includes("getJSON(monthlyEndpoint(target))"), "previous-month click must retrieve historical station data");
 assert.ok(ui.includes("const todayMean = asNumber(currentMonthData?.today?.mean_temp_c);"),
   "today's live reading must remain tied to the current month while a historical month is selected");
 
