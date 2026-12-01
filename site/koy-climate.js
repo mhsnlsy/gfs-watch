@@ -206,7 +206,14 @@
           hour: "2-digit", minute: "2-digit"
         }).format(new Date(stamp)) + " TSİ"
       : "zaman bilgisi yok";
+    const snapshotTime = monthData.snapshot?.period_end_local
+      ? new Intl.DateTimeFormat("tr-TR", {
+          timeZone: TZ, day: "2-digit", month: "2-digit",
+          hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+        }).format(new Date(monthData.snapshot.period_end_local)) + " TSİ"
+      : null;
     setText("climate-status",
+      (snapshotTime ? "AY SONU SNAPSHOT · " + snapshotTime + " · " : "") +
       STATION_LABEL + " · " +
       "Sıcaklık " + (coverage.temperature_days ?? month.days_with_temperature ?? 0) + "/" +
       month.days_elapsed + " gün · yağış " +
