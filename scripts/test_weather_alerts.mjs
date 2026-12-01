@@ -116,4 +116,32 @@ assert.equal(api.isNortherly(270), false);
  })]), now, sea);
  assert.equal(warmRain.snowAlerts.length, 0);
 
-console.log("Weather alerts: snow, sleet, sea-effect support and soft temperature limits passed.");
+
+// 4.0 °C is included in the accepted range.
+const atLimit = api.evaluateForecast(doc([point(48, {
+  temperature_2m_c: 4.0,
+  humidity_2m_percent: 95,
+  temperature_850hpa_c: -5,
+  snowln: 300,
+  precipitation_6h_mm: 1.0,
+  wind_speed_10m_kmh: 14,
+  wind_direction_10m_deg: 35
+})]), now, sea);
+assert.equal(atLimit.snowAlerts.length, 1, "4.0 °C is inclusive");
+
+// Any value above 4.0 °C must not produce snow/sleet, even with a strong
+// northerly wind, warm sea and upper-air cold signal.
+for (const temp of [4.1, 5.0, 6.4, 8.0]) {
+  const aboveLimit = api.evaluateForecast(doc([point(48, {
+    temperature_2m_c: temp,
+    humidity_2m_percent: 95,
+    temperature_850hpa_c: -7,
+    snowln: 100,
+    precipitation_6h_mm: 1.5,
+    wind_speed_10m_kmh: 31,
+    wind_direction_10m_deg: 35
+  })]), now, sea);
+  assert.equal(aboveLimit.snowAlerts.length, 0, temp + " °C must not create a snow/sleet alert");
+}
+
+console.log("Weather alerts: 4.0 °C surface cap, snow, sleet and sea-effect criteria passed.");
