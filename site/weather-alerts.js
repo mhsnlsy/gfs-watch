@@ -82,7 +82,6 @@
     if (rain === null || rain < 0.2) return null;
 
     let score = 0;
-    const coldSignals = [];
 
     if (temp850 !== null) {
       if (temp850 <= -10) score += 3.2;
@@ -91,7 +90,6 @@
       else if (temp850 <= -4) score += 1.5;
       else if (temp850 <= -2) score += 0.8;
       else if (temp850 <= 0) score += 0.2;
-      if (temp850 <= -2) coldSignals.push("850 hPa'da soğuk hava");
     }
 
     if (wet !== null) {
@@ -100,7 +98,6 @@
       else if (wet <= 1.0) score += 2.0;
       else if (wet <= 2.0) score += 1.0;
       else if (wet <= 2.8) score += 0.5;
-      if (wet <= 2.8) coldSignals.push("yaş termometre koşulları");
     }
 
     if (temp2 !== null) {
@@ -109,7 +106,6 @@
       else if (temp2 <= 3) score += 1.2;
       else if (temp2 <= 4.5) score += 0.7;
       else if (temp2 <= 6) score += 0.2;
-      if (temp2 <= 6) coldSignals.push("yüzey sıcaklığı");
     }
 
     if (snowline !== null) {
@@ -118,7 +114,6 @@
       else if (snowline <= 600) score += 1.1;
       else if (snowline <= 1000) score += 0.6;
       else if (snowline <= 1500) score += 0.2;
-      if (snowline <= 1500) coldSignals.push("kar seviyesi");
     }
 
     if (rain >= 2) score += 1.1;
@@ -143,13 +138,15 @@
     if (marineSupport) {
       score += 1.2;
       if (seaVs850 >= 8) score += 0.8;
-      coldSignals.push("deniz etkili kuzeyli akış");
     }
 
     // Do not suppress marginal mixed-precipitation setups merely because
     // one diagnostic is outside the narrow ideal-snow range.
-    const hasColdPotential = coldSignals.length > 0 ||
-      (marineSupport && temp850 !== null && temp850 <= -2);
+    const hasColdPotential =
+      (temp850 !== null && temp850 <= -2) ||
+      (wet !== null && wet <= 2.8 && temp2 !== null && temp2 <= 5.5) ||
+      (snowline !== null && snowline <= 1200 && temp2 !== null && temp2 <= 4.5) ||
+      marineSupport;
     if (!hasColdPotential) return null;
 
     const strongSnowProfile = score >= 8 &&
