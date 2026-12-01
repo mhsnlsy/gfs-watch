@@ -321,6 +321,7 @@
   }
 
   function shortSnowLabel(item) {
+    if (item.type.includes("Kar ihtimali")) return "Kar";
     if (item.marineSupport) return "Deniz etkili karla karışık yağmur";
     return item.type.includes("Karla karışık") ? "Karla karışık yağmur" : "Kar";
   }
