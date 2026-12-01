@@ -294,7 +294,12 @@
       const scored = scoreSnowPotential(item.point, seaTemperature);
       if (!scored) continue;
       const key = localDateKey(item.stamp);
-      const candidate = { key, stamp: item.stamp, ...scored };
+      const candidate = {
+        key,
+        stamp: item.stamp,
+        ...scored,
+        aifs: aifsSummaryAtTime(window.__ISTANBUL_HAVASI_AIFS_DOC__, item.stamp)
+      };
       const previous = snowByDay.get(key);
       if (!previous || candidate.score > previous.score ||
           (candidate.score === previous.score && candidate.rain > previous.rain)) {
