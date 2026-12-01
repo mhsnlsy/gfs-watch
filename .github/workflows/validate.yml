@@ -104,6 +104,9 @@ jobs:
       - name: Test 5-day temperature swings and rain hours
         run: node scripts/test_briefing_swings.mjs
 
+      - name: Test live-card weather alerts
+        run: node scripts/test_weather_alerts.mjs
+
       - name: Test tomorrow local wind phrase
         run: node scripts/test_tomorrow_local_wind.mjs
 
@@ -136,6 +139,7 @@ jobs:
           node --check site/aifs-aigfs.js
           node --check site/forecast-model-table.js
           node --check site/home-app.js
+          node --check site/weather-alerts.js
           node --check koy-gfs-worker/src/index.js
           node --check koy-gfs-worker/src/climate-nightly.js
           node --check shared/koy-climate-core.js
