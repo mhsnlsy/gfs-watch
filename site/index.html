@@ -136,20 +136,12 @@ document.addEventListener("DOMContentLoaded", () => {
   else mq.addListener(apply);
 });
 </script><style id="koy-climate-css">
-.koy-climate-section{padding-top:24px}
-@media(min-width:1200px){
-  #istanbul-climate.koy-climate-section{
-    width:50%;
-    max-width:50%;
-    margin-left:0;
-    margin-right:auto;
-    box-sizing:border-box;
-  }
-  #istanbul-climate>.koy-climate-panel{
-    width:100%;
-    box-sizing:border-box;
-  }
-}
+.koy-climate-section{padding-top:24px;width:100%;max-width:100%;box-sizing:border-box}
+.koy-climate-layout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:14px;width:100%;min-width:0}
+.koy-climate-panel,.koy-climate-side-panel{width:100%;min-width:0;box-sizing:border-box}
+.koy-climate-side-panel{background:linear-gradient(145deg,rgba(11,29,45,.98),rgba(8,23,37,.99));border:1px solid rgba(125,211,215,.12);border-radius:24px;padding:22px;overflow:hidden}
+.koy-climate-side-panel .climate-longterm-section{margin-top:0;padding-top:0;border-top:0}
+.koy-climate-side-panel .climate-long-title{margin-top:17px}
 .koy-climate-panel{background:linear-gradient(145deg,rgba(11,29,45,.98),rgba(8,23,37,.99));border:1px solid rgba(125,211,215,.12);border-radius:24px;padding:22px;overflow:hidden}
 .koy-climate-head{display:flex;justify-content:space-between;gap:18px;align-items:flex-start}
 .koy-climate-head h2{margin:7px 0 4px}
@@ -193,8 +185,11 @@ document.addEventListener("DOMContentLoaded", () => {
 .climate-anomaly-bar{height:8px;border-radius:999px;background:linear-gradient(90deg,#3780dc 0%,#52c5e0 48%,#e5d34d 52%,#f07942 100%);margin-top:16px;position:relative;overflow:hidden}
 .climate-anomaly-bar i{position:absolute;top:-3px;bottom:-3px;width:2px;left:50%;background:#edf5f8;box-shadow:0 0 0 3px rgba(237,245,248,.12)}
 .climate-anomaly-detail{font-size:10px;color:#8299a7;margin-top:9px;line-height:1.5}
+@media(max-width:1199px){
+  .koy-climate-layout{grid-template-columns:minmax(0,1fr)}
+}
 @media(max-width:560px){
-  .koy-climate-panel{padding:16px;border-radius:19px}
+  .koy-climate-panel,.koy-climate-side-panel{padding:16px;border-radius:19px}
   .climate-period-nav{margin-top:10px}
   .koy-climate-head{display:block}
   .koy-climate-share-stack{flex-direction:row-reverse;align-items:flex-start;justify-content:space-between;margin-top:10px;gap:10px;width:100%}
@@ -413,7 +408,8 @@ document.addEventListener("DOMContentLoaded", () => {
         </div>
   </div>
 </section>
-    <section class="section koy-climate-section" id="istanbul-climate" data-climate-panel data-location-key="istanbul" data-station-key="eyupsultan" data-station-id="18101" data-station-label="MGM Eyüpsultan 18101" data-coordinates="41.090884°N, 28.943407°E" data-latitude="41.090884" data-longitude="28.943407" aria-label="İstanbul için bu ay ve uzun dönem klimatoloji">
+    <section class="section koy-climate-section" id="istanbul-climate" data-climate-panel data-location-key="istanbul" data-station-key="eyupsultan" data-station-id="18101" data-coordinates="41.090884°N, 28.943407°E" data-latitude="41.090884" data-longitude="28.943407" aria-label="İstanbul için bu ay ve uzun dönem klimatoloji">
+  <div class="koy-climate-layout">
   <div class="koy-climate-panel">
     <div class="koy-climate-head">
       <div>
@@ -441,6 +437,8 @@ document.addEventListener("DOMContentLoaded", () => {
       <div class="climate-card"><div class="label">Maksimum rüzgâr</div><div class="value" id="climate-max-wind">— km/h</div></div>
     </div>
 
+  </div>
+  <div class="koy-climate-side-panel">
     <div class="climate-longterm-section" aria-label="Uzun dönem klimatoloji modeli">
       <div class="climate-tabs" role="tablist" aria-label="Uzun dönem klimatoloji modeli">
         <button class="climate-tab active" type="button" data-model="cerra" role="tab" aria-selected="true">CERRA</button>
@@ -494,6 +492,7 @@ document.addEventListener("DOMContentLoaded", () => {
       <div class="climate-anomaly-detail" id="climate-anomaly-detail">Hesaplanıyor…</div>
     </div>
   </div>
+  </div>
 </section>
     <section class="section home-observation-history-section" id="home-observation-history-section" aria-label="İstasyon gözlem geçmişi">
       <div id="home-observation-history-mount"></div>
@@ -524,7 +523,7 @@ document.addEventListener("DOMContentLoaded", () => {
   <script src="./gfs-comparison-tooltip.js?v=20261114-gfs-share-3&app=1.6.1" defer></script>
     <script type="module" src="./istanbul-sky.js?v=20261111-station-weather-icons-1"></script>
     <script src="./home-app.js?v=20261201-remove-ecmwf-page-1&app=1.6.1" defer></script>
-    <script src="./koy-climate.js?v=20261201-previous-month-1&app=1.6.1" defer></script>
+    <script src="./koy-climate.js?v=20261201-longterm-side-panel-1&app=1.6.1" defer></script>
     <script src="./home-observation-history.js?v=20261201-tsi-midnight-rain-1&app=1.6.1" defer></script>
   
   <div id="pull-refresh-indicator" role="status" aria-live="polite"><span class="pull-refresh-icon">↓</span><span class="pull-refresh-label">Yenilemek için aşağı çek</span></div>
