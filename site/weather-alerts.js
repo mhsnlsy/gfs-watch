@@ -9,6 +9,7 @@
   const SST_URL = "/data/istanbul-north-sst.json";
   const SEVEN_DAYS_MS = 168 * 3600000;
   const SST_MAX_AGE_MS = 48 * 3600000;
+  const MAX_SNOW_SURFACE_TEMP_C = 4.0;
   const $ = id => document.getElementById(id);
   const finite = value => value !== null && value !== undefined && value !== "" &&
     Number.isFinite(Number(value));
@@ -77,9 +78,11 @@
     const wind = num(point.wind_speed_10m_kmh);
     const direction = num(point.wind_direction_10m_deg);
 
-    // A precipitation signal is required; a cold profile without precipitation
-    // is not advertised as a snow event.
+    // A precipitation signal and a near-surface temperature at or below 4.0 °C
+    // are mandatory for snow/sleet potential, including sea-effect scenarios.
+    // Above this limit the event is treated as rain, regardless of wind or SST.
     if (rain === null || rain < 0.2) return null;
+    if (temp2 === null || temp2 > MAX_SNOW_SURFACE_TEMP_C) return null;
 
     let score = 0;
 
