@@ -1,0 +1,60 @@
+name: Sea Surface Temperature
+
+on:
+  workflow_dispatch:
+  # Twice a day: 07:17 and 19:17 TSİ. GitHub may start scheduled runs late.
+  schedule:
+    - cron: "17 4,16 * * *"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/sea-temperature.yml"
+      - "scripts/update_istanbul_sst.py"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sea-surface-temperature
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Test parsing rules
+        run: python3 -m unittest discover -s scripts -p "test_istanbul_sst.py" -v
+
+      - name: Fetch sea surface temperature
+        env:
+          PYTHONUNBUFFERED: "1"
+        run: python3 scripts/update_istanbul_sst.py
+
+      # Commits made with GITHUB_TOKEN emit no push event; the platform deploy
+      # follows this workflow through its workflow_run trigger.
+      - name: Publish
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/data/istanbul-north-sst.json
+          if git diff --cached --quiet; then
+            echo "Sea temperature file unchanged."
+            exit 0
+          fi
+          git commit -m "data: refresh Istanbul north sea surface temperature"
+          git fetch origin main
+          git rebase origin/main
+          git push origin HEAD:main
