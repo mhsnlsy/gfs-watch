@@ -251,24 +251,26 @@
   function classifyAifsPoint(point) {
     if (!point) return null;
     const temp2 = num(point.temperature_2m_c);
-    const precip = num(point.precipitation_6h_mm ?? point.precipitation_interval_mm);
+    const humidity = num(point.humidity_2m_percent);
+    const wet = temp2 !== null && humidity !== null ? wetBulb(temp2, humidity) : null;
     const t850 = num(point.temperature_850hpa_c);
+    const wind = num(point.wind_speed_10m_kmh);
+    const precip = num(point.precipitation_6h_mm ?? point.precipitation_interval_mm);
+    const snowline = num(point.snowln_m);
     if (temp2 === null && precip === null) return null;
     if (precip !== null && precip < 0.2) return {
       summary: "Yağış yok",
-      temp2,
-      precip
+      temp2, wet, t850, wind, precip, snowline
     };
     if (temp2 !== null && temp2 > MAX_SNOW_SURFACE_TEMP_C) return {
       summary: "Yağmur",
-      temp2,
-      precip
+      temp2, wet, t850, wind, precip, snowline
     };
     let summary = "Karla karışık yağmur ihtimali";
     if (temp2 !== null && temp2 <= 1.5 && (t850 === null || t850 <= -7)) {
       summary = "Kar ihtimali";
     }
-    return { summary, temp2, precip };
+    return { summary, temp2, wet, t850, wind, precip, snowline };
   }
 
   function aifsSummaryAtTime(doc, targetMs) {
@@ -333,8 +335,12 @@
         '<span class="weather-alert-reason">' + item.reasons.join(" ") + '</span>' +
         (item.aifs
           ? '<span class="weather-alert-aifs"><strong>AIFS:</strong> ' +
-            (item.aifs.temp2 === null ? "—" : fmt(item.aifs.temp2) + "°C") +
-            ' · ' + (item.aifs.precip === null ? "yağış —" : 'yağış ' + fmt(item.aifs.precip) + ' mm') +
+            'T.2m ' + (item.aifs.temp2 === null ? "—" : fmt(item.aifs.temp2) + "°C") +
+            ' · Wet-bulb ' + (item.aifs.wet === null ? "—" : fmt(item.aifs.wet) + "°C") +
+            ' · T.850 ' + (item.aifs.t850 === null ? "—" : fmt(item.aifs.t850) + "°C") +
+            ' · Rüzgâr ' + (item.aifs.wind === null ? "—" : fmt(item.aifs.wind) + " km/sa") +
+            ' · Yağış ' + (item.aifs.precip === null ? "—" : fmt(item.aifs.precip) + " mm") +
+            ' · Snowln ' + (item.aifs.snowline === null ? "—" : Math.round(item.aifs.snowline) + " m") +
             ' → ' + item.aifs.summary + '</span>'
           : '') +
         '</div>'
