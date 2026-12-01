@@ -172,27 +172,23 @@ async function load(){
  finally{state.loading.delete(key);}
 }
 function bucketMinutes(hours){return hours<=48?10:hours<=168?30:60;}
-// rain_00_now_mm MGM'nin yerel gece yarısından beri biriken yağışıdır; grafikte bu değer
-// olduğu gibi gösterilir. Eski kod her günün ilk örneğini çıkarıyordu: pencere gün ortasında
-// başladığında o günün tamamı eksik, gece yarısından hemen sonra yağış varsa da yağış sıfır
-// görünüyordu. Tek istisna: MGM sayacı gece yarısından sonra geç sıfırlanırsa önceki günün
-// toplamı yeni günün ilk örneklerinde kalır; bu taşıntı sayaç düşene kadar çıkarılır.
+// Build a running daily total on Istanbul calendar dates. The chart resets at
+// TSİ 00:00; the source counter's later rollover (often around 03:00) only
+// starts a new counter cycle, so the previous day's value is never carried over.
 function localDailyPrecipitation(points){
  const out=[];
- let dayKey="",baseline=0,prevRaw=null;
+ let dayKey="",previousRaw=null,dailyTotal=0;
  for(const p of points){
-  const raw=Number(p.value)||0;
+  const raw=Number(p.value);
+  if(!Number.isFinite(raw))continue;
   const local=new Date(new Date(p.time).getTime()+180*60000);
   const key=local.toISOString().slice(0,10);
-  const minutes=local.getUTCHours()*60+local.getUTCMinutes();
-  if(key!==dayKey){
-   dayKey=key;
-   baseline=(prevRaw!==null&&prevRaw>0.05&&Math.abs(raw-prevRaw)<=0.05&&minutes<90)?prevRaw:0;
-  }else if(baseline>0&&raw<baseline-0.05){
-   baseline=0;
-  }
-  out.push({time:p.time,value:Math.max(0,raw-baseline)});
-  prevRaw=raw;
+  if(key!==dayKey){dayKey=key;dailyTotal=0;}
+  if(previousRaw===null)dailyTotal=raw;
+  else if(raw<previousRaw-0.05)dailyTotal+=Math.max(0,raw);
+  else dailyTotal+=Math.max(0,raw-previousRaw);
+  out.push({time:p.time,value:dailyTotal});
+  previousRaw=raw;
  }
  return out;
 }

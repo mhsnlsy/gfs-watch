@@ -67,6 +67,15 @@ def main() -> int:
         errors.append("every successful station poll must be appended to station_poll_history")
     if "FROM station_poll_history" not in sql:
         errors.append("history API must read the append-only two-minute poll archive")
+    if "function buildLocalDailyRainTotals(samples, monthStartDate)" not in sql:
+        errors.append("monthly climate must reconstruct local-day rainfall from counter increments")
+    monthly_start = sql.find("async function getCurrentMonthClimate")
+    monthly_end = sql.find("function windChillC", monthly_start)
+    monthly_sql = sql[monthly_start:monthly_end]
+    if "MAX(rain_00_now_mm)" in monthly_sql:
+        errors.append("monthly rainfall must not use MAX() on the source's UTC-day counter")
+    if "Europe/Istanbul 00:00" not in monthly_sql:
+        errors.append("monthly rainfall must declare the Istanbul local-midnight day boundary")
 
     if "Promise.all(" not in sql or "Object.keys(STATION_DEFS).map" not in sql:
         errors.append("station collection must fetch independent stations concurrently")
