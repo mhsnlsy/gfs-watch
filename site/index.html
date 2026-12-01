@@ -143,6 +143,12 @@ document.addEventListener("DOMContentLoaded", () => {
 .koy-climate-sub{font-size:11px;line-height:1.65;color:#8198a7;letter-spacing:.01em;white-space:pre-line}
 .koy-climate-status{font-size:9px;color:#8198a7;text-align:right;padding-top:4px}
 .koy-climate-share-stack{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:0 0 auto;position:relative;z-index:3}
+.climate-period-nav{display:flex;align-items:center;gap:7px;margin-top:9px}
+.climate-period-nav button{appearance:none;border:1px solid rgba(125,211,215,.24);background:rgba(125,211,215,.055);color:#b9dfe1;border-radius:10px;padding:7px 10px;font:600 10px "DM Sans",sans-serif;cursor:pointer;transition:background .16s ease,border-color .16s ease,opacity .16s ease}
+.climate-period-nav button:hover:not(:disabled){background:rgba(125,211,215,.13);border-color:rgba(125,211,215,.45)}
+.climate-period-nav button:focus-visible{outline:2px solid rgba(125,211,215,.55);outline-offset:2px}
+.climate-period-nav button:disabled{opacity:.5;cursor:wait}
+.climate-period-nav button[hidden]{display:none!important}
 .climate-tabs{display:flex;gap:6px;margin:16px 0 18px}
 .climate-tab{appearance:none;border:0;background:rgba(255,255,255,.025);color:#778b9b;padding:9px 14px;border-radius:12px;font:600 12px "DM Sans",sans-serif;cursor:pointer}
 .climate-tab.active{background:rgba(255,255,255,.06);color:#e8eef2;box-shadow:inset 0 -2px 0 rgba(125,211,215,.22)}
@@ -176,6 +182,7 @@ document.addEventListener("DOMContentLoaded", () => {
 .climate-anomaly-detail{font-size:10px;color:#8299a7;margin-top:9px;line-height:1.5}
 @media(max-width:560px){
   .koy-climate-panel{padding:16px;border-radius:19px}
+  .climate-period-nav{margin-top:10px}
   .koy-climate-head{display:block}
   .koy-climate-share-stack{flex-direction:row-reverse;align-items:flex-start;justify-content:space-between;margin-top:10px;gap:10px;width:100%}
   .koy-climate-status{text-align:left;margin-top:0;flex:1}
@@ -397,10 +404,14 @@ document.addEventListener("DOMContentLoaded", () => {
   <div class="koy-climate-panel">
     <div class="koy-climate-head">
       <div>
-        <div class="section-kicker">BU AY & UZUN DÖNEM</div>
+        <div class="section-kicker" id="climate-kicker">BU AY & UZUN DÖNEM</div>
         <h2>İstanbul · Klimatoloji</h2>
         <div class="koy-climate-sub" id="climate-period">MGM Eyüpsultan ölçümleri yükleniyor…<br>41.090884°N, 28.943407°E</div>
         <div class="koy-climate-source" id="climate-source-note">Bu ay: MGM Eyüpsultan 18101 gerçek ölçümleri · Long term: seçili yeniden analiz modeli</div>
+        <div class="climate-period-nav" role="group" aria-label="Aylık gerçekleşen veriler">
+          <button type="button" id="climate-prev-month">← Önceki ay</button>
+          <button type="button" id="climate-current-month" hidden>Bu aya dön</button>
+        </div>
       </div>
       <div class="koy-climate-share-stack">
         <button type="button" id="climate-share-button" class="briefing-share-button" aria-label="Bu ay ve uzun dönem klimatoloji görselini paylaş" title="Bu ay ve uzun dönem klimatoloji paylaş">↗ Paylaş</button>
@@ -500,7 +511,7 @@ document.addEventListener("DOMContentLoaded", () => {
   <script src="./gfs-comparison-tooltip.js?v=20261114-gfs-share-3&app=1.6.1" defer></script>
     <script type="module" src="./istanbul-sky.js?v=20261111-station-weather-icons-1"></script>
     <script src="./home-app.js?v=20261201-remove-ecmwf-page-1&app=1.6.1" defer></script>
-    <script src="./koy-climate.js?v=20261126-mean-2dp-1&app=1.6.1" defer></script>
+    <script src="./koy-climate.js?v=20261201-previous-month-1&app=1.6.1" defer></script>
     <script src="./home-observation-history.js?v=20261201-tsi-midnight-rain-1&app=1.6.1" defer></script>
   
   <div id="pull-refresh-indicator" role="status" aria-live="polite"><span class="pull-refresh-icon">↓</span><span class="pull-refresh-label">Yenilemek için aşağı çek</span></div>
