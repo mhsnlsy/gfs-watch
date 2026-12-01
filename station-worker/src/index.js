@@ -718,6 +718,83 @@ function resolveLocalMonthWindow(requestedYear, requestedMonth, now = new Date()
   };
 }
 
+const MONTH_END_SNAPSHOT_CRON = "59 20 * * *";
+
+function getLocalMonthSnapshotTarget(scheduledTime) {
+  const date = scheduledTime instanceof Date ? scheduledTime : new Date(Number(scheduledTime));
+  if (!Number.isFinite(date.getTime())) return null;
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Europe/Istanbul",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23"
+  }).formatToParts(date);
+  const local = {};
+  for (const part of parts) {
+    if (part.type !== "literal") local[part.type] = Number(part.value);
+  }
+  const daysInMonth = new Date(Date.UTC(local.year, local.month, 0)).getUTCDate();
+  if (local.hour !== 23 || local.minute !== 59 || local.day !== daysInMonth) return null;
+  return { year: local.year, month: local.month };
+}
+
+async function readMonthlyClimateSnapshot(env, stationKey, year, month) {
+  const row = await env.STATIONS_DB.prepare(
+    "SELECT snapshot_json FROM station_monthly_climate_snapshots " +
+    "WHERE station_key = ? AND year = ? AND month = ? LIMIT 1"
+  ).bind(stationKey, year, month).first();
+  if (!row?.snapshot_json) return null;
+  try {
+    const snapshot = JSON.parse(row.snapshot_json);
+    if (snapshot?.ok !== true || snapshot?.station?.key !== stationKey ||
+        Number(snapshot?.month?.year) !== year || Number(snapshot?.month?.month) !== month ||
+        snapshot?.snapshot?.status !== "final") {
+      throw new Error("Stored monthly climate snapshot failed its identity check");
+    }
+    return snapshot;
+  } catch (error) {
+    console.error("[MONTHLY CLIMATE SNAPSHOT] Invalid stored snapshot", stationKey, year, month,
+      error && error.message || error);
+    throw new Error("Stored monthly climate snapshot is invalid");
+  }
+}
+
+async function createMonthlyClimateSnapshot(env, stationKey, year, month, options = {}) {
+  const existing = await readMonthlyClimateSnapshot(env, stationKey, year, month);
+  if (existing) return existing;
+
+  // Calculate a closed month once; historical reads afterwards use the stored JSON.
+  const summary = await getCurrentMonthClimate(env, stationKey, year, month);
+  const capturedAtUtc = new Date().toISOString();
+  const periodEndLocal = summary.period_date + "T23:59:00+03:00";
+  const snapshot = {
+    ...summary,
+    is_current_month: false,
+    today: null,
+    snapshot: {
+      status: "final",
+      period_end_local: periodEndLocal,
+      captured_at_utc: capturedAtUtc,
+      scheduled_time_utc: options.scheduledTimeUtc || null,
+      created_by: options.createdBy || "historical-backfill"
+    }
+  };
+
+  await env.STATIONS_DB.prepare(
+    "INSERT OR IGNORE INTO station_monthly_climate_snapshots " +
+    "(station_key, year, month, period_end_local, captured_at_utc, snapshot_json) " +
+    "VALUES (?, ?, ?, ?, ?, ?)"
+  ).bind(
+    stationKey, year, month, periodEndLocal, capturedAtUtc, JSON.stringify(snapshot)
+  ).run();
+
+  // Read back the row so concurrent requests always receive the one immutable winner.
+  return await readMonthlyClimateSnapshot(env, stationKey, year, month) || snapshot;
+}
+
 async function getCurrentMonthClimate(env, stationKey, requestedYear = null, requestedMonth = null) {
   if (!["canakci", "eyupsultan"].includes(stationKey) || !STATION_DEFS[stationKey]) {
     throw new Error("Monthly climate observations are not available for station " + stationKey);
@@ -977,20 +1054,32 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname;
 
-    const climateMonthMatch = path.match(/^\/api\/climate\/month\/(canakci|eyupsultan)$/);
+    const climateMonthMatch = path.match(/^\\/api\\/climate\\/month\\/(canakci|eyupsultan)$/);
     if (climateMonthMatch) {
       const yearValue = url.searchParams.get("year");
       const monthValue = url.searchParams.get("month");
       if ((yearValue === null) !== (monthValue === null)) {
         return json({ ok: false, error: "Both year and month are required for historical month selection" }, 400);
       }
-      if (yearValue !== null && (!/^\d{4}$/.test(yearValue) || !/^\d{1,2}$/.test(monthValue))) {
+      if (yearValue !== null && (!/^\\d{4}$/.test(yearValue) || !/^\\d{1,2}$/.test(monthValue))) {
         return json({ ok: false, error: "Invalid year/month query parameters" }, 400);
       }
       try {
+        const stationKey = climateMonthMatch[1];
+        if (yearValue !== null) {
+          const year = Number(yearValue);
+          const month = Number(monthValue);
+          const requestedPeriod = resolveLocalMonthWindow(year, month);
+          if (!requestedPeriod.isCurrentMonth) {
+            const snapshot = await createMonthlyClimateSnapshot(
+              env, stationKey, year, month, { createdBy: "historical-backfill" }
+            );
+            return json(snapshot);
+          }
+        }
         const data = await getCurrentMonthClimate(
           env,
-          climateMonthMatch[1],
+          stationKey,
           yearValue === null ? null : Number(yearValue),
           monthValue === null ? null : Number(monthValue)
         );
@@ -1106,10 +1195,36 @@ export default {
   },
 
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(
-      collectAll(env, "cron").catch(error => {
+    ctx.waitUntil((async () => {
+      await collectAll(env, "cron").catch(error => {
         console.error("[SCHEDULED COLLECTION]", error && error.message || error);
-      })
-    );
+      });
+
+      if (event.cron !== MONTH_END_SNAPSHOT_CRON) return;
+      const target = getLocalMonthSnapshotTarget(event.scheduledTime);
+      if (!target) return;
+
+      for (const stationKey of ["eyupsultan", "canakci"]) {
+        try {
+          const snapshot = await createMonthlyClimateSnapshot(
+            env,
+            stationKey,
+            target.year,
+            target.month,
+            {
+              createdBy: "month-end-cron",
+              scheduledTimeUtc: new Date(event.scheduledTime).toISOString()
+            }
+          );
+          console.log("[MONTHLY CLIMATE SNAPSHOT] saved",
+            stationKey, target.year, target.month,
+            snapshot.snapshot?.period_end_local,
+            snapshot.snapshot?.captured_at_utc);
+        } catch (error) {
+          console.error("[MONTHLY CLIMATE SNAPSHOT]", stationKey, target.year, target.month,
+            error && error.message || error);
+        }
+      }
+    })());
   }
 };
