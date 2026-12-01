@@ -233,8 +233,8 @@ const report = {
       }, { timeout: 45000 });
       report.climate_month_switch = { previous_month: historicalClimate, returned_to_current_month: true };
 
-      // Verify observation-history charts are half-width and left-aligned on desktop,
-      // while retaining a taller plot area so the reduced width does not make them cramped.
+      // Verify the deployed Observation History panel is half-width, left-aligned and comfortably readable.
+      // Mobile keeps full-width charts with its existing compact vertical treatment.
       const historyToggle = page.locator("#oh-toggle");
       await historyToggle.waitFor({ state: "visible", timeout: 30000 });
       await historyToggle.scrollIntoViewIfNeeded();
