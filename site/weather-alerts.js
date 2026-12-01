@@ -258,7 +258,11 @@
     const precip = num(point.precipitation_6h_mm ?? point.precipitation_interval_mm);
     const snowline = num(point.snowln_m);
     if (temp2 === null && precip === null) return null;
-    if (precip !== null && precip < 0.2) return {
+    if (precip === null) return {
+      summary: "Yağış verisi yok",
+      temp2, wet, t850, wind, precip, snowline
+    };
+    if (precip < 0.2) return {
       summary: "Yağış yok",
       temp2, wet, t850, wind, precip, snowline
     };
@@ -321,6 +325,12 @@
     return item.type.includes("Karla karışık") ? "Karla karışık yağmur" : "Kar";
   }
 
+  function shortAifsLabel(summary) {
+    if (summary === "Karla karışık yağmur ihtimali") return "Karla karışık yağmur";
+    if (summary === "Kar ihtimali") return "Kar";
+    return summary || "Veri yok";
+  }
+
   function conciseReason(item) {
     const notes = [];
     if (item.marineSupport) notes.push("Kuzeyli akış deniz etkisini destekliyor");
@@ -369,7 +379,7 @@
           ["Yağış", aifs.precip === null ? "—" : fmt(aifs.precip) + " mm"],
           ["Snowln", aifs.snowline === null ? "—" : Math.round(aifs.snowline) + " m"]
         ]) : '<div class="weather-alert-model-missing">Bu saat için AIFS verisi bulunamadı.</div>';
-        const aifsVerdict = aifs ? aifs.summary : "Veri yok";
+        const aifsVerdict = aifs ? shortAifsLabel(aifs.summary) : "Veri yok";
 
         return '<article class="weather-alert-snow-day">' +
           '<div class="weather-alert-time">' + localDayLabel(item.key) +
@@ -504,7 +514,7 @@
   // Pure evaluator is exposed for offline contract tests; the page UI remains private.
   window.__ISTANBUL_HAVASI_ALERTS__ = {
     evaluateForecast, wetBulb, scoreSnowPotential, isNortherly, usableSeaTemperature,
-    aifsSummaryAtTime, classifyAifsPoint, shortSnowLabel, conciseReason
+    aifsSummaryAtTime, classifyAifsPoint, shortSnowLabel, shortAifsLabel, conciseReason
   };
 
   if (document.readyState === "loading") {
