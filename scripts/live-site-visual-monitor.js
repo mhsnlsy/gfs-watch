@@ -134,6 +134,55 @@ const report = {
         document.querySelectorAll("#meteopt-table-body tr").length === 60,
       homepageDefaultModel, { timeout: 45000 });
 
+      // Exercise the climatology month selector against the production API.
+      const previousMonthButton = page.locator("#climate-prev-month");
+      await previousMonthButton.waitFor({ state: "visible", timeout: 30000 });
+      await page.waitForFunction(() => {
+        const period = document.querySelector("#climate-period")?.textContent || "";
+        const status = document.querySelector("#climate-status")?.textContent || "";
+        return /ARALIK 2026/i.test(period) && /son kayıt/i.test(status);
+      }, { timeout: 45000 });
+      await previousMonthButton.click();
+      await page.waitForFunction(() => {
+        const period = document.querySelector("#climate-period")?.textContent || "";
+        const button = document.querySelector("#climate-current-month");
+        const average = document.querySelector("#climate-avg-temp")?.textContent || "";
+        const high = document.querySelector("#climate-month-high")?.textContent || "";
+        const low = document.querySelector("#climate-month-low")?.textContent || "";
+        const precipitation = document.querySelector("#climate-month-precip")?.textContent || "";
+        const status = document.querySelector("#climate-status")?.textContent || "";
+        return /KASIM 2026/i.test(period) && /1–30/.test(period) &&
+          button && !button.hidden && average !== "—°C" && high !== "—°C" &&
+          low !== "—°C" && precipitation !== "— mm" && !/alınamadı|yükleniyor/i.test(status);
+      }, { timeout: 45000 });
+      const historicalClimate = await page.evaluate(() => ({
+        period: document.querySelector("#climate-period")?.textContent || "",
+        average_temperature: document.querySelector("#climate-avg-temp")?.textContent || "",
+        high_temperature: document.querySelector("#climate-month-high")?.textContent || "",
+        low_temperature: document.querySelector("#climate-month-low")?.textContent || "",
+        precipitation: document.querySelector("#climate-month-precip")?.textContent || "",
+        average_wind: document.querySelector("#climate-avg-wind")?.textContent || "",
+        max_wind: document.querySelector("#climate-max-wind")?.textContent || "",
+        today_mean_stays_live: document.querySelector("#climate-today-mean")?.textContent || "",
+        previous_button_hidden: document.querySelector("#climate-prev-month")?.hidden ?? true,
+        return_button_visible: !(document.querySelector("#climate-current-month")?.hidden ?? true),
+        anomaly_hidden_for_historical_period: document.querySelector(".climate-anomaly")?.hidden ?? false
+      }));
+      if (historicalClimate.today_mean_stays_live === "— °C" ||
+          !historicalClimate.return_button_visible ||
+          !historicalClimate.anomaly_hidden_for_historical_period) {
+        throw new Error("Historical climate selection did not keep the live-day separation and navigation state: " +
+          JSON.stringify(historicalClimate));
+      }
+      await page.locator("#climate-current-month").click();
+      await page.waitForFunction(() => {
+        const period = document.querySelector("#climate-period")?.textContent || "";
+        return /ARALIK 2026/i.test(period) &&
+          !document.querySelector("#climate-current-month")?.hidden &&
+          document.querySelector("#climate-prev-month")?.hidden === false;
+      }, { timeout: 45000 });
+      report.climate_month_switch = { previous_month: historicalClimate, returned_to_current_month: true };
+
       const table = page.locator("#meteopt-gfs-table");
       await table.scrollIntoViewIfNeeded();
       await page.waitForTimeout(500);
@@ -452,6 +501,7 @@ const report = {
     console.log(JSON.stringify({
       checked_at_utc: report.checked_at_utc,
       f180: report.f180,
+      climate_month_switch: report.climate_month_switch,
       desktop: report.viewports.desktop,
       mobile: report.viewports.mobile,
       koy_desktop: report.koy_viewports.desktop,
