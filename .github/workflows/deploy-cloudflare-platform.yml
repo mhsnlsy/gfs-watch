@@ -380,10 +380,13 @@ jobs:
             console.log(JSON.stringify(doc));
           NODE
 
-          for path in / /ecmwf /koy.html /gfs-api-config.js /data/ecmwf/latest.json /data/igra-observations.json /data/radiosonde-observations.json; do
+          for path in / /koy.html /gfs-api-config.js /data/ecmwf/latest.json /data/igra-observations.json /data/radiosonde-observations.json; do
             curl --silent --show-error --fail --max-time 20 "$WEB$path" -o /dev/null
             echo "OK $path"
           done
+          ecmwf_page_status="$(curl --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' "$WEB/ecmwf")"
+          test "$ecmwf_page_status" = "404" || { echo "::error::Expected removed /ecmwf page to return HTTP 404, got $ecmwf_page_status"; exit 1; }
+          echo "OK /ecmwf removed (HTTP 404)"
           curl --silent --show-error --fail --max-time 90 "$WEB/api/ecmwf/latest?verify=$(date +%s)" -o "$RUNNER_TEMP/live-ecmwf.json"
           node - "$RUNNER_TEMP/live-ecmwf.json" <<'NODE'
             const fs = require("fs");

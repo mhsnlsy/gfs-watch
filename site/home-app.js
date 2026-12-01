@@ -3066,7 +3066,6 @@ if(typeof renderBriefing==="function")renderBriefing();
       activeModel=mode==="ecmwf"?"ecmwf":"gfs";
       const ecmwf=activeModel==="ecmwf";
       const gfsButton=$("model-gfs-button");
-      const ecmwfButton=$("model-ecmwf-button");
       const gfsView=$("gfs-model-view");
       const ecmwfView=$("ecmwf-model-view");
       if(gfsView)gfsView.hidden=ecmwf;
@@ -3083,10 +3082,6 @@ if(typeof renderBriefing==="function")renderBriefing();
           tableGfsButton.click();
         }
       }
-      if(ecmwfButton){
-        ecmwfButton.classList.toggle("active",ecmwf);
-        ecmwfButton.setAttribute("aria-pressed",String(ecmwf));
-      }
       const nav=document.querySelector(".topbar nav");
       if(nav)nav.hidden=ecmwf;
       if(persist){try{localStorage.setItem("istanbul-hava-model-view",activeModel);}catch(_){}}
@@ -3094,10 +3089,7 @@ if(typeof renderBriefing==="function")renderBriefing();
       loadEcmwf();
     }
     const modelGfsButton=$("model-gfs-button");
-    const modelEcmwfButton=$("model-ecmwf-button");
     if(modelGfsButton)modelGfsButton.addEventListener("click",()=>setModelView("gfs"));
-    if(modelEcmwfButton)modelEcmwfButton.addEventListener("click",()=>{window.location.href="./ecmwf/";});
-    // ECMWF ayrı /ecmwf sayfasında açılır; ana sayfadaki kontrol yalnızca butondur.
     // HARD DEFAULT: homepage always opens on GFS.
     // Do not restore ECMWF from localStorage; GFS is the locked homepage default.
     activeModel="gfs";

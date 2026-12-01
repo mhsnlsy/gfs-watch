@@ -783,14 +783,6 @@ export default {
       return isStaticAssetFallback;
     }
 
-    // Dedicated ECMWF page. GFS routing and GFS behavior remain unchanged.
-    // ECMWF live-data verification: service binding now refreshes stale MeteoPT point data.
-    // Keep this route explicit so /ecmwf is served as a first-class page on the custom domain.
-    if (path === "/ecmwf" || path === "/ecmwf/") {
-      const assetUrl = new URL("/ecmwf/index.html", url);
-      return env.ASSETS.fetch(new Request(assetUrl, request));
-    }
-
     // Direct, canonical D1 publication-asset routes used by the live homepage charts.
     // These must be Worker-first on the custom domain; otherwise Static Assets returns 404.
     if (path.startsWith("/gfs/publication-asset/")) {
