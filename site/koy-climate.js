@@ -20,7 +20,12 @@
     era5_land: { label: "ERA5-LAND", resolution: "~11 km" }
   };
   let activeRequest = 0;
-  let monthlyData = null;
+  let monthlyData = null; // Month currently displayed in the six summary cards.
+  let currentMonthData = null; // Live month retained for today's metrics and daily climatology.
+  let selectedMonth = null; // null = current month; otherwise one historical month.
+  let selectedMonthRequest = 0;
+  let cachedLongTermData = null;
+  let activeLongTermModel = "cerra";
   let sameDayAverageC = null;
   let longTermComparisonReady = false;
   let monthlyRefreshInFlight = false;
@@ -45,12 +50,12 @@
   }
 
   function renderTodayTemperature() {
-    const todayMean = asNumber(monthlyData?.today?.mean_temp_c);
+    const todayMean = asNumber(currentMonthData?.today?.mean_temp_c);
     setText("climate-today-mean",
       todayMean === null ? "— °C" : fmt(todayMean, 2) + " °C");
 
     const todaySampleCount = Number(
-      monthlyData?.today?.temperature_samples ?? monthlyData?.today?.sample_count
+      currentMonthData?.today?.temperature_samples ?? currentMonthData?.today?.sample_count
     );
     setText("climate-today-count",
       Number.isFinite(todaySampleCount) && todaySampleCount > 0
@@ -162,21 +167,30 @@
         hourCycle: "h23"
       }).format(date) + " TSİ";
     };
-    const lastSampleAt = monthData.today?.last_sample_at_utc ||
-      monthData.coverage?.latest_sample_at_utc || null;
+    const liveMonth = currentMonthData || (monthData.is_current_month !== false ? monthData : null);
+    const lastSampleAt = liveMonth?.today?.last_sample_at_utc ||
+      liveMonth?.coverage?.latest_sample_at_utc || null;
     setText("climate-today-updated",
       "Son ölçüm: " + formatClock(lastSampleAt) +
-      " · veri kontrolü: " + formatClock(monthData.updated_at_utc));
+      " · veri kontrolü: " + formatClock(liveMonth?.updated_at_utc || monthData.updated_at_utc));
 
     const month = monthData.month;
     const current = monthData.current || {};
     const coverage = monthData.coverage || {};
-    const today = monthData.today || {};
+    const periodLabel = monthName(monthData);
+    const currentPeriod = monthData.is_current_month !== false;
 
+    setText("climate-kicker", currentPeriod
+      ? "BU AY & UZUN DÖNEM"
+      : periodLabel + " " + month.year + " · GERÇEKLEŞEN VERİLER");
+    setText("climate-source-note",
+      (currentPeriod ? "Bu ay" : periodLabel + " " + month.year) +
+      ": " + STATION_LABEL + " gerçek ölçümleri · Long term: seçili yeniden analiz modeli");
     setText("climate-period",
-      monthName(monthData) + " · 1–" + month.days_elapsed +
+      periodLabel + " " + month.year + " · 1–" + month.days_elapsed +
       " · " + STATION_LABEL.toLocaleUpperCase("tr-TR") +
-      " GERÇEK İSTASYON ÖLÇÜMLERİ\n" + COORDINATES);
+      " GERÇEK İSTASYON ÖLÇÜMLERİ\\n" + COORDINATES);
+    updateMonthControls();
 
     setText("climate-avg-temp", fmt(month.avg_temp_c) + "°C");
     setText("climate-month-high", fmt(month.high_c) + "°C");
@@ -202,7 +216,7 @@
       month.days_elapsed + " gün · " +
       (month.sample_count ?? 0).toLocaleString("tr-TR") +
       " ölçüm · son kayıt " + stampText +
-      (current.is_stale ? " · SON ÖLÇÜM ESKİ" : ""));
+      (monthData.is_current_month !== false && current.is_stale ? " · SON ÖLÇÜM ESKİ" : ""));
   }
 
   function renderLongTerm(data, model) {
@@ -223,10 +237,10 @@
     const long = data.long_term || {};
     const normal = data.precipitation_normal_to_date || {};
     const supported = data.supported || {};
-    const today = monthlyData?.today || {};
-    const current = monthlyData?.current || {};
-    const month = monthlyData?.month || {};
-    const monthLabel = monthName(monthlyData);
+    const today = currentMonthData?.today || {};
+    const current = currentMonthData?.current || {};
+    const month = currentMonthData?.month || {};
+    const monthLabel = monthName(currentMonthData);
     const currentTemperature = asNumber(current.temperature_c);
     sameDayAverageC = asNumber(long.avg_c);
     longTermComparisonReady = true;
@@ -286,7 +300,7 @@
     }
 
     setText("climate-anomaly-label",
-      monthLabel + " " + (monthlyData?.month?.year || "") + " YAĞIŞ ANOMALİSİ");
+      monthLabel + " " + (currentMonthData?.month?.year || "") + " YAĞIŞ ANOMALİSİ");
 
     const precipitationCoverage = asNumber(month.precipitation_coverage_percent);
     const requiredCoverage = 65; // Temporary: lowered from 90 while early-month history is incomplete
@@ -298,7 +312,7 @@
     } else if (precipitationCoverage === null || precipitationCoverage < requiredCoverage) {
       setText("climate-anomaly-value", "YETERSİZ VERİ");
       setText("climate-anomaly-detail",
-        "Yağış kaydı " + (monthlyData?.coverage?.precipitation_days ?? 0) +
+        "Yağış kaydı " + (currentMonthData?.coverage?.precipitation_days ?? 0) +
         "/" + (month.days_elapsed ?? 0) + " gün için mevcut (" +
         fmt(precipitationCoverage, 0) +
         "%). Güvenilir anomali için en az " + requiredCoverage +
@@ -328,14 +342,90 @@
     }
   }
 
+  function monthlyEndpoint(period = null) {
+    const base = STATIONS_API + encodeURIComponent(STATION_KEY);
+    if (period) {
+      return base + "?year=" + encodeURIComponent(period.year) +
+        "&month=" + encodeURIComponent(period.month) + "&v=1&refresh=" + Date.now();
+    }
+    return base + "?v=1&refresh=" + Date.now();
+  }
+
+  function sameMonth(a, b) {
+    return (!a && !b) || Boolean(a && b && a.year === b.year && a.month === b.month);
+  }
+
+  function updateMonthControls() {
+    const previousButton = $("climate-prev-month");
+    const currentButton = $("climate-current-month");
+    if (previousButton) previousButton.hidden = Boolean(selectedMonth);
+    if (currentButton) currentButton.hidden = !selectedMonth;
+    const anomaly = root.querySelector(".climate-anomaly");
+    if (anomaly) anomaly.hidden = Boolean(selectedMonth);
+  }
+
+  async function selectPreviousMonth() {
+    if (!currentMonthData?.month || selectedMonth) return;
+    const baseYear = Number(currentMonthData.month.year);
+    const baseMonth = Number(currentMonthData.month.month);
+    if (!Number.isInteger(baseYear) || !Number.isInteger(baseMonth)) return;
+
+    const targetDate = new Date(Date.UTC(baseYear, baseMonth - 2, 1));
+    const target = { year: targetDate.getUTCFullYear(), month: targetDate.getUTCMonth() + 1 };
+    const requestId = ++selectedMonthRequest;
+    const button = $("climate-prev-month");
+    if (button) button.disabled = true;
+    setText("climate-status", monthName({ month: target.month, year: target.year }) +
+      " " + target.year + " · gerçekleşen ölçümler yükleniyor…");
+    try {
+      const historical = await getJSON(monthlyEndpoint(target));
+      if (requestId !== selectedMonthRequest) return;
+      selectedMonth = target;
+      renderMonth(historical);
+    } catch (error) {
+      if (requestId !== selectedMonthRequest) return;
+      const reason = error?.name === "AbortError" ? "API zaman aşımı" :
+        String(error?.message || error);
+      setText("climate-status", "Önceki ay verisi alınamadı: " + reason);
+      console.warn("Önceki ay MGM özeti alınamadı:", error);
+    } finally {
+      if (requestId === selectedMonthRequest && button) button.disabled = false;
+    }
+  }
+
+  function selectCurrentMonth() {
+    ++selectedMonthRequest;
+    selectedMonth = null;
+    if (currentMonthData) renderMonth(currentMonthData);
+    updateMonthControls();
+    if (cachedLongTermData) renderLongTerm(cachedLongTermData, activeLongTermModel);
+  }
+
   async function refreshMonthlyData() {
     if (monthlyRefreshInFlight) return;
     monthlyRefreshInFlight = true;
     try {
-      const monthData = await getJSON(
-        STATIONS_API + encodeURIComponent(STATION_KEY) + "?v=1&refresh=" + Date.now()
-      );
-      renderMonth(monthData);
+      const monthData = await getJSON(monthlyEndpoint());
+      currentMonthData = monthData;
+      if (!selectedMonth) renderMonth(monthData);
+      else {
+        renderTodayTemperature();
+        const formatClock = value => {
+          if (!value) return "—";
+          const date = new Date(value);
+          if (!Number.isFinite(date.getTime())) return "—";
+          return new Intl.DateTimeFormat("tr-TR", {
+            timeZone: TZ, hour: "2-digit", minute: "2-digit", second: "2-digit",
+            hourCycle: "h23"
+          }).format(date) + " TSİ";
+        };
+        const lastSampleAt = monthData.today?.last_sample_at_utc ||
+          monthData.coverage?.latest_sample_at_utc || null;
+        setText("climate-today-updated",
+          "Son ölçüm: " + formatClock(lastSampleAt) +
+          " · veri kontrolü: " + formatClock(monthData.updated_at_utc));
+        if (cachedLongTermData) renderLongTerm(cachedLongTermData, activeLongTermModel);
+      }
     } catch (error) {
       // Keep the last valid reading visible, but make stalled refreshes visible.
       const reason = error?.name === "AbortError" ? "API zaman aşımı" :
@@ -361,10 +451,11 @@
     clearModelValues();
     setText("climate-status", MODEL_META[model].label + " · Cloudflare verileri yükleniyor…");
 
+    const selectedSnapshot = selectedMonth ? { ...selectedMonth } : null;
     const results = await Promise.allSettled([
       getJSON(API + "?location=" + encodeURIComponent(LOCATION_KEY) +
         "&model=" + encodeURIComponent(model) + "&v=2"),
-      getJSON(STATIONS_API + encodeURIComponent(STATION_KEY) + "?v=1&refresh=" + Date.now())
+      getJSON(monthlyEndpoint())
     ]);
     if (requestId !== activeRequest) return;
 
@@ -372,14 +463,30 @@
     const monthResult = results[1];
     if (monthResult.status === "fulfilled") {
       try {
-        renderMonth(monthResult.value);
+        currentMonthData = monthResult.value;
+        if (selectedSnapshot) {
+          const historical = await getJSON(monthlyEndpoint(selectedSnapshot));
+          if (requestId !== activeRequest || !sameMonth(selectedMonth, selectedSnapshot)) return;
+          renderMonth(historical);
+        } else if (!selectedMonth) {
+          renderMonth(currentMonthData);
+        }
       } catch (error) {
-        monthlyData = null;
+        if (requestId !== activeRequest) return;
+        if (selectedSnapshot && !sameMonth(selectedMonth, selectedSnapshot)) return;
         console.error("MGM aylık özet:", error);
-        setText("climate-status", "MGM aylık istasyon verisi geçersiz");
+        if (selectedSnapshot) {
+          selectedMonth = null;
+          if (currentMonthData) renderMonth(currentMonthData);
+        } else {
+          monthlyData = null;
+        }
+        setText("climate-status", "MGM aylık istasyon verisi alınamadı: " +
+          String(error?.message || error));
       }
     } else {
       monthlyData = null;
+      currentMonthData = null;
       console.error("MGM aylık istasyon verisi:", monthResult.reason);
       setText("climate-status", "MGM aylık istasyon verisi alınamadı");
     }
@@ -402,6 +509,8 @@
     }
 
     try {
+      cachedLongTermData = response.data;
+      activeLongTermModel = model;
       renderLongTerm(response.data, model);
     } catch (error) {
       console.error("Köy tarihsel klimatoloji:", error);
@@ -414,6 +523,8 @@
   root.querySelectorAll(".climate-tab").forEach(tab => {
     tab.addEventListener("click", () => loadModel(tab.dataset.model));
   });
+  $("climate-prev-month")?.addEventListener("click", selectPreviousMonth);
+  $("climate-current-month")?.addEventListener("click", selectCurrentMonth);
 
   loadModel("cerra");
   // Station collection runs every two minutes; keep the card in step with it.
