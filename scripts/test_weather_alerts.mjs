@@ -102,4 +102,18 @@ assert.equal(api.isNortherly(35), true);
 assert.equal(api.isNortherly(180), false);
 assert.equal(api.isNortherly(270), false);
 
+
+ // Warm rain with no upper-air, wet-bulb, snowline or sea-effect support
+ // must remain an ordinary rain event, not a snow possibility.
+ const warmRain = api.evaluateForecast(doc([point(48, {
+   temperature_2m_c: 8,
+   humidity_2m_percent: 85,
+   temperature_850hpa_c: 2,
+   snowln: 1800,
+   precipitation_6h_mm: 1.2,
+   wind_speed_10m_kmh: 14,
+   wind_direction_10m_deg: 180
+ })]), now, sea);
+ assert.equal(warmRain.snowAlerts.length, 0);
+
 console.log("Weather alerts: snow, sleet, sea-effect support and soft temperature limits passed.");
