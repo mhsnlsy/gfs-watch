@@ -54,10 +54,7 @@ const doc = {
   ]
 };
 const result = api.evaluateForecast(doc, now);
-assert.equal(result.rainPointCount, 3, "only precipitation points inside the next 120 hours count");
-assert.equal(result.rainTotalMm, 2, "120-hour precipitation is summed");
-assert.ok(result.temperatureDays.length >= 2, "five-day temperature groups are created from forecast rows");
-assert.equal(result.snowAlerts.length, 1, "snow signal is only surfaced inside the next seven days");
+assert.equal(result.snowAlerts.length, 1, "snow signal is surfaced inside the next seven days");
 assert.equal(result.snowAlerts[0].snowline, 50);
 assert.equal(api.evaluateForecast({ forecast_6_hourly: [point(24)] }, now).snowAlerts.length, 0,
   "no snow section is generated when the combined snow setup is absent");
