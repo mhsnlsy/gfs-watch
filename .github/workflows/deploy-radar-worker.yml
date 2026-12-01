@@ -19,7 +19,7 @@ jobs:
   deploy:
     name: Deploy Radar Worker + D1 and verify autonomous Cron
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
 
     steps:
       - name: Check out repository
@@ -140,21 +140,26 @@ jobs:
         run: |
           set -euo pipefail
           baseline="$(date -u +%s)"
-          for attempt in $(seq 1 10); do
+          expected_build="$(sed -n 's/^const RADAR_BUILD = "\(.*\)";$/\1/p' radar-worker/src/index.js)"
+          test -n "$expected_build"
+          for attempt in $(seq 1 20); do
             if curl --silent --show-error --fail --max-time 15 "$RADAR_API/health?check=$(date +%s)" -o "$RUNNER_TEMP/radar-health.json"; then
-              if node - "$RUNNER_TEMP/radar-health.json" "$baseline" <<'NODE'
+              if node - "$RUNNER_TEMP/radar-health.json" "$baseline" "$expected_build" <<'NODE'
           const fs = require("fs");
           const d = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
           const baseline = Number(process.argv[3]);
-          const ts = Number(d.last_frame_ts || 0);
-          if (d.ok !== true || d.service !== "radar-monitor" || ts < baseline - 900) process.exit(1);
+          // A frame left by the previous version must not pass: the new build itself
+          // has to analyse and save a frame after this deploy.
+          const savedAt = Date.parse(d.state_saved_at || "") / 1000;
+          if (d.ok !== true || d.service !== "radar-monitor" || d.build !== process.argv[4] ||
+              !(savedAt >= baseline) || d.radar_stale !== false) process.exit(1);
           NODE
               then
                 cat "$RUNNER_TEMP/radar-health.json"
                 exit 0
               fi
             fi
-            echo "Waiting for Cloudflare Cron confirmation: attempt $attempt/10"
+            echo "Waiting for Cloudflare Cron confirmation: attempt $attempt/20"
             sleep 60
           done
           echo "::error::Cloudflare six-minute Radar Cron did not write a fresh RainViewer frame within the verification window."
