@@ -189,7 +189,7 @@
     setText("climate-period",
       periodLabel + " " + month.year + " · 1–" + month.days_elapsed +
       " · " + STATION_LABEL.toLocaleUpperCase("tr-TR") +
-      " GERÇEK İSTASYON ÖLÇÜMLERİ\\n" + COORDINATES);
+      " GERÇEK İSTASYON ÖLÇÜMLERİ\n" + COORDINATES);
     updateMonthControls();
 
     setText("climate-avg-temp", fmt(month.avg_temp_c) + "°C");
