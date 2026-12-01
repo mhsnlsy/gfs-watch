@@ -5791,3 +5791,5 @@ html body main .dashboard-top .dashboard-left #balmumcu #sea-effect-precip-badge
   .weather-alert-metric>strong{font-size:8.5px}
   .weather-alert-verdict{font-size:9px}
 }
+
+.weather-alert-model .weather-alert-verdict{font-size:10px;line-height:1.3;font-weight:700;text-align:right;color:#e7eaf7}
