@@ -14,22 +14,23 @@
     .comparison-chart .gfs-interactive-chart{width:100%!important;max-width:none!important;margin:0!important;min-width:0!important;background:#0A1B29!important}
     .comparison-chart .gfs-interactive-svg{display:block;width:100%!important;height:auto!important;background:#0A1B29!important}
     .model-toolbar{position:relative;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px;padding:5px 18px;box-sizing:border-box;background:#0A1B29}
-    .model-toggle{position:static;display:inline-flex;flex:0 0 auto;gap:3px;padding:3px;border:1px solid rgba(126,181,196,.42);border-radius:999px;background:rgba(8,24,37,.94);box-shadow:0 5px 18px rgba(0,0,0,.28)}
-    .model-toggle button{appearance:none;display:flex;flex:0 1 auto;min-width:96px;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;border-radius:999px;background:transparent;color:#91AAB6;padding:7px 8px;font:800 10px/1 "DM Sans",sans-serif;letter-spacing:.04em;cursor:pointer}
-    .model-toggle button .model-button-name{display:block}
-    .model-toggle button .model-cycle{display:block;max-width:106px;color:#9FB7C2;font:650 6.5px/1.15 "DM Sans",sans-serif;letter-spacing:0;text-align:center;white-space:normal;overflow-wrap:anywhere}
-    .model-toggle button.active{background:#17384A;color:#F1F7F9;box-shadow:inset 0 0 0 1px rgba(125,211,215,.28)}
-    .model-toggle button.active .model-cycle{color:#C7E1E6}
+    .model-toggle{position:static;display:inline-flex;flex:0 0 auto;align-items:center;gap:8px;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
+    .model-option{display:inline-flex;flex:0 0 auto;align-items:center;gap:4px;min-width:0}
+    .model-cycle{display:block;color:#9FB7C2;font:650 7px/1.15 "DM Sans",sans-serif;letter-spacing:0;text-align:right;white-space:nowrap}
+    .model-toggle button{appearance:none;display:inline-flex;flex:0 0 auto;min-width:42px;align-items:center;justify-content:center;border:1px solid rgba(126,181,196,.28);border-radius:999px;background:rgba(8,24,37,.72);color:#91AAB6;padding:8px 9px;font:800 10px/1 "DM Sans",sans-serif;letter-spacing:.04em;cursor:pointer}
+    .model-toggle button.active{background:#17384A;color:#F1F7F9;box-shadow:inset 0 0 0 1px rgba(125,211,215,.28);border-color:rgba(126,181,196,.52)}
     .model-toggle button:focus-visible{outline:2px solid #7DD3D7;outline-offset:2px}
     .model-status{position:static;color:#8198A7;font-size:9px;line-height:1.2;pointer-events:none}
     .model-error{padding:24px;color:#A9BDC7;font-size:12px;text-align:center;background:#0A1B29}
     .gfs-chart-share-toolbar{display:none!important}
     @media(max-width:700px){
       .model-toolbar{min-height:36px;padding:4px 10px;gap:8px}
-      .model-toggle{padding:2px;gap:2px}
-      .model-toggle button{min-width:0;max-width:82px;padding:5px 5px;font-size:8px}
-      .model-toggle button .model-cycle{max-width:72px;font-size:5.8px;line-height:1.12}
-      .model-status{font-size:8px}
+      .model-toolbar{align-items:flex-start;min-height:82px}
+      .model-toggle{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;align-items:stretch}
+      .model-option{display:flex;justify-content:flex-end;gap:7px}
+      .model-cycle{width:122px;max-width:122px;white-space:normal;font-size:7px;line-height:1.12}
+      .model-toggle button{width:54px;min-width:54px;padding:6px 5px;font-size:8px}
+      .model-status{font-size:8px;padding-top:4px}
     }
   </style>
 </head>
@@ -38,9 +39,9 @@
     <div class="model-toolbar" aria-label="Dört döngü grafik kontrolleri">
       <div class="model-status" id="model-status" aria-live="polite">GFS · 4 döngü</div>
       <div class="model-toggle" role="group" aria-label="Karşılaştırma modeli">
-        <button type="button" data-model="gfs" class="active" aria-pressed="true"><span class="model-button-name">GFS</span><span class="model-cycle" data-cycle-model="gfs">Run: —</span></button>
-        <button type="button" data-model="aifs" aria-pressed="false"><span class="model-button-name">AIFS</span><span class="model-cycle" data-cycle-model="aifs">Run: —</span></button>
-        <button type="button" data-model="ecmwf" aria-pressed="false"><span class="model-button-name">ECMWF</span><span class="model-cycle" data-cycle-model="ecmwf">Run: —</span></button>
+        <div class="model-option"><span class="model-cycle" data-cycle-model="gfs">Run: —</span><button type="button" data-model="gfs" class="active" aria-pressed="true">GFS</button></div>
+        <div class="model-option"><span class="model-cycle" data-cycle-model="aifs">Run: —</span><button type="button" data-model="aifs" aria-pressed="false">AIFS</button></div>
+        <div class="model-option"><span class="model-cycle" data-cycle-model="ecmwf">Run: —</span><button type="button" data-model="ecmwf" aria-pressed="false">ECMWF</button></div>
       </div>
     </div>
     <section class="comparison-chart" id="comparison-chart">
