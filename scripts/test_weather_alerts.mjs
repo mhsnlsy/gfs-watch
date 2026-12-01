@@ -191,12 +191,8 @@ assert.match(api.conciseReason({
   marineSupport: true, temp2: 3.5, wet: 1.7, temp850: -8.2, snowline: 100
 }), /deniz etkisini destekliyor · yüzey sıcaklığı sınırda/);
 
-assert.match(styles, /\.weather-alert-models\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}/,
-  "mobile layout keeps GFS and AIFS visible side by side from 360px");
-assert.ok(styles.includes(".weather-alert-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}"),
-  "mobile model cards use a compact two-column metric grid");
-assert.match(styles, /\.weather-alert-metric>strong\{font-size:10px/,
-  "metric values remain readable on mobile");
-assert.match(styles, /\.weather-alert-models\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}/,
-  "model comparison uses two visible columns on mobile");
-console.log("Weather alerts: compact mobile GFS/AIFS comparison and concise rationale passed.");
+assert.ok(styles.includes(".weather-alert-table{width:100%;border-collapse:collapse;table-layout:fixed"),
+  "GFS and AIFS share one compact fixed-layout table per alert");
+assert.match(styles, /\.weather-alert-table tbody td\{font:700 11px/, "table values stay readable");
+assert.ok(!styles.includes(".weather-alert-models"), "legacy stacked model cards are gone");
+console.log("Weather alerts: compact GFS/AIFS table and concise rationale passed.");
