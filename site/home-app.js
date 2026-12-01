@@ -1405,8 +1405,8 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       }
       const feelsRangeEl = $("feels-like-24h");
       if (feelsRangeEl) {
-        const minFeels = numeric(station.feels_like_24h_min_c) ? Number(station.feels_like_24h_min_c) : null;
-        const maxFeels = numeric(station.feels_like_24h_max_c) ? Number(station.feels_like_24h_max_c) : null;
+        const minFeels = hasStation && numeric(station.feels_like_24h_min_c) ? Number(station.feels_like_24h_min_c) : null;
+        const maxFeels = hasStation && numeric(station.feels_like_24h_max_c) ? Number(station.feels_like_24h_max_c) : null;
         if (isFresh && minFeels !== null && maxFeels !== null) {
           feelsRangeEl.dataset.min = fmt(minFeels, 1);
           feelsRangeEl.dataset.max = fmt(maxFeels, 1);
@@ -2488,7 +2488,8 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
     async function buildClimateShareImage(){
       const section=document.getElementById("istanbul-climate");
       if(!section)return null;
-      const panel=section.querySelector(".koy-climate-panel")||section;
+      // Both columns: this month and long term sit in separate panels.
+      const panel=section.querySelector(".koy-climate-layout")||section;
       const button=$("climate-share-button");
       const previousDisplay=button?button.style.display:"";
       if(button)button.style.display="none";

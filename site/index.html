@@ -148,7 +148,7 @@ document.addEventListener("DOMContentLoaded", () => {
 .koy-climate-sub{font-size:11px;line-height:1.65;color:#8198a7;letter-spacing:.01em;white-space:pre-line}
 .koy-climate-status{font-size:9px;color:#8198a7;text-align:right;padding-top:4px}
 .koy-climate-share-stack{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:0 0 auto;position:relative;z-index:3}
-.climate-period-nav{display:flex;align-items:center;gap:7px;margin-top:9px}
+.climate-period-nav{display:flex;align-items:center;gap:7px;margin:9px 0 10px}
 .climate-period-nav button{appearance:none;border:1px solid rgba(125,211,215,.24);background:rgba(125,211,215,.055);color:#b9dfe1;border-radius:10px;padding:7px 10px;font:600 10px "DM Sans",sans-serif;cursor:pointer;transition:background .16s ease,border-color .16s ease,opacity .16s ease}
 .climate-period-nav button:hover:not(:disabled){background:rgba(125,211,215,.13);border-color:rgba(125,211,215,.45)}
 .climate-period-nav button:focus-visible{outline:2px solid rgba(125,211,215,.55);outline-offset:2px}
@@ -190,7 +190,7 @@ document.addEventListener("DOMContentLoaded", () => {
 }
 @media(max-width:560px){
   .koy-climate-panel,.koy-climate-side-panel{padding:16px;border-radius:19px}
-  .climate-period-nav{margin-top:10px}
+  .climate-period-nav{margin:10px 0}
   .koy-climate-head{display:block}
   .koy-climate-share-stack{flex-direction:row-reverse;align-items:flex-start;justify-content:space-between;margin-top:10px;gap:10px;width:100%}
   .koy-climate-status{text-align:left;margin-top:0;flex:1}
@@ -408,7 +408,7 @@ document.addEventListener("DOMContentLoaded", () => {
         </div>
   </div>
 </section>
-    <section class="section koy-climate-section" id="istanbul-climate" data-climate-panel data-location-key="istanbul" data-station-key="eyupsultan" data-station-id="18101" data-coordinates="41.090884°N, 28.943407°E" data-latitude="41.090884" data-longitude="28.943407" aria-label="İstanbul için bu ay ve uzun dönem klimatoloji">
+    <section class="section koy-climate-section" id="istanbul-climate" data-climate-panel data-location-key="istanbul" data-station-key="eyupsultan" data-station-id="18101" data-station-label="MGM Eyüpsultan 18101" data-coordinates="41.090884°N, 28.943407°E" data-latitude="41.090884" data-longitude="28.943407" aria-label="İstanbul için bu ay ve uzun dönem klimatoloji">
   <div class="koy-climate-layout">
   <div class="koy-climate-panel">
     <div class="koy-climate-head">
@@ -522,8 +522,8 @@ document.addEventListener("DOMContentLoaded", () => {
   <script src="./gfs-api-config.js?v=20261107-cloudflare-edge-2&app=1.6.1" defer></script>
   <script src="./gfs-comparison-tooltip.js?v=20261114-gfs-share-3&app=1.6.1" defer></script>
     <script type="module" src="./istanbul-sky.js?v=20261111-station-weather-icons-1"></script>
-    <script src="./home-app.js?v=20261201-remove-ecmwf-page-1&app=1.6.1" defer></script>
-    <script src="./koy-climate.js?v=20261201-longterm-side-panel-1&app=1.6.1" defer></script>
+    <script src="./home-app.js?v=20261201-home-debug-3&app=1.6.1" defer></script>
+    <script src="./koy-climate.js?v=20261201-station-label-1&app=1.6.1" defer></script>
     <script src="./home-observation-history.js?v=20261201-half-width-history-1&app=1.6.1" defer></script>
   
   <div id="pull-refresh-indicator" role="status" aria-live="polite"><span class="pull-refresh-icon">↓</span><span class="pull-refresh-label">Yenilemek için aşağı çek</span></div>
