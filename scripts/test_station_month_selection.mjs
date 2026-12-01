@@ -28,6 +28,38 @@ assert.throws(() => resolve(2026, 13, now), /invalid/i);
 assert.throws(() => resolve(2027, 1, now), /future/i);
 assert.throws(() => resolve(2025, 11, now), /retained/i);
 
+const snapshotTargetMatch = source.match(/function getLocalMonthSnapshotTarget\\(scheduledTime\\)\\s*\\{[\\s\\S]*?\\n\\}/);
+assert.ok(snapshotTargetMatch, "month-end snapshot cron target helper not found");
+const getSnapshotTarget = new Function(snapshotTargetMatch[0] + "; return getLocalMonthSnapshotTarget;")();
+assert.deepEqual(
+  getSnapshotTarget(Date.parse("2026-11-30T20:59:00.000Z")),
+  { year: 2026, month: 11 },
+  "23:59 TSİ on the last calendar day must select the month being closed"
+);
+assert.equal(
+  getSnapshotTarget(Date.parse("2026-12-01T20:59:00.000Z")),
+  null,
+  "the daily 23:59 trigger must not snapshot a month on any non-month-end day"
+);
+assert.equal(
+  getSnapshotTarget(Date.parse("2026-02-28T20:59:00.000Z")).month,
+  2,
+  "month-end logic must support February in a non-leap year"
+);
+assert.ok(source.includes("INSERT OR IGNORE INTO station_monthly_climate_snapshots"),
+  "monthly snapshots must be immutable and never overwrite an existing month");
+assert.ok(source.includes("readMonthlyClimateSnapshot"),
+  "closed-month API reads must use the stored snapshot");
+assert.ok(source.includes("event.cron !== MONTH_END_SNAPSHOT_CRON"),
+  "monthly snapshotting must be isolated from the regular two-minute collection cron");
+
+const migration = fs.readFileSync("station-worker/migrations/0008_monthly_climate_snapshots.sql", "utf8");
+assert.ok(migration.includes("PRIMARY KEY (station_key, year, month)"),
+  "the D1 archive must store only one immutable snapshot per station and month");
+const wrangler = JSON.parse(fs.readFileSync("station-worker/wrangler.jsonc", "utf8"));
+assert.ok(wrangler.triggers?.crons?.includes("59 20 * * *"),
+  "Cloudflare must schedule month-end snapshots at 20:59 UTC (23:59 TSİ)");
+
 assert.ok(source.includes('url.searchParams.get("year")'), "month API must accept a requested year");
 assert.ok(source.includes('url.searchParams.get("month")'), "month API must accept a requested month");
 assert.ok(source.includes("monthEndUtcEffective"), "historical queries must stop at the selected month's exclusive end");
