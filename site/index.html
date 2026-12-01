@@ -78,7 +78,7 @@
 
 
 
-  <link rel="stylesheet" href="./home.css?v=20261130-home-debug-2&app=1.6.1">
+  <link rel="stylesheet" href="./home.css?v=20261201-weather-alerts-1&app=1.6.1">
 <link rel="stylesheet" href="./mobile-share.css?v=20261116-share-celsius-1&app=1.6.1">
 <style id="station-card-share-style">
 #station-card-share-button{position:static!important;font:700 6px/1 "DM Sans",system-ui,sans-serif!important;padding:3px 5px!important;min-height:14px!important;height:auto!important;min-width:0!important}
@@ -283,6 +283,39 @@ document.addEventListener("DOMContentLoaded", () => {
   <div class="stat"><div class="name">Basınç</div><div class="value" id="pressure">—<span class="unit">hPa</span></div><div class="detail" id="pressure-detail"></div></div>
 </div>
       <div class="station-alert" id="station-alert" role="status" aria-live="polite" hidden></div>
+      <div class="weather-alerts" id="weather-alerts">
+        <button type="button" class="weather-alerts-toggle" id="weather-alerts-toggle"
+          aria-expanded="false" aria-controls="weather-alerts-panel">
+          <span class="weather-alerts-toggle-copy">
+            <strong>UYARILAR</strong>
+            <span>Deniz etkisi · yağış · sıcaklık · kar senaryosu</span>
+          </span>
+          <span class="weather-alerts-chevron" aria-hidden="true">⌄</span>
+        </button>
+        <div class="weather-alerts-panel" id="weather-alerts-panel" hidden>
+          <section class="weather-alert-item weather-alert-sea" id="weather-alerts-sea-effect" hidden>
+            <div class="weather-alert-item-head"><strong>Deniz etkili yağış</strong></div>
+            <span class="delta-badge" id="sea-effect-precip-badge" hidden>Deniz etkili yağış olabilir</span>
+            <p>Deniz suyu sıcaklığı, istasyon sıcaklığı ve kuzeyli rüzgâr birlikte değerlendiriliyor.</p>
+          </section>
+          <section class="weather-alert-item" id="weather-alerts-rain" hidden>
+            <div class="weather-alert-item-head">
+              <strong>Önümüzdeki 120 saat · yağış</strong>
+              <span class="weather-alert-total" id="weather-alerts-rain-total">—</span>
+            </div>
+            <div class="weather-alert-day-grid" id="weather-alerts-rain-days"></div>
+          </section>
+          <section class="weather-alert-item" id="weather-alerts-temperature" hidden>
+            <div class="weather-alert-item-head"><strong>5 günlük sıcaklık · en düşük / en yüksek</strong></div>
+            <div class="weather-alert-day-grid" id="weather-alerts-temperature-days"></div>
+          </section>
+          <section class="weather-alert-item weather-alert-snow" id="weather-alerts-snow" hidden>
+            <div class="weather-alert-item-head"><strong>Önümüzdeki 7 gün · kar sinyali</strong></div>
+            <div class="weather-alert-snow-list" id="weather-alerts-snow-days"></div>
+          </section>
+          <div class="weather-alerts-status" id="weather-alerts-status" hidden aria-live="polite"></div>
+        </div>
+      </div>
     <section class="station-history-inline history-panel" id="station-history-panel" aria-label="Seçili istasyonun son 24 saat geçmişi">
       <div class="history-panel-head"><div><div class="section-kicker" id="history-station-source">ENKA BALMUMCU · GERÇEK ÖLÇÜMLER</div><h2>Son 24 saat</h2></div></div>
       <div class="history-charts">
@@ -600,7 +633,8 @@ document.addEventListener("DOMContentLoaded", () => {
   
 
 <script id="remove-stray-literal-newline">(()=>{const w=document.createTreeWalker(document,NodeFilter.SHOW_TEXT);const n=[];while(w.nextNode())if(w.currentNode.nodeValue.trim()==="\\n")n.push(w.currentNode);n.forEach(x=>x.remove())})();</script>
-<script src="./sea-effect-badge.js?v=20261201-sea-effect-placement-2" defer></script>
+<script src="./sea-effect-badge.js?v=20261201-weather-alerts-move-1" defer></script>
+<script src="./weather-alerts.js?v=20261201-weather-alerts-1&app=1.6.1" defer></script>
 <script src="/analytics.js" defer></script>
 </body>
 </html>
