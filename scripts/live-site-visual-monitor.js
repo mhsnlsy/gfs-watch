@@ -138,27 +138,48 @@ const report = {
       const previousMonthButton = page.locator("#climate-prev-month");
       await previousMonthButton.waitFor({ state: "visible", timeout: 30000 });
       const climateLayout = await page.evaluate(() => {
-        const panel = document.querySelector("#istanbul-climate");
+        const section = document.querySelector("#istanbul-climate");
+        const layout = section?.querySelector(".koy-climate-layout");
+        const summary = section?.querySelector(".koy-climate-panel");
+        const longterm = section?.querySelector(".koy-climate-side-panel");
         const main = document.querySelector("main.shell");
-        if (!panel || !main) return null;
-        const panelRect = panel.getBoundingClientRect();
+        if (!section || !layout || !summary || !longterm || !main) return null;
+        const sectionRect = section.getBoundingClientRect();
+        const layoutRect = layout.getBoundingClientRect();
+        const summaryRect = summary.getBoundingClientRect();
+        const longtermRect = longterm.getBoundingClientRect();
         const mainRect = main.getBoundingClientRect();
         return {
-          panel_width: Math.round(panelRect.width),
+          section_ratio: Number((sectionRect.width / mainRect.width).toFixed(3)),
+          layout_ratio: Number((layoutRect.width / mainRect.width).toFixed(3)),
+          summary_ratio: Number((summaryRect.width / mainRect.width).toFixed(3)),
+          longterm_ratio: Number((longtermRect.width / mainRect.width).toFixed(3)),
+          longterm_left_ratio: Number(((longtermRect.left - mainRect.left) / mainRect.width).toFixed(3)),
+          summary_left_offset: Math.round(summaryRect.left - mainRect.left),
+          longterm_left_offset: Math.round(longtermRect.left - mainRect.left),
+          summary_width: Math.round(summaryRect.width),
+          longterm_width: Math.round(longtermRect.width),
           main_width: Math.round(mainRect.width),
-          width_ratio: Number((panelRect.width / mainRect.width).toFixed(3)),
-          left_offset: Math.round(panelRect.left - mainRect.left)
+          grid_columns: getComputedStyle(layout).gridTemplateColumns
         };
       });
-      if (!climateLayout) throw new Error("The Istanbul climate panel could not be measured.");
+      if (!climateLayout) throw new Error("The Istanbul climate columns could not be measured.");
       if (view.name === "desktop" &&
-          (climateLayout.width_ratio < 0.48 || climateLayout.width_ratio > 0.52 ||
-           climateLayout.left_offset > 2)) {
-        throw new Error("Desktop climate panel must be half-width and left-aligned: " +
+          (climateLayout.layout_ratio < 0.98 ||
+           climateLayout.summary_ratio < 0.46 || climateLayout.summary_ratio > 0.52 ||
+           climateLayout.longterm_ratio < 0.46 || climateLayout.longterm_ratio > 0.52 ||
+           climateLayout.summary_left_offset > 2 ||
+           climateLayout.longterm_left_ratio < 0.48 ||
+           climateLayout.longterm_left_ratio > 0.54)) {
+        throw new Error("Desktop climatology must show the monthly summary on the left and long-term panel on the right: " +
           JSON.stringify(climateLayout));
       }
-      if (view.name === "mobile" && climateLayout.width_ratio < 0.95) {
-        throw new Error("Mobile climate panel must remain full-width: " + JSON.stringify(climateLayout));
+      if (view.name === "mobile" &&
+          (climateLayout.layout_ratio < 0.95 ||
+           climateLayout.summary_ratio < 0.95 ||
+           climateLayout.longterm_ratio < 0.95 ||
+           climateLayout.longterm_left_offset > 2)) {
+        throw new Error("Mobile climatology panels must stack at full width: " + JSON.stringify(climateLayout));
       }
       report.climate_layout = report.climate_layout || {};
       report.climate_layout[view.name] = climateLayout;
