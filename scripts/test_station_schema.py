@@ -76,6 +76,20 @@ def main() -> int:
         errors.append("monthly rainfall must not use MAX() on the source's UTC-day counter")
     if "Europe/Istanbul 00:00" not in monthly_sql:
         errors.append("monthly rainfall must declare the Istanbul local-midnight day boundary")
+    snapshot_migration = MIGRATIONS / "0008_monthly_climate_snapshots.sql"
+    if not snapshot_migration.exists():
+        errors.append("missing immutable monthly climate snapshot migration 0008")
+    else:
+        snapshot_sql = snapshot_migration.read_text(encoding="utf-8")
+        if "station_monthly_climate_snapshots" not in snapshot_sql or "PRIMARY KEY (station_key, year, month)" not in snapshot_sql:
+            errors.append("monthly climate snapshots must be unique by station, year, and month")
+    if "INSERT OR IGNORE INTO station_monthly_climate_snapshots" not in sql:
+        errors.append("closed-month snapshots must be immutable and never overwritten")
+    if "readMonthlyClimateSnapshot" not in sql or "createMonthlyClimateSnapshot" not in sql:
+        errors.append("historical monthly climate API must read persisted snapshots")
+    wrangler_path = ROOT / "station-worker" / "wrangler.jsonc"
+    if not wrangler_path.exists() or '"59 20 * * *"' not in wrangler_path.read_text(encoding="utf-8"):
+        errors.append("station Worker must schedule the 23:59 TSİ month-end snapshot cron")
     if "function resolveLocalMonthWindow" not in sql or "monthEndUtcEffective" not in monthly_sql:
         errors.append("monthly climate must support a bounded historical calendar-month selection")
     if 'url.searchParams.get("year")' not in sql or 'url.searchParams.get("month")' not in sql:
