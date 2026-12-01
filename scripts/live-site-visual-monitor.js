@@ -233,6 +233,48 @@ const report = {
       }, { timeout: 45000 });
       report.climate_month_switch = { previous_month: historicalClimate, returned_to_current_month: true };
 
+      // Verify observation-history charts are half-width and left-aligned on desktop,
+      // while retaining a taller plot area so the reduced width does not make them cramped.
+      const historyToggle = page.locator("#oh-toggle");
+      await historyToggle.waitFor({ state: "visible", timeout: 30000 });
+      await historyToggle.scrollIntoViewIfNeeded();
+      await historyToggle.click();
+      await page.waitForFunction(() => {
+        const content = document.querySelector("#oh-content");
+        return content && !content.hidden &&
+          document.querySelectorAll("#oh-charts .oh-chart").length >= 2;
+      }, { timeout: 45000 });
+      const historyLayout = await page.evaluate(() => {
+        const root = document.querySelector("#home-observation-history");
+        const main = document.querySelector("main.shell");
+        const graph = root?.querySelector(".oh-graph");
+        if (!root || !main || !graph) return null;
+        const rect = root.getBoundingClientRect();
+        const mainRect = main.getBoundingClientRect();
+        return {
+          panel_width: Math.round(rect.width),
+          main_width: Math.round(mainRect.width),
+          width_ratio: Number((rect.width / mainRect.width).toFixed(3)),
+          left_offset: Math.round(rect.left - mainRect.left),
+          graph_height: Math.round(graph.getBoundingClientRect().height),
+          chart_count: root.querySelectorAll(".oh-chart").length
+        };
+      });
+      if (!historyLayout) throw new Error("Observation-history chart layout could not be measured.");
+      if (view.name === "desktop" &&
+          (historyLayout.width_ratio < 0.48 || historyLayout.width_ratio > 0.52 ||
+           historyLayout.left_offset > 2 || historyLayout.graph_height < 185)) {
+        throw new Error("Desktop observation history must be half-width, left-aligned and readable: " +
+          JSON.stringify(historyLayout));
+      }
+      if (view.name === "mobile" &&
+          (historyLayout.width_ratio < 0.95 || historyLayout.left_offset > 2)) {
+        throw new Error("Mobile observation history must remain full-width: " +
+          JSON.stringify(historyLayout));
+      }
+      report.history_layout = report.history_layout || {};
+      report.history_layout[view.name] = historyLayout;
+
       const table = page.locator("#meteopt-gfs-table");
       await table.scrollIntoViewIfNeeded();
       await page.waitForTimeout(500);
@@ -553,6 +595,7 @@ const report = {
       f180: report.f180,
       climate_month_switch: report.climate_month_switch,
       climate_layout: report.climate_layout,
+      history_layout: report.history_layout,
       desktop: report.viewports.desktop,
       mobile: report.viewports.mobile,
       koy_desktop: report.koy_viewports.desktop,
