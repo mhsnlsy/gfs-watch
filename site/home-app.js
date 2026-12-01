@@ -1365,6 +1365,10 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
             "NW":"NW","NORTHWEST":"NW","KUZEYBATI":"NW","KUZEY BATI":"NW",
             "NE":"NE","NORTHEAST":"NE","KUZEYDOĞU":"NE","KUZEY DOĞU":"NE","KUZEYDOGU":"NE","KUZEY DOGU":"NE",
             "NEE":"NE","NWW":"NW",
+            "WNW":"WNW","WEST-NORTHWEST":"WNW","BATI-KUZEYBATI":"WNW","BATI KUZEYBATI":"WNW",
+            "ENE":"ENE","EAST-NORTHEAST":"ENE","DOĞU-KUZEYDOĞU":"ENE","DOĞU KUZEYDOĞU":"ENE",
+            "W":"W","WEST":"W","BATI":"W",
+            "WSW":"WSW","WEST-SOUTHWEST":"WSW","BATI-GÜNEYBATI":"WSW","BATI GÜNEYBATI":"WSW",
             "S":"S","SOUTH":"S","GÜNEY":"S","GUNEY":"S",
             "SSW":"SSW","SOUTH-SOUTHWEST":"SSW","GÜNEY-GÜNEYBATI":"SSW","GÜNEY GÜNEYBATI":"SSW",
             "SSE":"SSE","SOUTH-SOUTHEAST":"SSE","GÜNEY-GÜNEYDOĞU":"SSE","GÜNEY GÜNEYDOĞU":"SSE",
@@ -1806,8 +1810,8 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       const windSectorName=deg=>{
         const d=((deg%360)+360)%360;
         if(d>=157.5&&d<247.5)return "lodos";
-        if(d>=292.5&&d<337.5)return "karayel";
-        if(d>=22.5&&d<67.5)return "poyraz";
+        if(d>=281.25&&d<337.5)return "karayel"; // WNW + NW
+        if(d>=22.5&&d<78.75)return "poyraz"; // NE + ENE
         if(d>=337.5||d<22.5)return "kuzey";
         return null;
       };
