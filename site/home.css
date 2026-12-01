@@ -5793,3 +5793,38 @@ html body main .dashboard-top .dashboard-left #balmumcu #sea-effect-precip-badge
 }
 
 .weather-alert-model .weather-alert-verdict{font-size:10px;line-height:1.3;font-weight:700;text-align:right;color:#e7eaf7}
+
+
+/* Compact, glanceable GFS vs AIFS comparison in the live-card warnings. */
+.weather-alerts-panel{gap:8px}
+.weather-alert-sea{padding:10px 12px}
+.weather-alert-sea p{margin-top:5px;font-size:10px;line-height:1.35}
+.weather-alert-snow{padding:10px;gap:7px}
+.weather-alert-snow-list{gap:6px}
+.weather-alert-snow-day{padding:9px;gap:7px}
+.weather-alert-time{font-size:11.5px;line-height:1.3}
+.weather-alert-models{grid-template-columns:minmax(0,1fr);gap:6px}
+.weather-alert-model{padding:8px}
+.weather-alert-model-head{display:grid;justify-content:start;align-items:start;gap:3px;margin-bottom:6px}
+.weather-alert-model-head>strong{font-size:10px}
+.weather-alert-verdict{font-size:10px;line-height:1.25;text-align:left}
+.weather-alert-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.weather-alert-metric{display:grid;grid-template-columns:minmax(0,1fr);justify-content:start;align-items:start;gap:2px;padding:5px 6px}
+.weather-alert-metric>span{font-size:9px;line-height:1.2}
+.weather-alert-metric>strong{font-size:10px;line-height:1.2;white-space:normal;overflow-wrap:anywhere}
+.weather-alert-model-note{margin-top:6px;font-size:9.5px;line-height:1.3}
+.weather-alert-model-missing{font-size:9.5px}
+@media(min-width:360px){
+  .weather-alert-models{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(min-width:760px){
+  .weather-alert-model-head{display:flex;align-items:center;justify-content:space-between;gap:6px}
+  .weather-alert-verdict{text-align:right}
+  .weather-alert-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .weather-alert-metric{display:flex;align-items:baseline;justify-content:space-between;gap:3px;padding:5px 5px}
+  .weather-alert-metric>span{font-size:9px}
+  .weather-alert-metric>strong{font-size:9px;white-space:nowrap;overflow-wrap:normal}
+}
+@media(max-width:359px){
+  .weather-alert-models{grid-template-columns:minmax(0,1fr)}
+}
