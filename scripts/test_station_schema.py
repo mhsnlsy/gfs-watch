@@ -76,6 +76,10 @@ def main() -> int:
         errors.append("monthly rainfall must not use MAX() on the source's UTC-day counter")
     if "Europe/Istanbul 00:00" not in monthly_sql:
         errors.append("monthly rainfall must declare the Istanbul local-midnight day boundary")
+    if "function resolveLocalMonthWindow" not in sql or "monthEndUtcEffective" not in monthly_sql:
+        errors.append("monthly climate must support a bounded historical calendar-month selection")
+    if 'url.searchParams.get("year")' not in sql or 'url.searchParams.get("month")' not in sql:
+        errors.append("monthly climate endpoint must accept explicit year and month query parameters")
 
     if "Promise.all(" not in sql or "Object.keys(STATION_DEFS).map" not in sql:
         errors.append("station collection must fetch independent stations concurrently")
