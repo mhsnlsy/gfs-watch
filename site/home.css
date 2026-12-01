@@ -5757,3 +5757,5 @@ html body main .dashboard-top .dashboard-left #balmumcu #sea-effect-precip-badge
 }
 
 .weather-alert-snow-day .weather-alert-reason{color:#e0c8ff!important;font-size:10px!important;line-height:1.5}
+
+.weather-alert-aifs{display:block;font-size:9px;line-height:1.45;color:#b9d9e4!important;margin-top:2px}.weather-alert-aifs strong{color:#d8f3f7}@media(max-width:560px){.weather-alert-aifs{font-size:8px}}
