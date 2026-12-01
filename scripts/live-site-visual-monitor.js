@@ -137,6 +137,7 @@ const report = {
       // Exercise the climatology month selector against the production API.
       const previousMonthButton = page.locator("#climate-prev-month");
       await previousMonthButton.waitFor({ state: "visible", timeout: 30000 });
+      // Verify the month summary stays left while the long-term climate panel fills the right column.
       const climateLayout = await page.evaluate(() => {
         const section = document.querySelector("#istanbul-climate");
         const layout = section?.querySelector(".koy-climate-layout");
