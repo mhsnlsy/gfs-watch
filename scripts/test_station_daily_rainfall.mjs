@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import assert from "node:assert/strict";
 const source = fs.readFileSync("station-worker/src/index.js", "utf8");
-const match = source.match(/function buildLocalDailyRainTotals\(samples, monthStartDate\)\{[\s\S]*?\n\}\n/);
+const match = source.match(/function buildLocalDailyRainTotals\(samples, monthStartDate\)\s*\{[\s\S]*?\n\}\n/);
 assert.ok(match, "buildLocalDailyRainTotals helper not found");
 const build = new Function(match[0] + "; return buildLocalDailyRainTotals;")();
 const samples = [];
