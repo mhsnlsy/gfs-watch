@@ -153,10 +153,13 @@ const report = {
         const status = document.querySelector("#climate-status")?.textContent || "";
         return /KASIM 2026/i.test(period) && /1–30/.test(period) &&
           button && !button.hidden && average !== "—°C" && high !== "—°C" &&
-          low !== "—°C" && precipitation !== "— mm" && !/alınamadı|yükleniyor/i.test(status);
+          low !== "—°C" && precipitation !== "— mm" &&
+          status.includes("AY SONU SNAPSHOT") && !/alınamadı|yükleniyor/i.test(status);
       }, { timeout: 45000 });
       const historicalClimate = await page.evaluate(() => ({
         period: document.querySelector("#climate-period")?.textContent || "",
+        status: document.querySelector("#climate-status")?.textContent || "",
+        snapshot_label_visible: (document.querySelector("#climate-status")?.textContent || "").includes("AY SONU SNAPSHOT"),
         average_temperature: document.querySelector("#climate-avg-temp")?.textContent || "",
         high_temperature: document.querySelector("#climate-month-high")?.textContent || "",
         low_temperature: document.querySelector("#climate-month-low")?.textContent || "",
