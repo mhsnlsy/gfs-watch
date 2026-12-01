@@ -14,7 +14,10 @@
     .comparison-chart .gfs-interactive-chart{width:100%!important;max-width:none!important;margin:0!important;min-width:0!important;background:#0A1B29!important}
     .comparison-chart .gfs-interactive-svg{display:block;width:100%!important;height:auto!important;background:#0A1B29!important}
     .model-toolbar{position:relative;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px;padding:5px 18px;box-sizing:border-box;background:#0A1B29}
-    .active-model-cycle{display:block;flex:0 0 auto;color:#9FB7C2;font:650 7px/1.15 "DM Sans",sans-serif;letter-spacing:0;text-align:left;white-space:nowrap}
+    .model-status{position:static;display:flex;flex:1 1 auto;min-width:0;align-items:baseline;gap:5px;color:#E7F2F6;font-size:9px;line-height:1.2;white-space:nowrap;overflow:hidden;pointer-events:none}
+    .model-status strong{flex:0 0 auto;color:#E7F2F6;font-weight:800}
+    .model-separator{flex:0 0 auto;color:#9FB7C2}
+    .active-model-cycle{display:block;flex:0 1 auto;min-width:0;color:#C4D5DC;font:650 8px/1.15 "DM Sans",sans-serif;letter-spacing:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .model-toggle{position:static;display:inline-flex;flex:0 0 auto;align-items:center;gap:8px;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
     .model-toggle button{appearance:none;display:inline-flex;flex:0 0 auto;min-width:42px;align-items:center;justify-content:center;border:1px solid rgba(126,181,196,.28);border-radius:999px;background:rgba(8,24,37,.72);color:#91AAB6;padding:8px 9px;font:800 10px/1 "DM Sans",sans-serif;letter-spacing:.04em;cursor:pointer}
     .model-toggle button.active{background:#17384A;color:#F1F7F9;box-shadow:inset 0 0 0 1px rgba(125,211,215,.28);border-color:rgba(126,181,196,.52)}
@@ -23,20 +26,19 @@
     .model-error{padding:24px;color:#A9BDC7;font-size:12px;text-align:center;background:#0A1B29}
     .gfs-chart-share-toolbar{display:none!important}
     @media(max-width:700px){
-      .model-toolbar{min-height:36px;padding:4px 10px;gap:7px}
-      .model-toolbar{align-items:center;min-height:44px}
-      .active-model-cycle{max-width:150px;overflow:hidden;text-overflow:ellipsis;font-size:6.5px}
+      .model-toolbar{min-height:44px;padding:4px 10px;gap:7px}
+      .model-toolbar{align-items:center}
+      .model-status{font-size:8px;gap:4px}
+      .active-model-cycle{font-size:6.8px}
       .model-toggle{display:inline-flex;gap:4px;align-items:center}
-      .model-toggle button{width:54px;min-width:54px;padding:6px 5px;font-size:8px}
-      .model-status{font-size:8px;padding-top:0}
+      .model-toggle button{width:48px;min-width:48px;padding:6px 5px;font-size:8px}
     }
   </style>
 </head>
 <body>
   <main class="comparison-frame" aria-label="GFS ve AIFS dört döngü karşılaştırması">
     <div class="model-toolbar" aria-label="Dört döngü grafik kontrolleri">
-      <div class="model-status" id="model-status" aria-live="polite">GFS · 4 döngü</div>
-      <span class="active-model-cycle" id="active-model-cycle">Run: —</span>
+      <div class="model-status" id="model-status" aria-live="polite"><strong id="active-model-name">GFS</strong><span class="model-separator">·</span><span class="active-model-cycle" id="active-model-cycle">Run: —</span></div>
       <div class="model-toggle" role="group" aria-label="Karşılaştırma modeli">
         <button type="button" data-model="gfs" class="active" aria-pressed="true">GFS</button>
         <button type="button" data-model="aifs" aria-pressed="false">AIFS</button>
@@ -58,7 +60,8 @@
   <script src="./gfs-comparison-tooltip.js?v=20261130-home-gfs-default-1"></script>
   <script>
   (() => {
-    const status=document.getElementById("model-status");
+    const activeModelName=document.getElementById("active-model-name");
+    let activeModel="gfs";
     const buttons=[...document.querySelectorAll(".model-toggle button")];
     const cache=new Map();
 
@@ -112,9 +115,11 @@
       return [...unique.values()].sort((a,b)=>Date.parse(b.run_id_utc)-Date.parse(a.run_id_utc))[0]||null;
     }
     function paintCycleLabel(model,run){
+      // Ignore a slow response from a model that is no longer selected.
+      if(model!==activeModel)return;
       const label=document.getElementById("active-model-cycle");
       if(!label)return;
-      const text=run?"Run: "+runLabel(run):"Döngü bekleniyor";
+      const text=run?"Run: "+runLabel(run):"Run: —";
       label.textContent=text;
       label.title=MODEL_LABELS[model]+" · "+text;
     }
@@ -194,13 +199,14 @@
     let loadToken=0;
     async function loadModel(model){
       const token=++loadToken;
+      activeModel=model;
       const name=model.toUpperCase();
+      if(activeModelName)activeModelName.textContent=name;
       buttons.forEach(button=>{
         const active=button.dataset.model===model;
         button.classList.toggle("active",active);
         button.setAttribute("aria-pressed",String(active));
       });
-      status.textContent=name+" · 4 döngü";
       // A fresh element per selection: a slower earlier request can no longer draw over this one.
       const fresh=document.createElement("div");
       fresh.className="gfs-interactive-chart";
@@ -224,19 +230,19 @@
         requestAnimationFrame(notifyParentHeight);
       }
     }
-    buttons.forEach(button=>button.addEventListener("click",async()=>{
-      await loadModel(button.dataset.model);
-      refreshCycleLabel(button.dataset.model);
+    buttons.forEach(button=>button.addEventListener("click",()=>{
+      const model=button.dataset.model;
+      loadModel(model);
+      refreshCycleLabel(model);
     }));
-    refreshCycleLabel("gfs");
-    window.setInterval(()=>{
-      const active=buttons.find(button=>button.classList.contains("active"));
-      if(active)refreshCycleLabel(active.dataset.model);
-    },5*60*1000);
+    const wanted=new URLSearchParams(location.search).get("model");
+    const initialModel=wanted==="aifs"||wanted==="ecmwf"?wanted:"gfs";
+    loadModel(initialModel);
+    refreshCycleLabel(initialModel);
+    window.setInterval(()=>refreshCycleLabel(activeModel),5*60*1000);
     // The frame height must follow the chart both ways (growing and shrinking).
     if(window.ResizeObserver)new ResizeObserver(notifyParentHeight).observe(document.querySelector(".comparison-frame"));
-    const wanted=new URLSearchParams(location.search).get("model");
-    loadModel(wanted==="aifs"||wanted==="ecmwf"?wanted:"gfs");
+
   })();
   </script>
 </body>
