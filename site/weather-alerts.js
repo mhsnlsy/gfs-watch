@@ -219,8 +219,7 @@
       wind,
       direction,
       marineSupport,
-      reasons,
-      aifs: aifsSummaryAtTime(window.__ISTANBUL_HAVASI_AIFS_DOC__, stamp)
+      reasons
     };
   }
 
