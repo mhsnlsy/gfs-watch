@@ -1054,14 +1054,14 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname;
 
-    const climateMonthMatch = path.match(/^\\/api\\/climate\\/month\\/(canakci|eyupsultan)$/);
+    const climateMonthMatch = path.match(/^\/api\/climate\/month\/(canakci|eyupsultan)$/);
     if (climateMonthMatch) {
       const yearValue = url.searchParams.get("year");
       const monthValue = url.searchParams.get("month");
       if ((yearValue === null) !== (monthValue === null)) {
         return json({ ok: false, error: "Both year and month are required for historical month selection" }, 400);
       }
-      if (yearValue !== null && (!/^\\d{4}$/.test(yearValue) || !/^\\d{1,2}$/.test(monthValue))) {
+      if (yearValue !== null && (!/^\d{4}$/.test(yearValue) || !/^\d{1,2}$/.test(monthValue))) {
         return json({ ok: false, error: "Invalid year/month query parameters" }, 400);
       }
       try {
