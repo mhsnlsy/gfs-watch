@@ -342,15 +342,18 @@
     return notes.slice(0, 2).join(" · ");
   }
 
-  function metricChip(label, value) {
-    return '<span class="weather-alert-metric"><span>' + label +
-      '</span><strong>' + value + '</strong></span>';
+  const COLUMNS = ["T.2m °C", "Wet-bulb °C", "T.850 °C", "Rüzgâr km/sa", "Yağış mm", "Snowln m"];
+
+  function cells(values) {
+    const f = (v, digits) => v === null || v === undefined ? "—" : (digits ? fmt(v) : String(Math.round(v)));
+    return [f(values.temp2, 1), f(values.wet, 1), f(values.t850, 1), f(values.wind, 1),
+      f(values.rain, 1), f(values.snowline, 0)];
   }
 
-  function metricGrid(values) {
-    return '<div class="weather-alert-metrics">' +
-      values.map(([label, value]) => metricChip(label, value)).join("") +
-      '</div>';
+  function modelRow(name, cls, values) {
+    return '<tr class="' + cls + '"><th scope="row">' + name + '</th>' +
+      (values ? cells(values).map(v => '<td>' + v + '</td>').join("")
+        : '<td colspan="6" class="weather-alert-missing">Bu saat için veri yok</td>') + '</tr>';
   }
 
   function render(result) {
@@ -361,44 +364,25 @@
       snowSection.hidden = !result.snowAlerts.length;
       const host = $("weather-alerts-snow-days");
       if (host) host.innerHTML = result.snowAlerts.map(item => {
-        const gfsVerdict = shortSnowLabel(item);
-        const gfsMetrics = metricGrid([
-          ["T.2m", item.temp2 === null ? "—" : fmt(item.temp2) + "°C"],
-          ["Wet-bulb", item.wet === null ? "—" : fmt(item.wet) + "°C"],
-          ["T.850", item.temp850 === null ? "—" : fmt(item.temp850) + "°C"],
-          ["Rüzgâr", item.wind === null ? "—" : fmt(item.wind) + " km/sa"],
-          ["Yağış", item.rain === null ? "—" : fmt(item.rain) + " mm"],
-          ["Snowln", item.snowline === null ? "—" : Math.round(item.snowline) + " m"]
-        ]);
-        const gfsNote = conciseReason(item);
         const aifs = item.aifs;
-        const aifsMetrics = aifs ? metricGrid([
-          ["T.2m", aifs.temp2 === null ? "—" : fmt(aifs.temp2) + "°C"],
-          ["Wet-bulb", aifs.wet === null ? "—" : fmt(aifs.wet) + "°C"],
-          ["T.850", aifs.t850 === null ? "—" : fmt(aifs.t850) + "°C"],
-          ["Rüzgâr", aifs.wind === null ? "—" : fmt(aifs.wind) + " km/sa"],
-          ["Yağış", aifs.precip === null ? "—" : fmt(aifs.precip) + " mm"],
-          ["Snowln", aifs.snowline === null ? "—" : Math.round(aifs.snowline) + " m"]
-        ]) : '<div class="weather-alert-model-missing">Bu saat için AIFS verisi bulunamadı.</div>';
-        const aifsVerdict = aifs ? shortAifsLabel(aifs.summary) : "Veri yok";
-
+        const note = conciseReason(item);
+        const gfs = { temp2: item.temp2, wet: item.wet, t850: item.temp850,
+          wind: item.wind, rain: item.rain, snowline: item.snowline };
+        const ai = aifs ? { temp2: aifs.temp2, wet: aifs.wet, t850: aifs.t850,
+          wind: aifs.wind, rain: aifs.precip, snowline: aifs.snowline } : null;
         return '<article class="weather-alert-snow-day">' +
-          '<div class="weather-alert-time">' + localDayLabel(item.key) +
-          ' · ' + localTimeLabel(item.stamp) + ' TSİ</div>' +
-          '<div class="weather-alert-models">' +
-            '<section class="weather-alert-model weather-alert-model-gfs">' +
-              '<div class="weather-alert-model-head"><strong>GFS</strong>' +
-                '<span class="weather-alert-verdict">' + gfsVerdict + ' · ' +
-                  item.level.toLocaleLowerCase("tr-TR") + '</span></div>' +
-              gfsMetrics +
-              (gfsNote ? '<p class="weather-alert-model-note">' + gfsNote + '</p>' : '') +
-            '</section>' +
-            '<section class="weather-alert-model weather-alert-model-aifs">' +
-              '<div class="weather-alert-model-head"><strong>AIFS</strong>' +
-                '<span class="weather-alert-verdict">' + aifsVerdict + '</span></div>' +
-              aifsMetrics +
-            '</section>' +
-          '</div>' +
+          '<h3 class="weather-alert-time">' + localDayLabel(item.key) + ' · ' +
+            localTimeLabel(item.stamp) + ' TSİ</h3>' +
+          '<p class="weather-alert-verdicts">' +
+            '<span class="weather-alert-v-gfs"><b>GFS</b> ' + shortSnowLabel(item) + ' · ' +
+              item.level.toLocaleLowerCase("tr-TR") + '</span>' +
+            '<span class="weather-alert-v-aifs"><b>AIFS</b> ' +
+              (aifs ? shortAifsLabel(aifs.summary) : "Veri yok") + '</span></p>' +
+          '<table class="weather-alert-table"><thead><tr><th></th>' +
+            COLUMNS.map(c => '<th scope="col">' + c.replace(" ", "<br>") + '</th>').join("") +
+          '</tr></thead><tbody>' + modelRow("GFS", "gfs", gfs) + modelRow("AIFS", "aifs", ai) +
+          '</tbody></table>' +
+          (note ? '<p class="weather-alert-model-note">' + note + '</p>' : '') +
         '</article>';
       }).join("");
     }
