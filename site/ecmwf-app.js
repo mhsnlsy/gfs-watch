@@ -844,6 +844,21 @@ function buildSvg(runs) {
     $("ecmwf-table-status").textContent=rows.length+" adım · "+cadence+" aralıklı · 180. saate kadar";
   }
 
+  // The API's comparison_runs holds only the OLDER cycles; the current one is the document itself.
+  function comparisonRuns(doc){
+    const byRun=new Map();
+    for(const r of [...(Array.isArray(doc.comparison_runs)?doc.comparison_runs:[]),doc]){
+      if(r&&r.run_id_utc&&Array.isArray(r.forecast_6_hourly)&&r.forecast_6_hourly.length)byRun.set(Date.parse(r.run_id_utc),{run_id_utc:r.run_id_utc,forecast_6_hourly:r.forecast_6_hourly});
+    }
+    return [...byRun.entries()].sort((a,b)=>a[0]-b[0]).map(e=>e[1]).slice(-4);
+  }
+
+  // The homepage comparison frame only needs the chart builder, not this page's loader.
+  if(window.ECMWF_CHART_LIBRARY_ONLY){
+    window.buildEcmwfComparisonSvg=doc=>buildSvg(comparisonRuns(doc)).body;
+    return;
+  }
+
   async function load() {
     const status=$("ecmwf-table-status");
     try{
@@ -851,13 +866,7 @@ function buildSvg(runs) {
       if(!response.ok)throw new Error("HTTP "+response.status);
       const doc=await response.json();
       if(!doc||doc.schema!=="gfs-watch.ecmwf-eps.v1"||doc.status!=="ready")throw new Error("ECMWF veri paketi hazır değil.");
-      // The API's comparison_runs holds only the OLDER cycles; the current one is the document itself.
-      const byRun=new Map();
-      for(const r of [...(Array.isArray(doc.comparison_runs)?doc.comparison_runs:[]),doc]){
-        if(r&&r.run_id_utc&&Array.isArray(r.forecast_6_hourly)&&r.forecast_6_hourly.length)byRun.set(Date.parse(r.run_id_utc),{run_id_utc:r.run_id_utc,forecast_6_hourly:r.forecast_6_hourly});
-      }
-      const allRuns=[...byRun.entries()].sort((a,b)=>a[0]-b[0]).map(e=>e[1]).slice(-4);
-      try{renderSvg(allRuns);}catch(chartError){console.error("ECMWF grafik hatası",chartError);}
+      try{renderSvg(comparisonRuns(doc));}catch(chartError){console.error("ECMWF grafik hatası",chartError);}
       renderTable(doc);
       const setText=(id,text)=>{const el=$(id);if(el)el.textContent=text;};
       setText("ecmwf-run-meta","Döngü: "+shortRun(doc.run_id_utc)+" UTC · Grafik: +180 saat");
