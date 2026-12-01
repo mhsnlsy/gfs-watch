@@ -173,4 +173,12 @@ const aifsAtLimit = api.classifyAifsPoint({
 });
 assert.equal(aifsAtLimit.summary, "Karla karışık yağmur ihtimali");
 
-console.log("Weather alerts: 4.0 °C cap and concise AIFS comparison passed.");
+
+assert.equal(api.shortSnowLabel({ marineSupport: true, type: "Deniz etkili karla karışık yağmur ihtimali" }), "Deniz etkili karla karışık yağmur");
+assert.equal(api.shortSnowLabel({ marineSupport: false, type: "Karla karışık yağmur ihtimali" }), "Karla karışık yağmur");
+assert.equal(api.shortSnowLabel({ marineSupport: false, type: "Kar ihtimali" }), "Kar");
+assert.match(api.conciseReason({
+  marineSupport: true, temp2: 3.5, wet: 1.7, temp850: -8.2, snowline: 100
+}), /deniz etkisini destekliyor · yüzey sıcaklığı sınırda/);
+
+console.log("Weather alerts: optimized GFS/AIFS model cards and concise rationale passed.");
