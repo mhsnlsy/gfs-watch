@@ -316,6 +316,32 @@
     };
   }
 
+  function shortSnowLabel(item) {
+    if (item.marineSupport) return "Deniz etkili karla karışık yağmur";
+    return item.type.includes("Karla karışık") ? "Karla karışık yağmur" : "Kar";
+  }
+
+  function conciseReason(item) {
+    const notes = [];
+    if (item.marineSupport) notes.push("Kuzeyli akış deniz etkisini destekliyor");
+    if (item.temp2 !== null && item.temp2 > 2.5) notes.push("yüzey sıcaklığı sınırda");
+    if (item.wet !== null && item.wet > 0.5) notes.push("wet-bulb pozitif");
+    if (item.temp850 !== null && item.temp850 > -7) notes.push("üst seviye soğuğu sınırlı");
+    if (item.snowline !== null && item.snowline > 300) notes.push("kar seviyesi yüksek");
+    return notes.slice(0, 2).join(" · ");
+  }
+
+  function metricChip(label, value) {
+    return '<span class="weather-alert-metric"><span>' + label +
+      '</span><strong>' + value + '</strong></span>';
+  }
+
+  function metricGrid(values) {
+    return '<div class="weather-alert-metrics">' +
+      values.map(([label, value]) => metricChip(label, value)).join("") +
+      '</div>';
+  }
+
   function render(result) {
     const snowSection = $("weather-alerts-snow");
     const status = $("weather-alerts-status");
@@ -323,28 +349,47 @@
     if (snowSection) {
       snowSection.hidden = !result.snowAlerts.length;
       const host = $("weather-alerts-snow-days");
-      if (host) host.innerHTML = result.snowAlerts.map(item =>
-        '<div class="weather-alert-snow-day"><strong>' + localDayLabel(item.key) +
-        ' · ' + localTimeLabel(item.stamp) + ' TSİ · ' + item.type +
-        ' (' + item.level.toLocaleLowerCase("tr-TR") + ' ihtimal)</strong>' +
-        '<span>T.2m ' + (item.temp2 === null ? "—" : fmt(item.temp2) + "°C") +
-        ' · T.850 ' + (item.temp850 === null ? "—" : fmt(item.temp850) + "°C") +
-        ' · Wet-bulb ' + (item.wet === null ? "—" : fmt(item.wet) + "°C") +
-        ' · Snowln ' + (item.snowline === null ? "—" : Math.round(item.snowline) + " m") +
-        ' · Yağış ' + fmt(item.rain) + ' mm</span>' +
-        '<span class="weather-alert-reason">' + item.reasons.join(" ") + '</span>' +
-        (item.aifs
-          ? '<span class="weather-alert-aifs"><strong>AIFS:</strong> ' +
-            'T.2m ' + (item.aifs.temp2 === null ? "—" : fmt(item.aifs.temp2) + "°C") +
-            ' · Wet-bulb ' + (item.aifs.wet === null ? "—" : fmt(item.aifs.wet) + "°C") +
-            ' · T.850 ' + (item.aifs.t850 === null ? "—" : fmt(item.aifs.t850) + "°C") +
-            ' · Rüzgâr ' + (item.aifs.wind === null ? "—" : fmt(item.aifs.wind) + " km/sa") +
-            ' · Yağış ' + (item.aifs.precip === null ? "—" : fmt(item.aifs.precip) + " mm") +
-            ' · Snowln ' + (item.aifs.snowline === null ? "—" : Math.round(item.aifs.snowline) + " m") +
-            ' → ' + item.aifs.summary + '</span>'
-          : '') +
-        '</div>'
-      ).join("");
+      if (host) host.innerHTML = result.snowAlerts.map(item => {
+        const gfsVerdict = shortSnowLabel(item);
+        const gfsMetrics = metricGrid([
+          ["T.2m", item.temp2 === null ? "—" : fmt(item.temp2) + "°C"],
+          ["Wet-bulb", item.wet === null ? "—" : fmt(item.wet) + "°C"],
+          ["T.850", item.temp850 === null ? "—" : fmt(item.temp850) + "°C"],
+          ["Rüzgâr", item.wind === null ? "—" : fmt(item.wind) + " km/sa"],
+          ["Yağış", item.rain === null ? "—" : fmt(item.rain) + " mm"],
+          ["Snowln", item.snowline === null ? "—" : Math.round(item.snowline) + " m"]
+        ]);
+        const gfsNote = conciseReason(item);
+        const aifs = item.aifs;
+        const aifsMetrics = aifs ? metricGrid([
+          ["T.2m", aifs.temp2 === null ? "—" : fmt(aifs.temp2) + "°C"],
+          ["Wet-bulb", aifs.wet === null ? "—" : fmt(aifs.wet) + "°C"],
+          ["T.850", aifs.t850 === null ? "—" : fmt(aifs.t850) + "°C"],
+          ["Rüzgâr", aifs.wind === null ? "—" : fmt(aifs.wind) + " km/sa"],
+          ["Yağış", aifs.precip === null ? "—" : fmt(aifs.precip) + " mm"],
+          ["Snowln", aifs.snowline === null ? "—" : Math.round(aifs.snowline) + " m"]
+        ]) : '<div class="weather-alert-model-missing">Bu saat için AIFS verisi bulunamadı.</div>';
+        const aifsVerdict = aifs ? aifs.summary : "Veri yok";
+
+        return '<article class="weather-alert-snow-day">' +
+          '<div class="weather-alert-time">' + localDayLabel(item.key) +
+          ' · ' + localTimeLabel(item.stamp) + ' TSİ</div>' +
+          '<div class="weather-alert-models">' +
+            '<section class="weather-alert-model weather-alert-model-gfs">' +
+              '<div class="weather-alert-model-head"><strong>GFS</strong>' +
+                '<span class="weather-alert-verdict">' + gfsVerdict + ' · ' +
+                  item.level.toLocaleLowerCase("tr-TR") + '</span></div>' +
+              gfsMetrics +
+              (gfsNote ? '<p class="weather-alert-model-note">' + gfsNote + '</p>' : '') +
+            '</section>' +
+            '<section class="weather-alert-model weather-alert-model-aifs">' +
+              '<div class="weather-alert-model-head"><strong>AIFS</strong>' +
+                '<span class="weather-alert-verdict">' + aifsVerdict + '</span></div>' +
+              aifsMetrics +
+            '</section>' +
+          '</div>' +
+        '</article>';
+      }).join("");
     }
 
     if (status) {
@@ -361,7 +406,6 @@
         " · Döngü " + runText;
     }
   }
-
   async function loadSeaTemperature() {
     try {
       const response = await fetch(SST_URL + "?weather-alerts=" + Date.now(), { cache: "no-store" });
@@ -460,7 +504,7 @@
   // Pure evaluator is exposed for offline contract tests; the page UI remains private.
   window.__ISTANBUL_HAVASI_ALERTS__ = {
     evaluateForecast, wetBulb, scoreSnowPotential, isNortherly, usableSeaTemperature,
-    aifsSummaryAtTime, classifyAifsPoint
+    aifsSummaryAtTime, classifyAifsPoint, shortSnowLabel, conciseReason
   };
 
   if (document.readyState === "loading") {
