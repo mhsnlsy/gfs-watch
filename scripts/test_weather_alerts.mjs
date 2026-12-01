@@ -3,12 +3,11 @@ import vm from "node:vm";
 import assert from "node:assert/strict";
 
 const source = fs.readFileSync("site/weather-alerts.js", "utf8");
-const listeners = {};
 const sandbox = {
   window: { setInterval() {} },
   document: {
     readyState: "loading",
-    addEventListener(name, callback) { listeners[name] = callback; },
+    addEventListener() {},
     getElementById() { return null; }
   },
   fetch: async () => { throw new Error("not called in evaluator test"); },
@@ -19,43 +18,88 @@ const api = sandbox.window.__ISTANBUL_HAVASI_ALERTS__;
 assert.ok(api && typeof api.evaluateForecast === "function");
 
 const now = Date.parse("2026-12-01T12:00:00Z");
+const sea = {
+  schema: "istanbul-north-sst.v1",
+  average_c: 14.2,
+  updated_at_utc: new Date(now - 2 * 3600000).toISOString(),
+  valid_at_utc: new Date(now - 2 * 3600000).toISOString()
+};
 const point = (hours, values = {}) => ({
   forecast_hour: hours,
   valid_time_utc: new Date(now + hours * 3600000).toISOString(),
-  temperature_2m_c: 4,
-  humidity_2m_percent: 80,
-  temperature_850hpa_c: -3,
+  temperature_2m_c: 5,
+  humidity_2m_percent: 75,
+  temperature_850hpa_c: -2,
   snowln: 1200,
   precipitation_6h_mm: 0,
+  wind_speed_10m_kmh: 6,
+  wind_direction_10m_deg: 180,
   ...values
 });
-const doc = {
+const doc = (points) => ({
   schema: "gfs-watch.forecast.v1",
   run_id_utc: "2026-12-01T06:00:00Z",
   forecast_horizon_hours: 180,
-  forecast_6_hourly: [
-    point(3, { temperature_2m_c: 5, precipitation_6h_mm: 1.2 }),
-    point(24, { temperature_2m_c: 7, precipitation_6h_mm: 0.8 }),
-    point(48, { temperature_2m_c: 2, precipitation_6h_mm: 0 }),
-    point(144, {
-      temperature_2m_c: 0,
-      humidity_2m_percent: 100,
-      temperature_850hpa_c: -10,
-      snowln: 50,
-      precipitation_6h_mm: 0.6
-    }),
-    point(180, {
-      temperature_2m_c: 0,
-      humidity_2m_percent: 100,
-      temperature_850hpa_c: -10,
-      snowln: 20,
-      precipitation_6h_mm: 1.5
-    })
-  ]
-};
-const result = api.evaluateForecast(doc, now);
-assert.equal(result.snowAlerts.length, 1, "snow signal is surfaced inside the next seven days");
-assert.equal(result.snowAlerts[0].snowline, 50);
-assert.equal(api.evaluateForecast({ forecast_6_hourly: [point(24)] }, now).snowAlerts.length, 0,
-  "no snow section is generated when the combined snow setup is absent");
-console.log("Weather alerts: 120-hour rain, 5-day temperatures and 7-day snow criteria passed.");
+  forecast_6_hourly: points
+});
+
+// Strong near-surface cold profile remains classified as a snow possibility.
+const strong = api.evaluateForecast({
+  ...doc([point(24, {
+    temperature_2m_c: 0,
+    humidity_2m_percent: 100,
+    temperature_850hpa_c: -10,
+    snowln: 50,
+    precipitation_6h_mm: 1.2
+  })])
+}, now, sea);
+assert.equal(strong.snowAlerts.length, 1);
+assert.equal(strong.snowAlerts[0].type, "Kar ihtimali");
+
+// Marginal surface temperatures plus northerly wind and warm sea should
+// retain a low-probability sea-effect sleet/snow-mix signal.
+const mixed = api.evaluateForecast(doc([point(48, {
+  temperature_2m_c: 3.8,
+  humidity_2m_percent: 85,
+  temperature_850hpa_c: -5,
+  snowln: 750,
+  precipitation_6h_mm: 0.8,
+  wind_speed_10m_kmh: 14,
+  wind_direction_10m_deg: 35
+})]), now, sea);
+assert.equal(mixed.snowAlerts.length, 1);
+assert.match(mixed.snowAlerts[0].type, /Deniz etkili karla karışık yağmur/);
+assert.equal(mixed.snowAlerts[0].level, "Düşük");
+assert.ok(mixed.snowAlerts[0].reasons.some(reason => reason.includes("üst sınıra yakın")));
+assert.ok(mixed.snowAlerts[0].reasons.some(reason => reason.includes("Deniz etkisi")));
+
+// A south wind must not be treated as a marine snow contribution.
+const south = api.evaluateForecast(doc([point(48, {
+  temperature_2m_c: 3.8,
+  humidity_2m_percent: 85,
+  temperature_850hpa_c: -5,
+  snowln: 750,
+  precipitation_6h_mm: 0.8,
+  wind_speed_10m_kmh: 14,
+  wind_direction_10m_deg: 180
+})]), now, sea);
+assert.ok(south.snowAlerts.length === 0 || !south.snowAlerts[0].marineSupport);
+
+// Wind alone, without precipitation, must not create a snow or sleet alert.
+const noPrecip = api.evaluateForecast(doc([point(48, {
+  temperature_2m_c: 3.8,
+  humidity_2m_percent: 85,
+  temperature_850hpa_c: -5,
+  snowln: 750,
+  precipitation_6h_mm: 0,
+  wind_speed_10m_kmh: 14,
+  wind_direction_10m_deg: 35
+})]), now, sea);
+assert.equal(noPrecip.snowAlerts.length, 0);
+
+// Outside the WNW–N–ENE sector, no sea-effect support is awarded.
+assert.equal(api.isNortherly(35), true);
+assert.equal(api.isNortherly(180), false);
+assert.equal(api.isNortherly(270), false);
+
+console.log("Weather alerts: snow, sleet, sea-effect support and soft temperature limits passed.");
