@@ -1,4 +1,4 @@
-// Compact forecast and weather-warning accordion for the live observation card.
+// Expandable weather alerts for Istanbul Havası live observation card.
 (function () {
   "use strict";
 
@@ -6,7 +6,9 @@
     "/gfs/latest",
     "https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev/gfs/latest"
   ];
+  const SST_URL = "/data/istanbul-north-sst.json";
   const SEVEN_DAYS_MS = 168 * 3600000;
+  const SST_MAX_AGE_MS = 48 * 3600000;
   const $ = id => document.getElementById(id);
   const finite = value => value !== null && value !== undefined && value !== "" &&
     Number.isFinite(Number(value));
@@ -47,8 +49,179 @@
     return Number.isFinite(value) ? Math.min(tempC, value) : null;
   }
 
-  function evaluateForecast(doc, nowMs) {
+  function isNortherly(degrees) {
+    const bearing = num(degrees);
+    if (bearing === null) return false;
+    const value = ((bearing % 360) + 360) % 360;
+    // WNW → N → ENE, matching the live sea-effect rain indicator.
+    return value >= 292.5 || value <= 67.5;
+  }
+
+  function usableSeaTemperature(data, now) {
+    if (!data || data.schema !== "istanbul-north-sst.v1" || !finite(data.average_c)) return null;
+    const updated = Date.parse(data.updated_at_utc || "");
+    const valid = Date.parse(data.valid_at_utc || "");
+    if (!Number.isFinite(updated) || !Number.isFinite(valid)) return null;
+    if (now - updated < -3600000 || now - updated > SST_MAX_AGE_MS) return null;
+    if (now - valid < -3600000 || now - valid > SST_MAX_AGE_MS) return null;
+    return Number(data.average_c);
+  }
+
+  function scoreSnowPotential(point, seaTemperature) {
+    const rain = num(point.precipitation_6h_mm ?? point.precipitation_interval_mm);
+    const temp2 = num(point.temperature_2m_c);
+    const temp850 = num(point.temperature_850hpa_c);
+    const humidity = num(point.humidity_2m_percent);
+    const wet = temp2 === null || humidity === null ? null : wetBulb(temp2, humidity);
+    const snowline = num(point.snowln ?? point.snowln_m ?? point.snow_level_m);
+    const wind = num(point.wind_speed_10m_kmh);
+    const direction = num(point.wind_direction_10m_deg);
+
+    // A precipitation signal is required; a cold profile without precipitation
+    // is not advertised as a snow event.
+    if (rain === null || rain < 0.2) return null;
+
+    let score = 0;
+    const coldSignals = [];
+
+    if (temp850 !== null) {
+      if (temp850 <= -10) score += 3.2;
+      else if (temp850 <= -8) score += 2.8;
+      else if (temp850 <= -6) score += 2.2;
+      else if (temp850 <= -4) score += 1.5;
+      else if (temp850 <= -2) score += 0.8;
+      else if (temp850 <= 0) score += 0.2;
+      if (temp850 <= -2) coldSignals.push("850 hPa'da soğuk hava");
+    }
+
+    if (wet !== null) {
+      if (wet <= 0) score += 3.0;
+      else if (wet <= 0.5) score += 2.5;
+      else if (wet <= 1.0) score += 2.0;
+      else if (wet <= 2.0) score += 1.0;
+      else if (wet <= 2.8) score += 0.5;
+      if (wet <= 2.8) coldSignals.push("yaş termometre koşulları");
+    }
+
+    if (temp2 !== null) {
+      if (temp2 <= 0) score += 2.0;
+      else if (temp2 <= 1.5) score += 1.7;
+      else if (temp2 <= 3) score += 1.2;
+      else if (temp2 <= 4.5) score += 0.7;
+      else if (temp2 <= 6) score += 0.2;
+      if (temp2 <= 6) coldSignals.push("yüzey sıcaklığı");
+    }
+
+    if (snowline !== null) {
+      if (snowline <= 100) score += 2.0;
+      else if (snowline <= 300) score += 1.6;
+      else if (snowline <= 600) score += 1.1;
+      else if (snowline <= 1000) score += 0.6;
+      else if (snowline <= 1500) score += 0.2;
+      if (snowline <= 1500) coldSignals.push("kar seviyesi");
+    }
+
+    if (rain >= 2) score += 1.1;
+    else if (rain >= 0.8) score += 0.8;
+    else score += 0.4;
+
+    const northerly = isNortherly(direction);
+    const northerlyWind = northerly && wind !== null && wind > 10.5;
+    const seaVsSurface = seaTemperature !== null && temp2 !== null
+      ? seaTemperature - temp2 : null;
+    const seaVs850 = seaTemperature !== null && temp850 !== null
+      ? seaTemperature - temp850 : null;
+    // Sea-effect snow support is a compound signal: fresh Black Sea SST,
+    // WNW–N–ENE wind above the site's 10.5 km/h threshold, warmer sea than
+    // land, and a cold enough 850 hPa air mass. Wind alone never creates
+    // a snow alert.
+    const marineSupport = northerlyWind &&
+      seaVsSurface !== null && seaVsSurface >= 0.5 &&
+      seaVs850 !== null && seaVs850 >= 5 &&
+      temp850 !== null && temp850 <= -2;
+
+    if (marineSupport) {
+      score += 1.2;
+      if (seaVs850 >= 8) score += 0.8;
+      coldSignals.push("deniz etkili kuzeyli akış");
+    }
+
+    // Do not suppress marginal mixed-precipitation setups merely because
+    // one diagnostic is outside the narrow ideal-snow range.
+    const hasColdPotential = coldSignals.length > 0 ||
+      (marineSupport && temp850 !== null && temp850 <= -2);
+    if (!hasColdPotential) return null;
+
+    const strongSnowProfile = score >= 8 &&
+      (wet === null || wet <= 0.3) &&
+      (temp2 === null || temp2 <= 1.5) &&
+      (temp850 === null || temp850 <= -7) &&
+      (snowline === null || snowline <= 350);
+
+    const boundaryLimited =
+      (temp2 !== null && temp2 > 2.5) ||
+      (wet !== null && wet > 1.2) ||
+      (temp850 !== null && temp850 > -5) ||
+      (snowline !== null && snowline > 500);
+
+    let type;
+    if (strongSnowProfile) {
+      type = "Kar ihtimali";
+    } else if (marineSupport) {
+      type = "Deniz etkili karla karışık yağmur ihtimali";
+    } else {
+      type = "Karla karışık yağmur ihtimali";
+    }
+
+    let level = score >= 8 && !boundaryLimited ? "Orta" : "Düşük";
+    if (score < 5) level = "Düşük";
+
+    const reasons = [];
+    if (marineSupport) {
+      reasons.push(
+        "Kuzeyli rüzgâr " + fmt(wind) + " km/sa; deniz suyu " +
+        fmt(seaTemperature) + "°C, 850 hPa hava " + fmt(temp850) +
+        "°C. Deniz etkisi yağış bantlarını destekleyebilir."
+      );
+    } else if (northerlyWind && seaTemperature !== null && temp850 !== null && temp850 > -2) {
+      reasons.push("Kuzeyli rüzgâr deniz etkisini destekliyor; ancak üst seviyedeki soğuk hava henüz sınırlı.");
+    }
+
+    if (temp2 !== null && temp2 > 2.5) {
+      reasons.push("2 m sıcaklığı " + fmt(temp2) + "°C; kar için üst sınıra yakın.");
+    }
+    if (wet !== null && wet > 0.5) {
+      reasons.push("Wet-bulb " + fmt(wet) + "°C; pozitif değer karın yere kadar ulaşmasını zorlaştırıyor.");
+    }
+    if (temp850 !== null && temp850 > -7) {
+      reasons.push("T.850 " + fmt(temp850) + "°C; üst seviyedeki soğuk hava kuvvetli kar için yeterince güçlü değil.");
+    }
+    if (snowline !== null && snowline > 300) {
+      reasons.push("Snowln " + Math.round(snowline) + " m; kar seviyesi deniz seviyesine kadar inmiyor.");
+    }
+    if (!reasons.length) {
+      reasons.push("Yağış ve sıcaklık profili kar oluşumunu destekliyor; saat yaklaştıkça güncellenecek.");
+    }
+
+    return {
+      score,
+      type,
+      level,
+      temp2,
+      temp850,
+      wet,
+      snowline,
+      rain,
+      wind,
+      direction,
+      marineSupport,
+      reasons
+    };
+  }
+
+  function evaluateForecast(doc, nowMs, seaDocument) {
     const now = Number.isFinite(nowMs) ? nowMs : Date.now();
+    const seaTemperature = usableSeaTemperature(seaDocument, now);
     const raw = Array.isArray(doc?.forecast_6_hourly) ? doc.forecast_6_hourly : [];
     const points = raw.map(point => ({
       point,
@@ -59,36 +232,13 @@
 
     const snowByDay = new Map();
     for (const item of points) {
-      if (item.stamp > now + SEVEN_DAYS_MS) continue;
-      const point = item.point;
-      const rain = num(point.precipitation_6h_mm ?? point.precipitation_interval_mm);
-      const temp2 = num(point.temperature_2m_c);
-      const temp850 = num(point.temperature_850hpa_c);
-      const humidity = num(point.humidity_2m_percent);
-      const snowline = num(point.snowln ?? point.snowln_m ?? point.snow_level_m);
-      const wet = temp2 === null || humidity === null ? null : wetBulb(temp2, humidity);
-
-      // Use the same three-field snow-favourable setup already highlighted in
-      // the GFS table, and require precipitation at that same valid time.
-      const setup = temp850 !== null && temp850 >= -11 && temp850 <= -9 &&
-        wet !== null && wet >= -0.5 && wet <= 0.5 &&
-        snowline !== null && snowline >= 0 && snowline <= 100 &&
-        rain !== null && rain >= 0.2;
-      if (!setup) continue;
-
+      const scored = scoreSnowPotential(item.point, seaTemperature);
+      if (!scored) continue;
       const key = localDateKey(item.stamp);
-      const candidate = {
-        key,
-        stamp: item.stamp,
-        temp2,
-        temp850,
-        wet,
-        snowline,
-        rain
-      };
+      const candidate = { key, stamp: item.stamp, ...scored };
       const previous = snowByDay.get(key);
-      if (!previous || candidate.snowline < previous.snowline ||
-          (candidate.snowline === previous.snowline && candidate.rain > previous.rain)) {
+      if (!previous || candidate.score > previous.score ||
+          (candidate.score === previous.score && candidate.rain > previous.rain)) {
         snowByDay.set(key, candidate);
       }
     }
@@ -96,13 +246,9 @@
     return {
       runId: doc?.run_id_utc || null,
       forecastHorizonHours: num(doc?.forecast_horizon_hours),
+      seaTemperature,
       snowAlerts: [...snowByDay.values()].sort((a, b) => a.stamp - b.stamp)
     };
-  }
-
-  function setText(id, value) {
-    const element = $(id);
-    if (element) element.textContent = value;
   }
 
   function render(result) {
@@ -114,10 +260,14 @@
       const host = $("weather-alerts-snow-days");
       if (host) host.innerHTML = result.snowAlerts.map(item =>
         '<div class="weather-alert-snow-day"><strong>' + localDayLabel(item.key) +
-        ' · ' + localTimeLabel(item.stamp) + ' TSİ</strong><span>T.850 ' +
-        fmt(item.temp850) + '°C · Wet-bulb ' + fmt(item.wet) +
-        '°C · Snowln ' + Math.round(item.snowline) + ' m · Yağış ' +
-        fmt(item.rain) + ' mm</span></div>'
+        ' · ' + localTimeLabel(item.stamp) + ' TSİ · ' + item.type +
+        ' (' + item.level.toLocaleLowerCase("tr-TR") + ' ihtimal)</strong>' +
+        '<span>T.2m ' + (item.temp2 === null ? "—" : fmt(item.temp2) + "°C") +
+        ' · T.850 ' + (item.temp850 === null ? "—" : fmt(item.temp850) + "°C") +
+        ' · Wet-bulb ' + (item.wet === null ? "—" : fmt(item.wet) + "°C") +
+        ' · Snowln ' + (item.snowline === null ? "—" : Math.round(item.snowline) + " m") +
+        ' · Yağış ' + fmt(item.rain) + ' mm</span>' +
+        '<span class="weather-alert-reason">' + item.reasons.join(" ") + '</span></div>'
       ).join("");
     }
 
@@ -130,7 +280,19 @@
           hour: "2-digit", minute: "2-digit", hourCycle: "h23"
         }).format(runDate) + " TSİ"
         : "—";
-      status.textContent = "GFS · MeteoPT · Döngü " + runText;
+      status.textContent = "GFS · MeteoPT" +
+        (result.seaTemperature === null ? "" : " · Karadeniz SST " + fmt(result.seaTemperature) + "°C") +
+        " · Döngü " + runText;
+    }
+  }
+
+  async function loadSeaTemperature() {
+    try {
+      const response = await fetch(SST_URL + "?weather-alerts=" + Date.now(), { cache: "no-store" });
+      if (!response.ok) return null;
+      return await response.json();
+    } catch (_) {
+      return null;
     }
   }
 
@@ -163,9 +325,10 @@
             lastError = new Error("GFS F168+ tahmin paketi henüz hazır değil.");
             continue;
           }
+          const seaDocument = await loadSeaTemperature();
           lastDocument = doc;
           lastLoadedAt = Date.now();
-          render(evaluateForecast(doc, Date.now()));
+          render(evaluateForecast(doc, Date.now(), seaDocument));
           return;
         } catch (error) {
           lastError = error;
@@ -200,7 +363,9 @@
   }
 
   // Pure evaluator is exposed for offline contract tests; the page UI remains private.
-  window.__ISTANBUL_HAVASI_ALERTS__ = { evaluateForecast, wetBulb };
+  window.__ISTANBUL_HAVASI_ALERTS__ = {
+    evaluateForecast, wetBulb, scoreSnowPotential, isNortherly, usableSeaTemperature
+  };
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", init, { once: true });
