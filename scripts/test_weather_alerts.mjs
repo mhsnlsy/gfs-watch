@@ -193,7 +193,7 @@ assert.match(api.conciseReason({
 
 assert.match(styles, /\.weather-alert-models\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}/,
   "mobile layout keeps GFS and AIFS visible side by side from 360px");
-assert.match(styles, /\\.weather-alert-metrics\\{[^}]*grid-template-columns:repeat\\(2,minmax\\(0,1fr\\)\\)/,
+assert.ok(styles.includes(".weather-alert-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}"),
   "mobile model cards use a compact two-column metric grid");
 assert.match(styles, /\.weather-alert-metric>strong\{font-size:10px/,
   "metric values remain readable on mobile");
