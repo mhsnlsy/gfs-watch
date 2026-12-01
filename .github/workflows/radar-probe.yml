@@ -1,0 +1,22 @@
+name: Radar Probe (temporary)
+on:
+  push:
+    branches: [claude/radar-probe]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Current code (zoom 10)
+        run: node scripts/probe_radar.mjs || true
+      - name: Same code at zoom 7
+        run: |
+          sed -i 's/^const ZOOM = 10;/const ZOOM = 7;/' radar-worker/src/index.js
+          grep -n "^const ZOOM" radar-worker/src/index.js
+          node scripts/probe_radar.mjs || true
