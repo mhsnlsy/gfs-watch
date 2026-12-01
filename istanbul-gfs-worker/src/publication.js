@@ -578,8 +578,8 @@ function briefingTemperatureSummary(points, stationObservation) {
   const sectorOf=deg=>{
     const d=((deg%360)+360)%360;
     if(d>=157.5&&d<247.5) return "lodos";
-    if(d>=292.5&&d<337.5) return "karayel";
-    if(d>=22.5&&d<67.5) return "poyraz";
+    if(d>=281.25&&d<337.5) return "karayel"; // WNW + NW
+    if(d>=22.5&&d<78.75) return "poyraz"; // NE + ENE
     if(d>=337.5||d<22.5) return "kuzey";
     return null;
   };

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { tomorrowLocalWind, windSector } from "../shared/tomorrow-local-wind.js";
 
 assert.equal(windSector(180), "lodos");
@@ -10,7 +11,29 @@ assert.equal(windSector(292.5), "karayel");
 assert.equal(windSector(337.5), "other");
 assert.equal(windSector(45), "poyraz");
 assert.equal(windSector(22.5), "poyraz");
-assert.equal(windSector(67.5), "other");
+// ENE (67.5) is poyraz and WNW (292.5) is karayel, up to the edges of both points.
+assert.equal(windSector(67.5), "poyraz");
+assert.equal(windSector(78.74), "poyraz");
+assert.equal(windSector(78.75), "other");
+assert.equal(windSector(281.25), "karayel");
+assert.equal(windSector(281.24), "other");
+
+// The homepage summary and the publication text keep their own copies of the
+// sectors, and the station card works from compass names: all must agree.
+for (const file of ["site/home-app.js", "istanbul-gfs-worker/src/publication.js"]) {
+  const source = fs.readFileSync(file, "utf8");
+  assert.match(source, /d>=281\.25&&d<337\.5\) ?return "karayel"/, file);
+  assert.match(source, /d>=22\.5&&d<78\.75\) ?return "poyraz"/, file);
+}
+const app = fs.readFileSync("site/home-app.js", "utf8");
+const start = app.indexOf("const windCardinal=(()=>{");
+const card = new Function("rawWindDirection", "station", "windSpeed", "WIND_BADGE_MIN_KMH",
+  app.slice(start, app.indexOf("const rainLabel=", start)) + ";return windBadge;");
+const label = name => card(name, { wind_direction_cardinal: name }, 20, 10.5);
+for (const name of ["WNW", "Batı-kuzeybatı", "NW", "NNW"]) assert.equal(label(name), "Karayel hakim", name);
+for (const name of ["ENE", "Doğu-kuzeydoğu", "NE", "NNE"]) assert.equal(label(name), "Poyraz hakim", name);
+for (const name of ["W", "WSW", "SW", "S"]) assert.equal(label(name), "Lodos hakim", name);
+assert.equal(label("E"), "");
 assert.equal(windSector(0), "other");
 assert.equal(windSector(90), "other");
 assert.equal(windSector(270), "other");
