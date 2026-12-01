@@ -57,7 +57,7 @@ GIVE_UP_AFTER = timedelta(days=4)
 STALE_LIMIT = timedelta(hours=48)
 
 SURFACE_HOURLY = "temperature_2m,wind_speed_10m,precipitation"
-UPPER_HOURLY = "geopotential_height_500hPa,temperature_850hPa"
+UPPER_HOURLY = "geopotential_height_500hPa,temperature_500hPa,temperature_850hPa"
 ATTRIBUTION = {
     "provider": "Open-Meteo Single Runs API",
     "url": "https://open-meteo.com/",
