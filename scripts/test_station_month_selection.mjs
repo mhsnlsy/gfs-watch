@@ -76,4 +76,13 @@ assert.ok(ui.includes("getJSON(monthlyEndpoint(target))"), "previous-month click
 assert.ok(ui.includes("const todayMean = asNumber(currentMonthData?.today?.mean_temp_c);"),
   "today's live reading must remain tied to the current month while a historical month is selected");
 
+// The panel script is shared with the Köy page and falls back to its station name.
+const climateSection = html.match(/<section[^>]*id="istanbul-climate"[^>]*>/)?.[0] || "";
+assert.ok(climateSection.includes('data-station-label="MGM Eyüpsultan 18101"'),
+  "the homepage climate panel must name its own station");
+assert.ok(!ui.includes("ÖLÇÜMLERİ\\\\n"), "the period line must break with a real newline, not a printed \\n");
+const app = fs.readFileSync("site/home-app.js", "utf8");
+assert.ok(app.includes('section.querySelector(".koy-climate-layout")'),
+  "the climate share image must include both this-month and long-term panels");
+
 console.log("Station climate month selection: current-month default, previous-month window, date validation, and UI contracts passed.");
