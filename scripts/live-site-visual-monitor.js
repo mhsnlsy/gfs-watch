@@ -178,7 +178,7 @@ const report = {
       await page.waitForFunction(() => {
         const period = document.querySelector("#climate-period")?.textContent || "";
         return /ARALIK 2026/i.test(period) &&
-          !document.querySelector("#climate-current-month")?.hidden &&
+          document.querySelector("#climate-current-month")?.hidden === true &&
           document.querySelector("#climate-prev-month")?.hidden === false;
       }, { timeout: 45000 });
       report.climate_month_switch = { previous_month: historicalClimate, returned_to_current_month: true };
