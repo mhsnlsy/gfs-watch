@@ -673,34 +673,68 @@ function buildLocalDailyRainTotals(samples, monthStartDate) {
   return totals;
 }
 
-async function getCurrentMonthClimate(env, stationKey) {
+function resolveLocalMonthWindow(requestedYear, requestedMonth, now = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Europe/Istanbul",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).formatToParts(now);
+  const local = {};
+  for (const part of parts) {
+    if (part.type !== "literal") local[part.type] = Number(part.value);
+  }
+
+  const year = requestedYear === null || requestedYear === undefined ? local.year : Number(requestedYear);
+  const month = requestedMonth === null || requestedMonth === undefined ? local.month : Number(requestedMonth);
+  if (!Number.isInteger(year) || year < 2000 || year > 9999 ||
+      !Number.isInteger(month) || month < 1 || month > 12) {
+    throw new Error("Requested climate month is invalid");
+  }
+  if (year > local.year || (year === local.year && month > local.month)) {
+    throw new Error("Future climate months are not available");
+  }
+
+  const isCurrentMonth = year === local.year && month === local.month;
+  const monthStartMs = Date.UTC(year, month - 1, 1) - 3 * 3600000;
+  const monthEndMs = Date.UTC(year, month, 1) - 3 * 3600000;
+  if (monthStartMs < now.getTime() - MAX_HISTORY_HOURS * 3600000) {
+    throw new Error("Requested month is outside the retained station history");
+  }
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const daysElapsed = isCurrentMonth ? local.day : daysInMonth;
+  const periodDay = isCurrentMonth ? local.day : daysInMonth;
+  const periodDate = year + "-" + String(month).padStart(2, "0") + "-" +
+    String(periodDay).padStart(2, "0");
+
+  return {
+    year,
+    month,
+    isCurrentMonth,
+    daysElapsed,
+    periodDate,
+    monthStartUtc: new Date(monthStartMs).toISOString(),
+    monthEndUtc: new Date(monthEndMs).toISOString()
+  };
+}
+
+async function getCurrentMonthClimate(env, stationKey, requestedYear = null, requestedMonth = null) {
   if (!["canakci", "eyupsultan"].includes(stationKey) || !STATION_DEFS[stationKey]) {
     throw new Error("Monthly climate observations are not available for station " + stationKey);
   }
   const stationDef = STATION_DEFS[stationKey];
   if (!env.STATIONS_DB) throw new Error("Station D1 binding is unavailable");
 
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Europe/Istanbul",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit"
-  }).formatToParts(new Date());
-  const dateParts = {};
-  for (const part of parts) {
-    if (part.type !== "literal") dateParts[part.type] = Number(part.value);
-  }
-  const year = dateParts.year;
-  const month = dateParts.month;
-  const day = dateParts.day;
-  const periodDate = year + "-" + String(month).padStart(2, "0") + "-" + String(day).padStart(2, "0");
-  const monthStartUtc = new Date(Date.UTC(year, month - 1, 1) - 3 * 3600000).toISOString();
+  const period = resolveLocalMonthWindow(requestedYear, requestedMonth);
+  const { year, month, isCurrentMonth, daysElapsed, periodDate, monthStartUtc, monthEndUtc } = period;
   const nowUtc = new Date().toISOString();
+  const monthEndUtcEffective = isCurrentMonth ? nowUtc : monthEndUtc;
 
-  // MGM's yagis00Now counter rolls over around 03:00 TSİ. The site's day
-  // begins at 00:00 TSİ, so derive rainfall from successive increments instead
-  // of taking MAX(counter). Assign each increment to the later observation's
-  // Europe/Istanbul date; this prevents previous-day carry-over.
+  // MGM's yagis00Now counter rolls over around 03:00 TSİ. Rebuild rainfall
+  // from successive counter increments, assigning each increment to the
+  // Europe/Istanbul date of the later observation. This also works for a
+  // selected historical month because the previous counter sample is loaded
+  // as the baseline and the query is bounded by the selected month's end.
   const [result, previousRain, monthRain] = await Promise.all([
     env.STATIONS_DB.prepare(
       "SELECT date(COALESCE(observed_at_utc, fetched_at_utc), '+3 hours') AS local_date, " +
@@ -709,25 +743,28 @@ async function getCurrentMonthClimate(env, stationKey) {
       "MAX(temperature_c) AS max_temperature_c, AVG(wind_speed_kmh) AS mean_wind_kmh, " +
       "MAX(wind_speed_kmh) AS max_wind_kmh, MAX(fetched_at_utc) AS last_sample_at_utc " +
       "FROM station_poll_history WHERE station_key = ? " +
-      "AND COALESCE(observed_at_utc, fetched_at_utc) >= ? AND fetched_at_utc <= ? " +
+      "AND COALESCE(observed_at_utc, fetched_at_utc) >= ? " +
+      "AND COALESCE(observed_at_utc, fetched_at_utc) < ? AND fetched_at_utc < ? " +
       "AND COALESCE(is_stale, 0) = 0 " +
       "GROUP BY date(COALESCE(observed_at_utc, fetched_at_utc), '+3 hours') ORDER BY local_date"
-    ).bind(stationKey, monthStartUtc, nowUtc).all(),
+    ).bind(stationKey, monthStartUtc, monthEndUtcEffective, monthEndUtcEffective).all(),
     env.STATIONS_DB.prepare(
       "SELECT observed_at_utc, fetched_at_utc, rain_00_now_mm FROM station_poll_history " +
       "WHERE station_key = ? AND COALESCE(observed_at_utc, fetched_at_utc) < ? " +
-      "AND rain_00_now_mm IS NOT NULL AND COALESCE(is_stale, 0) = 0 " +
+      "AND fetched_at_utc < ? AND rain_00_now_mm IS NOT NULL AND COALESCE(is_stale, 0) = 0 " +
       "ORDER BY fetched_at_utc DESC LIMIT 1"
-    ).bind(stationKey, monthStartUtc).first(),
+    ).bind(stationKey, monthStartUtc, monthStartUtc).first(),
     env.STATIONS_DB.prepare(
       "SELECT observed_at_utc, fetched_at_utc, rain_00_now_mm FROM station_poll_history " +
       "WHERE station_key = ? AND COALESCE(observed_at_utc, fetched_at_utc) >= ? " +
-      "AND fetched_at_utc <= ? AND rain_00_now_mm IS NOT NULL AND COALESCE(is_stale, 0) = 0 " +
+      "AND COALESCE(observed_at_utc, fetched_at_utc) < ? AND fetched_at_utc < ? " +
+      "AND rain_00_now_mm IS NOT NULL AND COALESCE(is_stale, 0) = 0 " +
       "ORDER BY fetched_at_utc ASC"
-    ).bind(stationKey, monthStartUtc, nowUtc).all()
+    ).bind(stationKey, monthStartUtc, monthEndUtcEffective, monthEndUtcEffective).all()
   ]);
   const rainSamples = [...(previousRain ? [previousRain] : []), ...((monthRain && monthRain.results) || [])];
-  const rainByDate = buildLocalDailyRainTotals(rainSamples, periodDate.slice(0, 8) + "01");
+  const monthStartDate = year + "-" + String(month).padStart(2, "0") + "-01";
+  const rainByDate = buildLocalDailyRainTotals(rainSamples, monthStartDate);
   const daily = (result.results || []).map(row => {
     const rain = rainByDate.get(row.local_date);
     const rainfallComplete = Boolean(rain && rain.complete && rain.sample_count > 0);
@@ -750,7 +787,7 @@ async function getCurrentMonthClimate(env, stationKey) {
   const temperatureDays = daily.filter(row => row.temperature_samples > 0);
   const precipitationDays = daily.filter(row => row.precipitation_mm !== null && row.precipitation_complete === true);
   const windDays = daily.filter(row => row.mean_wind_kmh !== null);
-  const today = daily.find(row => row.date === periodDate) || null;
+  const today = isCurrentMonth ? daily.find(row => row.date === periodDate) || null : null;
   const averageOf = values => {
     const valid = values.filter(value => Number.isFinite(value));
     return valid.length ? valid.reduce((sum, value) => sum + value, 0) / valid.length : null;
@@ -768,7 +805,7 @@ async function getCurrentMonthClimate(env, stationKey) {
   }
   const currentTemperature = asNumber(current?.temperature_2m_c);
   const daysWithTemperature = temperatureDays.length;
-  const expectedDays = day;
+  const expectedDays = daysElapsed;
   const latestDailySample = daily.reduce((latest, row) =>
     !latest || String(row.last_sample_at_utc || "") > String(latest.last_sample_at_utc || "") ? row : latest,
   null);
@@ -785,6 +822,7 @@ async function getCurrentMonthClimate(env, stationKey) {
       source_url: current?.source_url || stationDef.source_url
     },
     period_date: periodDate,
+    is_current_month: isCurrentMonth,
     rainfall_accounting: {
       day_boundary: "Europe/Istanbul 00:00",
       source_counter: "MGM yagis00Now",
@@ -819,12 +857,14 @@ async function getCurrentMonthClimate(env, stationKey) {
     today: today ? {
       date: today.date,
       mean_temp_c: today.mean_temperature_c,
+      temperature_samples: today.temperature_samples,
       high_c: today.max_temperature_c,
       low_c: today.min_temperature_c,
       precipitation_mm: today.precipitation_mm,
       avg_wind_kmh: today.mean_wind_kmh,
       max_wind_kmh: today.max_wind_kmh,
-      sample_count: today.sample_count
+      sample_count: today.sample_count,
+      last_sample_at_utc: today.last_sample_at_utc
     } : null,
     current: current ? {
       temperature_c: currentTemperature,
@@ -939,11 +979,26 @@ export default {
 
     const climateMonthMatch = path.match(/^\/api\/climate\/month\/(canakci|eyupsultan)$/);
     if (climateMonthMatch) {
+      const yearValue = url.searchParams.get("year");
+      const monthValue = url.searchParams.get("month");
+      if ((yearValue === null) !== (monthValue === null)) {
+        return json({ ok: false, error: "Both year and month are required for historical month selection" }, 400);
+      }
+      if (yearValue !== null && (!/^\d{4}$/.test(yearValue) || !/^\d{1,2}$/.test(monthValue))) {
+        return json({ ok: false, error: "Invalid year/month query parameters" }, 400);
+      }
       try {
-        const data = await getCurrentMonthClimate(env, climateMonthMatch[1]);
+        const data = await getCurrentMonthClimate(
+          env,
+          climateMonthMatch[1],
+          yearValue === null ? null : Number(yearValue),
+          monthValue === null ? null : Number(monthValue)
+        );
         return json(data);
       } catch (error) {
-        return json({ ok: false, error: String(error && error.message || error) }, 503);
+        const message = String(error && error.message || error);
+        const status = /invalid|future|outside the retained/i.test(message) ? 400 : 503;
+        return json({ ok: false, error: message }, status);
       }
     }
 
