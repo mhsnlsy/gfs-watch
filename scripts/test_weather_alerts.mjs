@@ -159,6 +159,14 @@ const aifsRain = api.classifyAifsPoint({
 });
 assert.equal(aifsRain.summary, "Yağmur");
 
+const aifsMissingRain = api.classifyAifsPoint({
+  temperature_2m_c: 4.3,
+  precipitation_6h_mm: null,
+  temperature_850hpa_c: -6.6
+});
+assert.equal(aifsMissingRain.summary, "Yağış verisi yok");
+assert.equal(api.shortAifsLabel("Karla karışık yağmur ihtimali"), "Karla karışık yağmur");
+
 const aifsSnow = api.classifyAifsPoint({
   temperature_2m_c: 1.2,
   precipitation_6h_mm: 1.0,
