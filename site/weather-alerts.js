@@ -6,9 +6,7 @@
     "/gfs/latest",
     "https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev/gfs/latest"
   ];
-  const HOUR_MS = 3600000;
-  const FIVE_DAYS_MS = 120 * HOUR_MS;
-  const SEVEN_DAYS_MS = 168 * HOUR_MS;
+  const SEVEN_DAYS_MS = 168 * 3600000;
   const $ = id => document.getElementById(id);
   const finite = value => value !== null && value !== undefined && value !== "" &&
     Number.isFinite(Number(value));
@@ -59,31 +57,6 @@
       item.stamp >= now - 30 * 60000 && item.stamp <= now + SEVEN_DAYS_MS)
       .sort((a, b) => a.stamp - b.stamp);
 
-    const fiveDayEnd = now + FIVE_DAYS_MS;
-    const rainByDay = new Map();
-    const tempByDay = new Map();
-    let rainTotal = 0;
-    let rainPointCount = 0;
-
-    for (const item of points) {
-      if (item.stamp > fiveDayEnd) continue;
-      const point = item.point;
-      const key = localDateKey(item.stamp);
-      const rain = num(point.precipitation_6h_mm ?? point.precipitation_interval_mm);
-      if (rain !== null) {
-        rainPointCount += 1;
-        rainTotal += Math.max(0, rain);
-        rainByDay.set(key, (rainByDay.get(key) || 0) + Math.max(0, rain));
-      }
-      const temp = num(point.temperature_2m_c);
-      if (temp !== null) {
-        const day = tempByDay.get(key) || { key, min: temp, max: temp };
-        day.min = Math.min(day.min, temp);
-        day.max = Math.max(day.max, temp);
-        tempByDay.set(key, day);
-      }
-    }
-
     const snowByDay = new Map();
     for (const item of points) {
       if (item.stamp > now + SEVEN_DAYS_MS) continue;
@@ -123,12 +96,6 @@
     return {
       runId: doc?.run_id_utc || null,
       forecastHorizonHours: num(doc?.forecast_horizon_hours),
-      rainTotalMm: rainTotal,
-      rainPointCount,
-      rainByDay: [...rainByDay.values()].map((amount, index) => ({
-        key: [...rainByDay.keys()][index], amount
-      })).sort((a, b) => a.key.localeCompare(b.key)),
-      temperatureDays: [...tempByDay.values()].sort((a, b) => a.key.localeCompare(b.key)).slice(0, 5),
       snowAlerts: [...snowByDay.values()].sort((a, b) => a.stamp - b.stamp)
     };
   }
@@ -139,33 +106,8 @@
   }
 
   function render(result) {
-    const rainSection = $("weather-alerts-rain");
-    const temperatureSection = $("weather-alerts-temperature");
     const snowSection = $("weather-alerts-snow");
     const status = $("weather-alerts-status");
-
-    if (rainSection) {
-      rainSection.hidden = result.rainPointCount === 0;
-      if (result.rainPointCount > 0) {
-        setText("weather-alerts-rain-total", fmt(result.rainTotalMm) + " mm");
-        const days = result.rainByDay.slice(0, 5);
-        const host = $("weather-alerts-rain-days");
-        if (host) host.innerHTML = days.map(day =>
-          '<div class="weather-alert-day"><span>' + localDayLabel(day.key) +
-          '</span><strong>' + fmt(day.amount) + ' mm</strong></div>'
-        ).join("");
-      }
-    }
-
-    if (temperatureSection) {
-      const days = result.temperatureDays;
-      temperatureSection.hidden = !days.length;
-      const host = $("weather-alerts-temperature-days");
-      if (host) host.innerHTML = days.map(day =>
-        '<div class="weather-alert-day"><span>' + localDayLabel(day.key) +
-        '</span><strong>' + fmt(day.min) + '° / ' + fmt(day.max) + '°</strong></div>'
-      ).join("");
-    }
 
     if (snowSection) {
       snowSection.hidden = !result.snowAlerts.length;
@@ -217,8 +159,8 @@
           const maxLead = points.reduce((max, point) =>
             Math.max(max, Number(point?.forecast_hour) || 0), 0);
           if (!doc || !["gfs-watch.forecast.v1", "gfs-watch.forecast.v2"].includes(doc.schema) ||
-              points.length < 2 || maxLead < 120) {
-            lastError = new Error("GFS F120+ tahmin paketi henüz hazır değil.");
+              points.length < 2 || maxLead < 168) {
+            lastError = new Error("GFS F168+ tahmin paketi henüz hazır değil.");
             continue;
           }
           lastDocument = doc;
