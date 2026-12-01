@@ -1,12 +1,36 @@
 {
-  "updated_at": "2026-11-30T22:30:00+03:00",
-  "source": "MGM (e-Devlet / Piri Reis) + Windy ECMWF SST",
-  "location": "İstanbul kuzeyi (Karadeniz kıyısı)",
-  "stations": {
-    "SARIYER/KUMKÖY-KİLYOS": 14.5,
-    "SARIYER/RUMELİ FENERİ": 13.9
-  },
+  "schema": "istanbul-north-sst.v1",
+  "updated_at_utc": "2026-12-01T05:59:56Z",
+  "valid_at_utc": "2026-12-01T05:45:00Z",
   "average_c": 14.2,
-  "windy_ecmwf_c": 13.9,
-  "notes": "Kasım sonu tipik değerler. Karadeniz tarafı."
+  "location": "İstanbul'un kuzeyi, Karadeniz kıyısı açıkları",
+  "points": [
+    {
+      "name": "Karaburun açıkları",
+      "latitude": 41.4,
+      "longitude": 28.68,
+      "sst_c": 14.0
+    },
+    {
+      "name": "Kilyos açıkları",
+      "latitude": 41.31,
+      "longitude": 29.03,
+      "sst_c": 14.1
+    },
+    {
+      "name": "Rumeli Feneri açıkları",
+      "latitude": 41.29,
+      "longitude": 29.14,
+      "sst_c": 14.2
+    },
+    {
+      "name": "Şile açıkları",
+      "latitude": 41.23,
+      "longitude": 29.61,
+      "sst_c": 14.6
+    }
+  ],
+  "source": "Open-Meteo Marine API · Météo-France / E.U. Copernicus Marine Service",
+  "source_url": "https://open-meteo.com/en/docs/marine-weather-api",
+  "licence": "CC BY 4.0"
 }
