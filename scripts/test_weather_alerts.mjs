@@ -144,4 +144,33 @@ for (const temp of [4.1, 5.0, 6.4, 8.0]) {
   assert.equal(aboveLimit.snowAlerts.length, 0, temp + " °C must not create a snow/sleet alert");
 }
 
-console.log("Weather alerts: 4.0 °C surface cap, snow, sleet and sea-effect criteria passed.");
+
+const aifsMixed = api.classifyAifsPoint({
+  temperature_2m_c: 3.6,
+  precipitation_6h_mm: 0.7,
+  temperature_850hpa_c: -5
+});
+assert.equal(aifsMixed.summary, "Karla karışık yağmur ihtimali");
+
+const aifsRain = api.classifyAifsPoint({
+  temperature_2m_c: 4.1,
+  precipitation_6h_mm: 0.8,
+  temperature_850hpa_c: -7
+});
+assert.equal(aifsRain.summary, "Yağmur");
+
+const aifsSnow = api.classifyAifsPoint({
+  temperature_2m_c: 1.2,
+  precipitation_6h_mm: 1.0,
+  temperature_850hpa_c: -8
+});
+assert.equal(aifsSnow.summary, "Kar ihtimali");
+
+const aifsAtLimit = api.classifyAifsPoint({
+  temperature_2m_c: 4.0,
+  precipitation_6h_mm: 0.5,
+  temperature_850hpa_c: -5
+});
+assert.equal(aifsAtLimit.summary, "Karla karışık yağmur ihtimali");
+
+console.log("Weather alerts: 4.0 °C cap and concise AIFS comparison passed.");
