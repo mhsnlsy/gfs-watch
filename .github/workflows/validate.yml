@@ -19,6 +19,8 @@ on:
       - "istanbul-gfs-worker/**"
       - "koy-gfs-worker/**"
       - "station-worker/**"
+      - "radar-worker/**"
+      - ".github/workflows/deploy-radar-worker.yml"
   workflow_dispatch:
 
 concurrency:
@@ -95,6 +97,9 @@ jobs:
         run: |
           python3 -m unittest discover -s scripts -p "test_istanbul_sst.py"
           node scripts/test_sea_effect_badge.mjs
+
+      - name: Radar rain alert contract
+        run: node scripts/test_radar_monitor.mjs
 
       - name: Test 5-day temperature swings and rain hours
         run: node scripts/test_briefing_swings.mjs
