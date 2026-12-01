@@ -16,17 +16,22 @@ def main() -> None:
     html = HTML.read_text(encoding="utf-8")
     main = MAIN.read_text(encoding="utf-8")
     APP = ROOT / "site" / "home-app.js"
-    ECMWF_PAGE = ROOT / "site" / "ecmwf" / "index.html"
     ECMWF_APP = ROOT / "site" / "ecmwf-app.js"
     CSS = ROOT / "site" / "home.css"
     app = APP.read_text(encoding="utf-8")
-    ecmwf_page = ECMWF_PAGE.read_text(encoding="utf-8")
     ecmwf_app = ECMWF_APP.read_text(encoding="utf-8")
     css = CSS.read_text(encoding="utf-8")
     website_contract = html + "\n" + app + "\n" + css
+    retired_page = ROOT / "site" / "ecmwf" / "index.html"
+    if retired_page.exists():
+        raise AssertionError("The standalone /ecmwf page must be removed.")
+    if 'id="model-ecmwf-button"' in html or 'window.location.href="./ecmwf/"' in app:
+        raise AssertionError("The homepage must not link to the retired /ecmwf page.")
+    web_gateway = (ROOT / "web-worker" / "src" / "index.js").read_text(encoding="utf-8")
+    if 'path === "/ecmwf" || path === "/ecmwf/"' in web_gateway:
+        raise AssertionError("The dedicated /ecmwf page route must be removed.")
     required = (
         'id="model-gfs-button"',
-        'id="model-ecmwf-button"',
         'id="gfs-model-view"',
         'id="ecmwf-model-view"',
         'id="ecmwf-daily-grid"',
@@ -62,19 +67,6 @@ def main() -> None:
         'renderDaily(viewData.daily_summary,"ecmwf-daily-grid")',
         'renderFindings(viewData.regional_pressure_analysis&&viewData.regional_pressure_analysis.findings,first.mslp&&first.mslp.mean_hpa,"ecmwf-pressure-findings")',
     )
-    # Standalone ECMWF page: same homepage GFS chart/table geometry, but only MeteoPT ECMWF.
-    ecmwf_required = (
-        'href="/home.css',
-        'id="ecmwf-gfs-comparison-container"',
-        'class="gfs-interactive-chart gfs-clone-svg"',
-        'id="meteopt-table-body"',
-        '<th>Steps</th><th>Date/Hour (TSİ)</th><th>T.2m</th><th>Prec.</th><th>W.10m</th><th>T.850</th><th>W.850</th><th>RH.2m',
-        '41.09068801924453°N 28.94343618192323°E',
-        'Veri kaynağı: MeteoPT ECMWF',
-    )
-    missing_ecmwf = [item for item in ecmwf_required if item not in ecmwf_page]
-    if missing_ecmwf:
-        raise AssertionError("Missing standalone ECMWF page contract: " + ", ".join(missing_ecmwf))
     for geometry in (
         "const W = 1152;",
         "const H = 838;",
@@ -186,7 +178,7 @@ def main() -> None:
         raise AssertionError("Modern iPhone safe-area viewport support is missing.")
     if "orientation:landscape" not in website_contract or "max-height:600px" not in website_contract:
         raise AssertionError("Compact landscape phone layout is missing.")
-    print("[ECMWF UI SMOKE] model selector, daily forecast ordering, responsive safe areas, "
+    print("[ECMWF UI SMOKE] homepage forecast, retired standalone page, responsive safe areas, "
           "touch tooltip dismissal, ECMWF wind comparison, "
           "55-step contract and unique IDs passed.")
 
