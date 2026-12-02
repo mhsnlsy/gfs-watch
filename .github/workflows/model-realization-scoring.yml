@@ -2,8 +2,8 @@ name: Model Realization Scoring
 
 on:
   schedule:
-    # Every three hours: 00, 03, 06, 09, 12, 15, 18, 21 UTC = 03, 06, 09, 12, 15, 18, 21, 00 TSİ.
-    - cron: "0 */3 * * *"
+    # Every three hours at minute 23; GitHub often delays top-of-hour schedules.
+    - cron: "23 */3 * * *"
   workflow_dispatch:
   push:
     branches: [main]
@@ -41,7 +41,7 @@ jobs:
 
       - name: Calculate scores from frozen forecasts and Eyüpsultan observations
         env:
-          STATION_HISTORY_URL: https://istanbulunhavasi.com/api/history/eyupsultan?hours=384
+          STATION_HISTORY_URL: https://istanbulunhavasi.com/api/history/eyupsultan
         run: node scripts/update_model_realization_scores.mjs
 
       - name: Publish the latest three-hour score update
