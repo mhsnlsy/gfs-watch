@@ -72,7 +72,16 @@ tr.best td{background:rgba(125,211,215,.07)}
 .shell.verif{margin-left:auto!important;margin-right:auto!important}
 .shell.verif .day-text{text-align:left}
 @media(max-width:700px){
-  .shell.verif .table-panel{display:none}
+  .shell.verif .table-panel{padding-left:8px!important;padding-right:8px!important}
+  .shell.verif .table-panel .table-wrap{overflow:visible}
+  .shell.verif .table-panel table{width:100%;min-width:0!important;table-layout:fixed;border-collapse:collapse}
+  .shell.verif .table-panel th,.shell.verif .table-panel td{padding:8px 1px!important;font-size:12px;white-space:normal!important;vertical-align:middle}
+  .shell.verif .table-panel th{font-size:10px;text-transform:none;letter-spacing:0}
+  .shell.verif .table-panel th:first-child,.shell.verif .table-panel td:first-child{width:22%;text-align:left!important}
+  .shell.verif .table-panel th:nth-child(6),.shell.verif .table-panel td:nth-child(6):not([colspan]){display:none}
+  .shell.verif .table-panel th:last-child{display:none}
+  .shell.verif .table-panel td small{font-size:9.5px;display:inline-block;line-height:1.35}
+  .shell.verif .table-panel td small span{display:block;white-space:nowrap}
   .shell.verif .day{display:grid!important;grid-template-columns:72px minmax(0,1fr)!important;gap:8px;align-items:center;text-align:left!important;padding:10px!important}
   .shell.verif .day-date{font-size:12px;text-align:left}
   .shell.verif .day-text{font-size:12px;text-align:left}
@@ -633,7 +642,7 @@ function render(snapshot,scores,scoreDoc){
    metric("Sıcaklık",s.t,fmt(s.t?.mae,1)+" °C")+metric("Yağış",s.r,fmt(s.r?.mae,1)+" mm")+
    metric("Rüzgâr",s.w,fmt(s.w?.speedMae,1)+" km/sa · "+fmt(s.w?.directionMae,0)+"°")+'</div></div>';
  }).join("");
- document.getElementById("score-table").innerHTML=all.map((x,i)=>'<tr'+(i===0&&!x.provisional?' class="best"':'')+'><td><b>'+NAME[x.m]+'</b></td><td class="num" data-label="Genel"><b>'+fmt(x.score,1)+'</b></td><td class="num" data-label="Sıcaklık">'+fmt(x.t?.score,1)+err(x.t?.mae,1,' °C')+'</td><td class="num" data-label="Yağış">'+fmt(x.r?.score,1)+err(x.r?.mae,1,' mm')+'</td><td class="num" data-label="Rüzgâr">'+fmt(x.w?.score,1)+(x.w?'<br><small class="muted">±'+fmt(x.w.speedMae,1)+' km/sa · ±'+fmt(x.w.directionMae,0)+'°</small>':'')+'</td><td class="num" data-label="Eşleşme">T '+(x.t?.n||0)+' · Y '+(x.r?.n||0)+' · R '+(x.w?.n||0)+'</td></tr>').join("")||
+ document.getElementById("score-table").innerHTML=all.map((x,i)=>'<tr'+(i===0&&!x.provisional?' class="best"':'')+'><td><b>'+NAME[x.m]+'</b></td><td class="num" data-label="Genel"><b>'+fmt(x.score,1)+'</b></td><td class="num" data-label="Sıcaklık">'+fmt(x.t?.score,1)+err(x.t?.mae,1,' °C')+'</td><td class="num" data-label="Yağış">'+fmt(x.r?.score,1)+err(x.r?.mae,1,' mm')+'</td><td class="num" data-label="Rüzgâr">'+fmt(x.w?.score,1)+(x.w?'<br><small class="muted"><span>±'+fmt(x.w.speedMae,1)+' km/sa</span><span>±'+fmt(x.w.directionMae,0)+'°</span></small>':'')+'</td><td class="num" data-label="Eşleşme">T '+(x.t?.n||0)+' · Y '+(x.r?.n||0)+' · R '+(x.w?.n||0)+'</td></tr>').join("")||
  '<tr><td colspan="6">Henüz eşleşen gerçekleşme yok.</td></tr>';
  const now=new Date(),start=new Date(snapshot.started_at_utc),end=new Date(snapshot.valid_until_utc);
  const days=[];for(let d=new Date(start);d<=end;d.setUTCDate(d.getUTCDate()+1))days.push(new Date(d));
