@@ -954,7 +954,7 @@ async function getCurrentMonthClimate(env, stationKey, requestedYear = null, req
     ok: true,
     schema: "koy-station-month.v1",
     source: stationDef.source + " · station history in Cloudflare D1",
-    quality_control: "MGM Eyüpsultan 18101 raw observations; TSİ daily rainfall is rebuilt from yagis00Now increments, checked against yagis1Saat and bounded by yagis24Saat; unexpected resets and poll gaps over 15 minutes invalidate the daily total",
+    quality_control: stationDef.source + " raw observations; TSİ daily rainfall is rebuilt from yagis00Now increments, checked against yagis1Saat and bounded by yagis24Saat; unexpected resets and poll gaps over 15 minutes invalidate the daily total",
     station: {
       key: stationKey,
       station_id: String(current?.station_id || (stationKey === "eyupsultan" ? stationDef.station_id : "")) || null,
@@ -965,7 +965,7 @@ async function getCurrentMonthClimate(env, stationKey, requestedYear = null, req
     is_current_month: isCurrentMonth,
     rainfall_accounting: {
       day_boundary: "Europe/Istanbul 00:00",
-      source_station: "MGM Eyüpsultan 18101",
+      source_station: stationKey === "eyupsultan" ? "MGM Eyüpsultan 18101" : stationDef.source,
       source_counter: "MGM yagis00Now",
       method: "successive station-counter increments assigned to the Europe/Istanbul date of each observation",
       expected_counter_reset_window_local: "02:30–03:30",
