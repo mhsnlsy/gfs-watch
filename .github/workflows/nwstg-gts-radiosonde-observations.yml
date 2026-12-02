@@ -80,7 +80,7 @@ jobs:
           }
           for row in doc["soundings"]:
               for name, level in row.get("levels", {}).items():
-                  assert name in {"hgt500mb", "tmp850mb", "tmp500mb"}
+                  assert name in {"hgt500mb", "tmp850mb", "tmp500mb", "wspd850mb", "wdir850mb"}
                   assert isinstance(level.get("value"), (int, float))
                   assert level.get("source") in {"NWSTG GTS TEMP", "NOAA IGRA 2.2"}
           print("Merged Istanbul soundings:", doc["sounding_count"])

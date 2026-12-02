@@ -194,6 +194,14 @@ assert.equal(aloft.models.aifs.u850.score, 50);
 assert.equal(aloft.models.gfs.u500, null);
 const weighted = run(aloftSnapshot, [sample, ...windHistory([sample])], Date.parse("2026-12-03T05:00:00Z"), soundings, upperFile).models.aifs;
 assert.ok(Math.abs(weighted.score -
-  (25 * (weighted.t.score + weighted.r.score + weighted.w.score) + 15 * weighted.u850.score) / 90) < 1e-9);
+  (25 * (weighted.t.score + weighted.r.score) + 15 * (weighted.w.score + weighted.u850.score)) / 80) < 1e-9);
+
+const windSnapshot = buildSnapshot();
+for (const model of Object.values(windSnapshot.models)) {
+  model.forecast_6_hourly.push(point(Date.parse(t00), { wind_speed_850hpa_kmh: 40, wind_direction_850hpa_deg: 10 }));
+}
+const wind850 = run(windSnapshot, [], Date.parse("2026-12-03T05:00:00Z"),
+  [{ nominal_time_utc: t00, levels: { wspd850mb: { value: 45 }, wdir850mb: { value: 350 } } }]);
+assert.equal(wind850.models.gfs.w850.score, (50 + 60) / 2);
 
 console.log("Model realization scoring tests passed.");
