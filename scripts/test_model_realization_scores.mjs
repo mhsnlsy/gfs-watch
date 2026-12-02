@@ -1,0 +1,108 @@
+import assert from "node:assert/strict";
+import { calculateModelRealization } from "./model_realization_score_core.mjs";
+
+const start = Date.parse("2026-12-02T12:00:00Z"); // 15:00 TSİ
+const t15 = Date.parse("2026-12-02T15:00:00Z"); // 18:00 TSİ
+const t18 = Date.parse("2026-12-02T18:00:00Z"); // 21:00 TSİ
+const t21 = Date.parse("2026-12-02T21:00:00Z"); // Future at scoring time
+const iso = value => new Date(value).toISOString();
+
+function point(valid, values = {}) {
+  return {
+    forecast_hour: (valid - start) / 3600000,
+    valid_time_utc: iso(valid),
+    temperature_2m_c: 10,
+    wind_speed_10m_kmh: 20,
+    wind_direction_10m_deg: 180,
+    precipitation_6h_mm: 1,
+    ...values
+  };
+}
+
+function buildSnapshot() {
+  const snapshot = {
+    schema: "istanbul-model-realization.v1",
+    started_at_utc: iso(start),
+    frozen_at_utc: "2026-12-02T12:40:00Z",
+    valid_until_utc: "2026-12-10T20:59:59Z",
+    models: {}
+  };
+  for (const key of ["gfs", "ecmwf", "aifs", "aigfs"]) {
+    snapshot.models[key] = {
+      forecast_6_hourly: [
+        point(start),
+        point(t15),
+        point(t18),
+        point(t21)
+      ]
+    };
+  }
+  // AIFS and AIGFS are 6-hourly, so t15 is deliberately not a common time.
+  for (const key of ["aifs", "aigfs"]) {
+    snapshot.models[key].forecast_6_hourly = [
+      point(start),
+      point(t18),
+      point(t21)
+    ];
+  }
+  // ECMWF stores each 3-hour precipitation block separately. The two blocks
+  // ending at 18Z and 21Z sum to 1 mm for the 6-hour window ending at 21Z.
+  const ecmwf = snapshot.models.ecmwf.forecast_6_hourly;
+  ecmwf.find(item => item.valid_time_utc === iso(t15)).precipitation_6h_mm = 0.4;
+  ecmwf.find(item => item.valid_time_utc === iso(t15)).precipitation_interval_hours = 3;
+  ecmwf.find(item => item.valid_time_utc === iso(t18)).precipitation_6h_mm = 0.6;
+  ecmwf.find(item => item.valid_time_utc === iso(t18)).precipitation_interval_hours = 3;
+  ecmwf.find(item => item.valid_time_utc === iso(t21)).precipitation_6h_mm = 0.2;
+  ecmwf.find(item => item.valid_time_utc === iso(t21)).precipitation_interval_hours = 3;
+  return snapshot;
+}
+
+const sample = {
+  observed_at_utc: iso(t18),
+  temperature_c: 10,
+  wind_speed_kmh: 20,
+  wind_direction: 180,
+  rain_6h_mm: 1
+};
+
+const snapshot = buildSnapshot();
+const result = calculateModelRealization(snapshot, [sample], Date.parse("2026-12-02T19:10:00Z"));
+
+assert.equal(result.observations.forecast_common_times, 1,
+  "only the identical, already-realized time common to all four models is eligible");
+assert.equal(result.observations.matched_times, 1);
+for (const key of ["gfs", "ecmwf", "aifs", "aigfs"]) {
+  const model = result.models[key];
+  assert.equal(model.t.n, 1, key + " has the same one temperature pair");
+  assert.equal(model.w.n, 1, key + " has the same one wind pair");
+  assert.equal(model.r.n, 1, key + " has the same one rainfall pair");
+  assert.equal(model.score, 100, key + " scores 100 for exact forecasts");
+  assert.equal(model.provisional, true, "one observation is still provisional");
+}
+assert.equal(result.models.ecmwf.r.mae, 0,
+  "two 3-hour ECMWF blocks are accumulated to the observed 6-hour amount");
+
+const worse = buildSnapshot();
+worse.models.aifs.forecast_6_hourly.find(item => item.valid_time_utc === iso(t18)).temperature_2m_c = 12;
+worse.models.aifs.forecast_6_hourly.find(item => item.valid_time_utc === iso(t18)).wind_speed_10m_kmh = 30;
+worse.models.aifs.forecast_6_hourly.find(item => item.valid_time_utc === iso(t18)).wind_direction_10m_deg = 270;
+worse.models.aifs.forecast_6_hourly.find(item => item.valid_time_utc === iso(t18)).precipitation_6h_mm = 0;
+const worseResult = calculateModelRealization(worse, [sample], Date.parse("2026-12-02T19:10:00Z"));
+assert.ok(worseResult.models.aifs.score < worseResult.models.gfs.score,
+  "less accurate forecast receives a lower score");
+
+const noObservation = calculateModelRealization(snapshot, [], Date.parse("2026-12-02T19:10:00Z"));
+assert.equal(noObservation.observations.matched_times, 0);
+assert.equal(noObservation.models.gfs.score, null,
+  "missing observations are not treated as zero-error matches");
+
+const beforeWindow = calculateModelRealization(snapshot, [{
+  ...sample,
+  observed_at_utc: iso(t15),
+  rain_6h_mm: 100
+}], Date.parse("2026-12-02T16:00:00Z"));
+assert.equal(beforeWindow.observations.matched_times, 1);
+assert.equal(beforeWindow.models.gfs.r.n, 0,
+  "a six-hour rainfall window that starts before 15:00 TSİ is excluded");
+
+console.log("Model realization scoring tests passed.");
