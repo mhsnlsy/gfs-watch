@@ -1,7 +1,7 @@
 {
   "schema": "istanbul-model-realization.v1",
   "frozen_at_utc": "2026-12-02T12:40:38.561Z",
-  "valid_until_utc": "2026-12-10T23:59:59Z",
+  "valid_until_utc": "2026-12-10T20:59:59Z",
   "station": {
     "id": "eyupsultan",
     "name": "Eyüpsultan MGM 18101"
@@ -10,7 +10,8 @@
     "temperature": "100 - 25 × MAE(°C), 0–100",
     "precipitation": "50% yağış var/yok isabeti + 50% miktar puanı; miktar puanı 100 - 20 × MAE(mm)",
     "wind": "50% hız puanı + 50% yön puanı; hız 100 - 10 × MAE(km/sa), yön 100 - 2 × MAE(°)",
-    "overall": "Sıcaklık, yağış ve rüzgâr puanlarının eşit ortalaması"
+    "overall": "Sıcaklık, yağış ve rüzgâr puanlarının eşit ortalaması",
+    "ecmwf_precipitation": "Only 6-hour model accumulations are compared with Eyüpsultan 6-hour observations; 3-hour ECMWF accumulations are excluded."
   },
   "models": {
     "gfs": {
@@ -4333,5 +4334,10 @@
         }
       ]
     }
-  }
+  },
+  "started_at_utc": "2026-12-02T12:00:00Z",
+  "started_at_istanbul": "2026-12-02T15:00:00+03:00",
+  "score_valid_from_utc": "2026-12-02T12:00:00Z",
+  "start_rule": "Only forecast valid times strictly after 2026-12-02 15:00 Europe/Istanbul are scored.",
+  "start_description": "Yarışma başlangıcı 2 Aralık 2026 15:00 TSİ. Başlangıç saati ve öncesine ait geçerli zamanlar puan dışıdır."
 }
