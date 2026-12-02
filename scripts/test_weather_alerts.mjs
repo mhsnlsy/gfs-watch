@@ -167,9 +167,10 @@ for (const temp of [4.1, 5.0, 6.4, 8.0]) {
   const aifsOnly = api.evaluateForecast(doc([target]), now, sea);
   assert.equal(aifsOnly.snowAlerts.length, 0, "GFS itself does not issue a snow alert in this case");
   assert.equal(aifsOnly.days.length, 1, "AIFS-only snow is included in the day list");
-  assert.match(api.daySummary(aifsOnly.days[0].steps), /AIFS: Kar ihtimali/);
-  assert.match(api.daySummary(aifsOnly.days[0].steps), /GFS'nin kar sinyali vermediği saatleri/);
-  assert.match(api.leadSentence(aifsOnly.days), /AIFS sinyali/);
+  assert.match(api.daySummary(aifsOnly.days[0].steps), /GFS: Bu gün için kar veya karla karışık yağmur ihtimali vermiyor/);
+  assert.match(api.daySummary(aifsOnly.days[0].steps), /AIFS: .*kar ihtimali/);
+  assert.doesNotMatch(api.daySummary(aifsOnly.days[0].steps), /kar sinyali|ayrıca gösteriyor|farklı düşünüyor/);
+  assert.match(api.leadSentence(aifsOnly.days), /AIFS'ye göre kar ihtimali/);
   assert.equal(aifsOnly.aifsCheckedSteps, 1, "AIFS comparison coverage is counted");
   sandbox.window.__ISTANBUL_HAVASI_AIFS_DOC__ = null;
 }
@@ -259,17 +260,51 @@ assert.ok(source.includes("Sınırlayıcı etken yok"), "every alert card keeps 
   assert.ok(half && half.aifs.precip === null && half.aifsCat === null, "half-step has no AIFS rain and no verdict");
   const html = api.renderDay(day);
   assert.ok(!/<table|weather-alert-cell|<button/.test(html), "a day is plain text");
-  assert.ok(/ihtimali: \d\d–\d\d arası (düşük|orta|yüksek)/.test(html), "written as hours and levels: " + html);
+  assert.ok(html.includes("GFS:") && html.includes("AIFS:"), "both models are presented under clear labels");
+  assert.ok(/saatlerinde (düşük|orta|yüksek) olasılıklı/.test(html), "GFS likelihood is written in plain language: " + html);
   const firstSnowy = day.steps.find(step => step.cat === "mixed" || step.cat === "snow");
   const localStart = String((new Date(firstSnowy.stamp).getUTCHours() + 3) % 24).padStart(2, "0");
   assert.ok(html.includes(localStart + "–"), "the table row at 06:00 TSİ is the 06–09 slice, so a run starts at the row hour");
-  assert.ok(api.leadSentence(res.days).includes("En güçlü ihtimal"), "one lead sentence names the strongest slot");
+  assert.ok(api.leadSentence(res.days).includes("GFS'ye göre en belirgin ihtimal"), "lead sentence identifies GFS plainly");
   assert.equal(day.steps.length <= 8, true);
 
   // Missing AIFS precipitation is never counted as agreement.
   assert.equal(api.aifsCategory({ summary: "Yağış verisi yok" }), null);
   assert.equal(api.aifsCategory(null), null);
   assert.equal(api.aifsCategory({ summary: "Karla karışık yağmur ihtimali" }), "mixed");
+  assert.ok(api.daySummary(day.steps).includes("GFS:"));
+  assert.ok(api.daySummary(day.steps).includes("AIFS:"));
+
+  // When models disagree, spell out both actual predictions and the relevant hours.
+  const disagreeSteps = [
+    api.buildStep({
+      point: point(48, {
+        temperature_2m_c: 2, humidity_2m_percent: 90,
+        temperature_850hpa_c: -7, snowln: 200, precipitation_6h_mm: 1,
+        precipitation_interval_hours: 3
+      }),
+      stamp: Date.parse("2026-12-03T12:00:00Z"), hours: 3
+    }, { type: "Karla karışık yağmur ihtimali", level: "Düşük", score: 5, rain: 1,
+      temp2: 2, wet: 1, temp850: -7, snowline: 200 }, {
+      summary: "Yağmur", precip: 1, window: { from: Date.parse("2026-12-03T12:00:00Z"), to: Date.parse("2026-12-03T18:00:00Z"), mm: 1 }
+    }, "2026-12-03"),
+    api.buildStep({
+      point: point(51, {
+        temperature_2m_c: 2, humidity_2m_percent: 90,
+        temperature_850hpa_c: -7, snowln: 200, precipitation_6h_mm: 1,
+        precipitation_interval_hours: 3
+      }),
+      stamp: Date.parse("2026-12-03T15:00:00Z"), hours: 3
+    }, { type: "Karla karışık yağmur ihtimali", level: "Düşük", score: 5, rain: 1,
+      temp2: 2, wet: 1, temp850: -7, snowline: 200 }, {
+      summary: "Yağmur", precip: 1, window: { from: Date.parse("2026-12-03T15:00:00Z"), to: Date.parse("2026-12-03T21:00:00Z"), mm: 1 }
+    }, "2026-12-03")
+  ];
+  const differenceText = api.daySummary(disagreeSteps);
+  assert.match(differenceText, /Modellerin ayrıldığı saatler/);
+  assert.match(differenceText, /GFS karla karışık yağmur ihtimali gösterirken AIFS yağmur/);
+  assert.doesNotMatch(differenceText, /farklı düşünüyor|kar sinyali/);
+
   sandbox.window.__ISTANBUL_HAVASI_AIFS_DOC__ = null;
   const noAi = api.evaluateForecast(doc(pts), base, sea).days[0];
   assert.ok(!api.renderDay(noAi).includes("aynı fikirde"), "no AIFS data is never reported as agreement");
