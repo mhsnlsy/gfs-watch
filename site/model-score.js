@@ -595,7 +595,7 @@
   }
   function drawPanel(panel, host) {
     var width = Math.max(285, Math.round(host.clientWidth || 520));
-    var desktop = window.matchMedia("(min-width: 900px)").matches;
+    var desktop = !document.documentElement.classList.contains("ipad-mobile-layout") && window.matchMedia("(min-width: 900px)").matches;
     var height = desktop ? Math.max(280, Math.min(350, Math.round(width * 0.5))) :
       width < 520 ? 256 : Math.max(304, Math.min(460, Math.round(width * 0.52)));
     var margin = { left: 38, right: 12, top: 12, bottom: 52 };
