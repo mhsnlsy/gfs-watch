@@ -11,7 +11,7 @@
     "precipitation": "50% yağış var/yok isabeti + 50% miktar puanı; miktar puanı 100 - 20 × MAE(mm)",
     "wind": "50% hız puanı + 50% yön puanı; hız 100 - 10 × MAE(km/sa), yön 100 - 2 × MAE(°)",
     "overall": "Sıcaklık, yağış ve rüzgâr puanlarının eşit ortalaması",
-    "ecmwf_precipitation": "Only 6-hour model accumulations are compared with Eyüpsultan 6-hour observations; 3-hour ECMWF accumulations are excluded."
+    "ecmwf_precipitation": "ECMWF 3-hour accumulations are summed in consecutive pairs to form 6-hour totals; only full 6-hour windows starting at or after the 15:00 TSİ start are scored."
   },
   "models": {
     "gfs": {
