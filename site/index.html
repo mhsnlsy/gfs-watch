@@ -297,7 +297,7 @@ document.addEventListener("DOMContentLoaded", () => {
             <span class="delta-badge" id="sea-effect-precip-badge" hidden>Deniz etkili yağış olabilir</span>
           </section>
           <section class="weather-alert-item weather-alert-snow" id="weather-alerts-snow" hidden>
-            <div class="weather-alert-item-head"><strong>7 gün · kar / karla karışık yağmur ihtimali</strong><span class="weather-alert-caption">GFS tahmini, AIFS ile karşılaştırılır · saatler TSİ</span></div>
+            <div class="weather-alert-item-head"><strong>7 gün · kar / karla karışık yağmur ihtimali</strong><span class="weather-alert-caption">GFS ve AIFS tahminleri ayrı ayrı gösterilir · saatler TSİ</span></div>
             <div class="weather-alert-snow-list" id="weather-alerts-snow-days"></div>
           </section>
           <div class="weather-alerts-status" id="weather-alerts-status" hidden aria-live="polite"></div>
@@ -621,7 +621,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 <script id="remove-stray-literal-newline">(()=>{const w=document.createTreeWalker(document,NodeFilter.SHOW_TEXT);const n=[];while(w.nextNode())if(w.currentNode.nodeValue.trim()==="\\n")n.push(w.currentNode);n.forEach(x=>x.remove())})();</script>
 <script src="./sea-effect-badge.js?v=20261201-weather-alerts-move-1" defer></script>
-<script src="./weather-alerts.js?v=20261202-snow-aifs-visibility-1&app=1.6.1" defer></script>
+<script src="./weather-alerts.js?v=20261202-plain-model-language-1&app=1.6.1" defer></script>
 <script src="/analytics.js" defer></script>
 </body>
 </html>
