@@ -2,11 +2,6 @@ name: Freeze Model Realization
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/freeze-model-realization.yml"
-      - "scripts/freeze_model_realization.mjs"
 
 permissions:
   contents: write
