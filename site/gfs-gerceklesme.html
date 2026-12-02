@@ -85,7 +85,7 @@ tr.best td{background:rgba(125,211,215,.07)}
 
 <section class="panel">
   <h2>📊 Hangi model ne kadar doğru?</h2>
-  <p class="intro">Sıcaklık, yağış ve rüzgâr eşit ağırlıktadır. Her model aynı geçerlilik saatleri ve aynı Eyüpsultan ölçümleri üzerinden karşılaştırılır. Bileşenlerin örnek sayıları ayrı gösterilir.</p>
+  <p class="intro">Sıcaklık, yağış ve rüzgâr eşit ağırlıktadır. Her model, 15:00 TSİ yarışma başlangıcından sonra kendi dondurulmuş tahmin saatleri üzerinden Eyüpsultan ölçümüyle karşılaştırılır. Bileşenlerin örnek sayıları ayrı gösterilir.</p>
   <div class="table-wrap">
     <table>
       <thead><tr><th>Model</th><th class="num">Genel</th><th class="num">Sıcaklık</th><th class="num">Yağış</th><th class="num">Rüzgâr</th><th class="num">Eşleşme</th></tr></thead>
@@ -171,7 +171,7 @@ async function load(){
    const startText=new Date(snapshot.started_at_utc).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",hour12:false});
    const freezeText=new Date(snapshot.frozen_at_utc).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",hour12:false});
    const updateText=new Date(scoreDoc.updated_at_utc).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",hour12:false});
-   status.textContent="Başlangıç: "+startText+" TSİ · Döngüler donduruldu: "+freezeText+" TSİ · Son puanlama: "+updateText+" TSİ · Hesap 3 saatte bir yenilenir; sayfa yeni sonucu 5 dakikada bir kontrol eder · Dört modelde ortak tahmin saati "+scoreDoc.observations.forecast_common_times+", ölçüm eşleşmesi "+scoreDoc.observations.matched_times+".";
+   status.textContent="Başlangıç: "+startText+" TSİ · Döngüler donduruldu: "+freezeText+" TSİ · Son puanlama: "+updateText+" TSİ · Hesap 3 saatte bir yenilenir; sayfa yeni sonucu 5 dakikada bir kontrol eder · Model bazında gerçekleşen eşleşme: GFS "+scoreDoc.observations.matched_times_by_model.gfs+" · ECMWF "+scoreDoc.observations.matched_times_by_model.ecmwf+" · AIFS "+scoreDoc.observations.matched_times_by_model.aifs+" · AIGFS "+scoreDoc.observations.matched_times_by_model.aigfs+" saat.";
  }catch(e){status.textContent="Model çıktıları hazır; Eyüpsultan ölçüm servisi şu anda alınamıyor. Ölçümler geldiğinde puanlama otomatik hesaplanacak. ("+e.message+")";}
 }
 load();setInterval(load,5*60*1000);
