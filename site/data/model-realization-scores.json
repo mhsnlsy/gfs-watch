@@ -1,6 +1,6 @@
 {
   "schema": "istanbul-model-realization-scores.v1",
-  "updated_at_utc": "2026-12-02T21:48:33.780Z",
+  "updated_at_utc": "2026-12-02T21:51:17.941Z",
   "started_at_utc": "2026-12-02T12:00:00Z",
   "frozen_at_utc": "2026-12-02T12:40:38.561Z",
   "valid_until_utc": "2026-12-10T20:59:59Z",
@@ -9,8 +9,8 @@
     "id": "18101",
     "key": "eyupsultan",
     "name": "MGM Eyüpsultan",
-    "updated_at_utc": "2026-12-02T21:48:33.737Z",
-    "latest_observation_utc": "2026-12-02T21:44:00.000Z"
+    "updated_at_utc": "2026-12-02T21:51:17.910Z",
+    "latest_observation_utc": "2026-12-02T21:49:00.000Z"
   },
   "method": {
     "scoring_times": "Dört model yalnızca ortak 6 saatlik geçerlilik saatlerinde (03, 09, 15, 21 TSİ), aynı ölçümlerle puanlanır.",
@@ -21,11 +21,11 @@
     "precipitation": "Yalnızca istasyonda veya en az bir modelde yağış (0,2 mm+) olan saatler: 50% var/yok isabeti + 50% miktar puanı (100 - 20 × MAE mm).",
     "wind": "6 saatlik ortalama rüzgâr (istasyon ölçümleri; modellerde pencerenin başı ve sonu). Hız ve yön puanlarının ortalaması; hız 100 - 10 × MAE(km/sa), yön 100 - 2 × ortalama yön hatası(°).",
     "precipitation_window": "Tüm yağışlar 6 saatlik pencerede karşılaştırılır; GFS ve ECMWF'nin ardışık 3 saatlik iki toplamı birleştirilir.",
-    "overall": "Ağırlıklar: sıcaklık %25, yağış %25, rüzgâr %25, 850 hPa %15, 500 hPa %10. Verisi olmayan bileşen çıkarılır, kalanlar oranlanır. 3 eşleşmeden azsa geçicidir."
+    "overall": "Ağırlıklar: sıcaklık %25, yağış %25, 10 m rüzgâr %15, 850 hPa rüzgâr %10, 850 hPa sıcaklık %15, 500 hPa sıcaklık %10. Verisi olmayan bileşen çıkarılır, kalanlar oranlanır. 3 eşleşmeden azsa geçicidir."
   },
   "observations": {
     "fetched_samples": 364,
-    "unique_observation_times": 144,
+    "unique_observation_times": 145,
     "forecast_times_by_model": {
       "gfs": 1,
       "ecmwf": 1,
@@ -101,9 +101,10 @@
         "directionN": 1,
         "n": 1
       },
+      "w850": null,
       "u850": null,
       "u500": null,
-      "score": 64.36765846404809,
+      "score": 64.56222509049485,
       "n": 1,
       "componentCount": 3,
       "minimumSamples": 1,
@@ -137,9 +138,10 @@
         "directionN": 1,
         "n": 1
       },
+      "w850": null,
       "u850": null,
       "u500": null,
-      "score": 85.61765846404809,
+      "score": 85.27376355203329,
       "n": 1,
       "componentCount": 3,
       "minimumSamples": 1,
@@ -173,9 +175,10 @@
         "directionN": 1,
         "n": 1
       },
+      "w850": null,
       "u850": null,
       "u500": null,
-      "score": 88.63463676062827,
+      "score": 87.59321006505034,
       "n": 1,
       "componentCount": 3,
       "minimumSamples": 1,
@@ -209,9 +212,10 @@
         "directionN": 1,
         "n": 1
       },
+      "w850": null,
       "u850": null,
       "u500": null,
-      "score": 74.8578193783572,
+      "score": 77.28618264655499,
       "n": 1,
       "componentCount": 3,
       "minimumSamples": 1,
