@@ -430,20 +430,6 @@
     return notes.slice(0, 2).join(" · ");
   }
 
-  const COLUMNS = ["T.2m", "Wet-bulb", "T.850", "Rüzgâr", "Yağış", "Snowln"];
-
-  function cells(values) {
-    const f = (v, digits) => v === null || v === undefined ? "—" : (digits ? fmt(v) : String(Math.round(v)));
-    return [f(values.temp2, 1), f(values.wet, 1), f(values.t850, 1), f(values.wind, 1),
-      f(values.rain, 1) + (values.rainStar && values.rain !== null ? "*" : ""), f(values.snowline, 0)];
-  }
-
-  function modelRow(name, cls, values) {
-    return '<tr class="' + cls + '"><th scope="row">' + name + '</th>' +
-      (values ? cells(values).map(v => '<td>' + v + '</td>').join("")
-        : '<td colspan="6" class="weather-alert-missing">Bu saat için veri yok</td>') + '</tr>';
-  }
-
   const selected = new Map();
   const dayIndex = new Map();
 
@@ -496,59 +482,68 @@
     return out;
   }
 
-  function runMarker(steps) {
-    const kinds = steps.map(marker);
-    if (kinds.every(kind => kind === "yes")) return "yes";
-    if (kinds.every(kind => kind === "na")) return "na";
-    if (kinds.includes("no")) return "no";
-    return kinds.includes("weak") ? "weak" : "na";
-  }
-
-  // Only a real gap is warned about per slice; the 6-hour totals are explained once
-  // in the panel legend (marked with *).
+  // Only a real gap is warned about; AIFS 6-hour totals are explained once in the
+  // legend and marked with * in the detail.
   function aifsWarning(step) {
-    const aifs = step.aifs;
-    if (!aifs) return "Bu saat için AIFS verisi bulunamadı.";
-    if (aifs.precip === null) return "AIFS bu dilim için yağış vermiyor; 3 saatlik yağış verisi yok.";
+    if (!step.aifs) return "Bu saat için AIFS verisi bulunamadı.";
+    if (step.aifs.precip === null) return "AIFS bu dilim için yağış vermiyor; 3 saatlik yağış verisi yok.";
     return "";
   }
 
+  const valueText = values => {
+    const n = (value, digits, unit) => value === null || value === undefined ? "—" : fmt(value, digits) + unit;
+    return n(values.temp2, 1, "°") + " · nem-termometre " + n(values.wet, 1, "°") + " · 850 hPa " +
+      n(values.t850, 1, "°") + " · rüzgâr " + n(values.wind, 0, " km/sa") + " · yağış " +
+      n(values.rain, 1, values.rainStar ? "* mm" : " mm") +
+      " · Snowln " + n(values.snowline, 0, " m");
+  };
+
   function renderDetail(step) {
     const aifs = step.aifs;
-    const aifsValues = aifs ? { temp2: aifs.temp2, wet: aifs.wet, t850: aifs.t850, wind: aifs.wind,
-      rain: aifs.precip, rainStar: !!aifs.window, snowline: aifs.snowline } : null;
     const warning = aifsWarning(step);
-    return '<p class="weather-alert-verdicts"><span class="weather-alert-v-gfs"><b>GFS</b> ' + stepVerdict(step) +
-      '</span><span class="weather-alert-v-aifs"><b>AIFS</b> ' +
-      (aifs ? shortAifsLabel(aifs.summary) : "Veri yok") + '</span></p>' +
-      '<table class="weather-alert-table"><thead><tr><th></th>' +
-      COLUMNS.map(c => '<th scope="col">' + c + '</th>').join("") + '</tr></thead><tbody>' +
-      modelRow("GFS", "gfs", step.gfs) + modelRow("AIFS", "aifs", aifsValues) + '</tbody></table>' +
+    return '<p class="weather-alert-detail-head">' + rangeLabel(step, step) + ' · ' + stepVerdict(step) + '</p>' +
+      '<p class="weather-alert-row gfs"><b>GFS</b> ' + valueText(step.gfs) + '</p>' +
+      '<p class="weather-alert-row aifs"><b>AIFS</b> ' + (aifs ? valueText({ temp2: aifs.temp2, wet: aifs.wet,
+        t850: aifs.t850, wind: aifs.wind, rain: aifs.precip, rainStar: !!aifs.window, snowline: aifs.snowline })
+        : "Bu saat için veri yok") + '</p>' +
       '<p class="weather-alert-model-note ' + marker(step) + '">' + step.note + ' · ' + agreementText(step) + '</p>' +
       (warning ? '<p class="weather-alert-warning">⚠ ' + warning + '</p>' : '');
+  }
+
+  // One sentence per day: where the snow/mixed-rain slices are and whether AIFS agrees.
+  function daySummary(steps) {
+    const snowRuns = runs(steps).filter(run => run.cat === "mixed" || run.cat === "snow");
+    const where = snowRuns.map(run => rangeLabel(run.steps[0], run.steps[run.steps.length - 1]) + " " +
+      CATEGORY_LABEL[run.cat].toLocaleLowerCase("tr-TR") + (run.level ? " (" + run.level + ")" : "")).join(" · ");
+    const snowy = steps.filter(step => step.cat === "mixed" || step.cat === "snow");
+    const differs = snowy.filter(step => marker(step) === "no");
+    let models = "GFS ve AIFS aynı fikirde";
+    if (differs.length) {
+      models = "AIFS farklı: " + differs.slice(0, 2).map(step => rangeLabel(step, step) + " " +
+        CATEGORY_LABEL[step.aifsCat].toLocaleLowerCase("tr-TR")).join(", ") + (differs.length > 2 ? "…" : "");
+    } else if (snowy.every(step => marker(step) === "na")) {
+      models = "AIFS verisi yok";
+    } else if (snowy.some(step => marker(step) !== "yes")) {
+      models = "AIFS kısmen uyumlu / belirsiz";
+    }
+    return { where, models, agree: !differs.length && !snowy.every(step => marker(step) === "na") };
   }
 
   function renderDay(day) {
     const steps = day.steps;
     dayIndex.set(day.key, day);
-    const best = bestStep(steps);
-    const pick = steps.find(step => step.stamp === selected.get(day.key)) || best;
+    const open = steps.find(step => step.stamp === selected.get(day.key));
+    const info = daySummary(steps);
     return '<article class="weather-alert-snow-day" data-day="' + day.key + '">' +
-      '<h3 class="weather-alert-time">' + localDayLabel(day.key) +
-        '<small>en güçlü ' + hourLabel(best.startStamp) + '–' + hourLabel(best.stamp) + ' · ' +
-          stepVerdict(best).toLocaleLowerCase("tr-TR") + '</small></h3>' +
-      '<ul class="weather-alert-runs">' + runs(steps).map(run =>
-        '<li class="cat-' + run.cat + '"><b>' + rangeLabel(run.steps[0], run.steps[run.steps.length - 1]) +
-        '</b><span>' + CATEGORY_LABEL[run.cat] + (run.level ? ' · ' + run.level : '') +
-        '</span><i class="' + runMarker(run.steps) + '">AIFS ' + MARK[runMarker(run.steps)] + '</i></li>'
-      ).join("") + '</ul>' +
+      '<h3 class="weather-alert-time">' + localDayLabel(day.key) + '</h3>' +
+      '<p class="weather-alert-summary">' + info.where + '</p>' +
       '<div class="weather-alert-strip" role="group" aria-label="3 saatlik dilimler" style="--n:' + steps.length + '">' +
       steps.map(step => '<button type="button" class="weather-alert-cell cat-' + step.cat +
-        (step === pick ? ' is-selected' : '') + '" data-day="' + day.key + '" data-stamp="' + step.stamp +
-        '" aria-pressed="' + (step === pick) + '" aria-label="' + rangeLabel(step, step) + ' ' + stepVerdict(step) + '">' +
-        '<b>' + rangeLabel(step, step) + '</b><i class="' + marker(step) + '">' + MARK[marker(step)] + '</i></button>'
-      ).join("") + '</div>' +
-      '<div class="weather-alert-detail">' + renderDetail(pick) + '</div></article>';
+        (step === open ? ' is-selected' : '') + '" data-day="' + day.key + '" data-stamp="' + step.stamp +
+        '" aria-pressed="' + (step === open) + '" aria-label="' + rangeLabel(step, step) + ' ' + stepVerdict(step) + '">' +
+        rangeLabel(step, step) + '</button>').join("") + '</div>' +
+      '<p class="weather-alert-agree ' + (info.agree ? 'yes' : 'no') + '">' + info.models + '</p>' +
+      '<div class="weather-alert-detail"' + (open ? '' : ' hidden') + '>' + (open ? renderDetail(open) : '') + '</div></article>';
   }
 
   function render(result) {
@@ -676,12 +671,16 @@
       const day = dayIndex.get(cell.dataset.day);
       const step = day && day.steps.find(item => item.stamp === Number(cell.dataset.stamp));
       if (!card || !step) return;
-      selected.set(day.key, step.stamp);
+      const closing = selected.get(day.key) === step.stamp;
+      if (closing) selected.delete(day.key); else selected.set(day.key, step.stamp);
       card.querySelectorAll(".weather-alert-cell").forEach(el => {
-        el.classList.toggle("is-selected", el === cell);
-        el.setAttribute("aria-pressed", String(el === cell));
+        const on = !closing && el === cell;
+        el.classList.toggle("is-selected", on);
+        el.setAttribute("aria-pressed", String(on));
       });
-      card.querySelector(".weather-alert-detail").innerHTML = renderDetail(step);
+      const detail = card.querySelector(".weather-alert-detail");
+      detail.hidden = closing;
+      detail.innerHTML = closing ? "" : renderDetail(step);
     });
     loadForecast(true);
     window.setInterval(() => loadForecast(true), 5 * 60000);
@@ -690,7 +689,7 @@
   // Pure evaluator is exposed for offline contract tests; the page UI remains private.
   window.__ISTANBUL_HAVASI_ALERTS__ = {
     evaluateForecast, wetBulb, scoreSnowPotential, isNortherly, usableSeaTemperature,
-    aifsSummaryAtTime, classifyAifsPoint, buildStep, renderDay, aifsSliceAt, aifsCategory, shortSnowLabel, shortAifsLabel, conciseReason
+    aifsSummaryAtTime, classifyAifsPoint, buildStep, renderDay, renderDetail, aifsSliceAt, aifsCategory, shortSnowLabel, shortAifsLabel, conciseReason
   };
 
   if (document.readyState === "loading") {
