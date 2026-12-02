@@ -1,3 +1,4 @@
+import { feelsLike } from "./feels-like.js";
 import jpeg from "jpeg-js";
 
 export const ENKA_CAMERA_URL = "https://w.enka.com/camhd/cam1/c.jpg";
@@ -359,15 +360,6 @@ function wetBulbC(tempC, humidityPercent) {
     + 0.00391838 * Math.pow(rh, 1.5) * Math.atan(0.023101 * rh)
     - 4.686035;
   return Number.isFinite(value) ? Math.round(Math.min(tempC, value) * 10) / 10 : null;
-}
-
-function feelsLike(tempC, humidity, windKmh) {
-  if (!Number.isFinite(tempC)) return null;
-  const rh = Number.isFinite(humidity) ? Math.max(0, Math.min(100, humidity)) : 50;
-  const windMs = Number.isFinite(windKmh) ? Math.max(0, windKmh / 3.6) : 0;
-  const e = (rh / 100) * 6.105 * Math.exp((17.27 * tempC) / (237.7 + tempC));
-  const at = tempC + 0.348 * e - 0.7 * windMs - 4.25;
-  return Number.isFinite(at) ? round1(at) : null;
 }
 
 export function observationFromCameraReading(reading, staleAfterMinutes = 20, now = Date.now()) {
