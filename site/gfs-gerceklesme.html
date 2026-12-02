@@ -61,6 +61,22 @@ tr.best td{background:rgba(125,211,215,.07)}
 .method b{display:block;color:#e7f2f6;margin-bottom:3px}
 @media(max-width:800px){.shell.verif{width:calc(100% - 14px)}.scoreboard{grid-template-columns:1fr 1fr}.method{grid-template-columns:1fr}.day{grid-template-columns:72px 1fr}}
 @media(max-width:460px){h1{font-size:23px}.scoreboard{grid-template-columns:1fr}.score{font-size:28px}.day{grid-template-columns:62px 1fr}}
+.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
+.metrics div{display:flex;flex-direction:column;align-items:center;text-align:center;padding:7px 3px;border-radius:9px;background:rgba(5,20,31,.35)}
+.metrics span,.metrics small{font-size:10px;color:#9bb1bf;line-height:1.35}
+.metrics b{font-size:15px;margin:2px 0}
+.shell.verif .hero{display:block!important}
+.shell.verif .table-panel th,.shell.verif .table-panel td{text-align:center!important}
+.shell.verif .table-panel td small{font-size:11px}
+.shell.verif .day{display:grid!important;grid-template-columns:72px minmax(0,1fr)!important;align-items:center;text-align:left!important;padding:10px 12px!important}
+.shell.verif{margin-left:auto!important;margin-right:auto!important}
+.shell.verif .day-text{text-align:left}
+@media(max-width:700px){
+  .shell.verif .table-panel{display:none}
+  .shell.verif .day{display:grid!important;grid-template-columns:72px minmax(0,1fr)!important;gap:8px;align-items:center;text-align:left!important;padding:10px!important}
+  .shell.verif .day-date{font-size:12px;text-align:left}
+  .shell.verif .day-text{font-size:12px;text-align:left}
+}
 </style>
   <link rel="stylesheet" href="/ipad-mobile.css?v=20261202-ipad-mobile-1">
 <style id="ipad-mobile-shared-inline">
@@ -550,7 +566,7 @@ html.ipad-mobile-layout .footer{
   <div id="scoreboard" class="scoreboard"></div>
 </section>
 
-<section class="panel">
+<section class="panel table-panel">
   <h2>📊 Hangi model ne kadar doğru?</h2>
   <p class="intro">Sıcaklık, yağış ve rüzgâr eşit ağırlıktadır. Bir saatte modellerden birinin değeri veya istasyon ölçümü eksikse o saat o alanda hiçbirine yazılmaz. Bileşenlerin örnek sayıları ayrı gösterilir.</p>
   <div class="table-wrap">
@@ -593,6 +609,7 @@ const NAME={gfs:"GFS",ecmwf:"ECMWF IFS",aifs:"AIFS",aigfs:"AIGFS"};
 
 function date(v){const x=Date.parse(v||"");return Number.isFinite(x)?x:null;}
 function fmt(v,d=1){return v==null?"—":Number(v).toLocaleString("tr-TR",{minimumFractionDigits:d,maximumFractionDigits:d});}
+function metric(name,c,error){return '<div><span>'+name+'</span><b>'+fmt(c?.score,1)+'</b><small>'+(c?"±"+error:"henüz yok")+'</small></div>';}
 function err(v,d,unit){return v==null?"":'<br><small class="muted">±'+fmt(v,d)+unit+'</small>';}
 async function get(u){const r=await fetch(u,{cache:"no-store"});if(!r.ok)throw new Error("HTTP "+r.status+" · "+u);return r.json();}
 function localDayKey(timestamp){
@@ -602,7 +619,7 @@ function localDayKey(timestamp){
 function render(snapshot,scores,scoreDoc){
  const all=MODELS.map(m=>({m,...scores[m]})).filter(x=>x.score!=null).sort((a,b)=>b.score-a.score);
  const ranked=all.filter(x=>!x.provisional);
- document.getElementById("scoreboard").innerHTML=MODELS.map(m=>{
+ document.getElementById("scoreboard").innerHTML=[...MODELS].sort((a,b)=>(scores[b].score??-1)-(scores[a].score??-1)).map(m=>{
    const s=scores[m],rank=ranked.findIndex(x=>x.m===m)+1;
    const status=s.score==null
      ? "Henüz eşleşen gerçekleşme yok"
@@ -612,20 +629,22 @@ function render(snapshot,scores,scoreDoc){
    return '<div class="model"><h3>'+NAME[m]+'</h3><div class="score">'+(s.score==null?"—":fmt(s.score,1))+'<small>/100</small></div>'+
    '<div class="rank">'+(rank?"#"+rank:status)+'</div>'+
    '<div class="bar"><i style="width:'+(s.score||0)+'%"></i></div>'+
-   '<div class="detail">Sıcaklık <b>'+fmt(s.t?.score,1)+'</b> (N='+ (s.t?.n||0)+') · Yağış <b>'+fmt(s.r?.score,1)+'</b> (N='+(s.r?.n||0)+')<br>Rüzgâr <b>'+fmt(s.w?.score,1)+'</b> (N='+(s.w?.n||0)+')<br>'+status+'<br><b>Ortalama hata:</b> '+fmt(s.t?.mae,1)+' °C · '+fmt(s.r?.mae,1)+' mm · '+fmt(s.w?.speedMae,1)+' km/sa · yön '+fmt(s.w?.directionMae,0)+'°</div></div>';
+   '<div class="metrics">'+
+   metric("Sıcaklık",s.t,fmt(s.t?.mae,1)+" °C")+metric("Yağış",s.r,fmt(s.r?.mae,1)+" mm")+
+   metric("Rüzgâr",s.w,fmt(s.w?.speedMae,1)+" km/sa · "+fmt(s.w?.directionMae,0)+"°")+'</div></div>';
  }).join("");
- document.getElementById("score-table").innerHTML=all.map((x,i)=>'<tr'+(i===0&&!x.provisional?' class="best"':'')+'><td><b>'+NAME[x.m]+'</b></td><td class="num"><b>'+fmt(x.score,1)+'</b></td><td class="num">'+fmt(x.t?.score,1)+err(x.t?.mae,1,' °C')+'</td><td class="num">'+fmt(x.r?.score,1)+err(x.r?.mae,1,' mm')+'</td><td class="num">'+fmt(x.w?.score,1)+err(x.w?.speedMae,1,' km/sa')+err(x.w?.directionMae,0,'°')+'</td><td class="num">T '+(x.t?.n||0)+' · Y '+(x.r?.n||0)+' · R '+(x.w?.n||0)+'</td></tr>').join("")||
+ document.getElementById("score-table").innerHTML=all.map((x,i)=>'<tr'+(i===0&&!x.provisional?' class="best"':'')+'><td><b>'+NAME[x.m]+'</b></td><td class="num" data-label="Genel"><b>'+fmt(x.score,1)+'</b></td><td class="num" data-label="Sıcaklık">'+fmt(x.t?.score,1)+err(x.t?.mae,1,' °C')+'</td><td class="num" data-label="Yağış">'+fmt(x.r?.score,1)+err(x.r?.mae,1,' mm')+'</td><td class="num" data-label="Rüzgâr">'+fmt(x.w?.score,1)+(x.w?'<br><small class="muted">±'+fmt(x.w.speedMae,1)+' km/sa · ±'+fmt(x.w.directionMae,0)+'°</small>':'')+'</td><td class="num" data-label="Eşleşme">T '+(x.t?.n||0)+' · Y '+(x.r?.n||0)+' · R '+(x.w?.n||0)+'</td></tr>').join("")||
  '<tr><td colspan="6">Henüz eşleşen gerçekleşme yok.</td></tr>';
  const now=new Date(),start=new Date(snapshot.started_at_utc),end=new Date(snapshot.valid_until_utc);
  const days=[];for(let d=new Date(start);d<=end;d.setUTCDate(d.getUTCDate()+1))days.push(new Date(d));
  document.getElementById("daily").innerHTML=days.map(d=>{
    const key=localDayKey(d.getTime());
-   const label=d.toLocaleDateString("tr-TR",{day:"numeric",month:"short",timeZone:"Europe/Istanbul"})+(key==="2026-12-02"?" · 15:00 sonrası":"");
-   const counts=MODELS.map(m=>NAME[m]+" "+(scores[m].daily[key]||0)).join(" · ");
+   const label=d.toLocaleDateString("tr-TR",{day:"numeric",month:"short",timeZone:"Europe/Istanbul"});
+   const matched=Math.max(...MODELS.map(m=>scores[m].daily?.[key]||0));
    const has=MODELS.some(m=>(scores[m].daily?.[key]||0)>0);
    const localEnd=date(key+"T20:59:59Z");
    const ended=localEnd!==null&&localEnd<now.getTime();
-   const line=has?"Ortak saatlerde eşleşen ölçüm: "+counts:ended?"Bu gün için ortak ölçüm eşleşmesi yok.":"Henüz gerçekleşmedi.";
+   const line=has?matched+" ortak dilim puanlandı.":ended?"Bu gün için ortak ölçüm eşleşmesi yok.":"Henüz gerçekleşmedi.";
    return '<div class="day"><div class="day-date">'+label+'</div><div class="day-text">'+line+'</div></div>';
  }).join("");
  document.getElementById("runs").innerHTML=MODELS.map(m=>{const x=snapshot.models[m];return '<div><b>'+NAME[m]+'</b>Başlangıç: '+new Date(x.run_id_utc).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",hour12:false})+' TSİ<br>Geçerlilik: '+x.forecast_6_hourly.length+' tahmin saati</div>';}).join("");
