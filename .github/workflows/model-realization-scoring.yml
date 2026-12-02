@@ -1,0 +1,60 @@
+name: Model Realization Scoring
+
+on:
+  schedule:
+    # Every three hours in UTC (06, 09, 12, 15, 18, 21, 00, 03 TSİ).
+    - cron: "0 */3 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/model-realization-scoring.yml"
+      - "scripts/model_realization_score_core.mjs"
+      - "scripts/update_model_realization_scores.mjs"
+      - "scripts/test_model_realization_scores.mjs"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: model-realization-scoring
+  cancel-in-progress: false
+
+jobs:
+  score:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      - name: Test scoring and matching rules
+        run: node scripts/test_model_realization_scores.mjs
+
+      - name: Calculate scores from frozen forecasts and Eyüpsultan observations
+        env:
+          STATION_HISTORY_URL: https://istanbulunhavasi.com/api/history/eyupsultan?hours=384
+        run: node scripts/update_model_realization_scores.mjs
+
+      - name: Publish the latest three-hour score update
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/data/model-realization-scores.json
+          if git diff --cached --quiet; then
+            echo "Score data unchanged; no publication needed."
+            exit 0
+          fi
+          git commit -m "data: refresh model realization scores"
+          git fetch origin main
+          git rebase origin/main
+          git push origin HEAD:main
