@@ -191,9 +191,8 @@ assert.match(api.conciseReason({
   marineSupport: true, temp2: 3.5, wet: 1.7, temp850: -8.2, snowline: 100
 }), /^yüzey sıcaklığı sınırda/);
 
-assert.ok(styles.includes(".weather-alert-table{width:100%;border-collapse:collapse;table-layout:fixed"),
-  "GFS and AIFS share one compact fixed-layout table per alert");
-assert.match(styles, /\.weather-alert-table tbody td\{font:700 11px/, "table values stay readable");
+assert.ok(styles.includes(".weather-alert-strip{display:grid"), "one 3-hour strip per day");
+assert.ok(!styles.includes(".weather-alert-table"), "the per-alert table is gone");
 assert.ok(!styles.includes(".weather-alert-models"), "legacy stacked model cards are gone");
 assert.ok(source.includes("Sınırlayıcı etken yok"), "every alert card keeps a note line");
 
@@ -225,7 +224,7 @@ assert.ok(source.includes("Sınırlayıcı etken yok"), "every alert card keeps 
   const half = day.steps.find(step => step.aifs && step.aifs.window && step.aifs.window.to - step.aifs.window.from === 6 * 3600000 && step.aifs.window.to > step.stamp);
   assert.ok(half, "a 3-hour AIFS slice without its own rain uses the surrounding 6-hour total");
   const html = api.renderDay(day);
-  assert.ok(html.includes("weather-alert-cell") && html.includes("weather-alert-runs") && /\d\*</.test(html), "AIFS 6-hour totals are starred");
+  assert.ok(html.includes("weather-alert-cell") && html.includes("weather-alert-summary") && !html.includes("weather-alert-runs") && /\d\*/.test(day.steps.map(step => api.renderDetail(step)).join("")), "AIFS 6-hour totals are starred in the detail");
   assert.equal(day.steps.length <= 8, true);
 
   // Missing AIFS precipitation is never counted as agreement.
@@ -234,7 +233,7 @@ assert.ok(source.includes("Sınırlayıcı etken yok"), "every alert card keeps 
   assert.equal(api.aifsCategory({ summary: "Karla karışık yağmur ihtimali" }), "mixed");
   sandbox.window.__ISTANBUL_HAVASI_AIFS_DOC__ = null;
   const noAi = api.evaluateForecast(doc(pts), base, sea).days[0];
-  assert.ok(api.renderDay(noAi).includes("AIFS –") || api.renderDay(noAi).includes(">–<"));
+  assert.ok(api.renderDay(noAi).includes("AIFS verisi yok"), "no AIFS data is never reported as agreement");
   assert.ok(res.otherDays.every(item => item.label === "yağmur" || item.label === "kuru"));
 }
 console.log("Weather alerts: compact GFS/AIFS table and concise rationale passed.");
