@@ -302,7 +302,7 @@ assert.ok(source.includes("Sınırlayıcı etken yok"), "every alert card keeps 
   ];
   const differenceText = api.daySummary(disagreeSteps);
   assert.match(differenceText, /Modellerin ayrıldığı saatler/);
-  assert.match(differenceText, /GFS karla karışık yağmur ihtimali gösterirken AIFS yağmur/);
+  assert.match(differenceText, /GFS karla karışık yağmur ihtimali veriyor; AIFS ise yağmur bekliyor/);
   assert.doesNotMatch(differenceText, /farklı düşünüyor|kar sinyali/);
 
   sandbox.window.__ISTANBUL_HAVASI_AIFS_DOC__ = null;
