@@ -75,11 +75,10 @@ tr.best td{background:rgba(125,211,215,.07)}
   .shell.verif .table-panel{padding-left:8px!important;padding-right:8px!important}
   .shell.verif .table-panel .table-wrap{overflow:visible}
   .shell.verif .table-panel table{width:100%;min-width:0!important;table-layout:fixed;border-collapse:collapse}
-  .shell.verif .table-panel th,.shell.verif .table-panel td{padding:8px 1px!important;font-size:12px;white-space:normal!important;vertical-align:middle}
+  .shell.verif .table-panel th,.shell.verif .table-panel td{padding:8px 0!important;font-size:11px;white-space:normal!important;vertical-align:middle}
   .shell.verif .table-panel th{font-size:10px;text-transform:none;letter-spacing:0}
-  .shell.verif .table-panel th:first-child,.shell.verif .table-panel td:first-child{width:22%;text-align:left!important}
-  .shell.verif .table-panel th:nth-child(6),.shell.verif .table-panel td:nth-child(6):not([colspan]){display:none}
-  .shell.verif .table-panel th:last-child{display:none}
+  .shell.verif .table-panel th:first-child,.shell.verif .table-panel td:first-child{width:17%;text-align:left!important}
+  .shell.verif .table-panel th:nth-child(8),.shell.verif .table-panel td:nth-child(8):not([colspan]){display:none}
   .shell.verif .table-panel td small{font-size:9.5px;display:inline-block;line-height:1.35}
   .shell.verif .table-panel td small span{display:block;white-space:nowrap}
   .shell.verif .day{display:grid!important;grid-template-columns:72px minmax(0,1fr)!important;gap:8px;align-items:center;text-align:left!important;padding:10px!important}
@@ -577,10 +576,10 @@ html.ipad-mobile-layout .footer{
 
 <section class="panel table-panel">
   <h2>📊 Hangi model ne kadar doğru?</h2>
-  <p class="intro">Sıcaklık, yağış ve rüzgâr eşit ağırlıktadır. Bir saatte modellerden birinin değeri veya istasyon ölçümü eksikse o saat o alanda hiçbirine yazılmaz. Bileşenlerin örnek sayıları ayrı gösterilir.</p>
+  <p class="intro">Sıcaklık, yağış, rüzgâr, 850 hPa ve 500 hPa sıcaklık eşit ağırlıktadır. Bir saatte modellerden birinin değeri veya istasyon ölçümü eksikse o saat o alanda hiçbirine yazılmaz. Bileşenlerin örnek sayıları ayrı gösterilir.</p>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Model</th><th class="num">Genel</th><th class="num">Sıcaklık</th><th class="num">Yağış</th><th class="num">Rüzgâr</th><th class="num">Eşleşme</th></tr></thead>
+      <thead><tr><th>Model</th><th class="num">Genel</th><th class="num">Sıcaklık</th><th class="num">Yağış</th><th class="num">Rüzgâr</th><th class="num">850</th><th class="num">500</th><th class="num">Eşleşme</th></tr></thead>
       <tbody id="score-table"></tbody>
     </table>
   </div>
@@ -602,6 +601,7 @@ html.ipad-mobile-layout .footer{
   <div class="method">
     <div><b>🌡️ Sıcaklık</b>100 − 25 × ortalama mutlak hata (°C). 4 °C ve üzeri ortalama hata 0 puandır.</div>
     <div><b>🌧️ Yağış</b>Yalnızca istasyonda veya en az bir modelde yağış (0,2 mm+) olan 6 saatlik dilimler sayılır. %50 var/yok isabeti + %50 miktar isabeti. 5 mm ortalama miktar hatası 0 puandır.</div>
+    <div><b>🎈 850 ve 500 hPa sıcaklık</b>İstanbul radyosondası (17064), günde iki kez: 03:00 ve 15:00 TSİ. Puan sıcaklıkla aynı: 100 − 25 × ortalama mutlak hata (°C). Model değerleri şehir noktasına, balon ölçümü Anadolu yakasındaki istasyona aittir.</div>
     <div><b>💨 Rüzgâr</b>6 saatlik ortalama: istasyonda dilim boyunca tüm ölçümler, modellerde dilimin başı ve sonu. %50 hız + %50 yön. Hızda 10 km/sa, yönde 50° ortalama hata 0 puandır.</div>
   </div>
   <p class="intro" style="margin-top:9px">Yalnızca dört modelin ortak 6 saatlik geçerlilik saatleri puanlanır. Ölçüm, tahmin saatinin en fazla 20 dakika yakınından alınır. GFS ve ECMWF'nin ardışık 3 saatlik yağışları toplanarak 6 saatlik toplamla karşılaştırılır. Üç ortak saat oluşana kadar genel puan geçicidir. Not: dondurulan ECMWF çalışması 00Z, diğer üç model 06Z çalışmasıdır; ECMWF 6 saat daha eski bir tahminle yarışır.</p>
@@ -633,17 +633,18 @@ function render(snapshot,scores,scoreDoc){
    const status=s.score==null
      ? "Henüz eşleşen gerçekleşme yok"
      : s.provisional
-       ? "Geçici puan · "+s.componentCount+"/3 alan · en az "+s.minimumSamples+" ortak saat"
-       : "Kesinleşen puan · 3/3 alan";
+       ? "Geçici puan · "+s.componentCount+"/5 alan · en az "+s.minimumSamples+" ortak saat"
+       : "Kesinleşen puan";
    return '<div class="model"><h3>'+NAME[m]+'</h3><div class="score">'+(s.score==null?"—":fmt(s.score,1))+'<small>/100</small></div>'+
    '<div class="rank">'+(rank?"#"+rank:status)+'</div>'+
    '<div class="bar"><i style="width:'+(s.score||0)+'%"></i></div>'+
    '<div class="metrics">'+
    metric("Sıcaklık",s.t,fmt(s.t?.mae,1)+" °C")+metric("Yağış",s.r,fmt(s.r?.mae,1)+" mm")+
-   metric("Rüzgâr",s.w,fmt(s.w?.speedMae,1)+" km/sa · "+fmt(s.w?.directionMae,0)+"°")+'</div></div>';
+   metric("Rüzgâr",s.w,fmt(s.w?.speedMae,1)+" km/sa · "+fmt(s.w?.directionMae,0)+"°")+
+   metric("850 hPa",s.u850,fmt(s.u850?.mae,1)+" °C")+metric("500 hPa",s.u500,fmt(s.u500?.mae,1)+" °C")+'</div></div>';
  }).join("");
- document.getElementById("score-table").innerHTML=all.map((x,i)=>'<tr'+(i===0&&!x.provisional?' class="best"':'')+'><td><b>'+NAME[x.m]+'</b></td><td class="num" data-label="Genel"><b>'+fmt(x.score,1)+'</b></td><td class="num" data-label="Sıcaklık">'+fmt(x.t?.score,1)+err(x.t?.mae,1,' °C')+'</td><td class="num" data-label="Yağış">'+fmt(x.r?.score,1)+err(x.r?.mae,1,' mm')+'</td><td class="num" data-label="Rüzgâr">'+fmt(x.w?.score,1)+(x.w?'<br><small class="muted"><span>±'+fmt(x.w.speedMae,1)+' km/sa</span><span>±'+fmt(x.w.directionMae,0)+'°</span></small>':'')+'</td><td class="num" data-label="Eşleşme">T '+(x.t?.n||0)+' · Y '+(x.r?.n||0)+' · R '+(x.w?.n||0)+'</td></tr>').join("")||
- '<tr><td colspan="6">Henüz eşleşen gerçekleşme yok.</td></tr>';
+ document.getElementById("score-table").innerHTML=all.map((x,i)=>'<tr'+(i===0&&!x.provisional?' class="best"':'')+'><td><b>'+NAME[x.m]+'</b></td><td class="num" data-label="Genel"><b>'+fmt(x.score,1)+'</b></td><td class="num" data-label="Sıcaklık">'+fmt(x.t?.score,1)+err(x.t?.mae,1,' °C')+'</td><td class="num" data-label="Yağış">'+fmt(x.r?.score,1)+err(x.r?.mae,1,' mm')+'</td><td class="num" data-label="Rüzgâr">'+fmt(x.w?.score,1)+(x.w?'<br><small class="muted"><span>±'+fmt(x.w.speedMae,1)+' km/sa</span><span>±'+fmt(x.w.directionMae,0)+'°</span></small>':'')+'</td><td class="num" data-label="850">'+fmt(x.u850?.score,1)+err(x.u850?.mae,1,' °C')+'</td><td class="num" data-label="500">'+fmt(x.u500?.score,1)+err(x.u500?.mae,1,' °C')+'</td><td class="num" data-label="Eşleşme">T '+(x.t?.n||0)+' · Y '+(x.r?.n||0)+' · R '+(x.w?.n||0)+' · 850 '+(x.u850?.n||0)+' · 500 '+(x.u500?.n||0)+'</td></tr>').join("")||
+ '<tr><td colspan="8">Henüz eşleşen gerçekleşme yok.</td></tr>';
  const now=new Date(),start=new Date(snapshot.started_at_utc),end=new Date(snapshot.valid_until_utc);
  const days=[];for(let d=new Date(start);d<=end;d.setUTCDate(d.getUTCDate()+1))days.push(new Date(d));
  document.getElementById("daily").innerHTML=days.map(d=>{

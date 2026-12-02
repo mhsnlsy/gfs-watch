@@ -60,7 +60,12 @@ function main() {
     }
 
     const now = Date.now();
-    const result = calculateModelRealization(snapshot, history.samples, now);
+    const readData = name => {
+      const file = path.join(ROOT, "site", "data", name);
+      return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : null;
+    };
+    const result = calculateModelRealization(snapshot, history.samples, now,
+      readData("radiosonde-observations.json")?.soundings || [], readData("model-realization-upper.json"));
     result.station.updated_at_utc = history.updated_at_utc || null;
     result.station.latest_observation_utc = history.samples
       .map(sample => sample.observed_at_utc || sample.source_observed_at_utc || "")

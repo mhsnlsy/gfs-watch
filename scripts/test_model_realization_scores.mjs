@@ -166,7 +166,7 @@ for (const key of ["gfs", "ecmwf", "aifs", "aigfs"]) {
 }
 
 assert.equal(result.final, false);
-assert.equal(calculateModelRealization(snapshot, [sample], Date.parse("2026-12-11T00:00:00Z")).final, true);
+assert.equal(calculateModelRealization(snapshot, [sample], Date.parse("2026-12-13T00:00:00Z")).final, true);
 
 // Wind is the 6-hour mean, not the reading at the valid time.
 const gusty = run(snapshot, [{ ...sample, wind_speed_kmh: 56 }, ...windHistory([sample])], Date.parse("2026-12-02T19:10:00Z"));
@@ -178,5 +178,19 @@ assert.equal(run(snapshot, [sample], Date.parse("2026-12-02T19:10:00Z")).models.
 const dry = buildSnapshot();
 for (const model of Object.values(dry.models)) for (const p of model.forecast_6_hourly) p.precipitation_6h_mm = 0;
 assert.equal(run(dry, [{ ...sample, rain_6h_mm: 0 }], Date.parse("2026-12-02T19:10:00Z")).models.gfs.r, null);
+
+// Upper air: scored at sounding times, only when all four have the value.
+const aloftSnapshot = buildSnapshot();
+const t00 = "2026-12-03T00:00:00.000Z";
+for (const key of ["gfs", "ecmwf"]) {
+  aloftSnapshot.models[key].forecast_6_hourly.push(point(Date.parse(t00), { temperature_850hpa_c: -2, temperature_500hpa_c: -24 }));
+}
+const upperFile = { models: Object.fromEntries(["aifs", "aigfs"].map(key => [key,
+  { points: [{ valid_time_utc: t00, temperature_850hpa_c: -4, temperature_500hpa_c: null }] }])) };
+const soundings = [{ nominal_time_utc: t00, levels: { tmp850mb: { value: -2 }, tmp500mb: { value: -24 } } }];
+const aloft = run(aloftSnapshot, [], Date.parse("2026-12-03T05:00:00Z"), soundings, upperFile);
+assert.equal(aloft.models.gfs.u850.score, 100);
+assert.equal(aloft.models.aifs.u850.score, 50);
+assert.equal(aloft.models.gfs.u500, null);
 
 console.log("Model realization scoring tests passed.");

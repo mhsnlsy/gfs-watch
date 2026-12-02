@@ -12,6 +12,7 @@ on:
       - "scripts/model_realization_score_core.mjs"
       - "scripts/update_model_realization_scores.mjs"
       - "scripts/test_model_realization_scores.mjs"
+      - "site/data/model-realization-upper.json"
 
 permissions:
   contents: write
