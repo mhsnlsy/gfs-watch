@@ -192,5 +192,8 @@ const aloft = run(aloftSnapshot, [], Date.parse("2026-12-03T05:00:00Z"), soundin
 assert.equal(aloft.models.gfs.u850.score, 100);
 assert.equal(aloft.models.aifs.u850.score, 50);
 assert.equal(aloft.models.gfs.u500, null);
+const weighted = run(aloftSnapshot, [sample, ...windHistory([sample])], Date.parse("2026-12-03T05:00:00Z"), soundings, upperFile).models.aifs;
+assert.ok(Math.abs(weighted.score -
+  (25 * (weighted.t.score + weighted.r.score + weighted.w.score) + 15 * weighted.u850.score) / 90) < 1e-9);
 
 console.log("Model realization scoring tests passed.");
