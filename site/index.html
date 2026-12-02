@@ -78,7 +78,7 @@
 
 
 
-  <link rel="stylesheet" href="./home.css?v=20261202-alerts-table-rule-1&app=1.6.1">
+  <link rel="stylesheet" href="./home.css?v=20261202-alerts-text-1&app=1.6.1">
 <link rel="stylesheet" href="./mobile-share.css?v=20261116-share-celsius-1&app=1.6.1">
 <style id="station-card-share-style">
 #station-card-share-button{position:static!important;font:700 6px/1 "DM Sans",system-ui,sans-serif!important;padding:3px 5px!important;min-height:14px!important;height:auto!important;min-width:0!important}
@@ -297,7 +297,7 @@ document.addEventListener("DOMContentLoaded", () => {
             <span class="delta-badge" id="sea-effect-precip-badge" hidden>Deniz etkili yağış olabilir</span>
           </section>
           <section class="weather-alert-item weather-alert-snow" id="weather-alerts-snow" hidden>
-            <div class="weather-alert-item-head"><strong>7 gün · kar / karla karışık yağmur ihtimali</strong><span class="weather-alert-legend"><span><i class="k none"></i>Yok</span><span><i class="k rain"></i>Yağmur</span><span><i class="k mixed"></i>Karla karışık</span><span><i class="k snow"></i>Kar</span><span>Dokununca ayrıntı · * AIFS yağışı 6 saatlik toplam</span></span></div>
+            <div class="weather-alert-item-head"><strong>7 gün · kar / karla karışık yağmur ihtimali</strong><span class="weather-alert-caption">GFS tahmini, AIFS ile karşılaştırılır · saatler TSİ</span></div>
             <div class="weather-alert-snow-list" id="weather-alerts-snow-days"></div>
           </section>
           <div class="weather-alerts-status" id="weather-alerts-status" hidden aria-live="polite"></div>
@@ -621,7 +621,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 <script id="remove-stray-literal-newline">(()=>{const w=document.createTreeWalker(document,NodeFilter.SHOW_TEXT);const n=[];while(w.nextNode())if(w.currentNode.nodeValue.trim()==="\\n")n.push(w.currentNode);n.forEach(x=>x.remove())})();</script>
 <script src="./sea-effect-badge.js?v=20261201-weather-alerts-move-1" defer></script>
-<script src="./weather-alerts.js?v=20261202-alerts-table-rule-2&app=1.6.1" defer></script>
+<script src="./weather-alerts.js?v=20261202-alerts-text-1&app=1.6.1" defer></script>
 <script src="/analytics.js" defer></script>
 </body>
 </html>
