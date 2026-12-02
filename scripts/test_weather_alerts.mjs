@@ -195,4 +195,5 @@ assert.ok(styles.includes(".weather-alert-table{width:100%;border-collapse:colla
   "GFS and AIFS share one compact fixed-layout table per alert");
 assert.match(styles, /\.weather-alert-table tbody td\{font:700 11px/, "table values stay readable");
 assert.ok(!styles.includes(".weather-alert-models"), "legacy stacked model cards are gone");
+assert.ok(source.includes("Sınırlayıcı etken yok"), "every alert card keeps a note line");
 console.log("Weather alerts: compact GFS/AIFS table and concise rationale passed.");
