@@ -252,3 +252,200 @@ html.ipad-mobile-layout .ai-pair-card{
 html.ipad-mobile-layout .ai-card h2,
 html.ipad-mobile-layout .ai-pair-card h2{font-size:17px!important}
 html.ipad-mobile-layout .ai-pair-section{margin-top:12px!important}
+
+/* Match the phone breakpoint's visual scale, not only its stacking behavior. */
+html.ipad-mobile-layout .shell{
+  width:calc(100% - 24px)!important;
+  max-width:none!important;
+}
+html.ipad-mobile-layout .topbar{
+  height:auto!important;
+  min-height:64px!important;
+  padding:10px 0!important;
+  border-bottom:1px solid var(--line)!important;
+}
+html.ipad-mobile-layout .brand{
+  font-size:14px!important;
+  gap:9px!important;
+}
+html.ipad-mobile-layout .brand small{
+  font-size:8px!important;
+  letter-spacing:.12em!important;
+}
+html.ipad-mobile-layout .brand-mark{
+  width:32px!important;
+  height:32px!important;
+  border-radius:10px!important;
+}
+html.ipad-mobile-layout .top-right{
+  gap:4px!important;
+  margin-left:auto!important;
+}
+html.ipad-mobile-layout .model-picker{
+  gap:2px!important;
+  padding:3px!important;
+}
+html.ipad-mobile-layout .model-picker button{
+  padding:7px 8px!important;
+  font-size:9.5px!important;
+}
+html.ipad-mobile-layout .version{display:none!important}
+html.ipad-mobile-layout .hero{
+  padding:28px 0 16px!important;
+  gap:15px!important;
+}
+html.ipad-mobile-layout .weather-card{
+  padding:17px!important;
+  border-radius:19px!important;
+  min-height:0!important;
+}
+html.ipad-mobile-layout .weather-top{gap:8px!important}
+html.ipad-mobile-layout .label{
+  font-size:9px!important;
+  letter-spacing:.1em!important;
+}
+html.ipad-mobile-layout .place{font-size:16px!important}
+html.ipad-mobile-layout .model-state{
+  font-size:9px!important;
+  padding:6px 8px!important;
+}
+html.ipad-mobile-layout .station-switch{
+  margin-top:9px!important;
+}
+html.ipad-mobile-layout .station-switch button{
+  padding:4px 7px!important;
+  font-size:9px!important;
+}
+html.ipad-mobile-layout .station-overview{margin-top:10px!important}
+html.ipad-mobile-layout .temp-row{
+  margin-top:22px!important;
+  grid-template-columns:max-content max-content minmax(0,1fr)!important;
+}
+html.ipad-mobile-layout .temperature{
+  font-size:60px!important;
+}
+html.ipad-mobile-layout .weather-symbol{
+  font-size:36px!important;
+}
+html.ipad-mobile-layout .temp-caption{
+  font-size:10px!important;
+  line-height:1.5!important;
+}
+html.ipad-mobile-layout .weather-stats{
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  gap:6px!important;
+  margin-top:17px!important;
+}
+html.ipad-mobile-layout .stat{
+  padding:10px 8px!important;
+  min-width:0!important;
+  border-right:1px solid rgba(213,237,240,.08)!important;
+  border-radius:13px!important;
+}
+html.ipad-mobile-layout .stat .name{font-size:9px!important}
+html.ipad-mobile-layout .stat .value{
+  font-size:15px!important;
+  overflow-wrap:anywhere!important;
+}
+html.ipad-mobile-layout .stat .unit{
+  font-size:9px!important;
+  margin-left:2px!important;
+}
+html.ipad-mobile-layout .stat .detail{font-size:8px!important}
+html.ipad-mobile-layout .station-live-range-badge{
+  font-size:8px!important;
+  padding:3px 6px!important;
+}
+html.ipad-mobile-layout .station-current .station-temp-compare{
+  max-width:100%!important;
+  padding:2px 7px!important;
+  font-size:9px!important;
+}
+html.ipad-mobile-layout .weather-alerts{
+  margin-top:10px!important;
+}
+html.ipad-mobile-layout .weather-alerts-toggle{
+  min-height:58px!important;
+  padding:13px 14px!important;
+  border-radius:17px!important;
+}
+html.ipad-mobile-layout .weather-alerts-toggle-copy strong{font-size:14px!important}
+html.ipad-mobile-layout .weather-alerts-toggle-copy span{font-size:11px!important}
+html.ipad-mobile-layout .station-history-inline{
+  padding:0!important;
+  margin-top:12px!important;
+  background:transparent!important;
+  border:0!important;
+}
+html.ipad-mobile-layout .history-panel-head{
+  margin-bottom:9px!important;
+}
+html.ipad-mobile-layout .history-panel-head h2{
+  font-size:21px!important;
+}
+html.ipad-mobile-layout .history-charts{
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  gap:7px!important;
+}
+html.ipad-mobile-layout .history-chart-card{
+  padding:9px 9px 6px!important;
+  border-radius:11px!important;
+}
+html.ipad-mobile-layout .history-chart-head h3{font-size:12px!important}
+html.ipad-mobile-layout .history-chart-head p,
+html.ipad-mobile-layout .history-chart-meta,
+html.ipad-mobile-layout .history-source-note{
+  font-size:8px!important;
+}
+html.ipad-mobile-layout .history-chart{
+  height:140px!important;
+  margin-top:4px!important;
+}
+html.ipad-mobile-layout .dashboard-briefing{
+  padding-top:0!important;
+}
+html.ipad-mobile-layout .briefing{
+  margin-top:4px!important;
+}
+html.ipad-mobile-layout .briefing-row{
+  grid-template-columns:86px minmax(0,1fr)!important;
+  gap:8px!important;
+  padding:5px 8px!important;
+}
+html.ipad-mobile-layout .briefing-k{font-size:9px!important}
+html.ipad-mobile-layout .briefing-v{font-size:12.5px!important}
+html.ipad-mobile-layout .section{padding:19px 0!important}
+html.ipad-mobile-layout .section-head{
+  margin-bottom:13px!important;
+}
+html.ipad-mobile-layout h2{font-size:21px!important}
+html.ipad-mobile-layout .section-note{
+  text-align:left!important;
+  font-size:10px!important;
+}
+html.ipad-mobile-layout .daily-grid{
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  gap:7px!important;
+}
+html.ipad-mobile-layout .day{
+  padding:11px 5px!important;
+  border-radius:12px!important;
+}
+html.ipad-mobile-layout .day-icon{margin:8px 0!important;font-size:20px!important}
+html.ipad-mobile-layout .day-name{font-size:10px!important}
+html.ipad-mobile-layout .day-range{font-size:13px!important}
+html.ipad-mobile-layout .day-rain,
+html.ipad-mobile-layout .day-wind{font-size:9px!important}
+html.ipad-mobile-layout .chart-card,
+html.ipad-mobile-layout .pressure-card,
+html.ipad-mobile-layout .info-card{
+  padding:15px!important;
+  border-radius:16px!important;
+}
+html.ipad-mobile-layout .footer{
+  flex-direction:column!important;
+  gap:8px!important;
+  margin-top:24px!important;
+  padding-bottom:26px!important;
+  font-size:10px!important;
+}
