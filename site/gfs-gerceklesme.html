@@ -144,7 +144,9 @@ function calc(snapshot,samples){
  const start=date(snapshot.started_at_utc),end=date(snapshot.valid_until_utc);
  for(const m of MODELS){
    const model=snapshot.models[m], ps={t:[],r:[],w:[]}, daily={};
-   for(const p of points(model)){
+   const modelPoints=points(model);
+   const byTime=new Map(modelPoints.map(point=>[date(point.valid_time_utc),point]));
+   for(const p of modelPoints){
      const t=date(p.valid_time_utc);
      // Only valid times strictly AFTER 15:00 TSİ on 2 December are scored.
      if(t==null||(start!=null&&t<=start)||(end!=null&&t>end))continue;
@@ -152,12 +154,22 @@ function calc(snapshot,samples){
      const day=localDayKey(t);daily[day]=(daily[day]||0)+1;
      const ft=n(p.temperature_2m_c),ot=n(o.temperature_c??o.temperature_2m_c);
      if(ft!=null&&ot!=null)ps.t.push({f:ft,o:ot});
-     // Eyüpsultan reference uses a 6-hour accumulation. Do not compare ECMWF
-     // 3-hour totals against it; such pairs are not equivalent intervals.
-     const rainHours=n(p.precipitation_interval_hours);
-     const rainIntervalMatches=m!=="ecmwf"||rainHours===6;
-     const fr=n(p.precipitation_6h_mm),or=n(o.rain_6h_mm??o.precipitation_6h_mm);
-     if(rainIntervalMatches&&fr!=null&&or!=null)ps.r.push({f:fr,o:or});
+     // Compare like-for-like 6-hour rainfall windows. If a model publishes
+     // 3-hour intervals (ECMWF), sum the current and preceding 3-hour blocks.
+     // In every case the full 6-hour window must start at/after 15:00 TSİ.
+     let fr=n(p.precipitation_6h_mm);
+     const intervalHours=n(p.precipitation_interval_hours)||6;
+     if(intervalHours===3){
+       const previous=byTime.get(t-3*60*60*1000);
+       const previousRain=n(previous?.precipitation_6h_mm);
+       const previousHours=n(previous?.precipitation_interval_hours);
+       if(previousHours!==3||previousRain==null||t-6*60*60*1000<start)fr=null;
+       else fr+=previousRain;
+     }else if(t-intervalHours*60*60*1000<start){
+       fr=null;
+     }
+     const or=n(o.rain_6h_mm??o.precipitation_6h_mm);
+     if(fr!=null&&or!=null)ps.r.push({f:fr,o:or});
      const fw=n(p.wind_speed_10m_kmh),ow=n(o.wind_speed_kmh??o.wind_speed_10m_kmh);
      if(fw!=null&&ow!=null)ps.w.push({f:fw,o:ow,fd:n(p.wind_direction_10m_deg),od:n(o.wind_direction??o.wind_direction_10m_deg)});
    }
@@ -187,7 +199,7 @@ function render(snapshot,scores,samples){
    const label=d.toLocaleDateString("tr-TR",{day:"numeric",month:"short",timeZone:"Europe/Istanbul"})+(key==="2026-12-02"?" · 15:00 sonrası":"");
    const counts=MODELS.map(m=>NAME[m]+" "+(scores[m].daily[key]||0)).join(" · ");
    const has=MODELS.some(m=>(scores[m].daily[key]||0)>0);
-   const ended=d.getTime()+24*60*60*1000-1<now.getTime();
+   const ended=date(key+"T20:59:59Z")<now.getTime();
    const line=has?"Eşleşen tahmin saati: "+counts:ended?"Bu gün için eşleşen tahmin/ölçüm yok.":"Henüz gerçekleşmedi.";
    return '<div class="day"><div class="day-date">'+label+'</div><div class="day-text">'+line+'</div></div>';
  }).join("");
