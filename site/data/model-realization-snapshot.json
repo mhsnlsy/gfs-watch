@@ -1,6 +1,6 @@
 {
   "schema": "istanbul-model-realization.v1",
-  "frozen_at_utc": "2026-12-02T12:40:18.548Z",
+  "frozen_at_utc": "2026-12-02T12:40:38.561Z",
   "valid_until_utc": "2026-12-10T23:59:59Z",
   "station": {
     "id": "eyupsultan",
@@ -16,7 +16,7 @@
     "gfs": {
       "model": "gfs",
       "run_id_utc": "2026-12-02T06:00:00+00:00",
-      "published_at_utc": "2026-12-02T12:35:30.730+00:00",
+      "published_at_utc": "2026-12-02T12:40:30.730+00:00",
       "location": {
         "name": "Istanbul",
         "latitude": 41.09068801924453,
