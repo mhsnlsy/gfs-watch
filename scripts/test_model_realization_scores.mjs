@@ -70,8 +70,15 @@ const sample = {
   rain_6h_mm: 1
 };
 
+const run = calculateModelRealization;
+// Fill the 6 hours before each reading with the same wind.
+const windHistory = list => list.flatMap(item => Array.from({ length: 35 }, (_, i) => {
+  const at = iso(Date.parse(item.observed_at_utc) - (i + 1) * 600000);
+  return { observed_at_utc: at, fetched_at_utc: at, wind_speed_kmh: 20, wind_direction: 180 };
+}));
+
 const snapshot = buildSnapshot();
-const result = calculateModelRealization(snapshot, [sample], Date.parse("2026-12-02T19:10:00Z"));
+const result = calculateModelRealization(snapshot, [sample, ...windHistory([sample])], Date.parse("2026-12-02T19:10:00Z"));
 
 for (const key of ["gfs", "ecmwf", "aifs", "aigfs"]) {
   assert.equal(result.observations.forecast_times_by_model[key], 1,
@@ -98,7 +105,7 @@ worse.models.aifs.forecast_6_hourly.find(item => item.valid_time_utc === iso(t18
 worse.models.aifs.forecast_6_hourly.find(item => item.valid_time_utc === iso(t18)).wind_speed_10m_kmh = 30;
 worse.models.aifs.forecast_6_hourly.find(item => item.valid_time_utc === iso(t18)).wind_direction_10m_deg = 270;
 worse.models.aifs.forecast_6_hourly.find(item => item.valid_time_utc === iso(t18)).precipitation_6h_mm = 0;
-const worseResult = calculateModelRealization(worse, [sample], Date.parse("2026-12-02T19:10:00Z"));
+const worseResult = calculateModelRealization(worse, [sample, ...windHistory([sample])], Date.parse("2026-12-02T19:10:00Z"));
 assert.ok(worseResult.models.aifs.score < worseResult.models.gfs.score,
   "less accurate forecast receives a lower score");
 
@@ -152,7 +159,7 @@ assert.equal(offCycle.models.gfs.score, null, "non-common times are not scored")
 // A value missing in one model removes that time and field for all four.
 const gap = buildSnapshot();
 gap.models.aigfs.forecast_6_hourly.find(item => item.valid_time_utc === iso(t18)).precipitation_6h_mm = null;
-const gapResult = calculateModelRealization(gap, [sample], Date.parse("2026-12-02T19:10:00Z"));
+const gapResult = calculateModelRealization(gap, [sample, ...windHistory([sample])], Date.parse("2026-12-02T19:10:00Z"));
 for (const key of ["gfs", "ecmwf", "aifs", "aigfs"]) {
   assert.equal(gapResult.models[key].r, null);
   assert.equal(gapResult.models[key].t.n, 1);
@@ -160,5 +167,16 @@ for (const key of ["gfs", "ecmwf", "aifs", "aigfs"]) {
 
 assert.equal(result.final, false);
 assert.equal(calculateModelRealization(snapshot, [sample], Date.parse("2026-12-11T00:00:00Z")).final, true);
+
+// Wind is the 6-hour mean, not the reading at the valid time.
+const gusty = run(snapshot, [{ ...sample, wind_speed_kmh: 56 }, ...windHistory([sample])], Date.parse("2026-12-02T19:10:00Z"));
+assert.equal(gusty.models.gfs.w.speedMae, 1);
+assert.equal(run(snapshot, [sample], Date.parse("2026-12-02T19:10:00Z")).models.gfs.w, null,
+  "a window without enough readings is not scored");
+
+// A time that is dry everywhere does not count for rain.
+const dry = buildSnapshot();
+for (const model of Object.values(dry.models)) for (const p of model.forecast_6_hourly) p.precipitation_6h_mm = 0;
+assert.equal(run(dry, [{ ...sample, rain_6h_mm: 0 }], Date.parse("2026-12-02T19:10:00Z")).models.gfs.r, null);
 
 console.log("Model realization scoring tests passed.");

@@ -162,6 +162,49 @@ function windScore(speedPairs, directionPairs) {
   };
 }
 
+// Speed-weighted vector mean; null when there is no meaningful direction.
+function meanDirection(winds) {
+  let x = 0;
+  let y = 0;
+  let total = 0;
+  for (const wind of winds) {
+    if (wind.speed === null || wind.direction === null) continue;
+    const angle = wind.direction * Math.PI / 180;
+    x += wind.speed * Math.sin(angle);
+    y += wind.speed * Math.cos(angle);
+    total += wind.speed;
+  }
+  if (!total || Math.hypot(x, y) / total < 0.05) return null;
+  return (Math.atan2(x, y) * 180 / Math.PI + 360) % 360;
+}
+
+// Station wind over the 6 hours ending at `time`, like the 6-hour rain total.
+// At least 75% of the 10-minute bins must have a reading.
+function observedWindWindow(samples, time) {
+  const inside = samples.filter(item => item.time > time - SIX_HOURS_MS && item.time <= time + 60 * 1000);
+  const winds = inside.map(item => ({
+    time: item.time,
+    speed: finite(item.sample.wind_speed_kmh ?? item.sample.wind_speed_10m_kmh),
+    direction: finite(item.sample.wind_direction ?? item.sample.wind_direction_10m_deg)
+  })).filter(wind => wind.speed !== null);
+  const bins = new Set(winds.map(wind => Math.min(35, Math.floor((time - wind.time) / 600000))));
+  if (bins.size < 27) return { speed: null, direction: null };
+  return { speed: mean(winds.map(wind => wind.speed)), direction: meanDirection(winds) };
+}
+
+// Models are averaged from the two values all four share: window start and end.
+function forecastWindWindow(points, time) {
+  const winds = [time - SIX_HOURS_MS, time].map(at => ({
+    speed: finite(points.get(at)?.wind_speed_10m_kmh),
+    direction: finite(points.get(at)?.wind_direction_10m_deg)
+  }));
+  if (winds.some(wind => wind.speed === null)) return { speed: null, direction: null };
+  return {
+    speed: mean(winds.map(wind => wind.speed)),
+    direction: winds.some(wind => wind.direction === null) ? null : meanDirection(winds)
+  };
+}
+
 function localDayKey(time) {
   const local = new Date(time + 3 * 60 * 60 * 1000);
   return local.getUTCFullYear() + "-" +
@@ -200,18 +243,22 @@ export function calculateModelRealization(snapshot, rawSamples, now = Date.now()
   const fields = [
     ["temperature", s => s.temperature_c ?? s.temperature_2m_c, key => time => maps[key].get(time)?.temperature_2m_c],
     ["precipitation", s => s.rain_6h_mm ?? s.precipitation_6h_mm,
-      key => time => sixHourPrecipitation(key, maps[key].get(time), maps[key], time, startTime)],
-    ["windSpeed", s => s.wind_speed_kmh ?? s.wind_speed_10m_kmh, key => time => maps[key].get(time)?.wind_speed_10m_kmh],
-    ["windDirection", s => s.wind_direction ?? s.wind_direction_10m_deg, key => time => maps[key].get(time)?.wind_direction_10m_deg]
+      key => time => sixHourPrecipitation(key, maps[key].get(time), maps[key], time, startTime)]
   ];
 
   for (const time of slots) {
     const iso = new Date(time).toISOString();
     const match = nearestObservation(samples, time);
     let used = false;
-    for (const [name, observed, forecastOf] of match ? fields : []) {
-      const actual = finite(observed(match.sample));
-      const forecasts = MODEL_KEYS.map(key => finite(forecastOf(key)(time)));
+    const values = (match ? fields : []).map(([name, observed, forecastOf]) =>
+      [name, finite(observed(match.sample)), MODEL_KEYS.map(key => finite(forecastOf(key)(time)))]);
+    const windActual = observedWindWindow(samples, time);
+    const windForecasts = MODEL_KEYS.map(key => forecastWindWindow(maps[key], time));
+    values.push(
+      ["windSpeed", windActual.speed, windForecasts.map(wind => wind.speed)],
+      ["windDirection", windActual.direction, windForecasts.map(wind => wind.direction)]
+    );
+    for (const [name, actual, forecasts] of values) {
       // One model missing a value removes that time for all four.
       if (actual === null || forecasts.includes(null)) continue;
       MODEL_KEYS.forEach((key, i) => pairs[key][name].push({ time: iso, forecast: forecasts[i], actual }));
@@ -222,9 +269,18 @@ export function calculateModelRealization(snapshot, rawSamples, now = Date.now()
       continue;
     }
     matched.push(iso);
-    maxObservationOffsetMs = Math.max(maxObservationOffsetMs, match.gapMs);
+    maxObservationOffsetMs = Math.max(maxObservationOffsetMs, match?.gapMs ?? 0);
     const day = localDayKey(time);
     for (const key of MODEL_KEYS) pairs[key].daily[day] = (pairs[key].daily[day] || 0) + 1;
+  }
+
+  // Dry-for-everyone times would inflate every rain score, so rain is scored only
+  // where the station or at least one model had rain. Same times for all four.
+  const rainyTimes = new Set(MODEL_KEYS.flatMap(key => pairs[key].precipitation
+    .filter(pair => pair.forecast >= DRY_THRESHOLD_MM || pair.actual >= DRY_THRESHOLD_MM)
+    .map(pair => pair.time)));
+  for (const key of MODEL_KEYS) {
+    pairs[key].precipitation = pairs[key].precipitation.filter(pair => rainyTimes.has(pair.time));
   }
 
   const perModel = value => Object.fromEntries(MODEL_KEYS.map(key => [key, value]));
@@ -245,7 +301,8 @@ export function calculateModelRealization(snapshot, rawSamples, now = Date.now()
       n: Math.max(current.temperature.length, current.precipitation.length, current.windSpeed.length),
       componentCount,
       minimumSamples,
-      provisional: componentCount < 3 || minimumSamples < 3,
+      // A dry spell may leave rain with few or no times; that must not block ranking.
+      provisional: !t || !w || Math.min(t.n, w.n) < 3,
       daily: current.daily
     };
   }
@@ -264,8 +321,8 @@ export function calculateModelRealization(snapshot, rawSamples, now = Date.now()
       duplicate_observation_policy: "Aynı MGM ölçüm zamanının tekrarlanan arşiv kayıtlarında en son alınan kayıt kullanılır.",
       future_observation_policy: "Hesaplama anından sonraki gözlem zamanları kullanılmaz.",
       temperature: "MAE üzerinden 100 - 25 × MAE(°C), alt sınır 0.",
-      precipitation: "50% yağış var/yok isabeti + 50% miktar puanı; miktar 100 - 20 × MAE(mm), alt sınır 0.",
-      wind: "Hız ve yön puanlarının ortalaması; hız 100 - 10 × MAE(km/sa), yön 100 - 2 × ortalama yön hatası(°).",
+      precipitation: "Yalnızca istasyonda veya en az bir modelde yağış (0,2 mm+) olan saatler: 50% var/yok isabeti + 50% miktar puanı (100 - 20 × MAE mm).",
+      wind: "6 saatlik ortalama rüzgâr (istasyon ölçümleri; modellerde pencerenin başı ve sonu). Hız ve yön puanlarının ortalaması; hız 100 - 10 × MAE(km/sa), yön 100 - 2 × ortalama yön hatası(°).",
       precipitation_window: "Tüm yağışlar 6 saatlik pencerede karşılaştırılır; GFS ve ECMWF'nin ardışık 3 saatlik iki toplamı birleştirilir.",
       overall: "Mevcut sıcaklık, yağış ve rüzgâr bileşenlerinin eşit ağırlıklı ortalaması. 3 eşleşmeden azsa geçicidir."
     },
