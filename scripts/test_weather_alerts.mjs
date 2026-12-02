@@ -196,4 +196,30 @@ assert.ok(styles.includes(".weather-alert-table{width:100%;border-collapse:colla
 assert.match(styles, /\.weather-alert-table tbody td\{font:700 11px/, "table values stay readable");
 assert.ok(!styles.includes(".weather-alert-models"), "legacy stacked model cards are gone");
 assert.ok(source.includes("Sınırlayıcı etken yok"), "every alert card keeps a note line");
+
+// Time-range strip: every 6 h step of a day with snow potential is listed.
+{
+  const base = Date.parse("2026-12-01T12:00:00Z"); // 15:00 TSİ
+  const mk = (h, v) => ({ ...point(h), ...v });
+  const cold = { temperature_2m_c: 1.2, temperature_850hpa_c: -9, humidity_2m_percent: 85, snowln: 100 };
+  const pts = [
+    mk(9, { precipitation_6h_mm: 0 }),                         // 00:00 → 18–24 of day 1
+    mk(15, { precipitation_6h_mm: 0 }),                        // 06:00
+    mk(21, { ...cold, precipitation_6h_mm: 1.2 }),             // 12:00 cold precipitation
+    mk(27, { precipitation_6h_mm: 1.5, temperature_2m_c: 8 }), // 18:00 warm rain
+    mk(33, { precipitation_6h_mm: 0 })
+  ];
+  const res = api.evaluateForecast(doc(pts), base, sea);
+  assert.equal(res.days.length, 1, "only days with snow potential are listed");
+  const cats = res.days[0].steps.map(step => step.cat);
+  assert.ok(cats.includes("none") && cats.includes("mixed") || cats.includes("snow"));
+  assert.ok(cats.includes("none"), "dry steps stay visible");
+  const day = res.days[0];
+  assert.equal(day.key, "2026-12-02", "00:00 step belongs to the previous local day");
+  const first = day.steps[0];
+  assert.equal(first.startStamp, first.stamp - 6 * 3600000);
+  const html = api.renderDay(day);
+  assert.ok(html.includes("weather-alert-block") && html.includes("weather-alert-detail"));
+  assert.ok(/AIFS (✓|≠|–)/.test(html));
+}
 console.log("Weather alerts: compact GFS/AIFS table and concise rationale passed.");
