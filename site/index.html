@@ -114,7 +114,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const mq = window.matchMedia("(max-width:760px)");
 
   const apply = () => {
-    if (mq.matches) {
+    if (mq.matches || document.documentElement.classList.contains("ipad-mobile-layout")) {
       // Mobil: Basınç Merkezleri, ENKA kameranın hemen üstünde.
       const camera = document.getElementById("enka-kamera");
       if (camera && camera.parentElement === main) {
