@@ -1,6 +1,6 @@
 {
   "schema": "istanbul-model-realization-scores.v1",
-  "updated_at_utc": "2026-12-02T21:38:00.600Z",
+  "updated_at_utc": "2026-12-02T21:48:33.780Z",
   "started_at_utc": "2026-12-02T12:00:00Z",
   "frozen_at_utc": "2026-12-02T12:40:38.561Z",
   "valid_until_utc": "2026-12-10T20:59:59Z",
@@ -9,8 +9,8 @@
     "id": "18101",
     "key": "eyupsultan",
     "name": "MGM Eyüpsultan",
-    "updated_at_utc": "2026-12-02T21:38:00.569Z",
-    "latest_observation_utc": "2026-12-02T21:34:00.000Z"
+    "updated_at_utc": "2026-12-02T21:48:33.737Z",
+    "latest_observation_utc": "2026-12-02T21:44:00.000Z"
   },
   "method": {
     "scoring_times": "Dört model yalnızca ortak 6 saatlik geçerlilik saatlerinde (03, 09, 15, 21 TSİ), aynı ölçümlerle puanlanır.",
@@ -21,11 +21,11 @@
     "precipitation": "Yalnızca istasyonda veya en az bir modelde yağış (0,2 mm+) olan saatler: 50% var/yok isabeti + 50% miktar puanı (100 - 20 × MAE mm).",
     "wind": "6 saatlik ortalama rüzgâr (istasyon ölçümleri; modellerde pencerenin başı ve sonu). Hız ve yön puanlarının ortalaması; hız 100 - 10 × MAE(km/sa), yön 100 - 2 × ortalama yön hatası(°).",
     "precipitation_window": "Tüm yağışlar 6 saatlik pencerede karşılaştırılır; GFS ve ECMWF'nin ardışık 3 saatlik iki toplamı birleştirilir.",
-    "overall": "Mevcut sıcaklık, yağış, rüzgâr, 850 hPa ve 500 hPa sıcaklık bileşenlerinin eşit ağırlıklı ortalaması. 3 eşleşmeden azsa geçicidir."
+    "overall": "Ağırlıklar: sıcaklık %25, yağış %25, rüzgâr %25, 850 hPa %15, 500 hPa %10. Verisi olmayan bileşen çıkarılır, kalanlar oranlanır. 3 eşleşmeden azsa geçicidir."
   },
   "observations": {
     "fetched_samples": 364,
-    "unique_observation_times": 145,
+    "unique_observation_times": 144,
     "forecast_times_by_model": {
       "gfs": 1,
       "ecmwf": 1,
@@ -211,7 +211,7 @@
       },
       "u850": null,
       "u500": null,
-      "score": 74.85781937835722,
+      "score": 74.8578193783572,
       "n": 1,
       "componentCount": 3,
       "minimumSamples": 1,
