@@ -171,7 +171,7 @@ async function load(){
    const startText=new Date(snapshot.started_at_utc).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",hour12:false});
    const freezeText=new Date(snapshot.frozen_at_utc).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",hour12:false});
    const updateText=new Date(scoreDoc.updated_at_utc).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",hour12:false});
-   status.textContent="Başlangıç: "+startText+" TSİ · Döngüler donduruldu: "+freezeText+" TSİ · Son puanlama: "+updateText+" TSİ · Her 3 saatte bir güncellenir · Dört modelde ortak tahmin saati "+scoreDoc.observations.forecast_common_times+", ölçüm eşleşmesi "+scoreDoc.observations.matched_times+".";
+   status.textContent="Başlangıç: "+startText+" TSİ · Döngüler donduruldu: "+freezeText+" TSİ · Son puanlama: "+updateText+" TSİ · Hesap 3 saatte bir yenilenir; sayfa yeni sonucu 5 dakikada bir kontrol eder · Dört modelde ortak tahmin saati "+scoreDoc.observations.forecast_common_times+", ölçüm eşleşmesi "+scoreDoc.observations.matched_times+".";
  }catch(e){status.textContent="Model çıktıları hazır; Eyüpsultan ölçüm servisi şu anda alınamıyor. Ölçümler geldiğinde puanlama otomatik hesaplanacak. ("+e.message+")";}
 }
 load();setInterval(load,5*60*1000);
