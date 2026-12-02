@@ -1,6 +1,6 @@
 {
   "schema": "istanbul-model-realization-scores.v1",
-  "updated_at_utc": "2026-12-02T21:06:54.383Z",
+  "updated_at_utc": "2026-12-02T21:25:04.924Z",
   "started_at_utc": "2026-12-02T12:00:00Z",
   "frozen_at_utc": "2026-12-02T12:40:38.561Z",
   "valid_until_utc": "2026-12-10T20:59:59Z",
@@ -9,8 +9,8 @@
     "id": "18101",
     "key": "eyupsultan",
     "name": "MGM Eyüpsultan",
-    "updated_at_utc": "2026-12-02T21:06:54.354Z",
-    "latest_observation_utc": "2026-12-02T21:04:00.000Z"
+    "updated_at_utc": "2026-12-02T21:25:04.895Z",
+    "latest_observation_utc": "2026-12-02T21:19:00.000Z"
   },
   "method": {
     "scoring_times": "Dört model yalnızca ortak 6 saatlik geçerlilik saatlerinde (03, 09, 15, 21 TSİ), aynı ölçümlerle puanlanır.",
@@ -18,14 +18,14 @@
     "duplicate_observation_policy": "Aynı MGM ölçüm zamanının tekrarlanan arşiv kayıtlarında en son alınan kayıt kullanılır.",
     "future_observation_policy": "Hesaplama anından sonraki gözlem zamanları kullanılmaz.",
     "temperature": "MAE üzerinden 100 - 25 × MAE(°C), alt sınır 0.",
-    "precipitation": "50% yağış var/yok isabeti + 50% miktar puanı; miktar 100 - 20 × MAE(mm), alt sınır 0.",
-    "wind": "Hız ve yön puanlarının ortalaması; hız 100 - 10 × MAE(km/sa), yön 100 - 2 × ortalama yön hatası(°).",
+    "precipitation": "Yalnızca istasyonda veya en az bir modelde yağış (0,2 mm+) olan saatler: 50% var/yok isabeti + 50% miktar puanı (100 - 20 × MAE mm).",
+    "wind": "6 saatlik ortalama rüzgâr (istasyon ölçümleri; modellerde pencerenin başı ve sonu). Hız ve yön puanlarının ortalaması; hız 100 - 10 × MAE(km/sa), yön 100 - 2 × ortalama yön hatası(°).",
     "precipitation_window": "Tüm yağışlar 6 saatlik pencerede karşılaştırılır; GFS ve ECMWF'nin ardışık 3 saatlik iki toplamı birleştirilir.",
     "overall": "Mevcut sıcaklık, yağış ve rüzgâr bileşenlerinin eşit ağırlıklı ortalaması. 3 eşleşmeden azsa geçicidir."
   },
   "observations": {
     "fetched_samples": 364,
-    "unique_observation_times": 145,
+    "unique_observation_times": 144,
     "forecast_times_by_model": {
       "gfs": 1,
       "ecmwf": 1,
@@ -92,16 +92,16 @@
         "n": 1
       },
       "w": {
-        "score": 78.99999999999999,
-        "speedScore": 87.99999999999997,
-        "directionScore": 70,
-        "speedMae": 1.2000000000000028,
-        "directionMae": 15,
+        "score": 63.1029753921443,
+        "speedScore": 38.25000000000003,
+        "directionScore": 87.95595078428858,
+        "speedMae": 6.174999999999997,
+        "directionMae": 6.0220246078557125,
         "speedN": 1,
         "directionN": 1,
         "n": 1
       },
-      "score": 69.66666666666667,
+      "score": 64.36765846404809,
       "n": 1,
       "componentCount": 3,
       "minimumSamples": 1,
@@ -126,16 +126,16 @@
         "n": 1
       },
       "w": {
-        "score": 42.999999999999986,
-        "speedScore": 7.999999999999972,
-        "directionScore": 78,
-        "speedMae": 9.200000000000003,
-        "directionMae": 11,
+        "score": 87.85297539214427,
+        "speedScore": 81.74999999999997,
+        "directionScore": 93.95595078428858,
+        "speedMae": 1.8250000000000028,
+        "directionMae": 3.0220246078557125,
         "speedN": 1,
         "directionN": 1,
         "n": 1
       },
-      "score": 70.66666666666667,
+      "score": 85.61765846404809,
       "n": 1,
       "componentCount": 3,
       "minimumSamples": 1,
@@ -160,16 +160,16 @@
         "n": 1
       },
       "w": {
-        "score": 52.999999999999986,
-        "speedScore": 29.99999999999997,
-        "directionScore": 76,
-        "speedMae": 7.0000000000000036,
-        "directionMae": 12,
+        "score": 95.40391028188483,
+        "speedScore": 92.24999999999994,
+        "directionScore": 98.55782056376972,
+        "speedMae": 0.7750000000000057,
+        "directionMae": 0.7210897181151381,
         "speedN": 1,
         "directionN": 1,
         "n": 1
       },
-      "score": 74.5,
+      "score": 88.63463676062827,
       "n": 1,
       "componentCount": 3,
       "minimumSamples": 1,
@@ -194,16 +194,16 @@
         "n": 1
       },
       "w": {
-        "score": 84.50000000000003,
-        "speedScore": 99.00000000000006,
-        "directionScore": 70,
-        "speedMae": 0.09999999999999432,
-        "directionMae": 15,
+        "score": 59.073458135071654,
+        "speedScore": 29.250000000000043,
+        "directionScore": 88.89691627014327,
+        "speedMae": 7.074999999999996,
+        "directionMae": 5.551541864928367,
         "speedN": 1,
         "directionN": 1,
         "n": 1
       },
-      "score": 83.33333333333334,
+      "score": 74.85781937835722,
       "n": 1,
       "componentCount": 3,
       "minimumSamples": 1,
