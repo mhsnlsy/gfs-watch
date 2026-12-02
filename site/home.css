@@ -5766,3 +5766,11 @@ html body main .dashboard-top .dashboard-left #balmumcu #sea-effect-precip-badge
   .weather-alert-table tbody td{font-size:10.5px}
   .weather-alert-table tbody th{width:14%;padding-left:4px}
 }
+.weather-alert-sea{padding:6px 8px}
+.weather-alert-sea .delta-badge{padding:5px 9px}
+.weather-alert-item-head{flex-wrap:wrap;gap:2px 10px;margin-bottom:6px}
+.weather-alert-units{font-size:9px;color:#9a89b8;font-weight:500}
+.weather-alert-table thead th{padding-bottom:2px}
+.weather-alert-table tbody td{padding-top:3px;padding-bottom:3px}
+.weather-alert-verdicts{margin-bottom:3px}
+.weather-alert-time{margin-bottom:2px}
