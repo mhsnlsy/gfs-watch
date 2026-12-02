@@ -39,7 +39,16 @@ function main() {
 
   return fetchJsonWithRetry(STATION_URL).then(history => {
     if (history.ok === false) throw new Error(history.error || "Eyüpsultan ölçüm servisi hata döndürdü.");
-    if (!Array.isArray(history.samples)) throw new Error("Eyüpsultan servisinde samples dizisi yok.");
+    if (history.station_key !== "eyupsultan") {
+      throw new Error("Yanlış istasyon verisi: beklenen eyupsultan, gelen " + String(history.station_key));
+    }
+    if (!Array.isArray(history.samples) || history.samples.length < 10) {
+      throw new Error("Eyüpsultan ölçüm arşivi eksik veya boş; mevcut sağlam puan dosyası korunuyor.");
+    }
+    const stationIds = [...new Set(history.samples.map(sample => String(sample.station_id || "")).filter(Boolean))];
+    if (!stationIds.length || stationIds.some(id => id !== "18101")) {
+      throw new Error("Ölçüm arşivinin istasyon kimliği 18101 değil: " + stationIds.join(","));
+    }
 
     const now = Date.now();
     const result = calculateModelRealization(snapshot, history.samples, now);
@@ -58,6 +67,13 @@ function main() {
     if (!everyModelMatched) {
       throw new Error("Dört modelin her biri için henüz geçerli istasyon eşleşmesi yok; son sağlam puan dosyası korunuyor. " +
         JSON.stringify(matchedCounts));
+    }
+    const missingCoreMetrics = Object.entries(result.models)
+      .filter(([, model]) => !model.t?.n || !model.w?.n)
+      .map(([key]) => key);
+    if (missingCoreMetrics.length) {
+      throw new Error("Sıcaklık veya rüzgâr ölçüm eşleşmesi olmayan modeller: " +
+        missingCoreMetrics.join(",") + "; son sağlam puan dosyası korunuyor.");
     }
 
     console.log(JSON.stringify({
