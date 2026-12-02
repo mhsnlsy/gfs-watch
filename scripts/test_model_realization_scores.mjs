@@ -68,10 +68,11 @@ const sample = {
 const snapshot = buildSnapshot();
 const result = calculateModelRealization(snapshot, [sample], Date.parse("2026-12-02T19:10:00Z"));
 
-assert.equal(result.observations.forecast_times_by_model.gfs, 2);
-assert.equal(result.observations.forecast_times_by_model.ecmwf, 2);
-assert.equal(result.observations.forecast_times_by_model.aifs, 1);
-assert.equal(result.observations.forecast_times_by_model.aigfs, 1);
+assert.equal(result.observations.forecast_times_by_model.gfs, 3,
+  "the 15:00 TSİ start valid-time is included");
+assert.equal(result.observations.forecast_times_by_model.ecmwf, 3);
+assert.equal(result.observations.forecast_times_by_model.aifs, 2);
+assert.equal(result.observations.forecast_times_by_model.aigfs, 2);
 assert.equal(result.observations.matched_times_by_model.gfs, 1);
 assert.equal(result.observations.matched_times_by_model.ecmwf, 1);
 assert.equal(result.observations.matched_times_by_model.aifs, 1);
