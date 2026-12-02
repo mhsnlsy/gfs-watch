@@ -287,6 +287,10 @@
   const CATEGORY_LABEL = { none: "Yağış yok", rain: "Yağmur", mixed: "Karla karışık", snow: "Kar" };
   const HOUR_MS = 3600000;
 
+  function isSnowyCategory(category) {
+    return category === "mixed" || category === "snow";
+  }
+
   function aifsCategory(aifs) {
     if (!aifs) return null;
     if (aifs.summary === "Yağış yok") return "none";
@@ -376,19 +380,23 @@
         snowByDay.set(key, candidate);
       }
     }
-    const snowy = step => step.cat === "mixed" || step.cat === "snow";
+    const snowy = step => isSnowyCategory(step.cat) || isSnowyCategory(step.aifsCat);
     const entries = [...stepsByDay.entries()].sort((a, b) => a[1][0].stamp - b[1][0].stamp);
+    // Include a day when either model independently signals snow or sleet.
+    // Otherwise an AIFS-only snow scenario disappears whenever GFS says rain/dry.
     const days = entries.filter(([, steps]) => steps.some(snowy)).map(([key, steps]) => ({ key, steps }));
-    const otherDays = entries.filter(([, steps]) => !steps.some(snowy)).map(([key, steps]) =>
-      ({ key, label: steps.some(step => step.cat === "rain") ? "yağmur" : "kuru" }));
+    const aifsRun = latestAifsRun(window.__ISTANBUL_HAVASI_AIFS_DOC__);
+    const aifsCheckedSteps = entries.reduce((count, [, steps]) =>
+      count + steps.filter(step => step.aifsCat !== null).length, 0);
 
     return {
       runId: doc?.run_id_utc || null,
       forecastHorizonHours: num(doc?.forecast_horizon_hours),
       seaTemperature,
+      aifsRunId: aifsRun?.run_id_utc || null,
+      aifsCheckedSteps,
       snowAlerts: [...snowByDay.values()].sort((a, b) => a.stamp - b.stamp),
-      days,
-      otherDays
+      days
     };
   }
 
@@ -446,25 +454,54 @@
   const KIND_TEXT = { snow: "Kar ihtimali", mixed: "Karla karışık yağmur ihtimali" };
 
   // Plain-language line for one day: which hours carry which snow chance, and whether AIFS agrees.
+  function aifsOnlyRuns(steps, kind) {
+    const out = [];
+    for (const step of steps) {
+      if (step.aifsCat !== kind || isSnowyCategory(step.cat)) continue;
+      const window = step.aifs?.window;
+      const startStamp = Number.isFinite(window?.from) ? window.from : step.startStamp;
+      const endStamp = Number.isFinite(window?.to) ? window.to : step.endStamp;
+      const last = out[out.length - 1];
+      if (last && startStamp <= last.endStamp + 30 * 60000) {
+        last.endStamp = Math.max(last.endStamp, endStamp);
+      } else {
+        out.push({ startStamp, endStamp });
+      }
+    }
+    return out;
+  }
+
   function daySummary(steps) {
     const parts = ["snow", "mixed"].map(kind => {
       const list = runs(steps).filter(run => run.cat === kind);
       return list.length ? KIND_TEXT[kind] + ": " + list.map(run =>
         rangeLabel(run.steps[0], run.steps[run.steps.length - 1]) + " arası " + run.level).join(", ") + "." : "";
     }).filter(Boolean);
-    const snowy = steps.filter(step => step.cat === "mixed" || step.cat === "snow");
+
+    // Keep AIFS-only signals visible even when GFS does not classify the same
+    // interval as snow/sleet. Use AIFS' own accumulation window where available.
+    const aifsParts = ["snow", "mixed"].map(kind => {
+      const list = aifsOnlyRuns(steps, kind);
+      return list.length ? "AIFS: " + KIND_TEXT[kind] + ": " +
+        list.map(range => rangeLabel(range, range) + " arası").join(", ") + "." : "";
+    }).filter(Boolean);
+
+    const snowy = steps.filter(step => isSnowyCategory(step.cat));
     const known = snowy.filter(step => marker(step) !== "na");
     const differs = known.filter(step => marker(step) === "no");
-    let models = "";
+    const modelNotes = [];
     if (differs.length) {
-      models = "AIFS farklı düşünüyor (" + differs.slice(0, 2).map(step => rangeLabel(step, step) + " " +
-        CATEGORY_LABEL[step.aifsCat].toLocaleLowerCase("tr-TR")).join(", ") + (differs.length > 2 ? "…" : "") + ").";
+      modelNotes.push("AIFS farklı düşünüyor (" + differs.slice(0, 2).map(step => rangeLabel(step, step) + " " +
+        CATEGORY_LABEL[step.aifsCat].toLocaleLowerCase("tr-TR")).join(", ") + (differs.length > 2 ? "…" : "") + ").");
     } else if (known.length && known.every(step => marker(step) === "yes")) {
-      models = "GFS ve AIFS aynı fikirde.";
+      modelNotes.push("GFS ve AIFS aynı fikirde.");
     } else if (known.length) {
-      models = "AIFS kısmen uyumlu.";
+      modelNotes.push("AIFS kısmen uyumlu.");
     }
-    return parts.concat(models ? [models] : []).join(" ");
+    if (aifsParts.length) {
+      modelNotes.push("AIFS, GFS'nin kar sinyali vermediği saatleri ayrıca gösteriyor.");
+    }
+    return parts.concat(aifsParts, modelNotes).join(" ");
   }
 
   function renderDay(day) {
@@ -477,10 +514,25 @@
     for (const day of days) for (const step of day.steps) {
       if (step.score > 0 && (!best || step.score > best.score)) { best = step; bestDay = day; }
     }
-    if (!best) return "";
-    return '<p class="weather-alert-lead">En güçlü ihtimal: <b>' + localDayLabel(bestDay.key) + ' ' +
-      rangeLabel(best, best) + ' arası</b> ' + CATEGORY_LABEL[best.cat].toLocaleLowerCase("tr-TR") +
-      (best.cat === "mixed" ? " yağmur" : "") + ' (' + best.level + ').</p>';
+    if (best) {
+      return '<p class="weather-alert-lead">En güçlü ihtimal (GFS): <b>' + localDayLabel(bestDay.key) + ' ' +
+        rangeLabel(best, best) + ' arası</b> ' + CATEGORY_LABEL[best.cat].toLocaleLowerCase("tr-TR") +
+        (best.cat === "mixed" ? " yağmur" : "") + ' (' + best.level + ').</p>';
+    }
+
+    for (const day of days) for (const step of day.steps) {
+      if (isSnowyCategory(step.aifsCat) && !isSnowyCategory(step.cat)) {
+        const window = step.aifs?.window;
+        const event = {
+          startStamp: Number.isFinite(window?.from) ? window.from : step.startStamp,
+          endStamp: Number.isFinite(window?.to) ? window.to : step.endStamp
+        };
+        return '<p class="weather-alert-lead">AIFS sinyali: <b>' + localDayLabel(day.key) + ' ' +
+          rangeLabel(event, event) + ' arası</b> ' + CATEGORY_LABEL[step.aifsCat].toLocaleLowerCase("tr-TR") +
+          '; GFS aynı saatlerde kar sinyali vermiyor.</p>';
+      }
+    }
+    return "";
   }
 
   function render(result) {
@@ -488,11 +540,20 @@
     const status = $("weather-alerts-status");
 
     if (snowSection) {
-      snowSection.hidden = !result.snowAlerts.length;
+      // A successful forecast load should be distinguishable from a failed
+      // alert calculation, even when neither model expects snow or sleet.
+      snowSection.hidden = false;
       const host = $("weather-alerts-snow-days");
-      if (host) host.innerHTML = leadSentence(result.days) + result.days.map(renderDay).join("") +
-        (result.otherDays.length ? '<p class="weather-alert-other">Kar beklenmeyen günler: ' +
-          result.otherDays.map(day => localDayLabel(day.key) + ' ' + day.label).join(' · ') + '</p>' : '');
+      if (host) {
+        if (result.days.length) {
+          host.innerHTML = leadSentence(result.days) + result.days.map(renderDay).join("");
+        } else {
+          const message = result.aifsCheckedSteps > 0
+            ? "Önümüzdeki 7 günde GFS ve AIFS kar veya karla karışık yağmur sinyali üretmiyor."
+            : "GFS kar sinyali üretmiyor; AIFS ile eşleşen veri alınamadığı için model karşılaştırması eksik.";
+          host.innerHTML = '<p class="weather-alert-snow-day">' + message + '</p>';
+        }
+      }
     }
 
     if (status) {
@@ -504,9 +565,17 @@
           hour: "2-digit", minute: "2-digit", hourCycle: "h23"
         }).format(runDate) + " TSİ"
         : "—";
+      const aifsDate = result.aifsRunId ? new Date(result.aifsRunId) : null;
+      const aifsRunText = aifsDate && Number.isFinite(aifsDate.getTime())
+        ? new Intl.DateTimeFormat("tr-TR", {
+          timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit",
+          hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+        }).format(aifsDate) + " TSİ"
+        : "veri yok";
       status.textContent = "GFS · MeteoPT" +
         (result.seaTemperature === null ? "" : " · Karadeniz SST " + fmt(result.seaTemperature) + "°C") +
-        " · Döngü " + runText;
+        " · GFS döngü " + runText + " · AIFS " + aifsRunText +
+        " · eşleşen saat " + result.aifsCheckedSteps;
     }
   }
   async function loadSeaTemperature() {
@@ -607,7 +676,8 @@
   // Pure evaluator is exposed for offline contract tests; the page UI remains private.
   window.__ISTANBUL_HAVASI_ALERTS__ = {
     evaluateForecast, wetBulb, scoreSnowPotential, isNortherly, usableSeaTemperature,
-    aifsSummaryAtTime, classifyAifsPoint, buildStep, renderDay, daySummary, leadSentence, aifsSliceAt, aifsCategory, shortSnowLabel, shortAifsLabel, conciseReason
+    aifsSummaryAtTime, classifyAifsPoint, buildStep, renderDay, daySummary, leadSentence, aifsSliceAt,
+    aifsCategory, aifsOnlyRuns, isSnowyCategory, shortSnowLabel, shortAifsLabel, conciseReason
   };
 
   if (document.readyState === "loading") {
