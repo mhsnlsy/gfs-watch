@@ -1,12 +1,15 @@
 import fs from "node:fs";
 import assert from "node:assert/strict";
 
-for (const file of ["site/koy-observation-history.js", "site/home-observation-history.js"]) {
+const at = (utc, value) => ({ time: utc, value });
+
+// Köy keeps its own source-counter archive and local TSİ reconstruction.
+{
+  const file = "site/koy-observation-history.js";
   const source = fs.readFileSync(file, "utf8");
   const match = source.match(/function localDailyPrecipitation\(points\)\{[\s\S]*?\n\}\n/);
   assert.ok(match, file + ": localDailyPrecipitation not found");
   const fn = new Function(match[0] + "; return localDailyPrecipitation;")();
-  const at = (utc, value) => ({ time: utc, value });
   let out = fn([at("2026-11-26T09:00:00Z", 2.4), at("2026-11-26T10:00:00Z", 2.6)]);
   assert.deepEqual(out.map(p => p.value), [2.4, 2.6], file + ": mid-day window lost accumulated rain");
   out = fn([
@@ -23,4 +26,18 @@ for (const file of ["site/koy-observation-history.js", "site/home-observation-hi
   assert.ok(source.includes("data-retry") && source.includes("oh-retry"), file + ": retry button missing");
   assert.ok(source.includes("gapMs:bucketMinutes(state.hours)"), file + ": shared chart time domain missing");
 }
-console.log("Observation history: TSİ midnight rainfall and source rollover tests passed.");
+
+// Istanbul home uses the station-worker's verified daily rainfall, not a second
+// browser-side sum of the raw MGM counter. This keeps the home chart and climate
+// card on one Eyüpsultan 18101 calculation and one quality-control decision.
+{
+  const file = "site/home-observation-history.js";
+  const source = fs.readFileSync(file, "utf8");
+  assert.ok(source.includes('field:"rain_day_mm"'), file + ": server-verified daily field missing");
+  assert.ok(source.includes("/history-graph/eyupsultan"), file + ": Eyüpsultan history API missing");
+  assert.ok(!/function localDailyPrecipitation\(points\)/.test(source),
+    file + ": duplicate browser-side daily-rain calculation must stay removed");
+  assert.ok(source.includes("data-retry") && source.includes("oh-retry"), file + ": retry button missing");
+  assert.ok(source.includes("gapMs:bucketMinutes(state.hours)"), file + ": shared chart time domain missing");
+}
+console.log("Observation history: Köy TSİ rainfall and Eyüpsultan server-verified daily-rain contracts passed.");
