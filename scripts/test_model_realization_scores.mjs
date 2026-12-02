@@ -116,7 +116,7 @@ const beforeWindow = calculateModelRealization(cutoffSnapshot, [{
   observed_at_utc: iso(t15),
   rain_6h_mm: 100
 }], Date.parse("2026-12-02T16:00:00Z"));
-assert.equal(beforeWindow.observations.matched_times, 1);
+assert.equal(beforeWindow.observations.matched_times_by_model.gfs, 1);
 assert.equal(beforeWindow.models.gfs.t.n, 1);
 assert.equal(beforeWindow.models.gfs.r?.n || 0, 0,
   "a six-hour rainfall window that starts before 15:00 TSİ is excluded");
