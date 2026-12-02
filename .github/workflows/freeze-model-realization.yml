@@ -19,6 +19,7 @@ jobs:
   freeze:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Snapshot is created once from the live model endpoints; later scoring never changes it.
     steps:
       - name: Check out main
         uses: actions/checkout@v5
