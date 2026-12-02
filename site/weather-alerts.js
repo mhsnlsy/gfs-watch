@@ -492,10 +492,9 @@
 
   const valueText = values => {
     const n = (value, digits, unit) => value === null || value === undefined ? "—" : fmt(value, digits) + unit;
-    return n(values.temp2, 1, "°") + " · nem-termometre " + n(values.wet, 1, "°") + " · 850 hPa " +
-      n(values.t850, 1, "°") + " · rüzgâr " + n(values.wind, 0, " km/sa") + " · yağış " +
-      n(values.rain, 1, values.rainStar ? "* mm" : " mm") +
-      " · Snowln " + n(values.snowline, 0, " m");
+    return "T.2m " + n(values.temp2, 1, "°") + " · Wet-bulb " + n(values.wet, 1, "°") + " · T.850 " +
+      n(values.t850, 1, "°") + " · Rüzgâr " + n(values.wind, 0, " km/sa") + " · Yağış " +
+      n(values.rain, 1, values.rainStar ? "* mm" : " mm") + " · Snowln " + n(values.snowline, 0, " m");
   };
 
   function renderDetail(step) {
