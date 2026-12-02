@@ -1,0 +1,79 @@
+{
+  "schema": "istanbul-model-realization-scores.v1",
+  "updated_at_utc": "2026-12-02T15:24:17.861Z",
+  "started_at_utc": "2026-12-02T12:00:00Z",
+  "frozen_at_utc": "2026-12-02T12:40:38.561Z",
+  "valid_until_utc": "2026-12-10T20:59:59Z",
+  "station": {
+    "id": "18101",
+    "key": "eyupsultan",
+    "name": "MGM Eyüpsultan",
+    "updated_at_utc": "2026-12-02T15:24:17.680Z",
+    "latest_observation_utc": "2026-12-02T15:19:00.000Z"
+  },
+  "method": {
+    "common_valid_times": "Yalnızca dört modelin de tahmini bulunan aynı geçerlilik saatleri kullanılır.",
+    "observation_match_window_minutes": 45,
+    "temperature": "MAE üzerinden 100 - 25 × MAE(°C), alt sınır 0.",
+    "precipitation": "50% yağış var/yok isabeti + 50% miktar puanı; miktar 100 - 20 × MAE(mm), alt sınır 0.",
+    "wind": "Hız ve yön puanlarının ortalaması; hız 100 - 10 × MAE(km/sa), yön 100 - 2 × ortalama yön hatası(°).",
+    "precipitation_window": "Tüm yağışlar 6 saatlik pencerede karşılaştırılır; ECMWF'nin ardışık 3 saatlik iki toplamı birleştirilir.",
+    "overall": "Mevcut sıcaklık, yağış ve rüzgâr bileşenlerinin eşit ağırlıklı ortalaması. 3 eşleşmeden azsa geçicidir."
+  },
+  "observations": {
+    "fetched_samples": 7845,
+    "forecast_common_times": 0,
+    "matched_times": 0,
+    "unmatched_times": 0,
+    "maximum_observation_offset_minutes": 0,
+    "first_matched_valid_time_utc": null,
+    "last_matched_valid_time_utc": null
+  },
+  "common_matched_valid_times_utc": [],
+  "models": {
+    "gfs": {
+      "t": null,
+      "r": null,
+      "w": null,
+      "score": null,
+      "n": 0,
+      "componentCount": 0,
+      "minimumSamples": 0,
+      "provisional": true,
+      "daily": {}
+    },
+    "ecmwf": {
+      "t": null,
+      "r": null,
+      "w": null,
+      "score": null,
+      "n": 0,
+      "componentCount": 0,
+      "minimumSamples": 0,
+      "provisional": true,
+      "daily": {}
+    },
+    "aifs": {
+      "t": null,
+      "r": null,
+      "w": null,
+      "score": null,
+      "n": 0,
+      "componentCount": 0,
+      "minimumSamples": 0,
+      "provisional": true,
+      "daily": {}
+    },
+    "aigfs": {
+      "t": null,
+      "r": null,
+      "w": null,
+      "score": null,
+      "n": 0,
+      "componentCount": 0,
+      "minimumSamples": 0,
+      "provisional": true,
+      "daily": {}
+    }
+  }
+}
