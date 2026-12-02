@@ -146,6 +146,34 @@ for (const temp of [4.1, 5.0, 6.4, 8.0]) {
 }
 
 
+// An AIFS-only snow signal must still create a visible day when GFS forecasts dry weather.
+{
+  const target = point(24, { precipitation_6h_mm: 0 });
+  const aifsPoint = {
+    valid_time_utc: target.valid_time_utc,
+    temperature_2m_c: 1.0,
+    humidity_2m_percent: 95,
+    temperature_850hpa_c: -8,
+    snowln_m: 100,
+    precipitation_6h_mm: 1.2,
+    precipitation_interval_hours: 6
+  };
+  sandbox.window.__ISTANBUL_HAVASI_AIFS_DOC__ = {
+    models: { aifs: { runs: [{
+      run_id_utc: "2026-12-01T06:00:00Z",
+      forecast_3_hourly: [aifsPoint]
+    }] } }
+  };
+  const aifsOnly = api.evaluateForecast(doc([target]), now, sea);
+  assert.equal(aifsOnly.snowAlerts.length, 0, "GFS itself does not issue a snow alert in this case");
+  assert.equal(aifsOnly.days.length, 1, "AIFS-only snow is included in the day list");
+  assert.match(api.daySummary(aifsOnly.days[0].steps), /AIFS: Kar ihtimali/);
+  assert.match(api.daySummary(aifsOnly.days[0].steps), /GFS'nin kar sinyali vermediği saatleri/);
+  assert.match(api.leadSentence(aifsOnly.days), /AIFS sinyali/);
+  assert.equal(aifsOnly.aifsCheckedSteps, 1, "AIFS comparison coverage is counted");
+  sandbox.window.__ISTANBUL_HAVASI_AIFS_DOC__ = null;
+}
+
 const aifsMixed = api.classifyAifsPoint({
   temperature_2m_c: 3.6,
   precipitation_6h_mm: 0.7,
@@ -243,6 +271,8 @@ assert.ok(source.includes("Sınırlayıcı etken yok"), "every alert card keeps 
   sandbox.window.__ISTANBUL_HAVASI_AIFS_DOC__ = null;
   const noAi = api.evaluateForecast(doc(pts), base, sea).days[0];
   assert.ok(!api.renderDay(noAi).includes("aynı fikirde"), "no AIFS data is never reported as agreement");
-  assert.ok(res.otherDays.every(item => item.label === "yağmur" || item.label === "kuru"));
+  assert.equal(noAi.length, undefined);
+  assert.ok(!Object.prototype.hasOwnProperty.call(res, "otherDays"), "non-snow days are not part of the alert result");
+assert.ok(!source.includes("Kar beklenmeyen günler:"), "the card never lists days without a snow/sleet signal");
 }
 console.log("Weather alerts: compact GFS/AIFS table and concise rationale passed.");
