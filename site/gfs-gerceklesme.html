@@ -112,7 +112,7 @@ tr.best td{background:rgba(125,211,215,.07)}
     <div><b>🌧️ Yağış</b>%50 yağış var/yok isabeti + %50 miktar isabeti. 5 mm ortalama miktar hatası 0 puandır.</div>
     <div><b>💨 Rüzgâr</b>%50 hız + %50 yön. Hızda 10 km/sa, yönde 50° ortalama hata 0 puandır.</div>
   </div>
-  <p class="intro" style="margin-top:9px">Genel puan = sıcaklık + yağış + rüzgâr puanlarının eşit ortalaması. Üç değişkende de kullanılabilir veri oluşmadan genel puan açıklanmaz. ECMWF'nin 3 saatlik yağış dilimleri birleştirilerek 6 saatlik Eyüpsultan ölçümüyle karşılaştırılır. Ölçüm bulunmayan saatler puanlamaya dahil edilmez.</p>
+  <p class="intro" style="margin-top:9px">Genel puan = mevcut sıcaklık, yağış ve rüzgâr puanlarının eşit ağırlıklı ortalaması. Eksik bileşenler tamamlandıkça puan kesinleşir. ECMWF'nin 3 saatlik yağış dilimleri birleştirilerek 6 saatlik Eyüpsultan ölçümüyle karşılaştırılır. Ölçüm bulunmayan saatler puanlamaya dahil edilmez.</p>
 </section>
 </main>
 
@@ -176,8 +176,10 @@ function calc(snapshot,samples){
    const t=scoreTemp(ps.t),r=scoreRain(ps.r),w=scoreWind(ps.w);
    // The overall result is withheld until all three equal-weight components
    // have usable data; a missing component is never silently omitted.
-   const score=t&&r&&w?(t.score+r.score+w.score)/3:null;
-   out[m]={t,r,w,score,n:Math.min(ps.t.length,ps.r.length,ps.w.length),daily};
+   const available=[t,r,w].filter(Boolean);
+   const score=available.length?available.reduce((a,x)=>a+x.score,0)/available.length:null;
+   const componentCount=available.length;
+   out[m]={t,r,w,score,n:Math.max(ps.t.length,ps.r.length,ps.w.length),componentCount,provisional:componentCount<3,daily};
  }
  return out;
 }
@@ -186,7 +188,7 @@ function render(snapshot,scores,samples){
  document.getElementById("scoreboard").innerHTML=MODELS.map(m=>{
    const s=scores[m],rank=ranked.findIndex(x=>x.m===m)+1;
    return '<div class="model"><h3>'+NAME[m]+'</h3><div class="score">'+(s.score==null?"—":fmt(s.score,1))+'<small>/100</small></div>'+
-   '<div class="rank">'+(rank?"#"+rank:"Henüz yeterli veri yok")+'</div>'+
+   '<div class="rank">'+(rank?"#"+rank:(s.score==null?"Henüz gerçekleşen eşleşme yok":s.provisional?"Geçici puan · "+s.componentCount+"/3 bileşen":"Güncel puan · 3/3 bileşen"))+'</div>'+
    '<div class="bar"><i style="width:'+(s.score||0)+'%"></i></div>'+
    '<div class="detail">Sıcaklık <b>'+fmt(s.t?.score,1)+'</b> · Yağış <b>'+fmt(s.r?.score,1)+'</b> · Rüzgâr <b>'+fmt(s.w?.score,1)+'</b><br>eşleşen saat <b>'+s.n+'</b></div></div>';
  }).join("");
