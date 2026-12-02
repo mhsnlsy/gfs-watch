@@ -1,6 +1,6 @@
 {
   "schema": "istanbul-model-realization-scores.v1",
-  "updated_at_utc": "2026-12-02T15:43:52.056Z",
+  "updated_at_utc": "2026-12-02T15:44:38.608Z",
   "started_at_utc": "2026-12-02T12:00:00Z",
   "frozen_at_utc": "2026-12-02T12:40:38.561Z",
   "valid_until_utc": "2026-12-10T20:59:59Z",
@@ -8,7 +8,7 @@
     "id": "18101",
     "key": "eyupsultan",
     "name": "MGM Eyüpsultan",
-    "updated_at_utc": "2026-12-02T15:43:51.894Z",
+    "updated_at_utc": "2026-12-02T15:44:38.501Z",
     "latest_observation_utc": "2026-12-02T15:39:00.000Z"
   },
   "method": {
@@ -23,7 +23,7 @@
     "overall": "Mevcut sıcaklık, yağış ve rüzgâr bileşenlerinin eşit ağırlıklı ortalaması. 3 eşleşmeden azsa geçicidir."
   },
   "observations": {
-    "fetched_samples": 7851,
+    "fetched_samples": 7852,
     "unique_observation_times": 4597,
     "forecast_times_by_model": {
       "gfs": 2,
