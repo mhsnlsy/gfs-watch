@@ -307,7 +307,7 @@
     const verdict = classifyAifsPoint(point, own);
     if (!verdict) return null;
     const span = num(point.precipitation_interval_hours) || 6;
-    const window = own !== null && span > 3 ? { from: stamp - span * HOUR_MS, to: stamp, mm: own } : null;
+    const window = own !== null && span > 3 ? { from: stamp, to: stamp + span * HOUR_MS, mm: own } : null;
     return { ...verdict, window };
   }
 
@@ -329,7 +329,7 @@
       note = "Yağış var ama yüzey sıcaklığı kar için fazla yüksek";
     }
     return {
-      key, stamp: item.stamp, startStamp: item.stamp - (item.hours || 3) * HOUR_MS, cat, level,
+      key, stamp: item.stamp, startStamp: item.stamp, endStamp: item.stamp + (item.hours || 3) * HOUR_MS, cat, level,
       score: scored ? scored.score : 0,
       note,
       gfs: {
@@ -348,24 +348,23 @@
     const raw = Array.isArray(doc?.forecast_6_hourly) ? doc.forecast_6_hourly : [];
     const sorted = raw.map(point => ({ point, stamp: Date.parse(point?.valid_time_utc || "") }))
       .filter(item => Number.isFinite(item.stamp)).sort((a, b) => a.stamp - b.stamp);
-    // Slice length comes from the data (GFS is 3-hourly): declared interval, else the
-    // gap to the previous step, else 3 h.
+    // Slices follow the model table: the row at 06:00 is the 06:00-09:00 slice. Its length is
+    // the gap to the next row (GFS is 3-hourly), else the declared interval, else 3 h.
     const points = sorted.map((item, index) => {
       const declared = num(item.point.precipitation_interval_hours);
-      const gap = index ? (item.stamp - sorted[index - 1].stamp) / HOUR_MS : NaN;
-      const hours = declared !== null && declared > 0 && declared <= 6 ? declared
-        : (gap >= 1 && gap <= 6 ? gap : 3);
+      const gap = index + 1 < sorted.length ? (sorted[index + 1].stamp - item.stamp) / HOUR_MS : NaN;
+      const hours = gap >= 1 && gap <= 6 ? gap
+        : (declared !== null && declared > 0 && declared <= 6 ? declared : 3);
       return { ...item, hours };
-    }).filter(item => item.stamp >= now - 30 * 60000 && item.stamp <= now + SEVEN_DAYS_MS);
+    }).filter(item => item.stamp + item.hours * HOUR_MS > now && item.stamp <= now + SEVEN_DAYS_MS);
 
     const snowByDay = new Map();
     const stepsByDay = new Map();
     for (const item of points) {
       const scored = scoreSnowPotential(item.point, seaTemperature);
       const aifs = aifsSliceAt(window.__ISTANBUL_HAVASI_AIFS_DOC__, item.stamp);
-      // A slice covers the hours that end at its valid time, so 00:00 belongs to the
-      // previous local day (21:00–24:00).
-      const key = localDateKey(item.stamp - 1);
+      // Same reading as the model table: the row at 06:00 is the 06:00–09:00 slice.
+      const key = localDateKey(item.stamp);
       const step = buildStep(item, scored, aifs, key);
       if (!stepsByDay.has(key)) stepsByDay.set(key, []);
       stepsByDay.get(key).push(step);
@@ -423,7 +422,7 @@
   }
 
   function rangeLabel(first, last) {
-    return hourLabel(first.startStamp) + "–" + hourLabel(last.stamp);
+    return localTimeLabel(first.startStamp).slice(0, 2) + "–" + hourLabel(last.endStamp);
   }
 
   function stepVerdict(step) {
