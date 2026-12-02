@@ -237,6 +237,7 @@ export function calculateModelRealization(snapshot, rawSamples, now = Date.now()
     maxObservationOffsetMs = Math.max(maxObservationOffsetMs, matched.gapMs);
     const day = localDayKey(validTime);
     pairs[key].daily[day] = (pairs[key].daily[day] || 0) + 1;
+    }
   }
 
   const models = {};
