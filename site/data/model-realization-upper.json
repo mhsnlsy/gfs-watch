@@ -1,5 +1,6 @@
 {
  "captured_at_utc": "2026-12-02T21:37:57.858Z",
+ "wind_captured_at_utc": "2026-12-02T21:51:20.532Z",
  "models": {
   "aifs": {
    "run_id_utc": "2026-12-02T06:00:00Z",
@@ -7,202 +8,282 @@
     {
      "valid_time_utc": "2026-12-02T12:00:00Z",
      "temperature_850hpa_c": -3.6,
-     "temperature_500hpa_c": -23.3
+     "temperature_500hpa_c": -23.3,
+     "wind_speed_850hpa_kmh": 53.3,
+     "wind_direction_850hpa_deg": 49
     },
     {
      "valid_time_utc": "2026-12-02T18:00:00Z",
      "temperature_850hpa_c": -3,
-     "temperature_500hpa_c": -24.3
+     "temperature_500hpa_c": -24.3,
+     "wind_speed_850hpa_kmh": 53.4,
+     "wind_direction_850hpa_deg": 51
     },
     {
      "valid_time_utc": "2026-12-03T00:00:00Z",
      "temperature_850hpa_c": -2.7,
-     "temperature_500hpa_c": -24.5
+     "temperature_500hpa_c": -24.5,
+     "wind_speed_850hpa_kmh": 48.4,
+     "wind_direction_850hpa_deg": 52
     },
     {
      "valid_time_utc": "2026-12-03T06:00:00Z",
      "temperature_850hpa_c": -2.2,
-     "temperature_500hpa_c": -24
+     "temperature_500hpa_c": -24,
+     "wind_speed_850hpa_kmh": 47,
+     "wind_direction_850hpa_deg": 54
     },
     {
      "valid_time_utc": "2026-12-03T12:00:00Z",
      "temperature_850hpa_c": -1.4,
-     "temperature_500hpa_c": -23.1
+     "temperature_500hpa_c": -23.1,
+     "wind_speed_850hpa_kmh": 39.8,
+     "wind_direction_850hpa_deg": 54
     },
     {
      "valid_time_utc": "2026-12-03T18:00:00Z",
      "temperature_850hpa_c": -0.6,
-     "temperature_500hpa_c": -22.6
+     "temperature_500hpa_c": -22.6,
+     "wind_speed_850hpa_kmh": 38.6,
+     "wind_direction_850hpa_deg": 51
     },
     {
      "valid_time_utc": "2026-12-04T00:00:00Z",
      "temperature_850hpa_c": -0.6,
-     "temperature_500hpa_c": -21.7
+     "temperature_500hpa_c": -21.7,
+     "wind_speed_850hpa_kmh": 30.4,
+     "wind_direction_850hpa_deg": 36
     },
     {
      "valid_time_utc": "2026-12-04T06:00:00Z",
      "temperature_850hpa_c": -1.8,
-     "temperature_500hpa_c": -20.3
+     "temperature_500hpa_c": -20.3,
+     "wind_speed_850hpa_kmh": 32.6,
+     "wind_direction_850hpa_deg": 15
     },
     {
      "valid_time_utc": "2026-12-04T12:00:00Z",
      "temperature_850hpa_c": -4.1,
-     "temperature_500hpa_c": -21.2
+     "temperature_500hpa_c": -21.2,
+     "wind_speed_850hpa_kmh": 31.1,
+     "wind_direction_850hpa_deg": 11
     },
     {
      "valid_time_utc": "2026-12-04T18:00:00Z",
      "temperature_850hpa_c": -4.5,
-     "temperature_500hpa_c": -21.9
+     "temperature_500hpa_c": -21.9,
+     "wind_speed_850hpa_kmh": 33,
+     "wind_direction_850hpa_deg": 28
     },
     {
      "valid_time_utc": "2026-12-05T00:00:00Z",
      "temperature_850hpa_c": -4.7,
-     "temperature_500hpa_c": -22.6
+     "temperature_500hpa_c": -22.6,
+     "wind_speed_850hpa_kmh": 22.8,
+     "wind_direction_850hpa_deg": 33
     },
     {
      "valid_time_utc": "2026-12-05T06:00:00Z",
      "temperature_850hpa_c": -5.1,
-     "temperature_500hpa_c": -24
+     "temperature_500hpa_c": -24,
+     "wind_speed_850hpa_kmh": 26.9,
+     "wind_direction_850hpa_deg": 19
     },
     {
      "valid_time_utc": "2026-12-05T12:00:00Z",
      "temperature_850hpa_c": -5.3,
-     "temperature_500hpa_c": -25.7
+     "temperature_500hpa_c": -25.7,
+     "wind_speed_850hpa_kmh": 24.4,
+     "wind_direction_850hpa_deg": 14
     },
     {
      "valid_time_utc": "2026-12-05T18:00:00Z",
      "temperature_850hpa_c": -6.3,
-     "temperature_500hpa_c": -28
+     "temperature_500hpa_c": -28,
+     "wind_speed_850hpa_kmh": 28.6,
+     "wind_direction_850hpa_deg": 14
     },
     {
      "valid_time_utc": "2026-12-06T00:00:00Z",
      "temperature_850hpa_c": -6.6,
-     "temperature_500hpa_c": -29.9
+     "temperature_500hpa_c": -29.9,
+     "wind_speed_850hpa_kmh": 31.9,
+     "wind_direction_850hpa_deg": 14
     },
     {
      "valid_time_utc": "2026-12-06T06:00:00Z",
      "temperature_850hpa_c": -6.8,
-     "temperature_500hpa_c": -31.3
+     "temperature_500hpa_c": -31.3,
+     "wind_speed_850hpa_kmh": 37.3,
+     "wind_direction_850hpa_deg": 25
     },
     {
      "valid_time_utc": "2026-12-06T12:00:00Z",
      "temperature_850hpa_c": -6.6,
-     "temperature_500hpa_c": -31.7
+     "temperature_500hpa_c": -31.7,
+     "wind_speed_850hpa_kmh": 49.3,
+     "wind_direction_850hpa_deg": 26
     },
     {
      "valid_time_utc": "2026-12-06T18:00:00Z",
      "temperature_850hpa_c": -7.4,
-     "temperature_500hpa_c": -32
+     "temperature_500hpa_c": -32,
+     "wind_speed_850hpa_kmh": 56.7,
+     "wind_direction_850hpa_deg": 24
     },
     {
      "valid_time_utc": "2026-12-07T00:00:00Z",
      "temperature_850hpa_c": -8,
-     "temperature_500hpa_c": -33.6
+     "temperature_500hpa_c": -33.6,
+     "wind_speed_850hpa_kmh": 53.7,
+     "wind_direction_850hpa_deg": 21
     },
     {
      "valid_time_utc": "2026-12-07T06:00:00Z",
      "temperature_850hpa_c": -8.1,
-     "temperature_500hpa_c": -34.1
+     "temperature_500hpa_c": -34.1,
+     "wind_speed_850hpa_kmh": 53.3,
+     "wind_direction_850hpa_deg": 23
     },
     {
      "valid_time_utc": "2026-12-07T12:00:00Z",
      "temperature_850hpa_c": -7.7,
-     "temperature_500hpa_c": -31.7
+     "temperature_500hpa_c": -31.7,
+     "wind_speed_850hpa_kmh": 44.7,
+     "wind_direction_850hpa_deg": 18
     },
     {
      "valid_time_utc": "2026-12-07T18:00:00Z",
      "temperature_850hpa_c": -7.8,
-     "temperature_500hpa_c": -30.1
+     "temperature_500hpa_c": -30.1,
+     "wind_speed_850hpa_kmh": 37.3,
+     "wind_direction_850hpa_deg": 20
     },
     {
      "valid_time_utc": "2026-12-08T00:00:00Z",
      "temperature_850hpa_c": -8.1,
-     "temperature_500hpa_c": -28.5
+     "temperature_500hpa_c": -28.5,
+     "wind_speed_850hpa_kmh": 29.5,
+     "wind_direction_850hpa_deg": 9
     },
     {
      "valid_time_utc": "2026-12-08T06:00:00Z",
      "temperature_850hpa_c": -7.6,
-     "temperature_500hpa_c": -27.3
+     "temperature_500hpa_c": -27.3,
+     "wind_speed_850hpa_kmh": 29.6,
+     "wind_direction_850hpa_deg": 10
     },
     {
      "valid_time_utc": "2026-12-08T12:00:00Z",
      "temperature_850hpa_c": -6.8,
-     "temperature_500hpa_c": -26.4
+     "temperature_500hpa_c": -26.4,
+     "wind_speed_850hpa_kmh": 14.6,
+     "wind_direction_850hpa_deg": 340
     },
     {
      "valid_time_utc": "2026-12-08T18:00:00Z",
      "temperature_850hpa_c": -5.9,
-     "temperature_500hpa_c": -25.2
+     "temperature_500hpa_c": -25.2,
+     "wind_speed_850hpa_kmh": 17.7,
+     "wind_direction_850hpa_deg": 316
     },
     {
      "valid_time_utc": "2026-12-09T00:00:00Z",
      "temperature_850hpa_c": -4.7,
-     "temperature_500hpa_c": -24.3
+     "temperature_500hpa_c": -24.3,
+     "wind_speed_850hpa_kmh": 25.1,
+     "wind_direction_850hpa_deg": 289
     },
     {
      "valid_time_utc": "2026-12-09T06:00:00Z",
      "temperature_850hpa_c": -4.1,
-     "temperature_500hpa_c": -23.8
+     "temperature_500hpa_c": -23.8,
+     "wind_speed_850hpa_kmh": 34.7,
+     "wind_direction_850hpa_deg": 287
     },
     {
      "valid_time_utc": "2026-12-09T12:00:00Z",
      "temperature_850hpa_c": -3.6,
-     "temperature_500hpa_c": -23.1
+     "temperature_500hpa_c": -23.1,
+     "wind_speed_850hpa_kmh": 34.9,
+     "wind_direction_850hpa_deg": 277
     },
     {
      "valid_time_utc": "2026-12-09T18:00:00Z",
      "temperature_850hpa_c": -3.3,
-     "temperature_500hpa_c": -23.6
+     "temperature_500hpa_c": -23.6,
+     "wind_speed_850hpa_kmh": 33.5,
+     "wind_direction_850hpa_deg": 282
     },
     {
      "valid_time_utc": "2026-12-10T00:00:00Z",
      "temperature_850hpa_c": -3.1,
-     "temperature_500hpa_c": -24
+     "temperature_500hpa_c": -24,
+     "wind_speed_850hpa_kmh": null,
+     "wind_direction_850hpa_deg": null
     },
     {
      "valid_time_utc": "2026-12-10T06:00:00Z",
      "temperature_850hpa_c": -2.7,
-     "temperature_500hpa_c": -24.5
+     "temperature_500hpa_c": -24.5,
+     "wind_speed_850hpa_kmh": null,
+     "wind_direction_850hpa_deg": null
     },
     {
      "valid_time_utc": "2026-12-10T12:00:00Z",
      "temperature_850hpa_c": -1.7,
-     "temperature_500hpa_c": -24.7
+     "temperature_500hpa_c": -24.7,
+     "wind_speed_850hpa_kmh": null,
+     "wind_direction_850hpa_deg": null
     },
     {
      "valid_time_utc": "2026-12-10T18:00:00Z",
      "temperature_850hpa_c": -0.6,
-     "temperature_500hpa_c": -24.7
+     "temperature_500hpa_c": -24.7,
+     "wind_speed_850hpa_kmh": null,
+     "wind_direction_850hpa_deg": null
     },
     {
      "valid_time_utc": "2026-12-11T00:00:00Z",
      "temperature_850hpa_c": 0,
-     "temperature_500hpa_c": -23.8
+     "temperature_500hpa_c": -23.8,
+     "wind_speed_850hpa_kmh": null,
+     "wind_direction_850hpa_deg": null
     },
     {
      "valid_time_utc": "2026-12-11T06:00:00Z",
      "temperature_850hpa_c": 0.2,
-     "temperature_500hpa_c": -22.9
+     "temperature_500hpa_c": -22.9,
+     "wind_speed_850hpa_kmh": null,
+     "wind_direction_850hpa_deg": null
     },
     {
      "valid_time_utc": "2026-12-11T12:00:00Z",
      "temperature_850hpa_c": 1,
-     "temperature_500hpa_c": -23.1
+     "temperature_500hpa_c": -23.1,
+     "wind_speed_850hpa_kmh": null,
+     "wind_direction_850hpa_deg": null
     },
     {
      "valid_time_utc": "2026-12-11T18:00:00Z",
      "temperature_850hpa_c": 0.8,
-     "temperature_500hpa_c": -24
+     "temperature_500hpa_c": -24,
+     "wind_speed_850hpa_kmh": null,
+     "wind_direction_850hpa_deg": null
     },
     {
      "valid_time_utc": "2026-12-12T00:00:00Z",
      "temperature_850hpa_c": 0.2,
-     "temperature_500hpa_c": -24.7
+     "temperature_500hpa_c": -24.7,
+     "wind_speed_850hpa_kmh": null,
+     "wind_direction_850hpa_deg": null
     },
     {
      "valid_time_utc": "2026-12-12T06:00:00Z",
      "temperature_850hpa_c": -0.2,
-     "temperature_500hpa_c": -25.2
+     "temperature_500hpa_c": -25.2,
+     "wind_speed_850hpa_kmh": null,
+     "wind_direction_850hpa_deg": null
     }
    ]
   },
@@ -212,202 +293,282 @@
     {
      "valid_time_utc": "2026-12-02T12:00:00Z",
      "temperature_850hpa_c": -4.5,
-     "temperature_500hpa_c": -23.6
+     "temperature_500hpa_c": -23.6,
+     "wind_speed_850hpa_kmh": 41.7,
+     "wind_direction_850hpa_deg": 37
     },
     {
      "valid_time_utc": "2026-12-02T18:00:00Z",
      "temperature_850hpa_c": -2.8,
-     "temperature_500hpa_c": -24.3
+     "temperature_500hpa_c": -24.3,
+     "wind_speed_850hpa_kmh": 45.5,
+     "wind_direction_850hpa_deg": 55
     },
     {
      "valid_time_utc": "2026-12-03T00:00:00Z",
      "temperature_850hpa_c": -2.7,
-     "temperature_500hpa_c": -24.7
+     "temperature_500hpa_c": -24.7,
+     "wind_speed_850hpa_kmh": 42.4,
+     "wind_direction_850hpa_deg": 51
     },
     {
      "valid_time_utc": "2026-12-03T06:00:00Z",
      "temperature_850hpa_c": -2.8,
-     "temperature_500hpa_c": -24.3
+     "temperature_500hpa_c": -24.3,
+     "wind_speed_850hpa_kmh": 46.2,
+     "wind_direction_850hpa_deg": 49
     },
     {
      "valid_time_utc": "2026-12-03T12:00:00Z",
      "temperature_850hpa_c": -3.4,
-     "temperature_500hpa_c": -23.6
+     "temperature_500hpa_c": -23.6,
+     "wind_speed_850hpa_kmh": 44.8,
+     "wind_direction_850hpa_deg": 45
     },
     {
      "valid_time_utc": "2026-12-03T18:00:00Z",
      "temperature_850hpa_c": -3.4,
-     "temperature_500hpa_c": -23.1
+     "temperature_500hpa_c": -23.1,
+     "wind_speed_850hpa_kmh": 39,
+     "wind_direction_850hpa_deg": 47
     },
     {
      "valid_time_utc": "2026-12-04T00:00:00Z",
      "temperature_850hpa_c": -3.4,
-     "temperature_500hpa_c": -21.9
+     "temperature_500hpa_c": -21.9,
+     "wind_speed_850hpa_kmh": 26.5,
+     "wind_direction_850hpa_deg": 35
     },
     {
      "valid_time_utc": "2026-12-04T06:00:00Z",
      "temperature_850hpa_c": -3.3,
-     "temperature_500hpa_c": -21.2
+     "temperature_500hpa_c": -21.2,
+     "wind_speed_850hpa_kmh": 29.1,
+     "wind_direction_850hpa_deg": 17
     },
     {
      "valid_time_utc": "2026-12-04T12:00:00Z",
      "temperature_850hpa_c": -5.1,
-     "temperature_500hpa_c": -21.5
+     "temperature_500hpa_c": -21.5,
+     "wind_speed_850hpa_kmh": 28.7,
+     "wind_direction_850hpa_deg": 15
     },
     {
      "valid_time_utc": "2026-12-04T18:00:00Z",
      "temperature_850hpa_c": -4.6,
-     "temperature_500hpa_c": -21.7
+     "temperature_500hpa_c": -21.7,
+     "wind_speed_850hpa_kmh": 26.3,
+     "wind_direction_850hpa_deg": 28
     },
     {
      "valid_time_utc": "2026-12-05T00:00:00Z",
      "temperature_850hpa_c": -5.4,
-     "temperature_500hpa_c": -22.6
+     "temperature_500hpa_c": -22.6,
+     "wind_speed_850hpa_kmh": 21.2,
+     "wind_direction_850hpa_deg": 28
     },
     {
      "valid_time_utc": "2026-12-05T06:00:00Z",
      "temperature_850hpa_c": -5.7,
-     "temperature_500hpa_c": -24
+     "temperature_500hpa_c": -24,
+     "wind_speed_850hpa_kmh": 25.9,
+     "wind_direction_850hpa_deg": 24
     },
     {
      "valid_time_utc": "2026-12-05T12:00:00Z",
      "temperature_850hpa_c": -6.3,
-     "temperature_500hpa_c": -25.2
+     "temperature_500hpa_c": -25.2,
+     "wind_speed_850hpa_kmh": 27.4,
+     "wind_direction_850hpa_deg": 15
     },
     {
      "valid_time_utc": "2026-12-05T18:00:00Z",
      "temperature_850hpa_c": -7,
-     "temperature_500hpa_c": -27.5
+     "temperature_500hpa_c": -27.5,
+     "wind_speed_850hpa_kmh": 30,
+     "wind_direction_850hpa_deg": 24
     },
     {
      "valid_time_utc": "2026-12-06T00:00:00Z",
      "temperature_850hpa_c": -7,
-     "temperature_500hpa_c": -30.3
+     "temperature_500hpa_c": -30.3,
+     "wind_speed_850hpa_kmh": 31.3,
+     "wind_direction_850hpa_deg": 19
     },
     {
      "valid_time_utc": "2026-12-06T06:00:00Z",
      "temperature_850hpa_c": -7.2,
-     "temperature_500hpa_c": -32
+     "temperature_500hpa_c": -32,
+     "wind_speed_850hpa_kmh": 37.1,
+     "wind_direction_850hpa_deg": 16
     },
     {
      "valid_time_utc": "2026-12-06T12:00:00Z",
      "temperature_850hpa_c": -6.5,
-     "temperature_500hpa_c": -33.1
+     "temperature_500hpa_c": -33.1,
+     "wind_speed_850hpa_kmh": 44,
+     "wind_direction_850hpa_deg": 17
     },
     {
      "valid_time_utc": "2026-12-06T18:00:00Z",
      "temperature_850hpa_c": -7.2,
-     "temperature_500hpa_c": -33.1
+     "temperature_500hpa_c": -33.1,
+     "wind_speed_850hpa_kmh": 56.8,
+     "wind_direction_850hpa_deg": 20
     },
     {
      "valid_time_utc": "2026-12-07T00:00:00Z",
      "temperature_850hpa_c": -7.8,
-     "temperature_500hpa_c": -32.9
+     "temperature_500hpa_c": -32.9,
+     "wind_speed_850hpa_kmh": 47.8,
+     "wind_direction_850hpa_deg": 15
     },
     {
      "valid_time_utc": "2026-12-07T06:00:00Z",
      "temperature_850hpa_c": -9.1,
-     "temperature_500hpa_c": -31.5
+     "temperature_500hpa_c": -31.5,
+     "wind_speed_850hpa_kmh": 38.6,
+     "wind_direction_850hpa_deg": 17
     },
     {
      "valid_time_utc": "2026-12-07T12:00:00Z",
      "temperature_850hpa_c": -10,
-     "temperature_500hpa_c": -28
+     "temperature_500hpa_c": -28,
+     "wind_speed_850hpa_kmh": 24.8,
+     "wind_direction_850hpa_deg": 354
     },
     {
      "valid_time_utc": "2026-12-07T18:00:00Z",
      "temperature_850hpa_c": -9.3,
-     "temperature_500hpa_c": -29.4
+     "temperature_500hpa_c": -29.4,
+     "wind_speed_850hpa_kmh": 35.5,
+     "wind_direction_850hpa_deg": 347
     },
     {
      "valid_time_utc": "2026-12-08T00:00:00Z",
      "temperature_850hpa_c": -8.3,
-     "temperature_500hpa_c": -33.1
+     "temperature_500hpa_c": -33.1,
+     "wind_speed_850hpa_kmh": 45.7,
+     "wind_direction_850hpa_deg": 348
     },
     {
      "valid_time_utc": "2026-12-08T06:00:00Z",
      "temperature_850hpa_c": -8.3,
-     "temperature_500hpa_c": -33.6
+     "temperature_500hpa_c": -33.6,
+     "wind_speed_850hpa_kmh": 45.3,
+     "wind_direction_850hpa_deg": 355
     },
     {
      "valid_time_utc": "2026-12-08T12:00:00Z",
      "temperature_850hpa_c": -8.4,
-     "temperature_500hpa_c": -32
+     "temperature_500hpa_c": -32,
+     "wind_speed_850hpa_kmh": 33.1,
+     "wind_direction_850hpa_deg": 345
     },
     {
      "valid_time_utc": "2026-12-08T18:00:00Z",
      "temperature_850hpa_c": -7.6,
-     "temperature_500hpa_c": -29.6
+     "temperature_500hpa_c": -29.6,
+     "wind_speed_850hpa_kmh": 26.3,
+     "wind_direction_850hpa_deg": 337
     },
     {
      "valid_time_utc": "2026-12-09T00:00:00Z",
      "temperature_850hpa_c": -5.8,
-     "temperature_500hpa_c": -26.1
+     "temperature_500hpa_c": -26.1,
+     "wind_speed_850hpa_kmh": 30,
+     "wind_direction_850hpa_deg": 296
     },
     {
      "valid_time_utc": "2026-12-09T06:00:00Z",
      "temperature_850hpa_c": -3.3,
-     "temperature_500hpa_c": -24
+     "temperature_500hpa_c": -24,
+     "wind_speed_850hpa_kmh": 47.5,
+     "wind_direction_850hpa_deg": 282
     },
     {
      "valid_time_utc": "2026-12-09T12:00:00Z",
      "temperature_850hpa_c": -1.3,
-     "temperature_500hpa_c": -22.2
+     "temperature_500hpa_c": -22.2,
+     "wind_speed_850hpa_kmh": 50.9,
+     "wind_direction_850hpa_deg": 282
     },
     {
      "valid_time_utc": "2026-12-09T18:00:00Z",
      "temperature_850hpa_c": -0.4,
-     "temperature_500hpa_c": -21.7
+     "temperature_500hpa_c": -21.7,
+     "wind_speed_850hpa_kmh": 47.4,
+     "wind_direction_850hpa_deg": 278
     },
     {
      "valid_time_utc": "2026-12-10T00:00:00Z",
      "temperature_850hpa_c": 1.1,
-     "temperature_500hpa_c": -21.7
+     "temperature_500hpa_c": -21.7,
+     "wind_speed_850hpa_kmh": null,
+     "wind_direction_850hpa_deg": null
     },
     {
      "valid_time_utc": "2026-12-10T06:00:00Z",
      "temperature_850hpa_c": 1.9,
-     "temperature_500hpa_c": -22.2
+     "temperature_500hpa_c": -22.2,
+     "wind_speed_850hpa_kmh": null,
+     "wind_direction_850hpa_deg": null
     },
     {
      "valid_time_utc": "2026-12-10T12:00:00Z",
      "temperature_850hpa_c": 2.7,
-     "temperature_500hpa_c": -22.4
+     "temperature_500hpa_c": -22.4,
+     "wind_speed_850hpa_kmh": null,
+     "wind_direction_850hpa_deg": null
     },
     {
      "valid_time_utc": "2026-12-10T18:00:00Z",
      "temperature_850hpa_c": 1.7,
-     "temperature_500hpa_c": -23.1
+     "temperature_500hpa_c": -23.1,
+     "wind_speed_850hpa_kmh": null,
+     "wind_direction_850hpa_deg": null
     },
     {
      "valid_time_utc": "2026-12-11T00:00:00Z",
      "temperature_850hpa_c": 0.7,
-     "temperature_500hpa_c": -23.6
+     "temperature_500hpa_c": -23.6,
+     "wind_speed_850hpa_kmh": null,
+     "wind_direction_850hpa_deg": null
     },
     {
      "valid_time_utc": "2026-12-11T06:00:00Z",
      "temperature_850hpa_c": 0.4,
-     "temperature_500hpa_c": -24.7
+     "temperature_500hpa_c": -24.7,
+     "wind_speed_850hpa_kmh": null,
+     "wind_direction_850hpa_deg": null
     },
     {
      "valid_time_utc": "2026-12-11T12:00:00Z",
      "temperature_850hpa_c": 0.1,
-     "temperature_500hpa_c": -25.7
+     "temperature_500hpa_c": -25.7,
+     "wind_speed_850hpa_kmh": null,
+     "wind_direction_850hpa_deg": null
     },
     {
      "valid_time_utc": "2026-12-11T18:00:00Z",
      "temperature_850hpa_c": -0.2,
-     "temperature_500hpa_c": -25.7
+     "temperature_500hpa_c": -25.7,
+     "wind_speed_850hpa_kmh": null,
+     "wind_direction_850hpa_deg": null
     },
     {
      "valid_time_utc": "2026-12-12T00:00:00Z",
      "temperature_850hpa_c": -0.7,
-     "temperature_500hpa_c": -25.7
+     "temperature_500hpa_c": -25.7,
+     "wind_speed_850hpa_kmh": null,
+     "wind_direction_850hpa_deg": null
     },
     {
      "valid_time_utc": "2026-12-12T06:00:00Z",
      "temperature_850hpa_c": -1.9,
-     "temperature_500hpa_c": -26.1
+     "temperature_500hpa_c": -26.1,
+     "wind_speed_850hpa_kmh": null,
+     "wind_direction_850hpa_deg": null
     }
    ]
   }
