@@ -493,11 +493,11 @@
 
   function modelCategoryPhrase(category) {
     return ({
-      snow: "kar ihtimali",
-      mixed: "karla karışık yağmur ihtimali",
-      rain: "yağmur",
+      snow: "kar ihtimali veriyor",
+      mixed: "karla karışık yağmur ihtimali veriyor",
+      rain: "yağmur bekliyor",
       none: "yağış beklemiyor"
-    })[category] || "tahmin yok";
+    })[category] || "tahmin veremiyor";
   }
 
   function gfsSnowLine(steps) {
@@ -533,7 +533,7 @@
   function daySummary(steps) {
     const differences = modelDifferenceRuns(steps).slice(0, 2).map(item =>
       rangeLabel(item, item) + " saatlerinde GFS " + modelCategoryPhrase(item.gfsCat) +
-      " gösterirken AIFS " + modelCategoryPhrase(item.aifsCat) + "."
+      "; AIFS ise " + modelCategoryPhrase(item.aifsCat) + "."
     );
     const lines = [gfsSnowLine(steps), aifsSnowLine(steps)];
     if (differences.length) lines.push("Modellerin ayrıldığı saatler: " + differences.join(" "));
