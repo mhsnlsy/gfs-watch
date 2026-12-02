@@ -1,5 +1,7 @@
 const MODEL_KEYS = ["gfs", "ecmwf", "aifs", "aigfs"];
-const MATCH_WINDOW_MS = 45 * 60 * 1000;
+// MGM station source data is accepted as live for at most 20 minutes.
+// Match within that same tolerance; do not compare distant readings.
+const MATCH_WINDOW_MS = 20 * 60 * 1000;
 const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
 const THREE_HOURS_MS = 3 * 60 * 60 * 1000;
 const DRY_THRESHOLD_MM = 0.2;
@@ -28,14 +30,34 @@ function sampleTime(sample) {
   );
 }
 
+function prepareObservations(rawSamples, now) {
+  // The station worker archives every poll. MGM can repeat the same source
+  // observation timestamp over several polls; retain the latest fetched copy
+  // for that timestamp so an older duplicate cannot win the nearest-time tie.
+  const byObservedTime = new Map();
+  for (const sample of Array.isArray(rawSamples) ? rawSamples : []) {
+    const time = sampleTime(sample);
+    if (time === null || time > now) continue;
+    const fetchedAt = timestamp(sample.fetched_at_utc) ?? time;
+    if (fetchedAt > now) continue;
+    const previous = byObservedTime.get(time);
+    if (!previous || fetchedAt > previous.fetchedAt) {
+      byObservedTime.set(time, { sample, time, fetchedAt });
+    }
+  }
+  return [...byObservedTime.values()].sort((a, b) => a.time - b.time);
+}
+
 function nearestObservation(samples, target) {
   let best = null;
   let bestGap = MATCH_WINDOW_MS + 1;
+  let bestFetchedAt = -1;
   for (const item of samples) {
     const gap = Math.abs(item.time - target);
-    if (gap < bestGap) {
+    if (gap < bestGap || (gap === bestGap && item.fetchedAt > bestFetchedAt)) {
       best = item.sample;
       bestGap = gap;
+      bestFetchedAt = item.fetchedAt;
     }
     if (item.time > target + MATCH_WINDOW_MS) break;
   }
@@ -153,10 +175,7 @@ export function calculateModelRealization(snapshot, rawSamples, now = Date.now()
     throw new Error("Dondurulmuş yarışma başlangıç/bitiş tarihleri eksik.");
   }
 
-  const samples = (Array.isArray(rawSamples) ? rawSamples : [])
-    .map(sample => ({ sample, time: sampleTime(sample) }))
-    .filter(item => item.time !== null)
-    .sort((a, b) => a.time - b.time);
+  const samples = prepareObservations(rawSamples, now);
 
   const maps = Object.fromEntries(MODEL_KEYS.map(key => [key, pointMap(snapshot.models?.[key])]));
   for (const key of MODEL_KEYS) {
@@ -267,6 +286,8 @@ export function calculateModelRealization(snapshot, rawSamples, now = Date.now()
     method: {
       scoring_times: "Her model kendi dondurulmuş tahmininin gerçekleşmiş geçerlilik saatlerinden ayrı ayrı puanlanır; modellerin aynı saatte tahmin vermesi şart değildir.",
       observation_match_window_minutes: MATCH_WINDOW_MS / 60000,
+      duplicate_observation_policy: "Aynı MGM ölçüm zamanının tekrarlanan arşiv kayıtlarında en son alınan kayıt kullanılır.",
+      future_observation_policy: "Hesaplama anından sonraki gözlem zamanları kullanılmaz.",
       temperature: "MAE üzerinden 100 - 25 × MAE(°C), alt sınır 0.",
       precipitation: "50% yağış var/yok isabeti + 50% miktar puanı; miktar 100 - 20 × MAE(mm), alt sınır 0.",
       wind: "Hız ve yön puanlarının ortalaması; hız 100 - 10 × MAE(km/sa), yön 100 - 2 × ortalama yön hatası(°).",
@@ -274,7 +295,8 @@ export function calculateModelRealization(snapshot, rawSamples, now = Date.now()
       overall: "Mevcut sıcaklık, yağış ve rüzgâr bileşenlerinin eşit ağırlıklı ortalaması. 3 eşleşmeden azsa geçicidir."
     },
     observations: {
-      fetched_samples: samples.length,
+      fetched_samples: Array.isArray(rawSamples) ? rawSamples.length : 0,
+      unique_observation_times: samples.length,
       forecast_times_by_model: Object.fromEntries(MODEL_KEYS.map(key => [key, forecastTimesByModel[key].length])),
       matched_times_by_model: Object.fromEntries(MODEL_KEYS.map(key => [key, matchedTimesByModel[key].length])),
       unmatched_times_by_model: Object.fromEntries(MODEL_KEYS.map(key => [key, unmatchedTimesByModel[key].length])),
