@@ -23,6 +23,9 @@ function latestRun(doc, kind) {
 }
 
 async function main() {
+  if (fs.existsSync(OUT) && process.env.ALLOW_REFREEZE !== "1") {
+    throw new Error("A frozen model snapshot already exists. Refusing to replace the competition baseline.");
+  }
   const [gfs, ecmwf, ai] = await Promise.all([
     getJson(BASE + "/gfs/comparison?freeze=" + Date.now()),
     getJson(BASE + "/api/ecmwf/comparison?freeze=" + Date.now()),
@@ -47,7 +50,11 @@ async function main() {
   const snapshot = {
     schema: "istanbul-model-realization.v1",
     frozen_at_utc: new Date().toISOString(),
-    valid_until_utc: "2026-12-10T23:59:59Z",
+    started_at_utc: "2026-12-02T12:00:00Z",
+    started_at_istanbul: "2026-12-02T15:00:00+03:00",
+    score_valid_from_utc: "2026-12-02T12:00:00Z",
+    valid_until_utc: "2026-12-10T20:59:59Z",
+    start_rule: "Only forecast valid times strictly after 2026-12-02 15:00 Europe/Istanbul are scored.",
     station: { id: "eyupsultan", name: "Eyüpsultan MGM 18101" },
     scoring: {
       temperature: "100 - 25 × MAE(°C), 0–100",
