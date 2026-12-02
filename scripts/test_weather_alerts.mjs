@@ -247,7 +247,7 @@ assert.ok(source.includes("Sınırlayıcı etken yok"), "every alert card keeps 
   assert.ok(res.days.length >= 1 && res.days.every(day =>
     day.steps.some(s => s.cat === "mixed" || s.cat === "snow" || s.aifsCat === "mixed" || s.aifsCat === "snow")
   ), "a displayed day must contain a snow/sleet signal from at least one model");
-  const day = res.days[0];
+  const day = res.days.find(item => item.steps.some(step => step.cat === "mixed" || step.cat === "snow"));
   for (const step of day.steps) assert.equal(step.endStamp - step.startStamp, 3 * 3600000, "slices are 3 hours");
   for (const step of day.steps) assert.equal(step.startStamp, step.stamp, "a table row starts its slice (06 means 06–09)");
   assert.ok(day.steps.some(step => step.cat === "none"), "dry slices stay visible");
