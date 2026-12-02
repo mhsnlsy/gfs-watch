@@ -454,58 +454,95 @@
   const KIND_TEXT = { snow: "Kar ihtimali", mixed: "Karla karışık yağmur ihtimali" };
 
   // Plain-language line for one day: which hours carry which snow chance, and whether AIFS agrees.
-  function aifsOnlyRuns(steps, kind) {
+  function aifsSnowRuns(steps, kind) {
     const out = [];
     for (const step of steps) {
-      if (step.aifsCat !== kind || isSnowyCategory(step.cat)) continue;
+      if (step.aifsCat !== kind) continue;
       const window = step.aifs?.window;
       const startStamp = Number.isFinite(window?.from) ? window.from : step.startStamp;
       const endStamp = Number.isFinite(window?.to) ? window.to : step.endStamp;
       const last = out[out.length - 1];
-      if (last && startStamp <= last.endStamp + 30 * 60000) {
+      if (last && last.kind === kind && startStamp <= last.endStamp + 30 * 60000) {
         last.endStamp = Math.max(last.endStamp, endStamp);
       } else {
-        out.push({ startStamp, endStamp });
+        out.push({ kind, startStamp, endStamp });
       }
     }
     return out;
   }
 
+  function modelDifferenceRuns(steps) {
+    const out = [];
+    for (const step of steps) {
+      if (!isSnowyCategory(step.cat) || !step.aifsCat || marker(step) !== "no") continue;
+      const last = out[out.length - 1];
+      if (last && last.gfsCat === step.cat && last.aifsCat === step.aifsCat &&
+          step.startStamp <= last.endStamp + 30 * 60000) {
+        last.endStamp = Math.max(last.endStamp, step.endStamp);
+      } else {
+        out.push({
+          startStamp: step.startStamp,
+          endStamp: step.endStamp,
+          gfsCat: step.cat,
+          aifsCat: step.aifsCat
+        });
+      }
+    }
+    return out;
+  }
+
+  function modelCategoryPhrase(category) {
+    return ({
+      snow: "kar ihtimali",
+      mixed: "karla karışık yağmur ihtimali",
+      rain: "yağmur",
+      none: "yağış beklemiyor"
+    })[category] || "tahmin yok";
+  }
+
+  function gfsSnowLine(steps) {
+    const groups = ["snow", "mixed"].flatMap(kind => {
+      const byLevel = new Map();
+      for (const run of runs(steps).filter(item => item.cat === kind)) {
+        if (!byLevel.has(run.level)) byLevel.set(run.level, []);
+        byLevel.get(run.level).push(rangeLabel(run.steps[0], run.steps[run.steps.length - 1]));
+      }
+      return [...byLevel.entries()].map(([level, ranges]) =>
+        ranges.join(" ve ") + " saatlerinde " + level + " olasılıklı " +
+        (kind === "snow" ? "kar" : "karla karışık yağmur"));
+    });
+    return groups.length
+      ? "GFS: " + groups.join("; ") + "."
+      : "GFS: Bu gün için kar veya karla karışık yağmur ihtimali vermiyor.";
+  }
+
+  function aifsSnowLine(steps) {
+    const groups = ["snow", "mixed"].flatMap(kind => {
+      const ranges = aifsSnowRuns(steps, kind).map(range => rangeLabel(range, range));
+      return ranges.length
+        ? [ranges.join(" ve ") + " saatlerinde " +
+          (kind === "snow" ? "kar" : "karla karışık yağmur") + " ihtimali"]
+        : [];
+    });
+    if (groups.length) return "AIFS: " + groups.join("; ") + ".";
+    return steps.some(step => step.aifsCat !== null)
+      ? "AIFS: Bu gün için kar veya karla karışık yağmur ihtimali vermiyor."
+      : "AIFS: Bu gün için karşılaştırılabilir tahmin verisi yok.";
+  }
+
   function daySummary(steps) {
-    const parts = ["snow", "mixed"].map(kind => {
-      const list = runs(steps).filter(run => run.cat === kind);
-      return list.length ? KIND_TEXT[kind] + ": " + list.map(run =>
-        rangeLabel(run.steps[0], run.steps[run.steps.length - 1]) + " arası " + run.level).join(", ") + "." : "";
-    }).filter(Boolean);
-
-    // Keep AIFS-only signals visible even when GFS does not classify the same
-    // interval as snow/sleet. Use AIFS' own accumulation window where available.
-    const aifsParts = ["snow", "mixed"].map(kind => {
-      const list = aifsOnlyRuns(steps, kind);
-      return list.length ? "AIFS: " + KIND_TEXT[kind] + ": " +
-        list.map(range => rangeLabel(range, range) + " arası").join(", ") + "." : "";
-    }).filter(Boolean);
-
-    const snowy = steps.filter(step => isSnowyCategory(step.cat));
-    const known = snowy.filter(step => marker(step) !== "na");
-    const differs = known.filter(step => marker(step) === "no");
-    const modelNotes = [];
-    if (differs.length) {
-      modelNotes.push("AIFS farklı düşünüyor (" + differs.slice(0, 2).map(step => rangeLabel(step, step) + " " +
-        CATEGORY_LABEL[step.aifsCat].toLocaleLowerCase("tr-TR")).join(", ") + (differs.length > 2 ? "…" : "") + ").");
-    } else if (known.length && known.every(step => marker(step) === "yes")) {
-      modelNotes.push("GFS ve AIFS aynı fikirde.");
-    } else if (known.length) {
-      modelNotes.push("AIFS kısmen uyumlu.");
-    }
-    if (aifsParts.length) {
-      modelNotes.push("AIFS, GFS'nin kar sinyali vermediği saatleri ayrıca gösteriyor.");
-    }
-    return parts.concat(aifsParts, modelNotes).join(" ");
+    const differences = modelDifferenceRuns(steps).slice(0, 2).map(item =>
+      rangeLabel(item, item) + " saatlerinde GFS " + modelCategoryPhrase(item.gfsCat) +
+      " gösterirken AIFS " + modelCategoryPhrase(item.aifsCat) + "."
+    );
+    const lines = [gfsSnowLine(steps), aifsSnowLine(steps)];
+    if (differences.length) lines.push("Modellerin ayrıldığı saatler: " + differences.join(" "));
+    return lines.join("<br>");
   }
 
   function renderDay(day) {
-    return '<p class="weather-alert-snow-day"><b>' + localDayLabel(day.key) + '</b> ' + daySummary(day.steps) + '</p>';
+    return '<p class="weather-alert-snow-day"><b>' + localDayLabel(day.key) + '</b><br>' +
+      daySummary(day.steps) + '</p>';
   }
 
   // One lead sentence: the strongest slice across all days.
@@ -515,9 +552,10 @@
       if (step.score > 0 && (!best || step.score > best.score)) { best = step; bestDay = day; }
     }
     if (best) {
-      return '<p class="weather-alert-lead">En güçlü ihtimal (GFS): <b>' + localDayLabel(bestDay.key) + ' ' +
-        rangeLabel(best, best) + ' arası</b> ' + CATEGORY_LABEL[best.cat].toLocaleLowerCase("tr-TR") +
-        (best.cat === "mixed" ? " yağmur" : "") + ' (' + best.level + ').</p>';
+      return '<p class="weather-alert-lead">GFS\'ye göre en belirgin ihtimal: <b>' + localDayLabel(bestDay.key) + ' ' +
+        rangeLabel(best, best) + '</b> saatlerinde ' +
+        (best.cat === "snow" ? "kar" : "karla karışık yağmur") +
+        ' (' + best.level + ' olasılık).</p>';
     }
 
     for (const day of days) for (const step of day.steps) {
@@ -527,9 +565,10 @@
           startStamp: Number.isFinite(window?.from) ? window.from : step.startStamp,
           endStamp: Number.isFinite(window?.to) ? window.to : step.endStamp
         };
-        return '<p class="weather-alert-lead">AIFS sinyali: <b>' + localDayLabel(day.key) + ' ' +
-          rangeLabel(event, event) + ' arası</b> ' + CATEGORY_LABEL[step.aifsCat].toLocaleLowerCase("tr-TR") +
-          '; GFS aynı saatlerde kar sinyali vermiyor.</p>';
+        return '<p class="weather-alert-lead">AIFS\'ye göre kar ihtimali: <b>' + localDayLabel(day.key) + ' ' +
+          rangeLabel(event, event) + '</b> saatlerinde ' +
+          (step.aifsCat === "snow" ? "kar" : "karla karışık yağmur") +
+          '. GFS bu saatler için kar ihtimali göstermiyor.</p>';
       }
     }
     return "";
@@ -575,7 +614,7 @@
       status.textContent = "GFS · MeteoPT" +
         (result.seaTemperature === null ? "" : " · Karadeniz SST " + fmt(result.seaTemperature) + "°C") +
         " · GFS döngü " + runText + " · AIFS " + aifsRunText +
-        " · eşleşen saat " + result.aifsCheckedSteps;
+        " · AIFS ile karşılaştırılan saat " + result.aifsCheckedSteps;
     }
   }
   async function loadSeaTemperature() {
