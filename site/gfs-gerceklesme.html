@@ -67,10 +67,10 @@ tr.best td{background:rgba(125,211,215,.07)}
 <section class="hero">
   <div class="hero-kicker">2 Aralık → 10 Aralık 2026</div>
   <h1>Model Gerçekleşme</h1>
-  <p>2 Aralık'ta alınan <b>GFS, ECMWF, AIFS ve AIGFS</b> çıktıları sabit tutuluyor. Her gün Eyüpsultan MGM 18101 ölçümü geldikçe bu tahminlerin ne kadar isabetli olduğu puanlanıyor.</p>
+  <p>2 Aralık 2026 <b>15:00 TSİ</b> itibarıyla yarışma başladı. GFS, ECMWF, AIFS ve AIGFS'nin bu başlangıç için dondurulan tahminleri 10 Aralık sonuna kadar değişmeyecek. Yalnızca 15:00 sonrasındaki geçerli saatler, Eyüpsultan MGM 18101 ölçümleriyle karşılaştırılacak.</p>
   <div class="freeze">
     <span>📍 <b>Gerçek:</b> Eyüpsultan MGM 18101</span>
-    <span>🔒 <b>Tahmin:</b> 2 Aralık'ta donduruldu</span>
+    <span>🔒 <b>Tahmin:</b> 2 Aralık 15:40 TSİ'de donduruldu</span>
     <span>🏁 <b>Final:</b> 10 Aralık</span>
   </div>
 </section>
@@ -112,16 +112,17 @@ tr.best td{background:rgba(125,211,215,.07)}
     <div><b>🌧️ Yağış</b>%50 yağış var/yok isabeti + %50 miktar isabeti. 5 mm ortalama miktar hatası 0 puandır.</div>
     <div><b>💨 Rüzgâr</b>%50 hız + %50 yön. Hızda 10 km/sa, yönde 50° ortalama hata 0 puandır.</div>
   </div>
-  <p class="intro" style="margin-top:9px">Genel puan = sıcaklık + yağış + rüzgâr puanlarının eşit ortalaması. Ölçüm bulunmayan saatler puanlamaya dahil edilmez.</p>
+  <p class="intro" style="margin-top:9px">Genel puan = sıcaklık + yağış + rüzgâr puanlarının eşit ortalaması. Üç değişkende de kullanılabilir veri oluşmadan genel puan açıklanmaz. ECMWF'nin 3 saatlik yağış toplamları, 6 saatlik Eyüpsultan ölçümüyle karıştırılmaz. Ölçüm bulunmayan saatler puanlamaya dahil edilmez.</p>
 </section>
 </main>
 
 <script>
 "use strict";
 const SNAP="/data/model-realization-snapshot.json";
-const STATION="/api/history/eyupsultan?hours=240";
+const STATION="/api/history/eyupsultan?hours=384";
 const MATCH=45*60*1000, DRY=.2;
 const MODELS=["gfs","ecmwf","aifs","aigfs"];
+const LOCAL_OFFSET=3*60*60*1000;
 const NAME={gfs:"GFS",ecmwf:"ECMWF IFS",aifs:"AIFS",aigfs:"AIGFS"};
 
 function n(v){ if(v===null||v===undefined||v===""||typeof v==="boolean")return null; const x=Number(v); return Number.isFinite(x)?x:null; }
@@ -134,22 +135,37 @@ function scoreTemp(pairs){if(!pairs.length)return null;const mae=pairs.reduce((a
 function scoreRain(pairs){if(!pairs.length)return null;const hit=pairs.filter(p=>(p.f>=DRY)===(p.o>=DRY)).length/pairs.length*100;const mae=pairs.reduce((a,p)=>a+Math.abs(p.f-p.o),0)/pairs.length;return {score:Math.max(0,Math.min(100,.5*hit+.5*Math.max(0,100-20*mae))),hit,mae};}
 function circ(a,b){const d=Math.abs(a-b)%360;return d>180?360-d:d;}
 function scoreWind(pairs){if(!pairs.length)return null;const speed=pairs.reduce((a,p)=>a+Math.abs(p.f-p.o),0)/pairs.length;const dir=pairs.filter(p=>p.fd!=null&&p.od!=null);const dirm=dir.length?dir.reduce((a,p)=>a+circ(p.fd,p.od),0)/dir.length:null;const ss=Math.max(0,100-10*speed), ds=dirm==null?null:Math.max(0,100-2*dirm);return {score:ds==null?ss:.5*ss+.5*ds,speed,dirm};}
+function localDayKey(timestamp){
+ const d=new Date(timestamp+LOCAL_OFFSET);
+ return d.getUTCFullYear()+"-"+String(d.getUTCMonth()+1).padStart(2,"0")+"-"+String(d.getUTCDate()).padStart(2,"0");
+}
 function calc(snapshot,samples){
  const out={};
+ const start=date(snapshot.started_at_utc),end=date(snapshot.valid_until_utc);
  for(const m of MODELS){
-   const model=snapshot.models[m], ps={t:[],r:[],w:[]};
+   const model=snapshot.models[m], ps={t:[],r:[],w:[]}, daily={};
    for(const p of points(model)){
-     const t=date(p.valid_time_utc);if(t==null||t>date(snapshot.valid_until_utc))continue;
+     const t=date(p.valid_time_utc);
+     // Only valid times strictly AFTER 15:00 TSİ on 2 December are scored.
+     if(t==null||(start!=null&&t<=start)||(end!=null&&t>end))continue;
      const o=nearest(samples,t);if(!o)continue;
+     const day=localDayKey(t);daily[day]=(daily[day]||0)+1;
      const ft=n(p.temperature_2m_c),ot=n(o.temperature_c??o.temperature_2m_c);
      if(ft!=null&&ot!=null)ps.t.push({f:ft,o:ot});
+     // Eyüpsultan reference uses a 6-hour accumulation. Do not compare ECMWF
+     // 3-hour totals against it; such pairs are not equivalent intervals.
+     const rainHours=n(p.precipitation_interval_hours);
+     const rainIntervalMatches=m!=="ecmwf"||rainHours===6;
      const fr=n(p.precipitation_6h_mm),or=n(o.rain_6h_mm??o.precipitation_6h_mm);
-     if(fr!=null&&or!=null)ps.r.push({f:fr,o:or});
+     if(rainIntervalMatches&&fr!=null&&or!=null)ps.r.push({f:fr,o:or});
      const fw=n(p.wind_speed_10m_kmh),ow=n(o.wind_speed_kmh??o.wind_speed_10m_kmh);
      if(fw!=null&&ow!=null)ps.w.push({f:fw,o:ow,fd:n(p.wind_direction_10m_deg),od:n(o.wind_direction??o.wind_direction_10m_deg)});
    }
-   const t=scoreTemp(ps.t),r=scoreRain(ps.r),w=scoreWind(ps.w),parts=[t?.score,r?.score,w?.score].filter(x=>x!=null);
-   out[m]={t,r,w,score:parts.length?parts.reduce((a,x)=>a+x,0)/parts.length: null,n:Math.min(ps.t.length,ps.r.length,ps.w.length)};
+   const t=scoreTemp(ps.t),r=scoreRain(ps.r),w=scoreWind(ps.w);
+   // The overall result is withheld until all three equal-weight components
+   // have usable data; a missing component is never silently omitted.
+   const score=t&&r&&w?(t.score+r.score+w.score)/3:null;
+   out[m]={t,r,w,score,n:Math.min(ps.t.length,ps.r.length,ps.w.length),daily};
  }
  return out;
 }
@@ -167,9 +183,13 @@ function render(snapshot,scores,samples){
  const now=new Date(),start=new Date("2026-12-02T00:00:00Z"),end=new Date("2026-12-10T23:59:59Z");
  const days=[];for(let d=new Date(start);d<=end;d.setUTCDate(d.getUTCDate()+1))days.push(new Date(d));
  document.getElementById("daily").innerHTML=days.map(d=>{
-   const label=d.toLocaleDateString("tr-TR",{day:"numeric",month:"short",timeZone:"Europe/Istanbul"});
-   const actual=d.getTime()<=now.getTime();
-   return '<div class="day"><div class="day-date">'+label+'</div><div class="day-text">'+(actual?'<span class="good">Gerçekleşen ölçümler puanlandı.</span>':'<span class="muted">Henüz gerçekleşmedi.</span>')+'</div></div>';
+   const key=localDayKey(d.getTime());
+   const label=d.toLocaleDateString("tr-TR",{day:"numeric",month:"short",timeZone:"Europe/Istanbul"})+(key==="2026-12-02"?" · 15:00 sonrası":"");
+   const counts=MODELS.map(m=>NAME[m]+" "+(scores[m].daily[key]||0)).join(" · ");
+   const has=MODELS.some(m=>(scores[m].daily[key]||0)>0);
+   const ended=d.getTime()+24*60*60*1000-1<now.getTime();
+   const line=has?"Eşleşen tahmin saati: "+counts:ended?"Bu gün için eşleşen tahmin/ölçüm yok.":"Henüz gerçekleşmedi.";
+   return '<div class="day"><div class="day-date">'+label+'</div><div class="day-text">'+line+'</div></div>';
  }).join("");
  document.getElementById("runs").innerHTML=MODELS.map(m=>{const x=snapshot.models[m];return '<div><b>'+NAME[m]+'</b>Başlangıç: '+new Date(x.run_id_utc).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",hour12:false})+' TSİ<br>Geçerlilik: '+x.forecast_6_hourly.length+' tahmin saati</div>';}).join("");
 }
@@ -180,8 +200,9 @@ async function load(){
    const samples=Array.isArray(history.samples)?history.samples:[];
    const scores=calc(snapshot,samples);
    render(snapshot,scores,samples);
-   const done=Math.max(0,Math.min(9,Math.floor((Date.now()-date("2026-12-02T00:00:00Z"))/86400000)+1));
-   status.textContent="Dondurulan çıktı: "+new Date(snapshot.frozen_at_utc).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",hour12:false})+" TSİ · "+samples.length+" Eyüpsultan ölçümü · "+done+"/9 gün değerlendiriliyor.";
+   const startText=new Date(snapshot.started_at_utc).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",hour12:false});
+   const freezeText=new Date(snapshot.frozen_at_utc).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",hour12:false});
+   status.textContent="Başlangıç: "+startText+" TSİ · Döngüler donduruldu: "+freezeText+" TSİ · Eyüpsultan gözlem kaydı: "+samples.length+" ölçüm. 15:00 ve öncesi puan dışı.";
  }catch(e){status.textContent="Model çıktıları hazır; Eyüpsultan ölçüm servisi şu anda alınamıyor. Ölçümler geldiğinde puanlama otomatik hesaplanacak. ("+e.message+")";}
 }
 load();setInterval(load,5*60*1000);
