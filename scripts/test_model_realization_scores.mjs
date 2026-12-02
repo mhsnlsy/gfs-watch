@@ -59,6 +59,7 @@ function buildSnapshot() {
 
 const sample = {
   observed_at_utc: iso(t18),
+  fetched_at_utc: "2026-12-02T18:01:00Z",
   temperature_c: 10,
   wind_speed_kmh: 20,
   wind_direction: 180,
@@ -102,6 +103,43 @@ assert.equal(noObservation.observations.matched_times_by_model.gfs, 0);
 assert.equal(noObservation.models.gfs.score, null,
   "missing observations are not treated as zero-error matches");
 
+// Repeated MGM polling rows for the same source observation time must use
+// the latest captured reading, not the first (oldest) duplicate.
+const duplicateNewer = {
+  ...sample,
+  fetched_at_utc: "2026-12-02T18:04:00Z",
+  temperature_c: 9,
+  wind_speed_kmh: 20,
+  wind_direction: 180,
+  rain_6h_mm: 1
+};
+const duplicateOlder = {
+  ...sample,
+  fetched_at_utc: "2026-12-02T18:02:00Z",
+  temperature_c: 15,
+  wind_speed_kmh: 30,
+  wind_direction: 220,
+  rain_6h_mm: 5
+};
+const duplicateResult = calculateModelRealization(
+  snapshot, [duplicateNewer, duplicateOlder], Date.parse("2026-12-02T19:10:00Z")
+);
+assert.equal(duplicateResult.observations.unique_observation_times, 1);
+assert.equal(duplicateResult.models.gfs.t.mae, 1,
+  "latest captured value at the repeated MGM source time wins");
+
+// A source observation more than 20 minutes away must not be forced into a
+// forecast valid-time match; the next scheduled calculation can pick it up
+// after a suitable reading is archived.
+const outsideWindow = calculateModelRealization(snapshot, [{
+  ...sample,
+  observed_at_utc: iso(t18 - 21 * 60 * 1000),
+  fetched_at_utc: iso(t18 - 20 * 60 * 1000)
+}], Date.parse("2026-12-02T19:10:00Z"));
+assert.equal(outsideWindow.observations.matched_times_by_model.gfs, 0);
+assert.equal(outsideWindow.models.gfs.score, null,
+  "a distant measurement is not used");
+
 const cutoffSnapshot = buildSnapshot();
 for (const key of ["gfs", "ecmwf", "aifs", "aigfs"]) {
   const pointAtT15 = cutoffSnapshot.models[key].forecast_6_hourly.find(item => item.valid_time_utc === iso(t15));
@@ -114,6 +152,7 @@ for (const key of ["gfs", "ecmwf", "aifs", "aigfs"]) {
 const beforeWindow = calculateModelRealization(cutoffSnapshot, [{
   ...sample,
   observed_at_utc: iso(t15),
+  fetched_at_utc: "2026-12-02T15:01:00Z",
   rain_6h_mm: 100
 }], Date.parse("2026-12-02T16:00:00Z"));
 assert.equal(beforeWindow.observations.matched_times_by_model.gfs, 1);
