@@ -218,17 +218,22 @@ assert.ok(source.includes("Sınırlayıcı etken yok"), "every alert card keeps 
   const res = api.evaluateForecast(doc(pts), base, sea);
   assert.ok(res.days.length >= 1 && res.days.every(day => day.steps.some(s => s.cat === "mixed" || s.cat === "snow")));
   const day = res.days[0];
-  for (const step of day.steps) assert.equal(step.stamp - step.startStamp, 3 * 3600000, "slices are 3 hours");
+  for (const step of day.steps) assert.equal(step.endStamp - step.startStamp, 3 * 3600000, "slices are 3 hours");
+  for (const step of day.steps) assert.equal(step.startStamp, step.stamp, "a table row starts its slice (06 means 06–09)");
   assert.ok(day.steps.some(step => step.cat === "none"), "dry slices stay visible");
   // Same rule as the model table: AIFS rain only at the native 6-hour endpoints.
   const endpoint = day.steps.find(step => step.aifs && step.aifs.window);
-  assert.ok(endpoint && endpoint.aifs.window.to === endpoint.stamp &&
+  assert.ok(endpoint && endpoint.aifs.window.from === endpoint.stamp &&
     endpoint.aifs.window.to - endpoint.aifs.window.from === 6 * 3600000 && endpoint.aifs.precip === 1, "endpoint keeps the 6-hour total");
   const half = day.steps.find(step => step.aifs && !step.aifs.window);
   assert.ok(half && half.aifs.precip === null && half.aifsCat === null, "half-step has no AIFS rain and no verdict");
   assert.ok(api.renderDetail(half).includes("3 saatlik yağış verisi yok"), "half-step shows the missing-data warning");
   assert.ok(!api.renderDetail(half).includes("*"), "no borrowed 6-hour total on half-steps");
   const html = api.renderDay(day);
+  assert.ok(html.includes(">00–03<") && !html.includes(">24–03<"), "a day starts at 00–03 and ends at 21–24");
+  const sixRow = day.steps.find(step => new Date(step.stamp + 3 * 3600000).getUTCHours() === 6);
+  assert.ok(sixRow && html.includes(">06–09<") && !html.includes(">03–06<") === !day.steps.some(s => new Date(s.stamp + 3 * 3600000).getUTCHours() === 3),
+    "the table row at 06:00 TSİ is labelled 06–09");
   assert.ok(html.includes("weather-alert-cell") && html.includes("weather-alert-summary") && !html.includes("weather-alert-runs") && /\d\*/.test(api.renderDetail(endpoint)), "AIFS 6-hour totals are starred in the detail");
   assert.equal(day.steps.length <= 8, true);
 
