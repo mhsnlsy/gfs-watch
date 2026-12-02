@@ -1479,7 +1479,7 @@ html.ios12 .dashboard-top .station-card{
   min-height:0!important;
   padding:15px!important;
 }
-html.ios12 .dashboard-top .station-card > *{
+html.ios12 .dashboard-top .station-card > *:not(script):not(style):not([hidden]){
   display:block!important;
   width:100%!important;
   margin-left:0!important;
