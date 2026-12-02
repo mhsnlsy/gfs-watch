@@ -628,40 +628,110 @@ async function getCurrent(env, stationKey) {
   ).bind(stationKey).first();
   return row ? JSON.parse(row.payload_json) : null;
 }
-function buildLocalDailyRainTotals(samples, monthStartDate) {
+function buildLocalDailyRainAccounting(samples, firstDate = "0000-01-01") {
   const totals = new Map();
+  const series = [];
   let previous = null;
   const maxGapMs = 15 * 60 * 1000;
+  const localOffsetMs = 3 * 60 * 60 * 1000;
+  const numeric = value => {
+    if (value === null || value === undefined || value === "") return null;
+    const number = Number(value);
+    return Number.isFinite(number) && number > -900 ? number : null;
+  };
+  const ensureBucket = localDate => {
+    if (!totals.has(localDate)) totals.set(localDate, {
+      total_mm: 0, sample_count: 0, complete: true,
+      last_sample_at_utc: null, invalid_reason: null
+    });
+    return totals.get(localDate);
+  };
+  const markIncomplete = (localDate, reason) => {
+    if (!localDate || localDate < firstDate) return;
+    const bucket = ensureBucket(localDate);
+    bucket.complete = false;
+    bucket.invalid_reason = bucket.invalid_reason || reason;
+  };
+  const roundOne = value => Math.round((value + Number.EPSILON) * 10) / 10;
+
   for (const sample of samples || []) {
-    const raw = sample?.rain_00_now_mm === null || sample?.rain_00_now_mm === undefined ? null : Number(sample.rain_00_now_mm);
-    if (!Number.isFinite(raw)) continue;
+    const raw = numeric(sample?.rain_00_now_mm);
+    if (raw === null || raw < 0) continue;
     const observationTime = sample.observed_at_utc || sample.fetched_at_utc;
-    const observationMs = Date.parse(observationTime);
-    const fetchedMs = Date.parse(sample.fetched_at_utc || observationTime);
+    const observationMs = Date.parse(observationTime || "");
+    const fetchedTime = sample.fetched_at_utc || observationTime;
+    const fetchedMs = Date.parse(fetchedTime || "");
     if (!Number.isFinite(observationMs) || !Number.isFinite(fetchedMs)) continue;
-    const localDate = new Date(observationMs + 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
-    let bucket = null;
-    if (localDate >= monthStartDate) {
-      if (!totals.has(localDate)) totals.set(localDate, { total_mm: 0, sample_count: 0, complete: true, last_sample_at_utc: null });
-      bucket = totals.get(localDate);
-    }
-    if (previous) {
+
+    const local = new Date(observationMs + localOffsetMs);
+    const localDate = local.toISOString().slice(0, 10);
+    const localMinutes = local.getUTCHours() * 60 + local.getUTCMinutes();
+    const bucket = localDate >= firstDate ? ensureBucket(localDate) : null;
+    let increment = null;
+    let invalidReason = null;
+
+    if (!previous) {
+      invalidReason = "missing-baseline";
+    } else {
       const gapMs = fetchedMs - previous.fetchedMs;
-      if (!Number.isFinite(gapMs) || gapMs < 0 || gapMs > maxGapMs) {
-        if (bucket) bucket.complete = false;
-        const previousBucket = totals.get(previous.localDate);
-        if (previousBucket) previousBucket.complete = false;
+      if (!Number.isFinite(gapMs) || gapMs <= 0 || gapMs > maxGapMs) {
+        invalidReason = "poll-gap-over-15-minutes";
+        markIncomplete(previous.localDate, invalidReason);
+      } else if (raw < previous.raw - 0.05) {
+        // MGM's yagis00Now counter normally rolls over around 03:00 TSİ.
+        // A decrease at another time is a correction/reset, not new rainfall.
+        if (localMinutes >= 150 && localMinutes <= 210) increment = raw;
+        else {
+          invalidReason = "unexpected-counter-reset";
+          markIncomplete(previous.localDate, invalidReason);
+        }
+      } else {
+        increment = Math.max(0, raw - previous.raw);
       }
-      const increment = raw < previous.raw - 0.05 ? Math.max(0, raw) : Math.max(0, raw - previous.raw);
-      if (bucket) bucket.total_mm += increment;
-    } else if (bucket) bucket.complete = false;
+
+      if (increment !== null) {
+        const rain1h = numeric(sample.rain_1h_mm);
+        if (rain1h !== null && increment > rain1h + Math.max(0.5, rain1h * 0.15)) {
+          increment = null;
+          invalidReason = "counter-increment-exceeds-mgm-1h-rainfall";
+        }
+      }
+    }
+
     if (bucket) {
       bucket.sample_count += 1;
-      bucket.last_sample_at_utc = sample.fetched_at_utc || observationTime;
+      bucket.last_sample_at_utc = fetchedTime;
+      if (increment === null) {
+        bucket.complete = false;
+        bucket.invalid_reason = bucket.invalid_reason || invalidReason || "rainfall-interval-unverified";
+      } else {
+        bucket.total_mm += increment;
+      }
+      // Local-day rainfall is a subset of this station's rolling 24-hour amount.
+      // The 24-hour field is a cross-check, not a substitute for the daily sum.
+      const rain24h = numeric(sample.rain_24h_mm);
+      if (rain24h !== null && bucket.total_mm > rain24h + Math.max(0.5, rain24h * 0.1)) {
+        bucket.complete = false;
+        bucket.invalid_reason = bucket.invalid_reason || "local-day-total-exceeds-mgm-24h-rainfall";
+      }
     }
+
     previous = { raw, fetchedMs, localDate };
+    series.push({
+      observed_at_utc: observationTime,
+      fetched_at_utc: fetchedTime,
+      local_date: localDate,
+      daily_total_mm: bucket && bucket.complete ? roundOne(bucket.total_mm) : null,
+      complete: Boolean(bucket && bucket.complete),
+      invalid_reason: bucket?.invalid_reason || invalidReason || null
+    });
   }
-  return totals;
+  for (const bucket of totals.values()) bucket.total_mm = roundOne(bucket.total_mm);
+  return { totals, series };
+}
+
+function buildLocalDailyRainTotals(samples, monthStartDate) {
+  return buildLocalDailyRainAccounting(samples, monthStartDate).totals;
 }
 
 function resolveLocalMonthWindow(requestedYear, requestedMonth, now = new Date()) {
@@ -817,13 +887,13 @@ async function getCurrentMonthClimate(env, stationKey, requestedYear = null, req
       "GROUP BY date(COALESCE(observed_at_utc, fetched_at_utc), '+3 hours') ORDER BY local_date"
     ).bind(stationKey, monthStartUtc, monthEndUtcEffective, monthEndUtcEffective).all(),
     env.STATIONS_DB.prepare(
-      "SELECT observed_at_utc, fetched_at_utc, rain_00_now_mm FROM station_poll_history " +
+      "SELECT observed_at_utc, fetched_at_utc, rain_00_now_mm, rain_1h_mm, rain_24h_mm FROM station_poll_history " +
       "WHERE station_key = ? AND COALESCE(observed_at_utc, fetched_at_utc) < ? " +
       "AND fetched_at_utc < ? AND rain_00_now_mm IS NOT NULL AND COALESCE(is_stale, 0) = 0 " +
       "ORDER BY fetched_at_utc DESC LIMIT 1"
     ).bind(stationKey, monthStartUtc, monthStartUtc).first(),
     env.STATIONS_DB.prepare(
-      "SELECT observed_at_utc, fetched_at_utc, rain_00_now_mm FROM station_poll_history " +
+      "SELECT observed_at_utc, fetched_at_utc, rain_00_now_mm, rain_1h_mm, rain_24h_mm FROM station_poll_history " +
       "WHERE station_key = ? AND COALESCE(observed_at_utc, fetched_at_utc) >= ? " +
       "AND COALESCE(observed_at_utc, fetched_at_utc) < ? AND fetched_at_utc < ? " +
       "AND rain_00_now_mm IS NOT NULL AND COALESCE(is_stale, 0) = 0 " +
@@ -832,7 +902,8 @@ async function getCurrentMonthClimate(env, stationKey, requestedYear = null, req
   ]);
   const rainSamples = [...(previousRain ? [previousRain] : []), ...((monthRain && monthRain.results) || [])];
   const monthStartDate = year + "-" + String(month).padStart(2, "0") + "-01";
-  const rainByDate = buildLocalDailyRainTotals(rainSamples, monthStartDate);
+  const rainAccounting = buildLocalDailyRainAccounting(rainSamples, monthStartDate);
+  const rainByDate = rainAccounting.totals;
   const daily = (result.results || []).map(row => {
     const rain = rainByDate.get(row.local_date);
     const rainfallComplete = Boolean(rain && rain.complete && rain.sample_count > 0);
@@ -848,6 +919,7 @@ async function getCurrentMonthClimate(env, stationKey, requestedYear = null, req
       precipitation_mm: rainfallComplete ? round(rain.total_mm, 1) : null,
       precipitation_samples: Number(rain?.sample_count || 0),
       precipitation_complete: rainfallComplete,
+      precipitation_invalid_reason: rain?.invalid_reason || null,
       last_sample_at_utc: row.last_sample_at_utc || null
     };
   });
@@ -882,7 +954,7 @@ async function getCurrentMonthClimate(env, stationKey, requestedYear = null, req
     ok: true,
     schema: "koy-station-month.v1",
     source: stationDef.source + " · station history in Cloudflare D1",
-    quality_control: "MGM raw observations; daily rainfall is rebuilt from counter increments; days with poll gaps over 15 minutes are excluded",
+    quality_control: "MGM Eyüpsultan 18101 raw observations; TSİ daily rainfall is rebuilt from yagis00Now increments, checked against yagis1Saat and bounded by yagis24Saat; unexpected resets and poll gaps over 15 minutes invalidate the daily total",
     station: {
       key: stationKey,
       station_id: String(current?.station_id || (stationKey === "eyupsultan" ? stationDef.station_id : "")) || null,
@@ -893,9 +965,13 @@ async function getCurrentMonthClimate(env, stationKey, requestedYear = null, req
     is_current_month: isCurrentMonth,
     rainfall_accounting: {
       day_boundary: "Europe/Istanbul 00:00",
+      source_station: "MGM Eyüpsultan 18101",
       source_counter: "MGM yagis00Now",
-      method: "successive counter increments assigned to the Europe/Istanbul date of each observation",
-      source_counter_reset: "source rollover around 03:00 TSİ is treated as a counter reset; previous-day accumulation is never carried into the next local day",
+      method: "successive station-counter increments assigned to the Europe/Istanbul date of each observation",
+      expected_counter_reset_window_local: "02:30–03:30",
+      interval_cross_check: "MGM yagis1Saat; an increment may not exceed the rolling 1-hour measurement by more than max(0.5 mm, 15%)",
+      daily_total_cross_check: "MGM yagis24Saat; local-day total may not exceed rolling 24-hour rainfall by more than max(0.5 mm, 10%)",
+      unexpected_counter_reset: "daily total is invalidated; the suspicious decrease is not counted as rainfall",
       max_poll_gap_minutes: 15
     },
     month: {
@@ -929,6 +1005,8 @@ async function getCurrentMonthClimate(env, stationKey, requestedYear = null, req
       high_c: today.max_temperature_c,
       low_c: today.min_temperature_c,
       precipitation_mm: today.precipitation_mm,
+      precipitation_complete: today.precipitation_complete,
+      precipitation_invalid_reason: today.precipitation_invalid_reason,
       avg_wind_kmh: today.mean_wind_kmh,
       max_wind_kmh: today.max_wind_kmh,
       sample_count: today.sample_count,
@@ -986,24 +1064,56 @@ async function getHistoryGraph(env, stationKey, hours, bucketMinutes) {
   const safeBucket = Math.max(10, Math.min(120, Number.isFinite(bucketMinutes) ? bucketMinutes : 30));
   const since = new Date(Date.now() - hours * 3600000).toISOString();
   const bucketSeconds = safeBucket * 60;
-  const { results } = await env.STATIONS_DB.prepare(
-    "SELECT CAST(strftime('%s', fetched_at_utc) / ? AS INTEGER) * ? AS bucket_epoch, " +
-    "AVG(temperature_c) AS temperature_c, AVG(humidity_percent) AS humidity_percent, " +
-    "AVG(pressure_hpa) AS pressure_hpa, AVG(wind_speed_kmh) AS wind_speed_kmh, " +
-    "AVG(wind_direction) AS wind_direction, MAX(rain_1h_mm) AS rain_1h_mm, " +
-    "MAX(rain_10m_mm) AS rain_10m_mm, MAX(rain_6h_mm) AS rain_6h_mm, " +
-    "MAX(rain_12h_mm) AS rain_12h_mm, MAX(rain_24h_mm) AS rain_24h_mm, " +
-    "MAX(rain_00_now_mm) AS rain_00_now_mm, AVG(feels_like_c) AS feels_like_c, " +
-    "COUNT(*) AS sample_count, MAX(fetched_at_utc) AS latest_fetched_at_utc " +
-    // Use the append-only poll archive so 10-minute graph buckets retain every successful 2-minute poll.
-    "FROM station_poll_history WHERE station_key = ? AND fetched_at_utc >= ? " +
-    "GROUP BY bucket_epoch ORDER BY bucket_epoch ASC LIMIT 20000"
-  ).bind(bucketSeconds, bucketSeconds, stationKey, since).all();
+  // Daily-rain reconstruction needs the complete MGM two-minute counter sequence.
+  // The home graph supports up to 30 days, so retain that window plus one baseline poll.
+  const rainSince = new Date(Date.now() - Math.min(hours, 720) * 3600000).toISOString();
+  const [aggregate, previousRain, rainHistory] = await Promise.all([
+    env.STATIONS_DB.prepare(
+      "SELECT CAST(strftime('%s', fetched_at_utc) / ? AS INTEGER) * ? AS bucket_epoch, " +
+      "AVG(temperature_c) AS temperature_c, AVG(humidity_percent) AS humidity_percent, " +
+      "AVG(pressure_hpa) AS pressure_hpa, AVG(wind_speed_kmh) AS wind_speed_kmh, " +
+      "AVG(wind_direction) AS wind_direction, MAX(rain_1h_mm) AS rain_1h_mm, " +
+      "MAX(rain_10m_mm) AS rain_10m_mm, MAX(rain_6h_mm) AS rain_6h_mm, " +
+      "MAX(rain_12h_mm) AS rain_12h_mm, MAX(rain_24h_mm) AS rain_24h_mm, " +
+      "MAX(rain_00_now_mm) AS rain_00_now_mm, AVG(feels_like_c) AS feels_like_c, " +
+      "COUNT(*) AS sample_count, MAX(fetched_at_utc) AS latest_fetched_at_utc " +
+      "FROM station_poll_history WHERE station_key = ? AND fetched_at_utc >= ? " +
+      "GROUP BY bucket_epoch ORDER BY bucket_epoch ASC LIMIT 20000"
+    ).bind(bucketSeconds, bucketSeconds, stationKey, since).all(),
+    env.STATIONS_DB.prepare(
+      "SELECT observed_at_utc, fetched_at_utc, rain_00_now_mm, rain_1h_mm, rain_24h_mm " +
+      "FROM station_poll_history WHERE station_key = ? AND fetched_at_utc < ? " +
+      "AND COALESCE(is_stale, 0) = 0 ORDER BY fetched_at_utc DESC LIMIT 1"
+    ).bind(stationKey, rainSince).first(),
+    env.STATIONS_DB.prepare(
+      "SELECT observed_at_utc, fetched_at_utc, rain_00_now_mm, rain_1h_mm, rain_24h_mm " +
+      "FROM station_poll_history WHERE station_key = ? AND fetched_at_utc >= ? " +
+      "AND COALESCE(is_stale, 0) = 0 ORDER BY fetched_at_utc ASC LIMIT 40000"
+    ).bind(stationKey, rainSince).all()
+  ]);
 
-  return (results || []).map(row => {
+  const rainSamples = [
+    ...(previousRain ? [previousRain] : []),
+    ...((rainHistory && rainHistory.results) || [])
+  ];
+  const rainAccounting = buildLocalDailyRainAccounting(rainSamples, "0000-01-01");
+  const rainByBucket = new Map();
+  const bucketMs = bucketSeconds * 1000;
+  for (const point of rainAccounting.series) {
+    const fetchedMs = Date.parse(point.fetched_at_utc || point.observed_at_utc || "");
+    if (!Number.isFinite(fetchedMs)) continue;
+    const bucketEpoch = Math.floor(fetchedMs / bucketMs) * bucketSeconds;
+    rainByBucket.set(bucketEpoch, {
+      rain_day_mm: point.daily_total_mm,
+      rain_day_complete: point.complete
+    });
+  }
+
+  return (aggregate.results || []).map(row => {
     const temperature = asNumber(row.temperature_c);
     const humidity = asNumber(row.humidity_percent);
     const wind = asNumber(row.wind_speed_kmh);
+    const rain = rainByBucket.get(Number(row.bucket_epoch));
     return {
       bucket_utc: new Date(Number(row.bucket_epoch) * 1000).toISOString(),
       temperature_c: round(temperature, 1),
@@ -1018,6 +1128,8 @@ async function getHistoryGraph(env, stationKey, hours, bucketMinutes) {
       rain_12h_mm: round(asNumber(row.rain_12h_mm), 1),
       rain_24h_mm: round(asNumber(row.rain_24h_mm), 1),
       rain_00_now_mm: round(asNumber(row.rain_00_now_mm), 1),
+      rain_day_mm: rain ? rain.rain_day_mm : null,
+      rain_day_complete: Boolean(rain && rain.rain_day_complete),
       feels_like_c: feelsLike(temperature, humidity, wind),
       wind_chill_c: windChillC(temperature, wind),
       heat_index_c: heatIndexC(temperature, humidity),

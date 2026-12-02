@@ -41,6 +41,9 @@ jobs:
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::CLOUDFLARE_API_TOKEN is not configured"; exit 1; }
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::CLOUDFLARE_ACCOUNT_ID is not configured"; exit 1; }
 
+      - name: Verify TSİ daily station-rainfall accounting
+        run: node scripts/test_station_daily_rainfall.mjs
+
       - name: Install Wrangler
         run: npm install --global wrangler@4
 
@@ -238,6 +241,35 @@ jobs:
           }));
           NODE
 
+      - name: Verify Eyüpsultan verified daily-rain graph API
+        env:
+          STATIONS_API: https://gfs-watch-stations.muhsin-ulusoy.workers.dev/api
+        run: |
+          set -euo pipefail
+          curl --silent --show-error --fail --retry 3 --retry-all-errors --retry-delay 2 --max-time 30 \
+            "$STATIONS_API/history-graph/eyupsultan?hours=24&bucket=10&verify=$(date +%s)" \
+            -o "$RUNNER_TEMP/eyupsultan-history-graph.json"
+          node - "$RUNNER_TEMP/eyupsultan-history-graph.json" <<'NODE'
+          const fs = require("fs");
+          const doc = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+          const samples = Array.isArray(doc.samples) ? doc.samples : [];
+          const latest = samples[samples.length - 1];
+          if (doc.ok !== true || doc.station_key !== "eyupsultan" || samples.length < 1 ||
+              !latest || !Object.prototype.hasOwnProperty.call(latest, "rain_day_mm") ||
+              !Object.prototype.hasOwnProperty.call(latest, "rain_day_complete") ||
+              !Number.isFinite(Date.parse(latest.latest_fetched_at_utc || ""))) {
+            throw new Error("Eyüpsultan verified daily-rain graph contract failed: " + JSON.stringify({
+              ok: doc.ok, station_key: doc.station_key, sample_count: samples.length, latest
+            }));
+          }
+          console.log("Verified Eyüpsultan daily-rain graph:", JSON.stringify({
+            samples: samples.length,
+            latest_fetched_at_utc: latest.latest_fetched_at_utc,
+            rain_day_mm: latest.rain_day_mm,
+            rain_day_complete: latest.rain_day_complete
+          }));
+          NODE
+
       - name: Materialize the previous closed-month snapshots once
         env:
           STATIONS_API: https://gfs-watch-stations.muhsin-ulusoy.workers.dev/api
@@ -349,9 +381,13 @@ jobs:
             throw new Error("Monthly precipitation must be numeric or null, never a fabricated zero");
           }
           if (doc.rainfall_accounting?.day_boundary !== "Europe/Istanbul 00:00" ||
+              doc.rainfall_accounting?.source_station !== "MGM Eyüpsultan 18101" ||
               doc.rainfall_accounting?.source_counter !== "MGM yagis00Now" ||
+              !String(doc.rainfall_accounting?.interval_cross_check || "").includes("MGM yagis1Saat") ||
+              !String(doc.rainfall_accounting?.daily_total_cross_check || "").includes("MGM yagis24Saat") ||
+              doc.rainfall_accounting?.expected_counter_reset_window_local !== "02:30–03:30" ||
               Number(doc.rainfall_accounting?.max_poll_gap_minutes) !== 15) {
-            throw new Error("Eyüpsultan local-midnight rainfall accounting contract is missing: " +
+            throw new Error("Eyüpsultan verified local-midnight rainfall accounting contract is missing: " +
               JSON.stringify(doc.rainfall_accounting));
           }
           console.log(JSON.stringify({ station: doc.station, period_date: doc.period_date,
