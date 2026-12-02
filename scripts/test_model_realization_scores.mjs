@@ -68,9 +68,14 @@ const sample = {
 const snapshot = buildSnapshot();
 const result = calculateModelRealization(snapshot, [sample], Date.parse("2026-12-02T19:10:00Z"));
 
-assert.equal(result.observations.forecast_common_times, 1,
-  "only the identical, already-realized time common to all four models is eligible");
-assert.equal(result.observations.matched_times, 1);
+assert.equal(result.observations.forecast_times_by_model.gfs, 2);
+assert.equal(result.observations.forecast_times_by_model.ecmwf, 2);
+assert.equal(result.observations.forecast_times_by_model.aifs, 1);
+assert.equal(result.observations.forecast_times_by_model.aigfs, 1);
+assert.equal(result.observations.matched_times_by_model.gfs, 1);
+assert.equal(result.observations.matched_times_by_model.ecmwf, 1);
+assert.equal(result.observations.matched_times_by_model.aifs, 1);
+assert.equal(result.observations.matched_times_by_model.aigfs, 1);
 for (const key of ["gfs", "ecmwf", "aifs", "aigfs"]) {
   const model = result.models[key];
   assert.equal(model.t.n, 1, key + " has the same one temperature pair");
@@ -92,7 +97,7 @@ assert.ok(worseResult.models.aifs.score < worseResult.models.gfs.score,
   "less accurate forecast receives a lower score");
 
 const noObservation = calculateModelRealization(snapshot, [], Date.parse("2026-12-02T19:10:00Z"));
-assert.equal(noObservation.observations.matched_times, 0);
+assert.equal(noObservation.observations.matched_times_by_model.gfs, 0);
 assert.equal(noObservation.models.gfs.score, null,
   "missing observations are not treated as zero-error matches");
 
