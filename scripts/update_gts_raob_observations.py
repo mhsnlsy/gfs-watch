@@ -251,6 +251,25 @@ def normalize_decoded_soundings(soundings: Iterable[Any], now: datetime) -> list
                         "quality_flag": "reported_standard_level",
                         "source": "NWSTG GTS TEMP",
                     }
+            if abs(pressure - 850.0) < 0.15:
+                for name, attribute, factor, unit_field in (
+                    ("wspd850mb", "wind_speed_ms", 3.6, "km/h"),
+                    ("wdir850mb", "wind_dir_deg", 1.0, "deg"),
+                ):
+                    raw_value = getattr(level, attribute, None)
+                    if raw_value is None or is_derived(level, attribute):
+                        continue
+                    value = float(raw_value) * factor
+                    if math.isfinite(value) and 0.0 <= value <= 400.0:
+                        levels[name] = {
+                            "value": round(value, 1),
+                            "unit": unit_field,
+                            "valid_time_utc": iso_utc(observed_time),
+                            "pressure_hpa": 850,
+                            "time_basis": time_basis,
+                            "quality_flag": "reported_standard_level",
+                            "source": "NWSTG GTS TEMP",
+                        }
             if abs(pressure - 500.0) < 0.15 and not is_derived(level, "Temp"):
                 try:
                     value = float(level.temp_c)
@@ -358,7 +377,7 @@ def combine_soundings(
             "levels": {},
         })
         for variable, incoming in (row.get("levels") or {}).items():
-            if variable not in ("hgt500mb", "tmp850mb", "tmp500mb") or not isinstance(incoming, dict):
+            if variable not in ("hgt500mb", "tmp850mb", "tmp500mb", "wspd850mb", "wdir850mb") or not isinstance(incoming, dict):
                 continue
             level = dict(incoming)
             level["source"] = level.get("source") or row.get("source") or default_source

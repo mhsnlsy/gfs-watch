@@ -206,8 +206,8 @@ function forecastWindWindow(points, time) {
 }
 
 // Radiosonde levels: same 100 - 25 × MAE(°C) rule as surface temperature.
-// Overall score weights: surface 25% each, 850 hPa 15%, 500 hPa 10%.
-const WEIGHTS = { t: 25, r: 25, w: 25, u850: 15, u500: 10 };
+// Overall score weights (percent). Wind is split between 10 m and 850 hPa.
+const WEIGHTS = { t: 25, r: 25, w: 15, w850: 10, u850: 15, u500: 10 };
 const UPPER = [
   { key: "u850", level: "tmp850mb", field: "temperature_850hpa_c" },
   { key: "u500", level: "tmp500mb", field: "temperature_500hpa_c" }
@@ -217,7 +217,7 @@ const UPPER = [
 function upperPairs(snapshot, soundings, upper, startTime, endTime, now) {
   const forecasts = Object.fromEntries(MODEL_KEYS.map(key => [key,
     pointMap(upper?.models?.[key] ? { forecast_6_hourly: upper.models[key].points } : snapshot.models[key])]));
-  const result = Object.fromEntries(MODEL_KEYS.map(key => [key, { u850: [], u500: [] }]));
+  const result = Object.fromEntries(MODEL_KEYS.map(key => [key, { u850: [], u500: [], speed850: [], direction850: [] }]));
   for (const sounding of soundings) {
     const time = timestamp(sounding.nominal_time_utc);
     if (time === null || time <= startTime || time > endTime || time > now) continue;
@@ -226,6 +226,16 @@ function upperPairs(snapshot, soundings, upper, startTime, endTime, now) {
       const values = MODEL_KEYS.map(key => finite(forecasts[key].get(time)?.[item.field]));
       if (actual === null || values.includes(null)) continue;
       MODEL_KEYS.forEach((key, i) => result[key][item.key].push({ forecast: values[i], actual }));
+    }
+    // 850 hPa wind at the sounding time; same rules as every other field.
+    for (const [list, level, field] of [
+      ["speed850", "wspd850mb", "wind_speed_850hpa_kmh"],
+      ["direction850", "wdir850mb", "wind_direction_850hpa_deg"]
+    ]) {
+      const actual = finite(sounding.levels?.[level]?.value);
+      const values = MODEL_KEYS.map(key => finite(forecasts[key].get(time)?.[field]));
+      if (actual === null || values.includes(null)) continue;
+      MODEL_KEYS.forEach((key, i) => result[key][list].push({ forecast: values[i], actual }));
     }
   }
   return result;
@@ -320,9 +330,10 @@ export function calculateModelRealization(snapshot, rawSamples, now = Date.now()
     const w = windScore(current.windSpeed, current.windDirection);
     const u850 = temperatureScore(aloft[key].u850);
     const u500 = temperatureScore(aloft[key].u500);
-    const available = [t, r, w, u850, u500].filter(Boolean);
+    const w850 = windScore(aloft[key].speed850, aloft[key].direction850);
+    const available = [t, r, w, w850, u850, u500].filter(Boolean);
     // A component without data yet drops out and the rest keep their proportions.
-    const parts = Object.entries({ t, r, w, u850, u500 }).filter(([, component]) => component);
+    const parts = Object.entries({ t, r, w, w850, u850, u500 }).filter(([, component]) => component);
     const weight = parts.reduce((sum, [name]) => sum + WEIGHTS[name], 0);
     const score = weight
       ? parts.reduce((sum, [name, component]) => sum + WEIGHTS[name] * component.score, 0) / weight
@@ -330,7 +341,7 @@ export function calculateModelRealization(snapshot, rawSamples, now = Date.now()
     const componentCount = available.length;
     const minimumSamples = componentCount ? Math.min(...available.map(component => component.n)) : 0;
     models[key] = {
-      t, r, w, u850, u500,
+      t, r, w, w850, u850, u500,
       score,
       n: Math.max(current.temperature.length, current.precipitation.length, current.windSpeed.length),
       componentCount,
@@ -358,7 +369,7 @@ export function calculateModelRealization(snapshot, rawSamples, now = Date.now()
       precipitation: "Yalnızca istasyonda veya en az bir modelde yağış (0,2 mm+) olan saatler: 50% var/yok isabeti + 50% miktar puanı (100 - 20 × MAE mm).",
       wind: "6 saatlik ortalama rüzgâr (istasyon ölçümleri; modellerde pencerenin başı ve sonu). Hız ve yön puanlarının ortalaması; hız 100 - 10 × MAE(km/sa), yön 100 - 2 × ortalama yön hatası(°).",
       precipitation_window: "Tüm yağışlar 6 saatlik pencerede karşılaştırılır; GFS ve ECMWF'nin ardışık 3 saatlik iki toplamı birleştirilir.",
-      overall: "Ağırlıklar: sıcaklık %25, yağış %25, rüzgâr %25, 850 hPa %15, 500 hPa %10. Verisi olmayan bileşen çıkarılır, kalanlar oranlanır. 3 eşleşmeden azsa geçicidir."
+      overall: "Ağırlıklar: sıcaklık %25, yağış %25, 10 m rüzgâr %15, 850 hPa rüzgâr %10, 850 hPa sıcaklık %15, 500 hPa sıcaklık %10. Verisi olmayan bileşen çıkarılır, kalanlar oranlanır. 3 eşleşmeden azsa geçicidir."
     },
     observations: {
       fetched_samples: Array.isArray(rawSamples) ? rawSamples.length : 0,
