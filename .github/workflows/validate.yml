@@ -101,6 +101,9 @@ jobs:
       - name: Radar rain alert contract
         run: node scripts/test_radar_monitor.mjs
 
+      - name: Feels-like rule (worker, home and Köy copies)
+        run: node scripts/test_feels_like.mjs
+
       - name: Test 5-day temperature swings and rain hours
         run: node scripts/test_briefing_swings.mjs
 
