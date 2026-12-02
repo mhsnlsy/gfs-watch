@@ -197,29 +197,44 @@ assert.match(styles, /\.weather-alert-table tbody td\{font:700 11px/, "table val
 assert.ok(!styles.includes(".weather-alert-models"), "legacy stacked model cards are gone");
 assert.ok(source.includes("Sınırlayıcı etken yok"), "every alert card keeps a note line");
 
-// Time-range strip: every 6 h step of a day with snow potential is listed.
+// Time-range strip: 3-hour GFS slices, grouped into runs, with AIFS 6-hour handling.
 {
   const base = Date.parse("2026-12-01T12:00:00Z"); // 15:00 TSİ
-  const mk = (h, v) => ({ ...point(h), ...v });
   const cold = { temperature_2m_c: 1.2, temperature_850hpa_c: -9, humidity_2m_percent: 85, snowln: 100 };
-  const pts = [
-    mk(9, { precipitation_6h_mm: 0 }),                         // 00:00 → 18–24 of day 1
-    mk(15, { precipitation_6h_mm: 0 }),                        // 06:00
-    mk(21, { ...cold, precipitation_6h_mm: 1.2 }),             // 12:00 cold precipitation
-    mk(27, { precipitation_6h_mm: 1.5, temperature_2m_c: 8 }), // 18:00 warm rain
-    mk(33, { precipitation_6h_mm: 0 })
-  ];
+  const mk = (h, v) => ({ ...point(h), precipitation_interval_hours: 3, ...v });
+  const pts = [];
+  for (let h = 3; h <= 24; h += 3) pts.push(mk(h, h >= 12 && h <= 18 ? { ...cold, precipitation_6h_mm: 1.2 } : {}));
+  // AIFS: rain only at 6-hourly endpoints (every other 3-hourly row carries null).
+  const aifsRows = [];
+  for (let h = 0; h <= 30; h += 3) {
+    const endpoint = h % 6 === 0;
+    aifsRows.push({
+      valid_time_utc: new Date(now + h * 3600000).toISOString(),
+      temperature_2m_c: 1.5, humidity_2m_percent: 85, temperature_850hpa_c: -9, snowln_m: 100,
+      wind_speed_10m_kmh: 20, precipitation_6h_mm: endpoint ? 1.0 : null, precipitation_interval_hours: 6
+    });
+  }
+  sandbox.window.__ISTANBUL_HAVASI_AIFS_DOC__ = { models: { aifs: { runs: [
+    { run_id_utc: "2026-12-01T06:00:00Z", forecast_3_hourly: aifsRows }] } } };
   const res = api.evaluateForecast(doc(pts), base, sea);
-  assert.equal(res.days.length, 1, "only days with snow potential are listed");
-  const cats = res.days[0].steps.map(step => step.cat);
-  assert.ok(cats.includes("none") && cats.includes("mixed") || cats.includes("snow"));
-  assert.ok(cats.includes("none"), "dry steps stay visible");
+  assert.ok(res.days.length >= 1 && res.days.every(day => day.steps.some(s => s.cat === "mixed" || s.cat === "snow")));
   const day = res.days[0];
-  assert.equal(day.key, "2026-12-02", "00:00 step belongs to the previous local day");
-  const first = day.steps[0];
-  assert.equal(first.startStamp, first.stamp - 6 * 3600000);
+  for (const step of day.steps) assert.equal(step.stamp - step.startStamp, 3 * 3600000, "slices are 3 hours");
+  assert.ok(day.steps.some(step => step.cat === "none"), "dry slices stay visible");
+  // A half-step borrows the 6 h total that contains it and says so.
+  const half = day.steps.find(step => step.aifs && step.aifs.window && step.aifs.window.to - step.aifs.window.from === 6 * 3600000 && step.aifs.window.to > step.stamp);
+  assert.ok(half, "a 3-hour AIFS slice without its own rain uses the surrounding 6-hour total");
   const html = api.renderDay(day);
-  assert.ok(html.includes("weather-alert-block") && html.includes("weather-alert-detail"));
-  assert.ok(/AIFS (✓|≠|–)/.test(html));
+  assert.ok(html.includes("weather-alert-cell") && html.includes("weather-alert-runs") && /\d\*</.test(html), "AIFS 6-hour totals are starred");
+  assert.equal(day.steps.length <= 8, true);
+
+  // Missing AIFS precipitation is never counted as agreement.
+  assert.equal(api.aifsCategory({ summary: "Yağış verisi yok" }), null);
+  assert.equal(api.aifsCategory(null), null);
+  assert.equal(api.aifsCategory({ summary: "Karla karışık yağmur ihtimali" }), "mixed");
+  sandbox.window.__ISTANBUL_HAVASI_AIFS_DOC__ = null;
+  const noAi = api.evaluateForecast(doc(pts), base, sea).days[0];
+  assert.ok(api.renderDay(noAi).includes("AIFS –") || api.renderDay(noAi).includes(">–<"));
+  assert.ok(res.otherDays.every(item => item.label === "yağmur" || item.label === "kuru"));
 }
 console.log("Weather alerts: compact GFS/AIFS table and concise rationale passed.");
