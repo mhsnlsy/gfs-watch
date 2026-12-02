@@ -716,7 +716,7 @@
   window.__ISTANBUL_HAVASI_ALERTS__ = {
     evaluateForecast, wetBulb, scoreSnowPotential, isNortherly, usableSeaTemperature,
     aifsSummaryAtTime, classifyAifsPoint, buildStep, renderDay, daySummary, leadSentence, aifsSliceAt,
-    aifsCategory, aifsOnlyRuns, isSnowyCategory, shortSnowLabel, shortAifsLabel, conciseReason
+    aifsCategory, aifsSnowRuns, modelDifferenceRuns, modelCategoryPhrase, isSnowyCategory, shortSnowLabel, shortAifsLabel, conciseReason
   };
 
   if (document.readyState === "loading") {
