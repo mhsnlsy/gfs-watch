@@ -251,6 +251,21 @@ def normalize_decoded_soundings(soundings: Iterable[Any], now: datetime) -> list
                         "quality_flag": "reported_standard_level",
                         "source": "NWSTG GTS TEMP",
                     }
+            if abs(pressure - 500.0) < 0.15 and not is_derived(level, "Temp"):
+                try:
+                    value = float(level.temp_c)
+                except (AttributeError, TypeError, ValueError):
+                    value = math.nan
+                if math.isfinite(value) and -80.0 <= value <= 20.0:
+                    levels["tmp500mb"] = {
+                        "value": round(value, 2),
+                        "valid_time_utc": iso_utc(observed_time),
+                        "pressure_hpa": 500,
+                        "elapsed_seconds": None,
+                        "time_basis": time_basis,
+                        "quality_flag": "reported_standard_level",
+                        "source": "NWSTG GTS TEMP",
+                    }
             if abs(pressure - 500.0) < 0.15 and not is_derived(level, "Height"):
                 try:
                     value = float(level.height_m)
@@ -343,7 +358,7 @@ def combine_soundings(
             "levels": {},
         })
         for variable, incoming in (row.get("levels") or {}).items():
-            if variable not in ("hgt500mb", "tmp850mb") or not isinstance(incoming, dict):
+            if variable not in ("hgt500mb", "tmp850mb", "tmp500mb") or not isinstance(incoming, dict):
                 continue
             level = dict(incoming)
             level["source"] = level.get("source") or row.get("source") or default_source

@@ -1,6 +1,9 @@
 name: NOAA NWSTG GTS Radiosonde Observations
 
 on:
+  schedule:
+    # Soundings are launched twice a day; poll every 3 hours so each arrives promptly.
+    - cron: "50 */3 * * *"
   workflow_dispatch:
   push:
     branches: [main]
@@ -77,7 +80,7 @@ jobs:
           }
           for row in doc["soundings"]:
               for name, level in row.get("levels", {}).items():
-                  assert name in {"hgt500mb", "tmp850mb"}
+                  assert name in {"hgt500mb", "tmp850mb", "tmp500mb"}
                   assert isinstance(level.get("value"), (int, float))
                   assert level.get("source") in {"NWSTG GTS TEMP", "NOAA IGRA 2.2"}
           print("Merged Istanbul soundings:", doc["sounding_count"])

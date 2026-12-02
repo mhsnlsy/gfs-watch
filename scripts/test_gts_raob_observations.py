@@ -136,7 +136,7 @@ class GtsRadiosondeTests(unittest.TestCase):
         now = datetime(2026, 11, 28, 12, 0, tzinfo=timezone.utc)
         profile = [
             SimpleNamespace(pressure_hpa=850.0, temp_c=8.0, height_m=1450.0, derived=["Temp"]),
-            SimpleNamespace(pressure_hpa=500.0, temp_c=-20.0, height_m=5600.0, derived=["Height"]),
+            SimpleNamespace(pressure_hpa=500.0, temp_c=-20.0, height_m=5600.0, derived=["Height", "Temp"]),
         ]
         wrong = SimpleNamespace(station_id="17062", timestamp_utc=now, profile=profile, parts=[])
         target = SimpleNamespace(station_id="17064", timestamp_utc=now, profile=profile, parts=[])

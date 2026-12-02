@@ -205,6 +205,30 @@ function forecastWindWindow(points, time) {
   };
 }
 
+// Radiosonde levels: same 100 - 25 × MAE(°C) rule as surface temperature.
+const UPPER = [
+  { key: "u850", level: "tmp850mb", field: "temperature_850hpa_c" },
+  { key: "u500", level: "tmp500mb", field: "temperature_500hpa_c" }
+];
+
+// Soundings exist at 00Z and 12Z. A time counts only if all four have a value.
+function upperPairs(snapshot, soundings, upper, startTime, endTime, now) {
+  const forecasts = Object.fromEntries(MODEL_KEYS.map(key => [key,
+    pointMap(upper?.models?.[key] ? { forecast_6_hourly: upper.models[key].points } : snapshot.models[key])]));
+  const result = Object.fromEntries(MODEL_KEYS.map(key => [key, { u850: [], u500: [] }]));
+  for (const sounding of soundings) {
+    const time = timestamp(sounding.nominal_time_utc);
+    if (time === null || time <= startTime || time > endTime || time > now) continue;
+    for (const item of UPPER) {
+      const actual = finite(sounding.levels?.[item.level]?.value);
+      const values = MODEL_KEYS.map(key => finite(forecasts[key].get(time)?.[item.field]));
+      if (actual === null || values.includes(null)) continue;
+      MODEL_KEYS.forEach((key, i) => result[key][item.key].push({ forecast: values[i], actual }));
+    }
+  }
+  return result;
+}
+
 function localDayKey(time) {
   const local = new Date(time + 3 * 60 * 60 * 1000);
   return local.getUTCFullYear() + "-" +
@@ -212,7 +236,7 @@ function localDayKey(time) {
     String(local.getUTCDate()).padStart(2, "0");
 }
 
-export function calculateModelRealization(snapshot, rawSamples, now = Date.now()) {
+export function calculateModelRealization(snapshot, rawSamples, now = Date.now(), soundings = [], upper = null) {
   const startTime = timestamp(snapshot?.started_at_utc);
   const endTime = timestamp(snapshot?.valid_until_utc);
   if (startTime === null || endTime === null) {
@@ -285,18 +309,21 @@ export function calculateModelRealization(snapshot, rawSamples, now = Date.now()
 
   const perModel = value => Object.fromEntries(MODEL_KEYS.map(key => [key, value]));
 
+  const aloft = upperPairs(snapshot, soundings, upper, startTime, endTime, now);
   const models = {};
   for (const key of MODEL_KEYS) {
     const current = pairs[key];
     const t = temperatureScore(current.temperature);
     const r = precipitationScore(current.precipitation);
     const w = windScore(current.windSpeed, current.windDirection);
-    const available = [t, r, w].filter(Boolean);
+    const u850 = temperatureScore(aloft[key].u850);
+    const u500 = temperatureScore(aloft[key].u500);
+    const available = [t, r, w, u850, u500].filter(Boolean);
     const score = available.length ? mean(available.map(component => component.score)) : null;
     const componentCount = available.length;
     const minimumSamples = componentCount ? Math.min(...available.map(component => component.n)) : 0;
     models[key] = {
-      t, r, w,
+      t, r, w, u850, u500,
       score,
       n: Math.max(current.temperature.length, current.precipitation.length, current.windSpeed.length),
       componentCount,
@@ -313,7 +340,7 @@ export function calculateModelRealization(snapshot, rawSamples, now = Date.now()
     started_at_utc: snapshot.started_at_utc,
     frozen_at_utc: snapshot.frozen_at_utc,
     valid_until_utc: snapshot.valid_until_utc,
-    final: now >= endTime + MATCH_WINDOW_MS,
+    final: now >= endTime + 48 * 60 * 60 * 1000,
     station: { id: "18101", key: "eyupsultan", name: "MGM Eyüpsultan" },
     method: {
       scoring_times: "Dört model yalnızca ortak 6 saatlik geçerlilik saatlerinde (03, 09, 15, 21 TSİ), aynı ölçümlerle puanlanır.",
@@ -324,7 +351,7 @@ export function calculateModelRealization(snapshot, rawSamples, now = Date.now()
       precipitation: "Yalnızca istasyonda veya en az bir modelde yağış (0,2 mm+) olan saatler: 50% var/yok isabeti + 50% miktar puanı (100 - 20 × MAE mm).",
       wind: "6 saatlik ortalama rüzgâr (istasyon ölçümleri; modellerde pencerenin başı ve sonu). Hız ve yön puanlarının ortalaması; hız 100 - 10 × MAE(km/sa), yön 100 - 2 × ortalama yön hatası(°).",
       precipitation_window: "Tüm yağışlar 6 saatlik pencerede karşılaştırılır; GFS ve ECMWF'nin ardışık 3 saatlik iki toplamı birleştirilir.",
-      overall: "Mevcut sıcaklık, yağış ve rüzgâr bileşenlerinin eşit ağırlıklı ortalaması. 3 eşleşmeden azsa geçicidir."
+      overall: "Mevcut sıcaklık, yağış, rüzgâr, 850 hPa ve 500 hPa sıcaklık bileşenlerinin eşit ağırlıklı ortalaması. 3 eşleşmeden azsa geçicidir."
     },
     observations: {
       fetched_samples: Array.isArray(rawSamples) ? rawSamples.length : 0,

@@ -1,0 +1,33 @@
+name: Freeze Realization Upper Air
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/freeze-realization-upper.yml"
+      - "scripts/freeze_realization_upper.mjs"
+
+permissions:
+  contents: write
+
+jobs:
+  freeze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+      - run: node scripts/freeze_realization_upper.mjs
+      - run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/data/model-realization-upper.json
+          git diff --cached --quiet && exit 0
+          git commit -m "data: freeze AI upper-air values for realization test"
+          git fetch origin main
+          git rebase origin/main
+          git push origin HEAD:main
