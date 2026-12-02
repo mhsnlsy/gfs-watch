@@ -3,7 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <script src="/ipad-mobile.js?v=20261202-ipad-mobile-1"></script>
+  <script id="ipad-mobile-detection">
+(function(){
+  var ua=String(navigator.userAgent||"");
+  var platform=String(navigator.platform||"");
+  var touches=Number(navigator.maxTouchPoints||navigator.msMaxTouchPoints||0);
+  var touchCapable=("ontouchstart" in window)||touches>0;
+  var isIPad=/iPad/i.test(ua)||(touchCapable&&(/Macintosh/i.test(ua)||platform==="MacIntel"));
+  if(isIPad&&document.documentElement.className.indexOf("ipad-mobile-layout")<0){
+    document.documentElement.className+=" ipad-mobile-layout";
+  }
+})();
+</script>
   <title>İstanbul Havası · GFS / AIFS dört döngü karşılaştırması</title>
   <link rel="stylesheet" href="./home.css?v=20261130-aifs-gfs-toggle-1">
   <style>
@@ -36,6 +47,460 @@
     }
   </style>
   <link rel="stylesheet" href="/ipad-mobile.css?v=20261202-ipad-mobile-1">
+<style id="ipad-mobile-shared-inline">
+/* iPad presentation: use the same single-flow composition as the phone UI. */
+html.ipad-mobile-layout,
+html.ipad-mobile-layout body{
+  width:100%!important;
+  max-width:100%!important;
+  overflow-x:hidden!important;
+}
+html.ipad-mobile-layout .shell{
+  width:calc(100% - 24px)!important;
+  max-width:1120px!important;
+  min-width:0!important;
+}
+html.ipad-mobile-layout .shell.verif{
+  width:calc(100% - 14px)!important;
+}
+html.ipad-mobile-layout main.shell{
+  display:block!important;
+  min-width:0!important;
+}
+
+/* Shared mobile header: brand + controls, with a horizontal navigation row. */
+html.ipad-mobile-layout .topbar{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr) auto!important;
+  grid-template-rows:auto auto!important;
+  align-items:center!important;
+  justify-content:initial!important;
+  flex-wrap:initial!important;
+  min-height:0!important;
+  height:auto!important;
+  padding:10px 0!important;
+  column-gap:10px!important;
+  row-gap:8px!important;
+}
+html.ipad-mobile-layout .topbar .brand{
+  grid-column:1!important;
+  grid-row:1!important;
+  margin:0!important;
+  gap:9px!important;
+  font-size:14px!important;
+}
+html.ipad-mobile-layout .topbar .brand small{
+  font-size:8px!important;
+  letter-spacing:.09em!important;
+}
+html.ipad-mobile-layout .topbar .brand-mark{
+  width:32px!important;
+  height:32px!important;
+  border-radius:10px!important;
+}
+html.ipad-mobile-layout .topbar .top-right{
+  grid-column:2!important;
+  grid-row:1!important;
+  margin-left:0!important;
+  min-width:0!important;
+  justify-self:end!important;
+}
+html.ipad-mobile-layout .topbar nav{
+  grid-column:1 / -1!important;
+  grid-row:2!important;
+  order:initial!important;
+  display:flex!important;
+  width:100%!important;
+  max-width:100%!important;
+  min-width:0!important;
+  gap:16px!important;
+  margin:0!important;
+  padding:6px 0 2px!important;
+  box-sizing:border-box!important;
+  overflow-x:auto!important;
+  overflow-y:hidden!important;
+  white-space:nowrap!important;
+  scrollbar-width:none!important;
+}
+html.ipad-mobile-layout .topbar nav::-webkit-scrollbar{display:none!important}
+html.ipad-mobile-layout .topbar nav a{
+  display:inline!important;
+  flex:0 0 auto!important;
+  min-height:0!important;
+  height:auto!important;
+  padding:0!important;
+  margin:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  font-size:11px!important;
+  line-height:1.2!important;
+}
+
+/* Core page structure: no tablet/desktop side-by-side compositions. */
+html.ipad-mobile-layout .hero,
+html.ipad-mobile-layout .dashboard-top,
+html.ipad-mobile-layout .lower-grid,
+html.ipad-mobile-layout .koy-climate-layout,
+html.ipad-mobile-layout .ai-grid,
+html.ipad-mobile-layout .ai-pair-grid,
+html.ipad-mobile-layout .kars-split{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr)!important;
+  width:100%!important;
+  min-width:0!important;
+  max-width:100%!important;
+}
+html.ipad-mobile-layout .dashboard-top{
+  gap:10px!important;
+  padding:16px 0 12px!important;
+}
+html.ipad-mobile-layout .dashboard-left{display:contents!important}
+html.ipad-mobile-layout .dashboard-left .station-card{order:0!important}
+html.ipad-mobile-layout .next-180h-panel{order:1!important}
+html.ipad-mobile-layout .dashboard-left .history-panel{order:2!important}
+html.ipad-mobile-layout .dashboard-briefing{order:3!important;padding-top:0!important}
+html.ipad-mobile-layout .dashboard-top .station-card,
+html.ipad-mobile-layout .dashboard-left .station-card{
+  width:100%!important;
+  max-width:none!important;
+  min-width:0!important;
+  justify-self:stretch!important;
+}
+html.ipad-mobile-layout .station-card{min-width:0!important}
+html.ipad-mobile-layout .daily-grid{
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+}
+html.ipad-mobile-layout .history-charts{
+  grid-template-columns:minmax(0,1fr)!important;
+  gap:7px!important;
+}
+html.ipad-mobile-layout .notification-list{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr)!important;
+}
+html.ipad-mobile-layout .notification-images,
+html.ipad-mobile-layout #ecmwf-report-images{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr)!important;
+  gap:12px!important;
+}
+html.ipad-mobile-layout .section-head{
+  align-items:flex-start!important;
+  flex-direction:column!important;
+  gap:8px!important;
+}
+html.ipad-mobile-layout .section-note{text-align:left!important}
+html.ipad-mobile-layout .section{padding:19px 0!important}
+html.ipad-mobile-layout .chart-stack{gap:10px!important}
+html.ipad-mobile-layout .chart-card,
+html.ipad-mobile-layout .pressure-card,
+html.ipad-mobile-layout .info-card{
+  padding:15px!important;
+  border-radius:16px!important;
+}
+html.ipad-mobile-layout .notification-card{
+  width:100%!important;
+  max-width:100%!important;
+  min-width:0!important;
+  padding:15px!important;
+  border-radius:15px!important;
+}
+html.ipad-mobile-layout .notification-image-link,
+html.ipad-mobile-layout .notification-image{
+  display:block!important;
+  width:100%!important;
+  max-width:100%!important;
+  height:auto!important;
+  object-fit:contain!important;
+}
+html.ipad-mobile-layout .chart-wrap{
+  width:100%!important;
+  max-width:100%!important;
+  min-width:0!important;
+  overflow-x:auto!important;
+}
+html.ipad-mobile-layout .chart-wrap svg{
+  max-width:100%!important;
+  height:auto!important;
+}
+html.ipad-mobile-layout .footer{
+  flex-direction:column!important;
+  gap:8px!important;
+}
+html.ipad-mobile-layout .koy-climate-panel,
+html.ipad-mobile-layout .koy-climate-side-panel{
+  min-width:0!important;
+  padding:16px!important;
+  border-radius:19px!important;
+}
+html.ipad-mobile-layout .koy-climate-head{display:block!important}
+html.ipad-mobile-layout .koy-climate-share-stack{
+  flex-direction:row-reverse!important;
+  align-items:flex-start!important;
+  justify-content:space-between!important;
+  margin-top:10px!important;
+  width:100%!important;
+}
+html.ipad-mobile-layout .koy-climate-status{
+  text-align:left!important;
+  margin-top:0!important;
+}
+html.ipad-mobile-layout .climate-tabs,
+html.ipad-mobile-layout .ai-tabs{
+  display:flex!important;
+  flex-wrap:nowrap!important;
+  max-width:100%!important;
+  overflow-x:auto!important;
+  scrollbar-width:none!important;
+}
+html.ipad-mobile-layout .climate-tabs::-webkit-scrollbar,
+html.ipad-mobile-layout .ai-tabs::-webkit-scrollbar{display:none!important}
+html.ipad-mobile-layout .climate-tab,
+html.ipad-mobile-layout .ai-tab{flex:0 0 auto!important}
+
+/* Forecast table stays fluid and fits the mobile content column. */
+html.ipad-mobile-layout #meteopt-gfs-table,
+html.ipad-mobile-layout #meteopt-gfs-table .meteopt-table-card,
+html.ipad-mobile-layout #meteopt-gfs-table .meteopt-table-scroll{
+  width:100%!important;
+  max-width:100%!important;
+  min-width:0!important;
+}
+html.ipad-mobile-layout #meteopt-gfs-table .meteopt-data-table{
+  width:100%!important;
+  max-width:100%!important;
+  min-width:0!important;
+  table-layout:fixed!important;
+}
+
+/* Specialised comparison and model-realisation pages. */
+html.ipad-mobile-layout .kars-legend,
+html.ipad-mobile-layout .kars-chart,
+html.ipad-mobile-layout .kars-readout,
+html.ipad-mobile-layout #kars-analysis,
+html.ipad-mobile-layout .ms-panel{
+  width:100%!important;
+  max-width:100%!important;
+}
+html.ipad-mobile-layout .scoreboard,
+html.ipad-mobile-layout .method{
+  grid-template-columns:minmax(0,1fr)!important;
+}
+html.ipad-mobile-layout .day{
+  grid-template-columns:62px minmax(0,1fr)!important;
+}
+html.ipad-mobile-layout h1{font-size:clamp(23px,5.5vw,42px)!important}
+html.ipad-mobile-layout h2{font-size:21px!important}
+html.ipad-mobile-layout .ai-card,
+html.ipad-mobile-layout .ai-pair-card{
+  min-width:0!important;
+  padding:10px!important;
+  border-radius:12px!important;
+}
+html.ipad-mobile-layout .ai-card h2,
+html.ipad-mobile-layout .ai-pair-card h2{font-size:17px!important}
+html.ipad-mobile-layout .ai-pair-section{margin-top:12px!important}
+
+/* Match the phone breakpoint's visual scale, not only its stacking behavior. */
+html.ipad-mobile-layout .shell{
+  width:calc(100% - 24px)!important;
+  max-width:none!important;
+}
+html.ipad-mobile-layout .topbar{
+  height:auto!important;
+  min-height:64px!important;
+  padding:10px 0!important;
+  border-bottom:1px solid var(--line)!important;
+}
+html.ipad-mobile-layout .brand{
+  font-size:14px!important;
+  gap:9px!important;
+}
+html.ipad-mobile-layout .brand small{
+  font-size:8px!important;
+  letter-spacing:.12em!important;
+}
+html.ipad-mobile-layout .brand-mark{
+  width:32px!important;
+  height:32px!important;
+  border-radius:10px!important;
+}
+html.ipad-mobile-layout .top-right{
+  gap:4px!important;
+  margin-left:auto!important;
+}
+html.ipad-mobile-layout .model-picker{
+  gap:2px!important;
+  padding:3px!important;
+}
+html.ipad-mobile-layout .model-picker button{
+  padding:7px 8px!important;
+  font-size:9.5px!important;
+}
+html.ipad-mobile-layout .version{display:none!important}
+html.ipad-mobile-layout .hero{
+  padding:28px 0 16px!important;
+  gap:15px!important;
+}
+html.ipad-mobile-layout .weather-card{
+  padding:17px!important;
+  border-radius:19px!important;
+  min-height:0!important;
+}
+html.ipad-mobile-layout .weather-top{gap:8px!important}
+html.ipad-mobile-layout .label{
+  font-size:9px!important;
+  letter-spacing:.1em!important;
+}
+html.ipad-mobile-layout .place{font-size:16px!important}
+html.ipad-mobile-layout .model-state{
+  font-size:9px!important;
+  padding:6px 8px!important;
+}
+html.ipad-mobile-layout .station-switch{
+  margin-top:9px!important;
+}
+html.ipad-mobile-layout .station-switch button{
+  padding:4px 7px!important;
+  font-size:9px!important;
+}
+html.ipad-mobile-layout .station-overview{margin-top:10px!important}
+html.ipad-mobile-layout .temp-row{
+  margin-top:22px!important;
+  grid-template-columns:max-content max-content minmax(0,1fr)!important;
+}
+html.ipad-mobile-layout .temperature{
+  font-size:60px!important;
+}
+html.ipad-mobile-layout .weather-symbol{
+  font-size:36px!important;
+}
+html.ipad-mobile-layout .temp-caption{
+  font-size:10px!important;
+  line-height:1.5!important;
+}
+html.ipad-mobile-layout .weather-stats{
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  gap:6px!important;
+  margin-top:17px!important;
+}
+html.ipad-mobile-layout .stat{
+  padding:10px 8px!important;
+  min-width:0!important;
+  border-right:1px solid rgba(213,237,240,.08)!important;
+  border-radius:13px!important;
+}
+html.ipad-mobile-layout .stat .name{font-size:9px!important}
+html.ipad-mobile-layout .stat .value{
+  font-size:15px!important;
+  overflow-wrap:anywhere!important;
+}
+html.ipad-mobile-layout .stat .unit{
+  font-size:9px!important;
+  margin-left:2px!important;
+}
+html.ipad-mobile-layout .stat .detail{font-size:8px!important}
+html.ipad-mobile-layout .station-live-range-badge{
+  font-size:8px!important;
+  padding:3px 6px!important;
+}
+html.ipad-mobile-layout .station-current .station-temp-compare{
+  max-width:100%!important;
+  padding:2px 7px!important;
+  font-size:9px!important;
+}
+html.ipad-mobile-layout .weather-alerts{
+  margin-top:10px!important;
+}
+html.ipad-mobile-layout .weather-alerts-toggle{
+  min-height:58px!important;
+  padding:13px 14px!important;
+  border-radius:17px!important;
+}
+html.ipad-mobile-layout .weather-alerts-toggle-copy strong{font-size:14px!important}
+html.ipad-mobile-layout .weather-alerts-toggle-copy span{font-size:11px!important}
+html.ipad-mobile-layout .station-history-inline{
+  padding:0!important;
+  margin-top:12px!important;
+  background:transparent!important;
+  border:0!important;
+}
+html.ipad-mobile-layout .history-panel-head{
+  margin-bottom:9px!important;
+}
+html.ipad-mobile-layout .history-panel-head h2{
+  font-size:21px!important;
+}
+html.ipad-mobile-layout .history-charts{
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  gap:7px!important;
+}
+html.ipad-mobile-layout .history-chart-card{
+  padding:9px 9px 6px!important;
+  border-radius:11px!important;
+}
+html.ipad-mobile-layout .history-chart-head h3{font-size:12px!important}
+html.ipad-mobile-layout .history-chart-head p,
+html.ipad-mobile-layout .history-chart-meta,
+html.ipad-mobile-layout .history-source-note{
+  font-size:8px!important;
+}
+html.ipad-mobile-layout .history-chart{
+  height:140px!important;
+  margin-top:4px!important;
+}
+html.ipad-mobile-layout .dashboard-briefing{
+  padding-top:0!important;
+}
+html.ipad-mobile-layout .briefing{
+  margin-top:4px!important;
+}
+html.ipad-mobile-layout .briefing-row{
+  grid-template-columns:86px minmax(0,1fr)!important;
+  gap:8px!important;
+  padding:5px 8px!important;
+}
+html.ipad-mobile-layout .briefing-k{font-size:9px!important}
+html.ipad-mobile-layout .briefing-v{font-size:12.5px!important}
+html.ipad-mobile-layout .section{padding:19px 0!important}
+html.ipad-mobile-layout .section-head{
+  margin-bottom:13px!important;
+}
+html.ipad-mobile-layout h2{font-size:21px!important}
+html.ipad-mobile-layout .section-note{
+  text-align:left!important;
+  font-size:10px!important;
+}
+html.ipad-mobile-layout .daily-grid{
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  gap:7px!important;
+}
+html.ipad-mobile-layout .day{
+  padding:11px 5px!important;
+  border-radius:12px!important;
+}
+html.ipad-mobile-layout .day-icon{margin:8px 0!important;font-size:20px!important}
+html.ipad-mobile-layout .day-name{font-size:10px!important}
+html.ipad-mobile-layout .day-range{font-size:13px!important}
+html.ipad-mobile-layout .day-rain,
+html.ipad-mobile-layout .day-wind{font-size:9px!important}
+html.ipad-mobile-layout .chart-card,
+html.ipad-mobile-layout .pressure-card,
+html.ipad-mobile-layout .info-card{
+  padding:15px!important;
+  border-radius:16px!important;
+}
+html.ipad-mobile-layout .footer{
+  flex-direction:column!important;
+  gap:8px!important;
+  margin-top:24px!important;
+  padding-bottom:26px!important;
+  font-size:10px!important;
+}
+
+</style>
 </head>
 <body>
   <main class="comparison-frame" aria-label="GFS ve AIFS dört döngü karşılaştırması">
