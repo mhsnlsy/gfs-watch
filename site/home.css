@@ -5788,3 +5788,4 @@ html body main .dashboard-top .dashboard-left #balmumcu #sea-effect-precip-badge
 .weather-alert-cell.cat-mixed{background:rgba(150,110,220,.42);color:#f1e6ff}
 .weather-alert-cell.cat-snow{background:rgba(210,235,255,.4);color:#fff}
 .weather-alert-item-head{align-items:baseline}
+.weather-alert-detail-head small{font:500 9.5px Manrope,sans-serif;color:#9a89b8}
