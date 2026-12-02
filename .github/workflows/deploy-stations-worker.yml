@@ -270,6 +270,38 @@ jobs:
           }));
           NODE
 
+      - name: Report live Eyüpsultan rainfall source measurements
+        env:
+          STATIONS_API: https://gfs-watch-stations.muhsin-ulusoy.workers.dev/api
+        run: |
+          set -euo pipefail
+          curl --silent --show-error --fail --retry 3 --retry-all-errors --retry-delay 2 --max-time 20 \
+            "$STATIONS_API/stations/eyupsultan?rain-check=$(date +%s)" \
+            -o "$RUNNER_TEMP/eyupsultan-current.json"
+          node - "$RUNNER_TEMP/eyupsultan-current.json" <<'NODE'
+          const fs = require("fs");
+          const doc = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+          const station = doc.station || {};
+          const finite = value => value !== null && value !== undefined && Number.isFinite(Number(value));
+          if (doc.ok !== true || String(station.station_id || "") !== "18101" ||
+              !finite(station.precipitation_1h_mm) || !finite(station.precipitation_24h_mm) ||
+              !finite(station.precipitation_daily_mm)) {
+            throw new Error("Eyüpsultan live rainfall source fields are unavailable: " + JSON.stringify({
+              ok: doc.ok, station_id: station.station_id,
+              rain_1h_mm: station.precipitation_1h_mm,
+              rain_24h_mm: station.precipitation_24h_mm,
+              source_daily_counter_mm: station.precipitation_daily_mm
+            }));
+          }
+          console.log("MGM Eyüpsultan 18101 live rainfall cross-check:", JSON.stringify({
+            observed_at_utc: station.observed_at_utc,
+            fetched_at_utc: station.fetched_at_utc,
+            source_daily_counter_mm: station.precipitation_daily_mm,
+            rolling_1h_mm: station.precipitation_1h_mm,
+            rolling_24h_mm: station.precipitation_24h_mm
+          }));
+          NODE
+
       - name: Materialize the previous closed-month snapshots once
         env:
           STATIONS_API: https://gfs-watch-stations.muhsin-ulusoy.workers.dev/api
