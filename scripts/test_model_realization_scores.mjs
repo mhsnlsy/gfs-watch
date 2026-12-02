@@ -96,12 +96,22 @@ assert.equal(noObservation.observations.matched_times, 0);
 assert.equal(noObservation.models.gfs.score, null,
   "missing observations are not treated as zero-error matches");
 
-const beforeWindow = calculateModelRealization(snapshot, [{
+const cutoffSnapshot = buildSnapshot();
+for (const key of ["gfs", "ecmwf", "aifs", "aigfs"]) {
+  const pointAtT15 = cutoffSnapshot.models[key].forecast_6_hourly.find(item => item.valid_time_utc === iso(t15));
+  if (!pointAtT15) cutoffSnapshot.models[key].forecast_6_hourly.push(point(t15));
+  if (key === "ecmwf") {
+    const p = cutoffSnapshot.models[key].forecast_6_hourly.find(item => item.valid_time_utc === iso(t15));
+    p.precipitation_interval_hours = 3;
+  }
+}
+const beforeWindow = calculateModelRealization(cutoffSnapshot, [{
   ...sample,
   observed_at_utc: iso(t15),
   rain_6h_mm: 100
 }], Date.parse("2026-12-02T16:00:00Z"));
 assert.equal(beforeWindow.observations.matched_times, 1);
+assert.equal(beforeWindow.models.gfs.t.n, 1);
 assert.equal(beforeWindow.models.gfs.r.n, 0,
   "a six-hour rainfall window that starts before 15:00 TSİ is excluded");
 
