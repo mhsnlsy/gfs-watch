@@ -163,7 +163,7 @@
   }
 
   // Desktop: 2 columns x 3 rows (5 variables + the overall-agreement panel); phones: single column.
-  const wideLayout = () => window.matchMedia && window.matchMedia("(min-width: 900px)").matches;
+  const wideLayout = () => !document.documentElement.classList.contains("ipad-mobile-layout") && window.matchMedia && window.matchMedia("(min-width: 900px)").matches;
 
   function buildChart(result, cols) {
     const rows = result.rows;
