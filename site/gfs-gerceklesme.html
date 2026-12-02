@@ -79,13 +79,13 @@ tr.best td{background:rgba(125,211,215,.07)}
 
 <section class="panel">
   <h2>🏆 Güncel sıralama</h2>
-  <p class="intro">Puan yükseldikçe modelin bugüne kadar gerçekleşen tahminleri daha isabetli demektir. Puanlar modellerin birbirine göre değil, sabit hata eşiklerine göre hesaplanır.</p>
+  <p class="intro">Puan yükseldikçe gerçekleşen tahminler daha isabetlidir. Hesaplama dört modelin de tahmini bulunan aynı saatlerde yapılır. Sonuçlar her 3 saatte bir otomatik yenilenir; az örnekli puanlar geçici gösterilir.</p>
   <div id="scoreboard" class="scoreboard"></div>
 </section>
 
 <section class="panel">
   <h2>📊 Hangi model ne kadar doğru?</h2>
-  <p class="intro">Sıcaklık, yağış ve rüzgâr eşit ağırlıktadır. Her model yalnızca gerçekleşmiş tahmin saatleri üzerinden puanlanır.</p>
+  <p class="intro">Sıcaklık, yağış ve rüzgâr eşit ağırlıktadır. Her model aynı geçerlilik saatleri ve aynı Eyüpsultan ölçümleri üzerinden karşılaştırılır. Bileşenlerin örnek sayıları ayrı gösterilir.</p>
   <div class="table-wrap">
     <table>
       <thead><tr><th>Model</th><th class="num">Genel</th><th class="num">Sıcaklık</th><th class="num">Yağış</th><th class="num">Rüzgâr</th><th class="num">Eşleşme</th></tr></thead>
@@ -112,97 +112,52 @@ tr.best td{background:rgba(125,211,215,.07)}
     <div><b>🌧️ Yağış</b>%50 yağış var/yok isabeti + %50 miktar isabeti. 5 mm ortalama miktar hatası 0 puandır.</div>
     <div><b>💨 Rüzgâr</b>%50 hız + %50 yön. Hızda 10 km/sa, yönde 50° ortalama hata 0 puandır.</div>
   </div>
-  <p class="intro" style="margin-top:9px">Genel puan = mevcut sıcaklık, yağış ve rüzgâr puanlarının eşit ağırlıklı ortalaması. Eksik bileşenler tamamlandıkça puan kesinleşir. ECMWF'nin 3 saatlik yağış dilimleri birleştirilerek 6 saatlik Eyüpsultan ölçümüyle karşılaştırılır. Ölçüm bulunmayan saatler puanlamaya dahil edilmez.</p>
+  <p class="intro" style="margin-top:9px">Yalnızca dört modelin de tahmini bulunan aynı saatler puanlanır. Ölçüm, tahmin saatinin en fazla 45 dakika yakınından alınır. ECMWF'nin iki ardışık 3 saatlik yağışı toplanıp diğer modellerin 6 saatlik tahminiyle karşılaştırılır. Her değişkenin örnek sayısı ayrı tutulur; eksik ölçüm sıfır hata sayılmaz. Üç ortak gerçekleşme saati oluşana kadar genel puan geçicidir.</p>
 </section>
 </main>
 
 <script>
 "use strict";
 const SNAP="/data/model-realization-snapshot.json";
-const STATION="/api/history/eyupsultan?hours=384";
-const MATCH=45*60*1000, DRY=.2;
+const SCORES="/data/model-realization-scores.json";
 const MODELS=["gfs","ecmwf","aifs","aigfs"];
 const LOCAL_OFFSET=3*60*60*1000;
 const NAME={gfs:"GFS",ecmwf:"ECMWF IFS",aifs:"AIFS",aigfs:"AIGFS"};
 
-function n(v){ if(v===null||v===undefined||v===""||typeof v==="boolean")return null; const x=Number(v); return Number.isFinite(x)?x:null; }
 function date(v){const x=Date.parse(v||"");return Number.isFinite(x)?x:null;}
 function fmt(v,d=1){return v==null?"—":Number(v).toLocaleString("tr-TR",{minimumFractionDigits:d,maximumFractionDigits:d});}
 async function get(u){const r=await fetch(u,{cache:"no-store"});if(!r.ok)throw new Error("HTTP "+r.status+" · "+u);return r.json();}
-function nearest(samples,t){let best=null,gap=MATCH;for(const s of samples){const x=date(s.observed_at_utc||s.source_observed_at_utc||s.logged_at_utc||s.fetched_at_utc);if(x==null)continue;const d=Math.abs(x-t);if(d<gap){gap=d;best=s;}}return best;}
-function points(model){return model.forecast_6_hourly||[];}
-function scoreTemp(pairs){if(!pairs.length)return null;const mae=pairs.reduce((a,p)=>a+Math.abs(p.f-p.o),0)/pairs.length;return {score:Math.max(0,100-25*mae),mae};}
-function scoreRain(pairs){if(!pairs.length)return null;const hit=pairs.filter(p=>(p.f>=DRY)===(p.o>=DRY)).length/pairs.length*100;const mae=pairs.reduce((a,p)=>a+Math.abs(p.f-p.o),0)/pairs.length;return {score:Math.max(0,Math.min(100,.5*hit+.5*Math.max(0,100-20*mae))),hit,mae};}
-function circ(a,b){const d=Math.abs(a-b)%360;return d>180?360-d:d;}
-function scoreWind(pairs){if(!pairs.length)return null;const speed=pairs.reduce((a,p)=>a+Math.abs(p.f-p.o),0)/pairs.length;const dir=pairs.filter(p=>p.fd!=null&&p.od!=null);const dirm=dir.length?dir.reduce((a,p)=>a+circ(p.fd,p.od),0)/dir.length:null;const ss=Math.max(0,100-10*speed), ds=dirm==null?null:Math.max(0,100-2*dirm);return {score:ds==null?ss:.5*ss+.5*ds,speed,dirm};}
 function localDayKey(timestamp){
- const d=new Date(timestamp+LOCAL_OFFSET);
+ const d=new Date(timestamp+3*60*60*1000);
  return d.getUTCFullYear()+"-"+String(d.getUTCMonth()+1).padStart(2,"0")+"-"+String(d.getUTCDate()).padStart(2,"0");
 }
-function calc(snapshot,samples){
- const out={};
- const start=date(snapshot.started_at_utc),end=date(snapshot.valid_until_utc);
- for(const m of MODELS){
-   const model=snapshot.models[m], ps={t:[],r:[],w:[]}, daily={};
-   const modelPoints=points(model);
-   const byTime=new Map(modelPoints.map(point=>[date(point.valid_time_utc),point]));
-   for(const p of modelPoints){
-     const t=date(p.valid_time_utc);
-     // Only valid times strictly AFTER 15:00 TSİ on 2 December are scored.
-     if(t==null||(start!=null&&t<=start)||(end!=null&&t>end))continue;
-     const o=nearest(samples,t);if(!o)continue;
-     const day=localDayKey(t);daily[day]=(daily[day]||0)+1;
-     const ft=n(p.temperature_2m_c),ot=n(o.temperature_c??o.temperature_2m_c);
-     if(ft!=null&&ot!=null)ps.t.push({f:ft,o:ot});
-     // Compare like-for-like 6-hour rainfall windows. If a model publishes
-     // 3-hour intervals (ECMWF), sum the current and preceding 3-hour blocks.
-     // In every case the full 6-hour window must start at/after 15:00 TSİ.
-     let fr=n(p.precipitation_6h_mm);
-     const intervalHours=n(p.precipitation_interval_hours)||6;
-     if(intervalHours===3){
-       const previous=byTime.get(t-3*60*60*1000);
-       const previousRain=n(previous?.precipitation_6h_mm);
-       const previousHours=n(previous?.precipitation_interval_hours);
-       if(previousHours!==3||previousRain==null||t-6*60*60*1000<start)fr=null;
-       else fr+=previousRain;
-     }else if(t-intervalHours*60*60*1000<start){
-       fr=null;
-     }
-     const or=n(o.rain_6h_mm??o.precipitation_6h_mm);
-     if(fr!=null&&or!=null)ps.r.push({f:fr,o:or});
-     const fw=n(p.wind_speed_10m_kmh),ow=n(o.wind_speed_kmh??o.wind_speed_10m_kmh);
-     if(fw!=null&&ow!=null)ps.w.push({f:fw,o:ow,fd:n(p.wind_direction_10m_deg),od:n(o.wind_direction??o.wind_direction_10m_deg)});
-   }
-   const t=scoreTemp(ps.t),r=scoreRain(ps.r),w=scoreWind(ps.w);
-   // The overall result is withheld until all three equal-weight components
-   // have usable data; a missing component is never silently omitted.
-   const available=[t,r,w].filter(Boolean);
-   const score=available.length?available.reduce((a,x)=>a+x.score,0)/available.length:null;
-   const componentCount=available.length;
-   out[m]={t,r,w,score,n:Math.max(ps.t.length,ps.r.length,ps.w.length),componentCount,provisional:componentCount<3,daily};
- }
- return out;
-}
-function render(snapshot,scores,samples){
- const ranked=MODELS.map(m=>({m,...scores[m]})).filter(x=>x.score!=null).sort((a,b)=>b.score-a.score);
+function render(snapshot,scores,scoreDoc){
+ const all=MODELS.map(m=>({m,...scores[m]})).filter(x=>x.score!=null).sort((a,b)=>b.score-a.score);
+ const ranked=all.filter(x=>!x.provisional);
  document.getElementById("scoreboard").innerHTML=MODELS.map(m=>{
    const s=scores[m],rank=ranked.findIndex(x=>x.m===m)+1;
+   const status=s.score==null
+     ? "Henüz eşleşen gerçekleşme yok"
+     : s.provisional
+       ? "Geçici puan · "+s.componentCount+"/3 alan · en az "+s.minimumSamples+" ortak saat"
+       : "Kesinleşen puan · 3/3 alan";
    return '<div class="model"><h3>'+NAME[m]+'</h3><div class="score">'+(s.score==null?"—":fmt(s.score,1))+'<small>/100</small></div>'+
-   '<div class="rank">'+(rank?"#"+rank:(s.score==null?"Henüz gerçekleşen eşleşme yok":s.provisional?"Geçici puan · "+s.componentCount+"/3 bileşen":"Güncel puan · 3/3 bileşen"))+'</div>'+
+   '<div class="rank">'+(rank?"#"+rank:status)+'</div>'+
    '<div class="bar"><i style="width:'+(s.score||0)+'%"></i></div>'+
-   '<div class="detail">Sıcaklık <b>'+fmt(s.t?.score,1)+'</b> · Yağış <b>'+fmt(s.r?.score,1)+'</b> · Rüzgâr <b>'+fmt(s.w?.score,1)+'</b><br>eşleşen saat <b>'+s.n+'</b></div></div>';
+   '<div class="detail">Sıcaklık <b>'+fmt(s.t?.score,1)+'</b> (N='+ (s.t?.n||0)+') · Yağış <b>'+fmt(s.r?.score,1)+'</b> (N='+(s.r?.n||0)+')<br>Rüzgâr <b>'+fmt(s.w?.score,1)+'</b> (N='+(s.w?.n||0)+')<br>'+status+'</div></div>';
  }).join("");
- document.getElementById("score-table").innerHTML=ranked.map((x,i)=>'<tr'+(i===0?' class="best"':'')+'><td><b>'+NAME[x.m]+'</b></td><td class="num"><b>'+fmt(x.score,1)+'</b></td><td class="num">'+fmt(x.t?.score,1)+'</td><td class="num">'+fmt(x.r?.score,1)+'</td><td class="num">'+fmt(x.w?.score,1)+'</td><td class="num">'+x.n+'</td></tr>').join("")||
- '<tr><td colspan="6">Henüz gerçekleşen ve eşleşen ölçüm yok.</td></tr>';
- const now=new Date(),start=new Date("2026-12-02T00:00:00Z"),end=new Date("2026-12-10T23:59:59Z");
+ document.getElementById("score-table").innerHTML=all.map((x,i)=>'<tr'+(i===0&&!x.provisional?' class="best"':'')+'><td><b>'+NAME[x.m]+'</b></td><td class="num"><b>'+fmt(x.score,1)+'</b></td><td class="num">'+fmt(x.t?.score,1)+'</td><td class="num">'+fmt(x.r?.score,1)+'</td><td class="num">'+fmt(x.w?.score,1)+'</td><td class="num">T '+(x.t?.n||0)+' · Y '+(x.r?.n||0)+' · R '+(x.w?.n||0)+'</td></tr>').join("")||
+ '<tr><td colspan="6">Henüz eşleşen gerçekleşme yok.</td></tr>';
+ const now=new Date(),start=new Date(snapshot.started_at_utc),end=new Date(snapshot.valid_until_utc);
  const days=[];for(let d=new Date(start);d<=end;d.setUTCDate(d.getUTCDate()+1))days.push(new Date(d));
  document.getElementById("daily").innerHTML=days.map(d=>{
    const key=localDayKey(d.getTime());
    const label=d.toLocaleDateString("tr-TR",{day:"numeric",month:"short",timeZone:"Europe/Istanbul"})+(key==="2026-12-02"?" · 15:00 sonrası":"");
    const counts=MODELS.map(m=>NAME[m]+" "+(scores[m].daily[key]||0)).join(" · ");
-   const has=MODELS.some(m=>(scores[m].daily[key]||0)>0);
-   const ended=date(key+"T20:59:59Z")<now.getTime();
-   const line=has?"Eşleşen tahmin saati: "+counts:ended?"Bu gün için eşleşen tahmin/ölçüm yok.":"Henüz gerçekleşmedi.";
+   const has=MODELS.some(m=>(scores[m].daily?.[key]||0)>0);
+   const localEnd=date(key+"T20:59:59Z");
+   const ended=localEnd!==null&&localEnd<now.getTime();
+   const line=has?"Ortak saatlerde eşleşen ölçüm: "+counts:ended?"Bu gün için ortak ölçüm eşleşmesi yok.":"Henüz gerçekleşmedi.";
    return '<div class="day"><div class="day-date">'+label+'</div><div class="day-text">'+line+'</div></div>';
  }).join("");
  document.getElementById("runs").innerHTML=MODELS.map(m=>{const x=snapshot.models[m];return '<div><b>'+NAME[m]+'</b>Başlangıç: '+new Date(x.run_id_utc).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",hour12:false})+' TSİ<br>Geçerlilik: '+x.forecast_6_hourly.length+' tahmin saati</div>';}).join("");
@@ -210,13 +165,13 @@ function render(snapshot,scores,samples){
 async function load(){
  const status=document.getElementById("status");
  try{
-   const [snapshot,history]=await Promise.all([get(SNAP),get(STATION)]);
-   const samples=Array.isArray(history.samples)?history.samples:[];
-   const scores=calc(snapshot,samples);
-   render(snapshot,scores,samples);
+   const [snapshot,scoreDoc]=await Promise.all([get(SNAP),get(SCORES)]);
+   if(scoreDoc.schema!=="istanbul-model-realization-scores.v1") throw new Error("Puanlama kaydının sürümü geçersiz.");
+   render(snapshot,scoreDoc.models,scoreDoc);
    const startText=new Date(snapshot.started_at_utc).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",hour12:false});
    const freezeText=new Date(snapshot.frozen_at_utc).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",hour12:false});
-   status.textContent="Başlangıç: "+startText+" TSİ · Döngüler donduruldu: "+freezeText+" TSİ · Eyüpsultan gözlem kaydı: "+samples.length+" ölçüm. 15:00 ve öncesi puan dışı.";
+   const updateText=new Date(scoreDoc.updated_at_utc).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",hour12:false});
+   status.textContent="Başlangıç: "+startText+" TSİ · Döngüler donduruldu: "+freezeText+" TSİ · Son puanlama: "+updateText+" TSİ · Her 3 saatte bir güncellenir · Dört modelde ortak tahmin saati "+scoreDoc.observations.forecast_common_times+", ölçüm eşleşmesi "+scoreDoc.observations.matched_times+".";
  }catch(e){status.textContent="Model çıktıları hazır; Eyüpsultan ölçüm servisi şu anda alınamıyor. Ölçümler geldiğinde puanlama otomatik hesaplanacak. ("+e.message+")";}
 }
 load();setInterval(load,5*60*1000);
