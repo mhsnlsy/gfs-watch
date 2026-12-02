@@ -334,7 +334,6 @@
 
   function conciseReason(item) {
     const notes = [];
-    if (item.marineSupport) notes.push("Kuzeyli akış deniz etkisini destekliyor");
     if (item.temp2 !== null && item.temp2 > 2.5) notes.push("yüzey sıcaklığı sınırda");
     if (item.wet !== null && item.wet > 0.5) notes.push("wet-bulb pozitif");
     if (item.temp850 !== null && item.temp850 > -7) notes.push("üst seviye soğuğu sınırlı");
@@ -342,7 +341,7 @@
     return notes.slice(0, 2).join(" · ");
   }
 
-  const COLUMNS = ["T.2m °C", "Wet-bulb °C", "T.850 °C", "Rüzgâr km/sa", "Yağış mm", "Snowln m"];
+  const COLUMNS = ["T.2m", "Wet-bulb", "T.850", "Rüzgâr", "Yağış", "Snowln"];
 
   function cells(values) {
     const f = (v, digits) => v === null || v === undefined ? "—" : (digits ? fmt(v) : String(Math.round(v)));
@@ -379,7 +378,7 @@
             '<span class="weather-alert-v-aifs"><b>AIFS</b> ' +
               (aifs ? shortAifsLabel(aifs.summary) : "Veri yok") + '</span></p>' +
           '<table class="weather-alert-table"><thead><tr><th></th>' +
-            COLUMNS.map(c => '<th scope="col">' + c.replace(" ", "<br>") + '</th>').join("") +
+            COLUMNS.map(c => '<th scope="col">' + c + '</th>').join("") +
           '</tr></thead><tbody>' + modelRow("GFS", "gfs", gfs) + modelRow("AIFS", "aifs", ai) +
           '</tbody></table>' +
           (note ? '<p class="weather-alert-model-note">' + note + '</p>' : '') +

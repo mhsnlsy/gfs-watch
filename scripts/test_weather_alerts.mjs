@@ -189,7 +189,7 @@ assert.equal(api.shortSnowLabel({ marineSupport: false, type: "Kar ihtimali" }),
 assert.equal(api.shortSnowLabel({ marineSupport: true, type: "Kar ihtimali" }), "Kar");
 assert.match(api.conciseReason({
   marineSupport: true, temp2: 3.5, wet: 1.7, temp850: -8.2, snowline: 100
-}), /deniz etkisini destekliyor · yüzey sıcaklığı sınırda/);
+}), /^yüzey sıcaklığı sınırda/);
 
 assert.ok(styles.includes(".weather-alert-table{width:100%;border-collapse:collapse;table-layout:fixed"),
   "GFS and AIFS share one compact fixed-layout table per alert");
