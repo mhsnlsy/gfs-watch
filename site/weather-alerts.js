@@ -296,35 +296,19 @@
     return null; // "Yağış verisi yok": never counts as agreement
   }
 
-  function exactAifsPoint(run, targetMs) {
-    if (!run) return null;
-    return run.forecast_3_hourly.find(point =>
-      Math.abs(Date.parse(point?.valid_time_utc || "") - targetMs) <= 10 * 60000) || null;
-  }
-
-  // AIFS gives rain only as 6-hour totals at 00/06/12/18 UTC (the half-steps have
-  // temperature and profile but no rain). A 3-hour slice therefore borrows the 6-hour
-  // total that contains it, and says so through `window`.
+  // AIFS gives rain only as 6-hour totals at its native endpoints (the table shows them
+  // the same way: F006, F012, ...). The 3-hour half-steps between them carry temperature
+  // and profile but no rain, so they report "no 3-hour rain data" instead of borrowing.
   function aifsSliceAt(doc, stamp) {
     const run = latestAifsRun(doc);
     const point = aifsPointAtTime(run, stamp);
     if (!point) return null;
-    const read = value => num(value?.precipitation_6h_mm ?? value?.precipitation_interval_mm);
-    let precip = read(point);
-    let window = null;
-    if (precip !== null) {
-      const span = num(point.precipitation_interval_hours) || 6;
-      if (span > 3) window = { from: stamp - span * HOUR_MS, to: stamp, mm: precip };
-    } else {
-      const next = exactAifsPoint(run, stamp + 3 * HOUR_MS);
-      const nextRain = next ? read(next) : null;
-      if (nextRain !== null) {
-        precip = nextRain;
-        window = { from: stamp - 3 * HOUR_MS, to: stamp + 3 * HOUR_MS, mm: nextRain };
-      }
-    }
-    const verdict = classifyAifsPoint(point, precip);
-    return verdict ? { ...verdict, window } : null;
+    const own = num(point.precipitation_6h_mm ?? point.precipitation_interval_mm);
+    const verdict = classifyAifsPoint(point, own);
+    if (!verdict) return null;
+    const span = num(point.precipitation_interval_hours) || 6;
+    const window = own !== null && span > 3 ? { from: stamp - span * HOUR_MS, to: stamp, mm: own } : null;
+    return { ...verdict, window };
   }
 
   function buildStep(item, scored, aifs, key) {
@@ -500,7 +484,8 @@
   function renderDetail(step) {
     const aifs = step.aifs;
     const warning = aifsWarning(step);
-    return '<p class="weather-alert-detail-head">' + rangeLabel(step, step) + ' · ' + stepVerdict(step) + '</p>' +
+    return '<p class="weather-alert-detail-head">' + rangeLabel(step, step) + ' · ' + stepVerdict(step) +
+      '<small> (tablo satırı: ' + localTimeLabel(step.stamp) + ' TSİ)</small></p>' +
       '<p class="weather-alert-row gfs"><b>GFS</b> ' + valueText(step.gfs) + '</p>' +
       '<p class="weather-alert-row aifs"><b>AIFS</b> ' + (aifs ? valueText({ temp2: aifs.temp2, wet: aifs.wet,
         t850: aifs.t850, wind: aifs.wind, rain: aifs.precip, rainStar: !!aifs.window, snowline: aifs.snowline })
@@ -516,16 +501,19 @@
       CATEGORY_LABEL[run.cat].toLocaleLowerCase("tr-TR") + (run.level ? " (" + run.level + ")" : "")).join(" · ");
     const snowy = steps.filter(step => step.cat === "mixed" || step.cat === "snow");
     const differs = snowy.filter(step => marker(step) === "no");
+    const known = snowy.filter(step => marker(step) !== "na");
     let models = "GFS ve AIFS aynı fikirde";
-    if (differs.length) {
+    if (!known.length) {
+      models = "AIFS: bu saatlerde yağış verisi yok";
+    } else if (differs.length) {
       models = "AIFS farklı: " + differs.slice(0, 2).map(step => rangeLabel(step, step) + " " +
         CATEGORY_LABEL[step.aifsCat].toLocaleLowerCase("tr-TR")).join(", ") + (differs.length > 2 ? "…" : "");
-    } else if (snowy.every(step => marker(step) === "na")) {
-      models = "AIFS verisi yok";
-    } else if (snowy.some(step => marker(step) !== "yes")) {
+    } else if (known.every(step => marker(step) === "yes")) {
+      models = known.length < snowy.length ? "AIFS 6 saatlik uçlarda aynı fikirde" : models;
+    } else {
       models = "AIFS kısmen uyumlu / belirsiz";
     }
-    return { where, models, agree: !differs.length && !snowy.every(step => marker(step) === "na") };
+    return { where, models, agree: known.length > 0 && !differs.length };
   }
 
   function renderDay(day) {
