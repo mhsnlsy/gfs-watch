@@ -1,6 +1,6 @@
 {
   "schema": "istanbul-model-realization-scores.v1",
-  "updated_at_utc": "2026-12-02T15:44:53.572Z",
+  "updated_at_utc": "2026-12-02T15:46:29.567Z",
   "started_at_utc": "2026-12-02T12:00:00Z",
   "frozen_at_utc": "2026-12-02T12:40:38.561Z",
   "valid_until_utc": "2026-12-10T20:59:59Z",
@@ -8,8 +8,8 @@
     "id": "18101",
     "key": "eyupsultan",
     "name": "MGM Eyüpsultan",
-    "updated_at_utc": "2026-12-02T15:44:53.367Z",
-    "latest_observation_utc": "2026-12-02T15:39:00.000Z"
+    "updated_at_utc": "2026-12-02T15:46:29.398Z",
+    "latest_observation_utc": "2026-12-02T15:44:00.000Z"
   },
   "method": {
     "scoring_times": "Her model kendi dondurulmuş tahmininin gerçekleşmiş geçerlilik saatlerinden ayrı ayrı puanlanır; modellerin aynı saatte tahmin vermesi şart değildir.",
