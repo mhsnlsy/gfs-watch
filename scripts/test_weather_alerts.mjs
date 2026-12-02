@@ -191,8 +191,8 @@ assert.match(api.conciseReason({
   marineSupport: true, temp2: 3.5, wet: 1.7, temp850: -8.2, snowline: 100
 }), /^yüzey sıcaklığı sınırda/);
 
-assert.ok(styles.includes(".weather-alert-strip{display:grid"), "one 3-hour strip per day");
-assert.ok(!styles.includes(".weather-alert-table"), "the per-alert table is gone");
+assert.ok(!styles.includes(".weather-alert-strip") && !styles.includes(".weather-alert-table"), "boxes, strips and tables are gone");
+assert.ok(styles.includes(".weather-alert-snow-day{margin:0 0 6px"), "each day is one plain line");
 assert.ok(!styles.includes(".weather-alert-models"), "legacy stacked model cards are gone");
 assert.ok(source.includes("Sınırlayıcı etken yok"), "every alert card keeps a note line");
 
@@ -227,14 +227,13 @@ assert.ok(source.includes("Sınırlayıcı etken yok"), "every alert card keeps 
     endpoint.aifs.window.to - endpoint.aifs.window.from === 6 * 3600000 && endpoint.aifs.precip === 1, "endpoint keeps the 6-hour total");
   const half = day.steps.find(step => step.aifs && !step.aifs.window);
   assert.ok(half && half.aifs.precip === null && half.aifsCat === null, "half-step has no AIFS rain and no verdict");
-  assert.ok(api.renderDetail(half).includes("3 saatlik yağış verisi yok"), "half-step shows the missing-data warning");
-  assert.ok(!api.renderDetail(half).includes("*"), "no borrowed 6-hour total on half-steps");
   const html = api.renderDay(day);
-  assert.ok(html.includes(">00–03<") && !html.includes(">24–03<"), "a day starts at 00–03 and ends at 21–24");
-  const sixRow = day.steps.find(step => new Date(step.stamp + 3 * 3600000).getUTCHours() === 6);
-  assert.ok(sixRow && html.includes(">06–09<") && !html.includes(">03–06<") === !day.steps.some(s => new Date(s.stamp + 3 * 3600000).getUTCHours() === 3),
-    "the table row at 06:00 TSİ is labelled 06–09");
-  assert.ok(html.includes("weather-alert-cell") && html.includes("weather-alert-summary") && !html.includes("weather-alert-runs") && /\d\*/.test(api.renderDetail(endpoint)), "AIFS 6-hour totals are starred in the detail");
+  assert.ok(!/<table|weather-alert-cell|<button/.test(html), "a day is plain text");
+  assert.ok(/ihtimali: \d\d–\d\d arası (düşük|orta|yüksek)/.test(html), "written as hours and levels: " + html);
+  const firstSnowy = day.steps.find(step => step.cat === "mixed" || step.cat === "snow");
+  const localStart = String((new Date(firstSnowy.stamp).getUTCHours() + 3) % 24).padStart(2, "0");
+  assert.ok(html.includes(localStart + "–"), "the table row at 06:00 TSİ is the 06–09 slice, so a run starts at the row hour");
+  assert.ok(api.leadSentence(res.days).includes("En güçlü ihtimal"), "one lead sentence names the strongest slot");
   assert.equal(day.steps.length <= 8, true);
 
   // Missing AIFS precipitation is never counted as agreement.
@@ -243,7 +242,7 @@ assert.ok(source.includes("Sınırlayıcı etken yok"), "every alert card keeps 
   assert.equal(api.aifsCategory({ summary: "Karla karışık yağmur ihtimali" }), "mixed");
   sandbox.window.__ISTANBUL_HAVASI_AIFS_DOC__ = null;
   const noAi = api.evaluateForecast(doc(pts), base, sea).days[0];
-  assert.ok(api.renderDay(noAi).includes("yağış verisi yok"), "no AIFS data is never reported as agreement");
+  assert.ok(!api.renderDay(noAi).includes("aynı fikirde"), "no AIFS data is never reported as agreement");
   assert.ok(res.otherDays.every(item => item.label === "yağmur" || item.label === "kuru"));
 }
 console.log("Weather alerts: compact GFS/AIFS table and concise rationale passed.");

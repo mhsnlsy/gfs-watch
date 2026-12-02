@@ -5743,8 +5743,6 @@ html body main .dashboard-top .dashboard-left #balmumcu #sea-effect-precip-badge
 .weather-alert-item-head{margin-bottom:7px}
 .weather-alert-snow-list{display:grid;gap:6px}
 .weather-alert-snow-day{min-width:0;padding:8px 9px;border-radius:10px;background:rgba(13,30,48,.5);border:1px solid rgba(174,196,226,.1)}
-.weather-alert-time{margin:0 0 3px;font:800 11.5px/1.3 Manrope,sans-serif;color:#ecddff}
-.weather-alert-model-note{margin:5px 0 0;font-size:10px;line-height:1.35;color:#c9b7e4}
 @media(max-width:560px){
   .weather-alerts{margin-top:11px}
   .weather-alerts-toggle{padding:10px 12px}
@@ -5754,38 +5752,9 @@ html body main .dashboard-top .dashboard-left #balmumcu #sea-effect-precip-badge
 .weather-alert-sea{padding:6px 8px}
 .weather-alert-sea .delta-badge{padding:5px 9px}
 .weather-alert-item-head{flex-wrap:wrap;gap:2px 10px;margin-bottom:6px}
-.weather-alert-time{margin-bottom:2px}
-.weather-alert-model-note.is-clear{color:#9fd8c4}
-.weather-alert-strip{display:grid;grid-template-columns:repeat(var(--n,8),minmax(0,1fr));gap:2px;margin:0 0 6px}
-.weather-alert-cell{display:grid;gap:1px;justify-items:center;min-width:0;padding:4px 0 3px;border:1px solid transparent;border-radius:6px;font:inherit;color:#e7eaf7;cursor:pointer;line-height:1.15}
-.weather-alert-cell b{font:700 8.5px Manrope,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
-.weather-alert-cell.is-selected{border-color:#d9c4ff;box-shadow:0 0 0 1px rgba(217,196,255,.5)}
-.weather-alert-cell:focus-visible{outline:2px solid #7dd3d7;outline-offset:1px}
-.weather-alert-warning{margin:5px 0 0;padding:4px 7px;border-radius:6px;background:rgba(255,210,138,.1);color:#ffd28a;font-size:9.5px;line-height:1.35}
 .weather-alert-other{margin:6px 2px 0;font-size:10px;line-height:1.4;color:#8fa6b6}
-.weather-alert-legend{display:block;margin-top:3px;font-size:9px;line-height:1.4;color:#8f81ab;font-weight:500}
-.weather-alert-model-note.yes{color:#9fd8c4}
-.weather-alert-model-note.no{color:#ffd28a}
-.weather-alert-model-note.weak{color:#cdd6a0}
-.weather-alert-time{margin:0}
-.weather-alert-summary{margin:1px 0 5px;font-size:10.5px;line-height:1.35;color:#d9c4ff}
-.weather-alert-cell{padding:6px 0;font:700 9px Manrope,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
-.weather-alert-agree{margin:5px 0 0;font-size:9.5px;line-height:1.3}
-.weather-alert-agree.yes{color:#9fd8c4}.weather-alert-agree.no{color:#ffd28a}
-.weather-alert-detail{margin-top:6px;padding-top:6px;border-top:1px solid rgba(174,196,226,.12)}
-.weather-alert-detail[hidden]{display:none}
-.weather-alert-detail-head{margin:0 0 4px;font:800 11px Manrope,sans-serif;color:#ecddff}
-.weather-alert-row{margin:0 0 3px;padding:3px 6px;border-radius:6px;font-size:10px;line-height:1.4;color:#e4edf2;font-variant-numeric:tabular-nums}
-.weather-alert-row b{margin-right:4px;font:800 9.5px Manrope,sans-serif;letter-spacing:.05em}
-.weather-alert-row.gfs{background:rgba(190,145,255,.1)}.weather-alert-row.gfs b{color:#cfa9ff}
-.weather-alert-row.aifs{background:rgba(125,211,215,.09)}.weather-alert-row.aifs b{color:#7dd3d7}
-.weather-alert-legend{display:flex;flex-wrap:wrap;gap:2px 9px;align-items:center}
-.weather-alert-legend .k{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:3px;vertical-align:-1px}
-.weather-alert-legend .k.none{background:rgba(255,255,255,.2)}.weather-alert-legend .k.rain{background:rgba(56,134,200,.7)}
-.weather-alert-legend .k.mixed{background:rgba(150,110,220,.8)}.weather-alert-legend .k.snow{background:rgba(210,235,255,.8)}
-.weather-alert-cell.cat-none{background:rgba(255,255,255,.07);color:#9db2c2}
-.weather-alert-cell.cat-rain{background:rgba(56,134,200,.32);color:#dcefff}
-.weather-alert-cell.cat-mixed{background:rgba(150,110,220,.42);color:#f1e6ff}
-.weather-alert-cell.cat-snow{background:rgba(210,235,255,.4);color:#fff}
-.weather-alert-item-head{align-items:baseline}
-.weather-alert-detail-head small{font:500 9.5px Manrope,sans-serif;color:#9a89b8}
+.weather-alert-caption{display:block;margin-top:2px;font:500 9.5px/1.4 Manrope,sans-serif;color:#8f81ab}
+.weather-alert-lead{margin:0 0 7px;font-size:12px;line-height:1.45;color:#ecddff}
+.weather-alert-snow-day{margin:0 0 6px;padding:0;border:0;background:none;font-size:11.5px;line-height:1.5;color:#dfe6f4}
+.weather-alert-snow-day b{margin-right:4px;color:#d9c4ff}
+.weather-alert-other{margin:8px 0 0;font-size:10.5px;line-height:1.45;color:#8fa6b6}
