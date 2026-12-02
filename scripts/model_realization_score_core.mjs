@@ -193,15 +193,11 @@ export function calculateModelRealization(snapshot, rawSamples, now = Date.now()
       const observedWind = finite(observation.wind_speed_kmh ?? observation.wind_speed_10m_kmh);
       const observedDirection = finite(observation.wind_direction ?? observation.wind_direction_10m_deg);
       const forecast = maps[key].get(validTime);
-      const forecasts = { [key]: forecast };
-
-    const temperatures = Object.fromEntries(MODEL_KEYS.map(key =>
-      [key, finite(forecasts[key].temperature_2m_c)]
-    ));
-    if (observedTemperature !== null && temperatures[key] !== null) {
+      const temperatureForecast = finite(forecast.temperature_2m_c);
+    if (observedTemperature !== null && temperatureForecast !== null) {
       pairs[key].temperature.push({
         time: new Date(validTime).toISOString(),
-        forecast: temperatures[key],
+        forecast: temperatureForecast,
         actual: observedTemperature
       });
     }
