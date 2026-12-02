@@ -7,7 +7,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SNAPSHOT_PATH = path.join(ROOT, "site", "data", "model-realization-snapshot.json");
 const OUTPUT_PATH = path.join(ROOT, "site", "data", "model-realization-scores.json");
 const STATION_URL = process.env.STATION_HISTORY_URL ||
-  "https://istanbulunhavasi.com/api/history/eyupsultan?hours=384";
+  "https://istanbulunhavasi.com/api/history/eyupsultan";
 
 async function fetchJsonWithRetry(url, attempts = 4) {
   let lastError = null;
@@ -37,7 +37,16 @@ function main() {
     throw new Error("Dondurulmuş tahmin dosyasının şeması beklenen sürümde değil.");
   }
 
-  return fetchJsonWithRetry(STATION_URL).then(history => {
+  // A finished contest is never recalculated.
+  if (fs.existsSync(OUTPUT_PATH) && JSON.parse(fs.readFileSync(OUTPUT_PATH, "utf8")).final === true) {
+    console.log("Yarışma tamamlandı; final puanlar korunuyor.");
+    return Promise.resolve();
+  }
+  // Always reach back to the contest start so early matches never drop out.
+  const url = new URL(STATION_URL);
+  url.searchParams.set("hours", String(Math.ceil((Date.now() - Date.parse(snapshot.started_at_utc)) / 3600000) + 2));
+
+  return fetchJsonWithRetry(url.href).then(history => {
     if (history.ok === false) throw new Error(history.error || "Eyüpsultan ölçüm servisi hata döndürdü.");
     if (history.station_key !== "eyupsultan") {
       throw new Error("Yanlış istasyon verisi: beklenen eyupsultan, gelen " + String(history.station_key));

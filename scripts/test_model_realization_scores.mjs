@@ -54,6 +54,10 @@ function buildSnapshot() {
   ecmwf.find(item => item.valid_time_utc === iso(t18)).precipitation_interval_hours = 3;
   ecmwf.find(item => item.valid_time_utc === iso(t21)).precipitation_6h_mm = 0.2;
   ecmwf.find(item => item.valid_time_utc === iso(t21)).precipitation_interval_hours = 3;
+  // GFS has the same 3-hour blocks but, like MeteoPT, no interval field.
+  for (const item of snapshot.models.gfs.forecast_6_hourly) {
+    item.precipitation_6h_mm = ecmwf.find(e => e.valid_time_utc === item.valid_time_utc).precipitation_6h_mm;
+  }
   return snapshot;
 }
 
@@ -69,11 +73,11 @@ const sample = {
 const snapshot = buildSnapshot();
 const result = calculateModelRealization(snapshot, [sample], Date.parse("2026-12-02T19:10:00Z"));
 
-assert.equal(result.observations.forecast_times_by_model.gfs, 3,
-  "the 15:00 TSİ start valid-time is included");
-assert.equal(result.observations.forecast_times_by_model.ecmwf, 3);
-assert.equal(result.observations.forecast_times_by_model.aifs, 2);
-assert.equal(result.observations.forecast_times_by_model.aigfs, 2);
+for (const key of ["gfs", "ecmwf", "aifs", "aigfs"]) {
+  assert.equal(result.observations.forecast_times_by_model[key], 1,
+    "only the common 6-hour time after the start counts");
+}
+assert.equal(result.models.gfs.r.mae, 0, "two 3-hour GFS blocks are accumulated");
 assert.equal(result.observations.matched_times_by_model.gfs, 1);
 assert.equal(result.observations.matched_times_by_model.ecmwf, 1);
 assert.equal(result.observations.matched_times_by_model.aifs, 1);
@@ -140,24 +144,21 @@ assert.equal(outsideWindow.observations.matched_times_by_model.gfs, 0);
 assert.equal(outsideWindow.models.gfs.score, null,
   "a distant measurement is not used");
 
-const cutoffSnapshot = buildSnapshot();
+// 15Z exists only in GFS/ECMWF, so it must not score for anyone.
+const offCycle = calculateModelRealization(snapshot,
+  [{ ...sample, observed_at_utc: iso(t15), fetched_at_utc: iso(t15) }], Date.parse("2026-12-02T16:00:00Z"));
+assert.equal(offCycle.models.gfs.score, null, "non-common times are not scored");
+
+// A value missing in one model removes that time and field for all four.
+const gap = buildSnapshot();
+gap.models.aigfs.forecast_6_hourly.find(item => item.valid_time_utc === iso(t18)).precipitation_6h_mm = null;
+const gapResult = calculateModelRealization(gap, [sample], Date.parse("2026-12-02T19:10:00Z"));
 for (const key of ["gfs", "ecmwf", "aifs", "aigfs"]) {
-  const pointAtT15 = cutoffSnapshot.models[key].forecast_6_hourly.find(item => item.valid_time_utc === iso(t15));
-  if (!pointAtT15) cutoffSnapshot.models[key].forecast_6_hourly.push(point(t15));
-  if (key === "ecmwf") {
-    const p = cutoffSnapshot.models[key].forecast_6_hourly.find(item => item.valid_time_utc === iso(t15));
-    p.precipitation_interval_hours = 3;
-  }
+  assert.equal(gapResult.models[key].r, null);
+  assert.equal(gapResult.models[key].t.n, 1);
 }
-const beforeWindow = calculateModelRealization(cutoffSnapshot, [{
-  ...sample,
-  observed_at_utc: iso(t15),
-  fetched_at_utc: "2026-12-02T15:01:00Z",
-  rain_6h_mm: 100
-}], Date.parse("2026-12-02T16:00:00Z"));
-assert.equal(beforeWindow.observations.matched_times_by_model.gfs, 1);
-assert.equal(beforeWindow.models.gfs.t.n, 1);
-assert.equal(beforeWindow.models.gfs.r?.n || 0, 0,
-  "a six-hour rainfall window that starts before 15:00 TSİ is excluded");
+
+assert.equal(result.final, false);
+assert.equal(calculateModelRealization(snapshot, [sample], Date.parse("2026-12-11T00:00:00Z")).final, true);
 
 console.log("Model realization scoring tests passed.");
