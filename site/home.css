@@ -5775,3 +5775,20 @@ html body main .dashboard-top .dashboard-left #balmumcu #sea-effect-precip-badge
 .weather-alert-verdicts{margin-bottom:3px}
 .weather-alert-time{margin-bottom:2px}
 .weather-alert-model-note.is-clear{color:#9fd8c4}
+.weather-alert-strip{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:3px;margin:2px 0 6px}
+.weather-alert-block{display:grid;gap:1px;justify-items:center;align-content:start;min-width:0;padding:5px 2px 4px;border:1px solid transparent;border-radius:8px;font:inherit;color:#e7eaf7;cursor:pointer;text-align:center;line-height:1.2}
+.weather-alert-block b{font:800 10px Manrope,sans-serif}
+.weather-alert-block span{font-size:9.5px;font-weight:600}
+.weather-alert-block em{font-size:9px;font-style:normal;opacity:.85}
+.weather-alert-block i{margin-top:2px;font-size:8.5px;font-style:normal;opacity:.8}
+.weather-alert-block i.no{color:#ffd28a;opacity:1}
+.weather-alert-block.cat-none{background:rgba(255,255,255,.05);color:#9db2c2}
+.weather-alert-block.cat-rain{background:rgba(56,134,200,.25)}
+.weather-alert-block.cat-mixed{background:rgba(150,110,220,.32)}
+.weather-alert-block.cat-snow{background:rgba(210,235,255,.3)}
+.weather-alert-block.is-selected{border-color:#d9c4ff;box-shadow:0 0 0 1px rgba(217,196,255,.5)}
+.weather-alert-block:focus-visible{outline:2px solid #7dd3d7;outline-offset:1px}
+.weather-alert-detail[hidden]{display:none}
+.weather-alert-model-note.yes{color:#9fd8c4}
+.weather-alert-model-note.no{color:#ffd28a}
+@media(max-width:380px){.weather-alert-block span{font-size:9px}.weather-alert-block em{font-size:8.5px}}
