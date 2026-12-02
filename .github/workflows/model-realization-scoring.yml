@@ -39,42 +39,6 @@ jobs:
       - name: Test scoring and matching rules
         run: node scripts/test_model_realization_scores.mjs
 
-      - name: Export Eyüpsultan daily rainfall totals for 2026-11-29 through 2026-12-02
-        env:
-          STATIONS_API: https://gfs-watch-stations.muhsin-ulusoy.workers.dev/api
-        run: |
-          set -euo pipefail
-          for month in 11 12; do
-            curl --silent --show-error --fail --retry 5 --retry-all-errors --retry-delay 2 --max-time 45 \
-              "$STATIONS_API/climate/month/eyupsultan?year=2026&month=$month&rain-export=$(date +%s)" \
-              -o "$RUNNER_TEMP/eyupsultan-2026-$month.json"
-          done
-          node - "$RUNNER_TEMP/eyupsultan-2026-11.json" "$RUNNER_TEMP/eyupsultan-2026-12.json" <<'NODE'
-          const fs = require("fs");
-          const docs = process.argv.slice(2).map(path => JSON.parse(fs.readFileSync(path, "utf8")));
-          for (const doc of docs) {
-            if (doc.ok !== true || String(doc.station?.station_id || "") !== "18101" || !Array.isArray(doc.daily)) {
-              throw new Error("Eyüpsultan monthly archive response is invalid: " + JSON.stringify({
-                ok: doc.ok, station: doc.station, month: doc.month
-              }));
-            }
-          }
-          const records = docs.flatMap(doc => doc.daily);
-          const dates = ["2026-11-29", "2026-11-30", "2026-12-01", "2026-12-02"];
-          const result = dates.map(date => {
-            const row = records.find(item => item.date === date);
-            return row ? {
-              date: row.date,
-              precipitation_mm: row.precipitation_mm,
-              precipitation_complete: row.precipitation_complete,
-              precipitation_samples: row.precipitation_samples,
-              last_sample_at_utc: row.last_sample_at_utc,
-              invalid_reason: row.precipitation_invalid_reason
-            } : { date, precipitation_mm: null, precipitation_complete: false, missing: true };
-          });
-          console.log("EYUPSULTAN_DAILY_RAIN_REPORT " + JSON.stringify(result));
-          NODE
-
       - name: Calculate scores from frozen forecasts and Eyüpsultan observations
         env:
           STATION_HISTORY_URL: https://istanbulunhavasi.com/api/history/eyupsultan?hours=384
