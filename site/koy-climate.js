@@ -289,15 +289,18 @@
         long.record_daily_precipitation_mm === null
           ? "— mm" : fmt(long.record_daily_precipitation_mm) + " mm");
       setText("climate-record-year", long.record_daily_precipitation_year ?? "—");
-      const todayPrecip = asNumber(today.precipitation_mm);
+      const todayPrecip = asNumber(today?.precipitation_mm);
+      const todayRainVerified = today?.precipitation_complete === true && todayPrecip !== null;
       setText("climate-today-precip",
-        todayPrecip === null ? "— mm" : fmt(todayPrecip) + " mm");
+        todayRainVerified ? fmt(todayPrecip) + " mm" : "— mm");
       const record = asNumber(long.record_daily_precipitation_mm);
-      const ratio = record !== null && record > 0 && todayPrecip !== null
+      const ratio = record !== null && record > 0 && todayRainVerified
         ? todayPrecip / record * 100 : null;
       setText("climate-precip-ratio",
-        ratio === null ? "Kayıt karşılaştırması hesaplanamıyor" :
-        fmt(ratio, 0) + "% · aynı takvim gününün rekoru");
+        today?.precipitation_complete === false
+          ? STATION_LABEL + " yağış ölçümü kalite kontrolünü geçmedi"
+          : ratio === null ? "Günlük yağış doğrulaması bekleniyor" :
+          fmt(ratio, 0) + "% · aynı takvim gününün rekoru");
     } else {
       setText("climate-record-precip", "Desteklenmiyor");
       setText("climate-record-year", "Bu modelde günlük yağış değişkeni yok");

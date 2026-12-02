@@ -8,7 +8,7 @@ const V=[
 {id:"temperature",label:"Temperature",color:C.temperature,field:"temperature_c",unit:"°C",digits:1},
 {id:"wetBulb",label:"Wet-bulb",color:C.wetBulb,field:"wet_bulb_c",unit:"°C",digits:1},
 {id:"precipitation1h",label:"Precipitation 1h",color:C.precipitation1h,field:"rain_1h_mm",unit:"mm",digits:1,rain:true},
-{id:"dailyPrecipitation",label:"Daily Precipitation",color:C.dailyPrecipitation,field:"rain_00_now_mm",unit:"mm",digits:1,rain:true},
+{id:"dailyPrecipitation",label:"Daily Precipitation · TSİ",color:C.dailyPrecipitation,field:"rain_day_mm",unit:"mm",digits:1,rain:true},
 {id:"windChill",label:"Wind Chill",color:C.windChill,field:"wind_chill_c",unit:"°C",digits:1},
 {id:"heatIndex",label:"Heat Index",color:C.heatIndex,field:"heat_index_c",unit:"°C",digits:1},
 {id:"humidity",label:"Relative Humidity",color:C.humidity,field:"humidity_percent",unit:"%",digits:0},
@@ -173,26 +173,8 @@ async function load(){
  finally{state.loading.delete(key);}
 }
 function bucketMinutes(hours){return hours<=48?10:hours<=168?30:60;}
-// Build a running daily total on Istanbul calendar dates. The chart resets at
-// TSİ 00:00; the source counter's later rollover (often around 03:00) only
-// starts a new counter cycle, so the previous day's value is never carried over.
-function localDailyPrecipitation(points){
- const out=[];
- let dayKey="",previousRaw=null,dailyTotal=0;
- for(const p of points){
-  const raw=Number(p.value);
-  if(!Number.isFinite(raw))continue;
-  const local=new Date(new Date(p.time).getTime()+180*60000);
-  const key=local.toISOString().slice(0,10);
-  if(key!==dayKey){dayKey=key;dailyTotal=0;}
-  if(previousRaw===null)dailyTotal=raw;
-  else if(raw<previousRaw-0.05)dailyTotal+=Math.max(0,raw);
-  else dailyTotal+=Math.max(0,raw-previousRaw);
-  out.push({time:p.time,value:dailyTotal});
-  previousRaw=raw;
- }
- return out;
-}
+// Daily rainfall is calculated server-side from MGM Eyüpsultan 18101 poll history.
+// The Worker validates counter increments against the station's 1-hour and rolling 24-hour measurements.
 function renderCharts(){
  if(!state.opened)return;
  const data=state.cache.get(state.hours);
@@ -205,7 +187,7 @@ function renderCharts(){
  const times=data.samples.map(s=>new Date(s.bucket_utc).getTime()).filter(Number.isFinite);
  const t0=Math.min.apply(null,times),t1=Math.max.apply(null,times);
  const domain={t0:t0,t1:t1>t0?t1:t0+1,gapMs:bucketMinutes(state.hours)*60000*3.5};
- $("oh-charts").innerHTML=state.selected.map(id=>{const v=V.find(item=>item.id===id);if(!v)return "";let points=data.samples.map(s=>({time:s.bucket_utc,value:val(s[v.field])})).filter(p=>p.value!==null&&Number.isFinite(new Date(p.time).getTime()));if(v.id==="dailyPrecipitation")points=localDailyPrecipitation(points);return renderChart(v,points,state.hours,domain);}).join("");bindChartTooltips();
+ $("oh-charts").innerHTML=state.selected.map(id=>{const v=V.find(item=>item.id===id);if(!v)return "";let points=data.samples.map(s=>({time:s.bucket_utc,value:val(s[v.field])})).filter(p=>p.value!==null&&Number.isFinite(new Date(p.time).getTime()));return renderChart(v,points,state.hours,domain);}).join("");bindChartTooltips();
 }
 function renderChart(v,points,hours,domain){
  if(!points.length)return '<article class="oh-chart" style="--chart-color:'+v.color+'"><div class="oh-chart-name"><span class="oh-chart-dot" style="background:'+v.color+'"></span>'+esc(v.label)+'</div><div class="oh-empty">Bu değişken için ölçüm bulunmuyor.</div></article>';
