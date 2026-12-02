@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 "use strict";
 
-const fs = require("fs");
-const path = require("path");
+import fs from "node:fs";
+import path from "node:path";
 
 const BASE = "https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev";
 const OUT = path.join(process.cwd(), "site", "data", "model-realization-snapshot.json");
