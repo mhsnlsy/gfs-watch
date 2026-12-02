@@ -163,89 +163,80 @@ export function calculateModelRealization(snapshot, rawSamples, now = Date.now()
     if (!maps[key].size) throw new Error(key.toUpperCase() + " tahmin noktası bulunamadı.");
   }
 
-  // Use only valid times present in every frozen model run. This prevents
-  // 3-hourly products from receiving twice as many scoring opportunities.
-  const commonForecastTimes = [...maps.gfs.keys()]
-    .filter(time => time > startTime && time <= endTime && time <= now &&
-      MODEL_KEYS.every(key => maps[key].has(time)))
-    .sort((a, b) => a - b);
+  // Each frozen model is scored on its own forecast valid times after the
+  // 15:00 TSİ competition start. Do NOT require all four models to have the
+  // same valid time; that would delay scoring simply because model cadences differ.
+  const forecastTimesByModel = Object.fromEntries(MODEL_KEYS.map(key => [
+    key,
+    [...maps[key].keys()]
+      .filter(time => time >= startTime && time <= endTime && time <= now)
+      .sort((a, b) => a - b)
+  ]));
 
   const pairs = Object.fromEntries(MODEL_KEYS.map(key => [key, {
     temperature: [], precipitation: [], windSpeed: [], windDirection: [], daily: {}
   }]));
-  const matchedTimes = [];
-  const unmatchedTimes = [];
+  const matchedTimesByModel = Object.fromEntries(MODEL_KEYS.map(key => [key, []]));
+  const unmatchedTimesByModel = Object.fromEntries(MODEL_KEYS.map(key => [key, []]));
   let maxObservationOffsetMs = 0;
 
-  for (const validTime of commonForecastTimes) {
-    const matched = nearestObservation(samples, validTime);
-    if (!matched) {
-      unmatchedTimes.push(new Date(validTime).toISOString());
-      continue;
-    }
-    const observation = matched.sample;
-    const observedTemperature = finite(observation.temperature_c ?? observation.temperature_2m_c);
-    const observedRain = finite(observation.rain_6h_mm ?? observation.precipitation_6h_mm);
-    const observedWind = finite(observation.wind_speed_kmh ?? observation.wind_speed_10m_kmh);
-    const observedDirection = finite(observation.wind_direction ?? observation.wind_direction_10m_deg);
-    const forecasts = Object.fromEntries(MODEL_KEYS.map(key => [key, maps[key].get(validTime)]));
+  for (const key of MODEL_KEYS) {
+    for (const validTime of forecastTimesByModel[key]) {
+      const matched = nearestObservation(samples, validTime);
+      if (!matched) {
+        unmatchedTimesByModel[key].push(new Date(validTime).toISOString());
+        continue;
+      }
+      const observation = matched.sample;
+      const observedTemperature = finite(observation.temperature_c ?? observation.temperature_2m_c);
+      const observedRain = finite(observation.rain_6h_mm ?? observation.precipitation_6h_mm);
+      const observedWind = finite(observation.wind_speed_kmh ?? observation.wind_speed_10m_kmh);
+      const observedDirection = finite(observation.wind_direction ?? observation.wind_direction_10m_deg);
+      const forecast = maps[key].get(validTime);
+      const forecasts = { [key]: forecast };
 
     const temperatures = Object.fromEntries(MODEL_KEYS.map(key =>
       [key, finite(forecasts[key].temperature_2m_c)]
     ));
-    if (observedTemperature !== null && MODEL_KEYS.every(key => temperatures[key] !== null)) {
-      for (const key of MODEL_KEYS) {
-        pairs[key].temperature.push({
-          time: new Date(validTime).toISOString(),
-          forecast: temperatures[key],
-          actual: observedTemperature
-        });
-      }
+    if (observedTemperature !== null && temperatures[key] !== null) {
+      pairs[key].temperature.push({
+        time: new Date(validTime).toISOString(),
+        forecast: temperatures[key],
+        actual: observedTemperature
+      });
     }
 
-    const rainForecasts = Object.fromEntries(MODEL_KEYS.map(key =>
-      [key, sixHourPrecipitation(key, forecasts[key], maps[key], validTime, startTime)]
-    ));
-    if (observedRain !== null && MODEL_KEYS.every(key => rainForecasts[key] !== null)) {
-      for (const key of MODEL_KEYS) {
-        pairs[key].precipitation.push({
-          time: new Date(validTime).toISOString(),
-          forecast: rainForecasts[key],
-          actual: observedRain
-        });
-      }
+    const rainForecast = sixHourPrecipitation(key, forecast, maps[key], validTime, startTime);
+    if (observedRain !== null && rainForecast !== null) {
+      pairs[key].precipitation.push({
+        time: new Date(validTime).toISOString(),
+        forecast: rainForecast,
+        actual: observedRain
+      });
     }
 
-    const windForecasts = Object.fromEntries(MODEL_KEYS.map(key =>
-      [key, finite(forecasts[key].wind_speed_10m_kmh)]
-    ));
-    if (observedWind !== null && MODEL_KEYS.every(key => windForecasts[key] !== null)) {
-      for (const key of MODEL_KEYS) {
-        pairs[key].windSpeed.push({
-          time: new Date(validTime).toISOString(),
-          forecast: windForecasts[key],
-          actual: observedWind
-        });
-      }
+    const windForecast = finite(forecast.wind_speed_10m_kmh);
+    if (observedWind !== null && windForecast !== null) {
+      pairs[key].windSpeed.push({
+        time: new Date(validTime).toISOString(),
+        forecast: windForecast,
+        actual: observedWind
+      });
     }
 
-    const directionForecasts = Object.fromEntries(MODEL_KEYS.map(key =>
-      [key, finite(forecasts[key].wind_direction_10m_deg)]
-    ));
-    if (observedDirection !== null && MODEL_KEYS.every(key => directionForecasts[key] !== null)) {
-      for (const key of MODEL_KEYS) {
-        pairs[key].windDirection.push({
-          time: new Date(validTime).toISOString(),
-          forecast: directionForecasts[key],
-          actual: observedDirection
-        });
-      }
+    const directionForecast = finite(forecast.wind_direction_10m_deg);
+    if (observedDirection !== null && directionForecast !== null) {
+      pairs[key].windDirection.push({
+        time: new Date(validTime).toISOString(),
+        forecast: directionForecast,
+        actual: observedDirection
+      });
     }
 
-    matchedTimes.push(new Date(validTime).toISOString());
+    matchedTimesByModel[key].push(new Date(validTime).toISOString());
     maxObservationOffsetMs = Math.max(maxObservationOffsetMs, matched.gapMs);
     const day = localDayKey(validTime);
-    for (const key of MODEL_KEYS) pairs[key].daily[day] = (pairs[key].daily[day] || 0) + 1;
+    pairs[key].daily[day] = (pairs[key].daily[day] || 0) + 1;
   }
 
   const models = {};
@@ -277,7 +268,7 @@ export function calculateModelRealization(snapshot, rawSamples, now = Date.now()
     valid_until_utc: snapshot.valid_until_utc,
     station: { id: "18101", key: "eyupsultan", name: "MGM Eyüpsultan" },
     method: {
-      common_valid_times: "Yalnızca dört modelin de tahmini bulunan aynı geçerlilik saatleri kullanılır.",
+      scoring_times: "Her model kendi dondurulmuş tahmininin gerçekleşmiş geçerlilik saatlerinden ayrı ayrı puanlanır; modellerin aynı saatte tahmin vermesi şart değildir.",
       observation_match_window_minutes: MATCH_WINDOW_MS / 60000,
       temperature: "MAE üzerinden 100 - 25 × MAE(°C), alt sınır 0.",
       precipitation: "50% yağış var/yok isabeti + 50% miktar puanı; miktar 100 - 20 × MAE(mm), alt sınır 0.",
@@ -287,14 +278,14 @@ export function calculateModelRealization(snapshot, rawSamples, now = Date.now()
     },
     observations: {
       fetched_samples: samples.length,
-      forecast_common_times: commonForecastTimes.length,
-      matched_times: matchedTimes.length,
-      unmatched_times: unmatchedTimes.length,
+      forecast_times_by_model: Object.fromEntries(MODEL_KEYS.map(key => [key, forecastTimesByModel[key].length])),
+      matched_times_by_model: Object.fromEntries(MODEL_KEYS.map(key => [key, matchedTimesByModel[key].length])),
+      unmatched_times_by_model: Object.fromEntries(MODEL_KEYS.map(key => [key, unmatchedTimesByModel[key].length])),
       maximum_observation_offset_minutes: maxObservationOffsetMs / 60000,
-      first_matched_valid_time_utc: matchedTimes[0] || null,
-      last_matched_valid_time_utc: matchedTimes.at(-1) || null
+      first_matched_valid_time_utc: Object.fromEntries(MODEL_KEYS.map(key => [key, matchedTimesByModel[key][0] || null])),
+      last_matched_valid_time_utc: Object.fromEntries(MODEL_KEYS.map(key => [key, matchedTimesByModel[key].at(-1) || null]))
     },
-    common_matched_valid_times_utc: matchedTimes,
+    matched_valid_times_by_model_utc: matchedTimesByModel,
     models
   };
 }
