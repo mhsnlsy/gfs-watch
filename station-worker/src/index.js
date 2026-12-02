@@ -5,6 +5,7 @@ import {
   recognizeCameraOverlayWithAI,
   shouldUseCameraFallback
 } from "./enka-camera.js";
+import { feelsLike } from "./feels-like.js";
 
 const STATION_DEFS = {
   enka: {
@@ -71,16 +72,6 @@ function windCardinal(degrees) {
   const dirs = ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"];
   return dirs[Math.floor((((degrees % 360) + 360) % 360 + 11.25) / 22.5) % 16];
 }
-function feelsLike(tempC, humidity, windKmh) {
-  if (!Number.isFinite(tempC)) return null;
-  const rh = Number.isFinite(humidity) ? Math.max(0, Math.min(100, humidity)) : 50;
-  const windMs = Number.isFinite(windKmh) ? Math.max(0, windKmh / 3.6) : 0;
-  // Australian Apparent Temperature (Steadman, shade, Q=0).
-  const e = (rh / 100) * 6.105 * Math.exp((17.27 * tempC) / (237.7 + tempC));
-  const at = tempC + 0.348 * e - 0.7 * windMs - 4.25;
-  return Number.isFinite(at) ? round(at, 1) : null;
-}
-
 function wetBulbC(tempC, humidityPercent) {
   if (!Number.isFinite(tempC) || !Number.isFinite(humidityPercent) ||
       tempC < -20 || tempC > 50 || humidityPercent < 5 || humidityPercent > 100) return null;
@@ -1027,7 +1018,7 @@ async function getHistoryGraph(env, stationKey, hours, bucketMinutes) {
       rain_12h_mm: round(asNumber(row.rain_12h_mm), 1),
       rain_24h_mm: round(asNumber(row.rain_24h_mm), 1),
       rain_00_now_mm: round(asNumber(row.rain_00_now_mm), 1),
-      feels_like_c: round(asNumber(row.feels_like_c), 1),
+      feels_like_c: feelsLike(temperature, humidity, wind),
       wind_chill_c: windChillC(temperature, wind),
       heat_index_c: heatIndexC(temperature, humidity),
       sample_count: Number(row.sample_count || 0),
@@ -1041,7 +1032,9 @@ async function getHistory(env, stationKey, hours) {
   const { results } = await env.STATIONS_DB.prepare(
     "SELECT station_id, station_name, observed_at_utc, observed_at_utc AS source_observed_at_utc, fetched_at_utc, temperature_c, humidity_percent, pressure_hpa, wind_speed_kmh, wind_direction, rain_1h_mm, rain_10m_mm, rain_6h_mm, rain_12h_mm, rain_24h_mm, rain_00_now_mm, feels_like_c, is_stale FROM station_poll_history WHERE station_key = ? AND fetched_at_utc >= ? AND is_stale = 0 ORDER BY fetched_at_utc ASC LIMIT 20000"
   ).bind(stationKey, since).all();
-  return results || [];
+  // Archived feels_like_c values were written with older formulas; recompute from the raw readings.
+  return (results || []).map(row => ({ ...row,
+    feels_like_c: feelsLike(asNumber(row.temperature_c), asNumber(row.humidity_percent), asNumber(row.wind_speed_kmh)) ?? row.feels_like_c }));
 }
 function feelsRange(samples) {
   const values = samples.map(s => s.feels_like_c).filter(v => Number.isFinite(v));

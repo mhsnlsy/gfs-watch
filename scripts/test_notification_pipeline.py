@@ -330,7 +330,7 @@ def main() -> None:
     assert "const chronologicalOrder=(a,b)=>" in home_app
     assert "a.isCurrent?-1:1" in home_app
     assert "sort(chronologicalOrder)" in home_app
-    assert "home-app.js?v=20261201-karayel-poyraz-1" in index
+    assert "home-app.js?v=20261202-feels-like-1" in index
     forecast_table = read("site/forecast-model-table.js")
     ai_models = read("istanbul-gfs-worker/src/ai-models.js")
     assert "AIFS_FAST_WINDOWS = [[2, 5], [8, 11], [14, 17], [20, 23]]" in ai_models
@@ -420,7 +420,7 @@ def main() -> None:
         assert "[5,[239,68,68]]" in compact_colour_source
         assert "v<=0" in compact_colour_source
     assert "forecast-model-table.js?v=20261130-home-debug-1" in index
-    assert "koy.js?v=20261130-precip-blue-purple-red-1" in koy_html
+    assert "koy.js?v=20261202-feels-like-1" in koy_html
     assert "precipitation_colours" in read("scripts/live-site-visual-monitor.js")
     assert "if (MULTI_MODEL_TABLE) return;" in read("site/meteopt-gfs-table.js")
 
