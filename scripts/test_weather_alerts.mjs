@@ -244,7 +244,9 @@ assert.ok(source.includes("Sınırlayıcı etken yok"), "every alert card keeps 
   sandbox.window.__ISTANBUL_HAVASI_AIFS_DOC__ = { models: { aifs: { runs: [
     { run_id_utc: "2026-12-01T06:00:00Z", forecast_3_hourly: aifsRows }] } } };
   const res = api.evaluateForecast(doc(pts), base, sea);
-  assert.ok(res.days.length >= 1 && res.days.every(day => day.steps.some(s => s.cat === "mixed" || s.cat === "snow")));
+  assert.ok(res.days.length >= 1 && res.days.every(day =>
+    day.steps.some(s => s.cat === "mixed" || s.cat === "snow" || s.aifsCat === "mixed" || s.aifsCat === "snow")
+  ), "a displayed day must contain a snow/sleet signal from at least one model");
   const day = res.days[0];
   for (const step of day.steps) assert.equal(step.endStamp - step.startStamp, 3 * 3600000, "slices are 3 hours");
   for (const step of day.steps) assert.equal(step.startStamp, step.stamp, "a table row starts its slice (06 means 06–09)");
@@ -271,7 +273,6 @@ assert.ok(source.includes("Sınırlayıcı etken yok"), "every alert card keeps 
   sandbox.window.__ISTANBUL_HAVASI_AIFS_DOC__ = null;
   const noAi = api.evaluateForecast(doc(pts), base, sea).days[0];
   assert.ok(!api.renderDay(noAi).includes("aynı fikirde"), "no AIFS data is never reported as agreement");
-  assert.equal(noAi.length, undefined);
   assert.ok(!Object.prototype.hasOwnProperty.call(res, "otherDays"), "non-snow days are not part of the alert result");
 assert.ok(!source.includes("Kar beklenmeyen günler:"), "the card never lists days without a snow/sleet signal");
 }
