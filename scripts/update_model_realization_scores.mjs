@@ -53,12 +53,21 @@ function main() {
     fs.mkdirSync(path.dirname(OUTPUT_PATH), { recursive: true });
     fs.writeFileSync(OUTPUT_PATH, JSON.stringify(result, null, 2) + "\n");
 
+    const matchedCounts = result.observations.matched_times_by_model;
+    const everyModelMatched = Object.values(matchedCounts).every(count => count > 0);
+    if (!everyModelMatched) {
+      throw new Error("Dört modelin her biri için henüz geçerli istasyon eşleşmesi yok; son sağlam puan dosyası korunuyor. " +
+        JSON.stringify(matchedCounts));
+    }
+
     console.log(JSON.stringify({
       updated_at_utc: result.updated_at_utc,
       station_samples: result.observations.fetched_samples,
-      common_forecast_times: result.observations.forecast_common_times,
-      matched_times: result.observations.matched_times,
-      unmatched_times: result.observations.unmatched_times,
+      unique_observation_times: result.observations.unique_observation_times,
+      forecast_times_by_model: result.observations.forecast_times_by_model,
+      matched_times_by_model: matchedCounts,
+      unmatched_times_by_model: result.observations.unmatched_times_by_model,
+      maximum_observation_offset_minutes: result.observations.maximum_observation_offset_minutes,
       models: Object.fromEntries(Object.entries(result.models).map(([key, model]) => [key, {
         overall: model.score,
         provisional: model.provisional,
