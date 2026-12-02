@@ -381,7 +381,8 @@
             COLUMNS.map(c => '<th scope="col">' + c + '</th>').join("") +
           '</tr></thead><tbody>' + modelRow("GFS", "gfs", gfs) + modelRow("AIFS", "aifs", ai) +
           '</tbody></table>' +
-          (note ? '<p class="weather-alert-model-note">' + note + '</p>' : '') +
+          '<p class="weather-alert-model-note' + (note ? '' : ' is-clear') + '">' +
+            (note || "Sınırlayıcı etken yok") + '</p>' +
         '</article>';
       }).join("");
     }
