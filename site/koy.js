@@ -473,7 +473,7 @@ function meteoptWindValue(speed,direction,digits=0) {
   return '<span class="meteopt-value meteopt-wind-value" style="color:'+textColor+'">'+meteoptTableDisplay(speed,digits)+arrow+'</span>';
 }
 function meteoptTableDateLabel(point,runId,step) {
-  const local=String(point&&point.valid_time_istanbul||"").match(/^(\\d{4})-(\\d{2})-(\\d{2})[T ](\\d{2}):(\\d{2})/);
+  const local=String(point&&point.valid_time_istanbul||"").match(/^([0-9]{4})-([0-9]{2})-([0-9]{2})[T ]([0-9]{2}):([0-9]{2})/);
   let date=null;
   if(local){
     const p=local.slice(1).map(Number);
