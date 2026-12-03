@@ -85,22 +85,42 @@
       hour: "2-digit", minute: "2-digit", hourCycle: "h23"
     }).format(date) + " TSİ";
   }
-  function dateLabel(point, runId, step) {
-    // The model cycle and forecast lead define the valid instant unambiguously.
-    // Derive it from run_id_utc + forecast_hour so a stale/mislabelled
-    // valid_time_utc value cannot introduce an extra UTC+3 shift.
+  // Parse the clock printed in a +03:00 Istanbul timestamp as a wall clock.
+  // Do not parse that string into an instant and then add the Istanbul zone again.
+  function parseIstanbulWallClock(value) {
+    const match = /^(\\d{4})-(\\d{2})-(\\d{2})[T ](\\d{2}):(\\d{2})(?::(\\d{2}))?/.exec(String(value || ""));
+    if (!match) return null;
+    const parts = match.slice(1).map(value => value == null ? 0 : Number(value));
+    const [year, month, day, hour, minute, second] = parts;
+    const date = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
+    if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 ||
+        date.getUTCDate() !== day || date.getUTCHours() !== hour ||
+        date.getUTCMinutes() !== minute || date.getUTCSeconds() !== second) return null;
+    return date;
+  }
+  function forecastIstanbulWallClock(point, runId, step) {
+    const suppliedLocal = parseIstanbulWallClock(point && point.valid_time_istanbul);
+    if (suppliedLocal) return suppliedLocal;
+
+    // Fallback for providers that publish UTC only (AIFS/AIGFS and Köy GFS):
+    // valid TSİ = UTC run + forecast lead + exactly one UTC+3 conversion.
     const runMs = Date.parse(runId || "");
     const leadHours = Number(step);
-    const date = Number.isFinite(runMs) && Number.isFinite(leadHours)
-      ? new Date(runMs + leadHours * 3600000)
-      : new Date(point && point.valid_time_utc || "");
-    if (!Number.isFinite(date.getTime())) return "—";
-    const tz = { timeZone: "Europe/Istanbul" };
+    const utcMs = Number.isFinite(runMs) && Number.isFinite(leadHours)
+      ? runMs + leadHours * 3600000
+      : Date.parse(point && point.valid_time_utc || "");
+    return Number.isFinite(utcMs) ? new Date(utcMs + 3 * 3600000) : null;
+  }
+  function dateLabel(point, runId, step) {
+    // The helper returns the Istanbul wall-clock encoded as UTC. Format as UTC
+    // so Intl cannot apply a second +03:00 conversion.
+    const date = forecastIstanbulWallClock(point, runId, step);
+    if (!date) return "—";
     const datePart = new Intl.DateTimeFormat("en-GB", {
-      ...tz, weekday: "short", day: "numeric", month: "short"
+      timeZone: "UTC", weekday: "short", day: "numeric", month: "short"
     }).format(date);
     const hour = new Intl.DateTimeFormat("en-GB", {
-      ...tz, hour: "2-digit", hourCycle: "h23"
+      timeZone: "UTC", hour: "2-digit", hourCycle: "h23"
     }).format(date);
     return datePart + " " + hour + " TSİ";
   }
