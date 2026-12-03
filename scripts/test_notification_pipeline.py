@@ -421,11 +421,14 @@ def main() -> None:
         assert "v<=0" in compact_colour_source
     forecast_table = read("site/forecast-model-table.js")
     assert "forecastIstanbulWallClock" in forecast_table
+    assert "runMs + leadHours * 3600000" in forecast_table
+    assert "utcMs + 3 * 3600000" not in forecast_table
     assert "valid_time_istanbul: point.valid_time_istanbul || null" in forecast_table
     assert 'timeZone: "UTC"' in forecast_table
-    assert "forecast-model-table.js?v=20261203-tsi-wallclock-fix-3" in index
-    assert "forecast-model-table.js?v=20261203-tsi-wallclock-fix-3" in koy_html
-    assert "koy.js?v=20261203-tsi-wallclock-fix-3" in koy_html
+    # Required cycle-clock contract: 12Z F003=15:00 TSİ; F006=18:00 TSİ.
+    assert "12Z F003 = 15:00 TSİ" in forecast_table
+    assert "20261203-tsi-cycle-clock-4" in index
+    assert "20261203-tsi-cycle-clock-4" in koy_html
     assert "precipitation_colours" in read("scripts/live-site-visual-monitor.js")
     assert "if (MULTI_MODEL_TABLE) return;" in read("site/meteopt-gfs-table.js")
 
