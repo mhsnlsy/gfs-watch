@@ -281,31 +281,26 @@
   }
 
   function dateLabel(point, runId, step) {
-    const rawDate = point && point.valid_time_utc
-      ? new Date(point.valid_time_utc)
-      : new Date(new Date(runId).getTime() + step * 3600000);
-
-    if (!Number.isFinite(rawDate.getTime())) return "—";
-
-    // MeteoPT table convention: valid timestamp is shifted back 3h, then
-    // displayed as English abbreviated weekday + day + month + hour in TSİ.
-    // Example: Wed 11 Nov 15 TSİ
-    const date = new Date(rawDate.getTime() - 3 * 3600000);
-
-    const datePart = new Intl.DateTimeFormat("en-GB", {
-      timeZone: "Europe/Istanbul",
-      weekday: "short",
-      day: "numeric",
-      month: "short"
+    const local=String(point&&point.valid_time_istanbul||"").match(/^(\\d{4})-(\\d{2})-(\\d{2})[T ](\\d{2}):(\\d{2})/);
+    let date=null;
+    if(local){
+      const p=local.slice(1).map(Number);
+      date=new Date(Date.UTC(p[0],p[1]-1,p[2],p[3],p[4]));
+      if(date.getUTCFullYear()!==p[0]||date.getUTCMonth()!==p[1]-1||date.getUTCDate()!==p[2]||date.getUTCHours()!==p[3]||date.getUTCMinutes()!==p[4])date=null;
+    }
+    if(!date){
+      const runMs=Date.parse(runId||""),lead=Number(step);
+      const utcMs=Number.isFinite(runMs)&&Number.isFinite(lead)?runMs+lead*3600000:Date.parse(point&&point.valid_time_utc||"");
+      if(!Number.isFinite(utcMs))return "—";
+      date=new Date(utcMs+3*3600000);
+    }
+    const datePart=new Intl.DateTimeFormat("en-GB",{
+      timeZone:"UTC",weekday:"short",day:"numeric",month:"short"
     }).format(date);
-
-    const hour = new Intl.DateTimeFormat("en-GB", {
-      timeZone: "Europe/Istanbul",
-      hour: "2-digit",
-      hourCycle: "h23"
+    const hour=new Intl.DateTimeFormat("en-GB",{
+      timeZone:"UTC",hour:"2-digit",hourCycle:"h23"
     }).format(date);
-
-    return datePart + " " + hour + " TSİ";
+    return datePart+" "+hour+" TSİ";
   }
 
   function render(document) {
