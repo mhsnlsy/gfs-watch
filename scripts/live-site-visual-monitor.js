@@ -19,12 +19,12 @@ const report = {
 // Enforce the product's explicit cycle-clock contract for every live model:
 // F003 is run UTC + 3 hours and is displayed directly as TSİ (12Z -> 15:00).
 function assertF003Clock(data, label) {
-  const cycle = String(data?.run || "").match(/(\\d{1,2}):(\\d{2})Z/i);
+  const cycle = String(data?.run || "").match(/(\d{1,2}):(\d{2})Z/i);
   if (!cycle) throw new Error(label + ": cannot read the UTC model cycle from " + data?.run);
   const expectedHour = (Number(cycle[1]) + 3) % 24;
   const expectedMinute = Number(cycle[2]);
   const firstCell = String(data?.first_time_cell || "");
-  const displayed = firstCell.match(/\\b(\\d{1,2})(?::(\\d{2}))?\\s*TSİ\\b/i);
+  const displayed = firstCell.match(/\b(\d{1,2})(?::(\d{2}))?\s*TSİ\b/i);
   if (!displayed || Number(displayed[1]) !== expectedHour ||
       Number(displayed[2] || 0) !== expectedMinute) {
     throw new Error(label + ": F003 must display " +
