@@ -3,7 +3,7 @@ name: NOAA NWSTG GTS Radiosonde Observations
 on:
   schedule:
     # Soundings are launched twice a day; poll every 3 hours so each arrives promptly.
-    - cron: "7,37 * * * *"
+    - cron: "7,37 * * * *"  # GitHub may delay or skip this; a push to this file also runs it
   workflow_dispatch:
   push:
     branches: [main]
