@@ -91,7 +91,7 @@
 
 
 
-  <link rel="stylesheet" href="./home.css?v=20261202-alerts-text-1&app=1.6.1">
+  <link rel="stylesheet" href="./home.css?v=20261203-alerts-below-board-1&app=1.6.1">
 <link rel="stylesheet" href="./mobile-share.css?v=20261116-share-celsius-1&app=1.6.1">
 <style id="station-card-share-style">
 #station-card-share-button{position:static!important;font:700 6px/1 "DM Sans",system-ui,sans-serif!important;padding:3px 5px!important;min-height:14px!important;height:auto!important;min-width:0!important}
@@ -226,7 +226,7 @@ document.addEventListener("DOMContentLoaded", () => {
 </style>
   <link rel="stylesheet" href="/ipad-mobile.css?v=20261202-ipad-mobile-1">
 <style id="ipad-mobile-homepage-final">
-/* iPad: mirror the approved phone homepage, including the inside of the station card. */
+/* iPad: mirror the phone layout; the warnings follow the complete observation board. */
 html.ipad-mobile-layout body{overflow-x:hidden!important}
 html.ipad-mobile-layout body > header.topbar,
 html.ipad-mobile-layout body > main.shell{
@@ -347,8 +347,8 @@ html.ipad-mobile-layout body > main.shell #balmumcu .history-source-note{font-si
 html.ipad-mobile-layout body > main.shell #balmumcu .history-chart{
   display:block!important;width:100%!important;height:140px!important;min-height:0!important;max-height:140px!important;
 }
-html.ipad-mobile-layout body > main.shell #balmumcu > .weather-alerts{
-  order:6!important;width:100%!important;max-width:100%!important;margin:12px 0 0!important;
+html.ipad-mobile-layout body > main.shell .dashboard-left > .weather-alerts{
+  order:2!important;width:100%!important;max-width:100%!important;min-width:0!important;margin:12px 0 0!important;
 }
 html.ipad-mobile-layout body > main.shell .dashboard-left > .station-briefing-inline{
   display:block!important;width:100%!important;max-width:100%!important;margin:8px 0 0!important;padding:0!important;
@@ -370,7 +370,7 @@ html.ipad-mobile-layout body > main.shell .footer{flex-direction:column!importan
 <style id="ipad-mobile-viewport-fallback">
 @media screen and (min-width:561px) and (max-width:1199px){
 
-/* iPad: mirror the approved phone homepage, including the inside of the station card. */
+/* iPad: mirror the phone layout; the warnings follow the complete observation board. */
 body{overflow-x:hidden!important}
 body > header.topbar,
 body > main.shell{
@@ -491,8 +491,8 @@ body > main.shell #balmumcu .history-source-note{font-size:8px!important}
 body > main.shell #balmumcu .history-chart{
   display:block!important;width:100%!important;height:140px!important;min-height:0!important;max-height:140px!important;
 }
-body > main.shell #balmumcu > .weather-alerts{
-  order:6!important;width:100%!important;max-width:100%!important;margin:12px 0 0!important;
+body > main.shell .dashboard-left > .weather-alerts{
+  order:2!important;width:100%!important;max-width:100%!important;min-width:0!important;margin:12px 0 0!important;
 }
 body > main.shell .dashboard-left > .station-briefing-inline{
   display:block!important;width:100%!important;max-width:100%!important;margin:8px 0 0!important;padding:0!important;
@@ -585,26 +585,7 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
   <div class="stat"><div class="name">Basınç</div><div class="value" id="pressure">—<span class="unit">hPa</span></div><div class="detail" id="pressure-detail"></div></div>
 </div>
       <div class="station-alert" id="station-alert" role="status" aria-live="polite" hidden></div>
-      <div class="weather-alerts" id="weather-alerts">
-        <button type="button" class="weather-alerts-toggle" id="weather-alerts-toggle"
-          aria-expanded="false" aria-controls="weather-alerts-panel">
-          <span class="weather-alerts-toggle-copy">
-            <strong>UYARILAR</strong>
-            <span>Deniz etkisi · kar senaryosu</span>
-          </span>
-          <span class="weather-alerts-chevron" aria-hidden="true">⌄</span>
-        </button>
-        <div class="weather-alerts-panel" id="weather-alerts-panel" hidden>
-          <section class="weather-alert-item weather-alert-sea" id="weather-alerts-sea-effect" hidden>
-            <span class="delta-badge" id="sea-effect-precip-badge" hidden>Deniz etkili yağış olabilir</span>
-          </section>
-          <section class="weather-alert-item weather-alert-snow" id="weather-alerts-snow" hidden>
-            <div class="weather-alert-item-head"><strong>7 gün · kar / karla karışık yağmur ihtimali</strong><span class="weather-alert-caption">GFS ve AIFS tahminleri ayrı ayrı gösterilir · saatler TSİ</span></div>
-            <div class="weather-alert-snow-list" id="weather-alerts-snow-days"></div>
-          </section>
-          <div class="weather-alerts-status" id="weather-alerts-status" hidden aria-live="polite"></div>
-        </div>
-      </div>
+
     <section class="station-history-inline history-panel" id="station-history-panel" aria-label="Seçili istasyonun son 24 saat geçmişi">
       <div class="history-panel-head"><div><div class="section-kicker" id="history-station-source">ENKA BALMUMCU · GERÇEK ÖLÇÜMLER</div><h2>Son 24 saat</h2></div></div>
       <div class="history-charts">
@@ -614,6 +595,27 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
       <div class="history-source-note" id="history-source-note">Sıcaklık seçili istasyonun. Yağış iki istasyonda da MGM Eyüpsultan.</div>
     </section>
     </article>
+
+    <div class="weather-alerts" id="weather-alerts">
+      <button type="button" class="weather-alerts-toggle" id="weather-alerts-toggle"
+        aria-expanded="false" aria-controls="weather-alerts-panel">
+        <span class="weather-alerts-toggle-copy">
+          <strong>UYARILAR</strong>
+          <span>Deniz etkisi · kar senaryosu</span>
+        </span>
+        <span class="weather-alerts-chevron" aria-hidden="true">⌄</span>
+      </button>
+      <div class="weather-alerts-panel" id="weather-alerts-panel" hidden>
+        <section class="weather-alert-item weather-alert-sea" id="weather-alerts-sea-effect" hidden>
+          <span class="delta-badge" id="sea-effect-precip-badge" hidden>Deniz etkili yağış olabilir</span>
+        </section>
+        <section class="weather-alert-item weather-alert-snow" id="weather-alerts-snow" hidden>
+          <div class="weather-alert-item-head"><strong>7 gün · kar / karla karışık yağmur ihtimali</strong><span class="weather-alert-caption">GFS ve AIFS tahminleri ayrı ayrı gösterilir · saatler TSİ</span></div>
+          <div class="weather-alert-snow-list" id="weather-alerts-snow-days"></div>
+        </section>
+        <div class="weather-alerts-status" id="weather-alerts-status" hidden aria-live="polite"></div>
+      </div>
+    </div>
 
     <section class="dashboard-briefing station-briefing-inline" aria-label="Kısa tahmin özeti">
       <div class="briefing" id="briefing" aria-live="polite"><div class="briefing-share-head"><span>5 günlük özet</span><button type="button" id="briefing-share-button" class="briefing-share-button" aria-label="Yağış saatleri ve 5 günlük sıcaklık özetini paylaş" title="Yağış saatleri ve 5 günlük sıcaklık özetini paylaş">↗ Paylaş</button></div>
