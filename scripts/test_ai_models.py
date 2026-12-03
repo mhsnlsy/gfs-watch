@@ -1,4 +1,5 @@
 import unittest
+import urllib.error
 from datetime import datetime, timedelta, timezone
 
 import backfill_model_score_history as history
@@ -63,6 +64,20 @@ class AiModelTests(unittest.TestCase):
     def test_files_overlap_without_gaps(self):
         self.assertGreater(ai.RECENT_DAYS, ai.MATURITY_DAYS)
         self.assertGreater(ai.MATURITY_DAYS * 24, ai.MAX_FORECAST_HOUR + 48)
+
+    def test_igra_outage_keeps_the_published_archive(self):
+        calls = []
+
+        def down():
+            calls.append(1)
+            raise urllib.error.HTTPError("https://example.test/igra.zip", 503, "Service Unavailable", {}, None)
+
+        errors = []
+        kept = ai.refresh_backfill(RUN, 1, errors, {}, download=down, pause=0)
+        self.assertEqual(len(calls), 3, "retries before giving up")
+        self.assertTrue(kept.get("pair_counts"), "the existing archive is returned untouched")
+        self.assertEqual(len(errors), 4)
+        self.assertIn("kept the previously published score archive", errors[-1])
 
 
 if __name__ == "__main__":
