@@ -59,6 +59,16 @@ tr.best td{background:rgba(125,211,215,.07)}
 .method{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
 .method div{background:rgba(255,255,255,.035);border-radius:8px;padding:9px;color:#9bb1bf;font-size:11px;line-height:1.4}
 .method b{display:block;color:#e7f2f6;margin-bottom:3px}
+.weight-title{font:800 13px/1.3 Manrope,sans-serif;color:#e7f2f6;margin:12px 0 7px}
+.weight-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:8px 0}
+.weight-card{min-width:0;padding:10px;border-radius:10px;background:rgba(5,20,31,.38);border:1px solid rgba(125,211,215,.13)}
+.weight-card .weight-name{display:block;color:#c3d4dc;font-size:11px;line-height:1.35}
+.weight-card .weight-value{display:block;color:#7dd3d7;font:900 23px/1.15 Manrope,sans-serif;margin:4px 0}
+.weight-card .weight-group{display:block;color:#8299a8;font-size:10px;line-height:1.35}
+.weight-note{margin:8px 0 0;color:#9bb1bf;font-size:11px;line-height:1.5}
+@media(max-width:700px){.weight-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:380px){.weight-grid{grid-template-columns:minmax(0,1fr)}}
+html.ipad-mobile-layout .shell.verif .weight-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(max-width:800px){.shell.verif{width:calc(100% - 14px)}.scoreboard{grid-template-columns:1fr 1fr}.method{grid-template-columns:1fr}.day{grid-template-columns:72px 1fr}}
 @media(max-width:460px){h1{font-size:23px}.scoreboard{grid-template-columns:1fr}.score{font-size:28px}.day{grid-template-columns:62px 1fr}}
 .metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
@@ -572,7 +582,20 @@ html.ipad-mobile-layout .footer{
 
 <section class="panel table-panel">
   <h2>📊 Hangi model ne kadar doğru?</h2>
-  <p class="intro">Genel puanda sıcaklık %25, yağış %25, 10 m rüzgâr %15, 850 hPa rüzgâr %10, 850 hPa sıcaklık %15, 500 hPa sıcaklık %10 ağırlıktadır. Henüz verisi olmayan alan hesaba katılmaz, kalanlar aynı oranla paylaşır. Bir saatte modellerden birinin değeri veya istasyon ölçümü eksikse o saat o alanda hiçbirine yazılmaz. Bileşenlerin örnek sayıları ayrı gösterilir.</p>
+  <p class="intro">Genel puan, altı ana bileşenin ağırlıklı ortalamasıdır. Aşağıda her ölçümün toplam puana doğrudan etkisi, alt kırılımlarıyla birlikte gösterilir. Bir saatte modellerden birinin değeri veya istasyon ölçümü eksikse o saat o alanda hiçbir modele yazılmaz. Bileşenlerin örnek sayıları ayrı gösterilir.</p>
+  <h3 class="weight-title">📐 Her verinin genel puana etkisi · tüm veriler mevcutken</h3>
+  <div class="weight-grid">
+    <div class="weight-card"><span class="weight-name">🌡️ 2 m sıcaklık</span><strong class="weight-value">%25</strong><span class="weight-group">Sıcaklık ana bileşeni</span></div>
+    <div class="weight-card"><span class="weight-name">🌧️ Yağış var / yok isabeti</span><strong class="weight-value">%12,5</strong><span class="weight-group">Yağış bileşeninin yarısı</span></div>
+    <div class="weight-card"><span class="weight-name">🌧️ Yağış miktarı isabeti</span><strong class="weight-value">%12,5</strong><span class="weight-group">Yağış bileşeninin yarısı</span></div>
+    <div class="weight-card"><span class="weight-name">💨 10 m rüzgâr hızı</span><strong class="weight-value">%7,5</strong><span class="weight-group">10 m rüzgâr bileşeninin yarısı</span></div>
+    <div class="weight-card"><span class="weight-name">🧭 10 m rüzgâr yönü</span><strong class="weight-value">%7,5</strong><span class="weight-group">10 m rüzgâr bileşeninin yarısı</span></div>
+    <div class="weight-card"><span class="weight-name">🌬️ 850 hPa rüzgâr hızı</span><strong class="weight-value">%5</strong><span class="weight-group">850 hPa rüzgâr bileşeninin yarısı</span></div>
+    <div class="weight-card"><span class="weight-name">🧭 850 hPa rüzgâr yönü</span><strong class="weight-value">%5</strong><span class="weight-group">850 hPa rüzgâr bileşeninin yarısı</span></div>
+    <div class="weight-card"><span class="weight-name">🌡️ 850 hPa sıcaklık</span><strong class="weight-value">%15</strong><span class="weight-group">Üst seviye sıcaklık bileşeni</span></div>
+    <div class="weight-card"><span class="weight-name">🌡️ 500 hPa sıcaklık</span><strong class="weight-value">%10</strong><span class="weight-group">Üst seviye sıcaklık bileşeni</span></div>
+  </div>
+  <p class="weight-note"><b>Toplam: %100.</b> Bu oranlar tüm altı ana bileşende veri bulunduğundaki ağırlıklardır. Bir ana bileşen için henüz yeterli veri yoksa o bileşen çıkarılır ve kalan ana bileşenlerin ağırlıkları kendi aralarında oransal olarak artırılır. Rüzgâr yönü ölçümü yoksa ilgili rüzgâr puanı hız verisi üzerinden hesaplanır.</p>
   <div class="table-wrap">
     <table>
       <thead id="score-head"></thead>
