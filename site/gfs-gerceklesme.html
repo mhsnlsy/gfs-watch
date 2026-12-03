@@ -660,7 +660,8 @@ async function liveScores(snapshot,stored){
     const [core,history,sondes,upper]=await Promise.all([
       import("/model-realization-core.js?v=2"),get("/api/history/eyupsultan?hours="+hours),
       get("/data/radiosonde-observations.json"),get("/data/model-realization-upper.json")]);
-    if(String(history.station&&history.station.station_id)!=="18101"||!history.samples.length) throw new Error("istasyon verisi yok");
+    // The history API has no "station" object: check the key and each sample's id.
+    if(history.station_key!=="eyupsultan"||!history.samples.length||history.samples.some(x=>x.station_id&&String(x.station_id)!=="18101")) throw new Error("istasyon verisi yok");
     return core.calculateModelRealization(snapshot,history.samples,Date.now(),sondes.soundings||[],upper);
   }catch(error){console.warn("Canlı puanlama yapılamadı",error);return stored;}
 }
