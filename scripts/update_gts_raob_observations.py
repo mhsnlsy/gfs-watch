@@ -13,6 +13,7 @@ import json
 import math
 import os
 import re
+import time
 from datetime import datetime, timedelta, timezone
 from ftplib import FTP
 from pathlib import Path
@@ -485,7 +486,15 @@ def main() -> int:
     }
     gts_rows: list[dict] = []
     try:
-        raw, feed_meta = fetch_recent_gts_text(now, full_scan=full_scan)
+        # NOAA's FTP gateway resets connections now and then; try three times.
+        for attempt in range(3):
+            try:
+                raw, feed_meta = fetch_recent_gts_text(now, full_scan=full_scan)
+                break
+            except Exception:
+                if attempt == 2:
+                    raise
+                time.sleep(20)
         gts_rows, decode_meta = decode_gts_text(raw, now)
         feed_meta.update(decode_meta)
         print("NWSTG decoder diagnostics:", json.dumps(feed_meta, ensure_ascii=False))
