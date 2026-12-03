@@ -281,18 +281,23 @@
   }
 
   function dateLabel(point, runId, step) {
-    const local=String(point&&point.valid_time_istanbul||"").match(/^([0-9]{4})-([0-9]{2})-([0-9]{2})[T ]([0-9]{2}):([0-9]{2})/);
+    // Match the product's TSİ cycle clock: 12Z F003 = 15:00 TSİ.
     let date=null;
-    if(local){
-      const p=local.slice(1).map(Number);
-      date=new Date(Date.UTC(p[0],p[1]-1,p[2],p[3],p[4]));
-      if(date.getUTCFullYear()!==p[0]||date.getUTCMonth()!==p[1]-1||date.getUTCDate()!==p[2]||date.getUTCHours()!==p[3]||date.getUTCMinutes()!==p[4])date=null;
+    const utcMs=Date.parse(point&&point.valid_time_utc||"");
+    if(Number.isFinite(utcMs))date=new Date(utcMs);
+    if(!date){
+      const local=String(point&&point.valid_time_istanbul||"").match(/^([0-9]{4})-([0-9]{2})-([0-9]{2})[T ]([0-9]{2}):([0-9]{2})/);
+      if(local){
+        const p=local.slice(1).map(Number);
+        const localClock=new Date(Date.UTC(p[0],p[1]-1,p[2],p[3],p[4]));
+        if(localClock.getUTCFullYear()===p[0]&&localClock.getUTCMonth()===p[1]-1&&localClock.getUTCDate()===p[2]&&localClock.getUTCHours()===p[3]&&localClock.getUTCMinutes()===p[4])
+          date=new Date(localClock.getTime()-3*3600000);
+      }
     }
     if(!date){
       const runMs=Date.parse(runId||""),lead=Number(step);
-      const utcMs=Number.isFinite(runMs)&&Number.isFinite(lead)?runMs+lead*3600000:Date.parse(point&&point.valid_time_utc||"");
-      if(!Number.isFinite(utcMs))return "—";
-      date=new Date(utcMs+3*3600000);
+      if(!Number.isFinite(runMs)||!Number.isFinite(lead))return "—";
+      date=new Date(runMs+lead*3600000);
     }
     const datePart=new Intl.DateTimeFormat("en-GB",{
       timeZone:"UTC",weekday:"short",day:"numeric",month:"short"
