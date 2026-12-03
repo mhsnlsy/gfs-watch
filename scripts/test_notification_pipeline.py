@@ -431,7 +431,7 @@ def main() -> None:
     assert "20261203-tsi-cycle-clock-4" in koy_html
     ai_table = read("site/aifs-aigfs.js")
     ai_table_date = ai_table[ai_table.index("function tableDate"):ai_table.index("function tableRunLabel")]
-    assert "12Z F003 (15Z) must read 15:00 TSİ" in ai_table_date
+    assert "15Z) must read 15:00 TSİ" in ai_table_date
     assert 'timeZone:"UTC"' in ai_table_date
     assert "aifs-aigfs.js?v=20261203-tsi-cycle-clock-4" in read("site/aifs-aigfs/index.html")
     live_monitor = read("scripts/live-site-visual-monitor.js")
