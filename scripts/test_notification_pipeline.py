@@ -429,9 +429,15 @@ def main() -> None:
     assert "12Z F003 = 15:00 TSİ" in forecast_table
     assert "20261203-tsi-cycle-clock-4" in index
     assert "20261203-tsi-cycle-clock-4" in koy_html
+    ai_table = read("site/aifs-aigfs.js")
+    ai_table_date = ai_table[ai_table.index("function tableDate"):ai_table.index("function tableRunLabel")]
+    assert "12Z F003 (15Z) must read 15:00 TSİ" in ai_table_date
+    assert 'timeZone:"UTC"' in ai_table_date
+    assert "aifs-aigfs.js?v=20261203-tsi-cycle-clock-4" in read("site/aifs-aigfs/index.html")
     live_monitor = read("scripts/live-site-visual-monitor.js")
     assert "assertF003Clock" in live_monitor
     assert 'assertF003Clock(report.viewports[view.name], "homepage " + view.name)' in live_monitor
+    assert 'assertF003Clock(report.ai_page_viewports[view.name], "AIFS/AIGFS " + view.name)' in live_monitor
     assert 'assertF003Clock(report.koy_viewports[view.name], "Köy " + view.name)' in live_monitor
     assert "precipitation_colours" in live_monitor
     assert "if (MULTI_MODEL_TABLE) return;" in read("site/meteopt-gfs-table.js")
