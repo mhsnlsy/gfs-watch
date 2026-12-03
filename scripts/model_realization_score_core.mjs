@@ -218,6 +218,7 @@ function upperPairs(snapshot, soundings, upper, startTime, endTime, now) {
   const forecasts = Object.fromEntries(MODEL_KEYS.map(key => [key,
     pointMap(upper?.models?.[key] ? { forecast_6_hourly: upper.models[key].points } : snapshot.models[key])]));
   const result = Object.fromEntries(MODEL_KEYS.map(key => [key, { u850: [], u500: [], speed850: [], direction850: [] }]));
+  const used = [];
   for (const sounding of soundings) {
     const time = timestamp(sounding.nominal_time_utc);
     if (time === null || time <= startTime || time > endTime || time > now) continue;
@@ -226,6 +227,7 @@ function upperPairs(snapshot, soundings, upper, startTime, endTime, now) {
       const values = MODEL_KEYS.map(key => finite(forecasts[key].get(time)?.[item.field]));
       if (actual === null || values.includes(null)) continue;
       MODEL_KEYS.forEach((key, i) => result[key][item.key].push({ forecast: values[i], actual }));
+      used.push(time);
     }
     // 850 hPa wind at the sounding time; same rules as every other field.
     for (const [list, level, field] of [
@@ -236,9 +238,11 @@ function upperPairs(snapshot, soundings, upper, startTime, endTime, now) {
       const values = MODEL_KEYS.map(key => finite(forecasts[key].get(time)?.[field]));
       if (actual === null || values.includes(null)) continue;
       MODEL_KEYS.forEach((key, i) => result[key][list].push({ forecast: values[i], actual }));
+      used.push(time);
     }
   }
-  return result;
+  const lastTime = used.length ? new Date(Math.max(...used)).toISOString() : null;
+  return { result, lastTime };
 }
 
 function localDayKey(time) {
@@ -321,7 +325,7 @@ export function calculateModelRealization(snapshot, rawSamples, now = Date.now()
 
   const perModel = value => Object.fromEntries(MODEL_KEYS.map(key => [key, value]));
 
-  const aloft = upperPairs(snapshot, soundings, upper, startTime, endTime, now);
+  const { result: aloft, lastTime: lastSounding } = upperPairs(snapshot, soundings, upper, startTime, endTime, now);
   const models = {};
   for (const key of MODEL_KEYS) {
     const current = pairs[key];
@@ -374,6 +378,8 @@ export function calculateModelRealization(snapshot, rawSamples, now = Date.now()
     observations: {
       fetched_samples: Array.isArray(rawSamples) ? rawSamples.length : 0,
       unique_observation_times: samples.length,
+      last_station_score_time_utc: matched.at(-1) || null,
+      last_sounding_score_time_utc: lastSounding,
       forecast_times_by_model: perModel(slots.length),
       matched_times_by_model: perModel(matched.length),
       unmatched_times_by_model: perModel(unmatched.length),

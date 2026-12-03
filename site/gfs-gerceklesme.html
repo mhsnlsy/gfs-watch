@@ -565,6 +565,7 @@ html.ipad-mobile-layout .footer{
 
 <section class="panel">
   <h2>🏆 Güncel sıralama</h2>
+  <p class="intro" id="last-scores" style="font-weight:700"></p>
   <p class="intro">Puan yükseldikçe, ortalama hata (±) küçüldükçe tahmin daha isabetlidir. Dört model aynı saatlerde, aynı ölçümlerle puanlanır. Puan, sayfa açıldığında güncel ölçümlerle hesaplanır; az örnekli puanlar geçici gösterilir.</p>
   <div id="scoreboard" class="scoreboard"></div>
 </section>
@@ -628,13 +629,16 @@ async function liveScores(snapshot,stored){
   try{
     const hours=Math.ceil((Date.now()-Date.parse(snapshot.started_at_utc))/3600000)+2;
     const [core,history,sondes,upper]=await Promise.all([
-      import("/model-realization-core.js?v=1"),get("/api/history/eyupsultan?hours="+hours),
+      import("/model-realization-core.js?v=2"),get("/api/history/eyupsultan?hours="+hours),
       get("/data/radiosonde-observations.json"),get("/data/model-realization-upper.json")]);
     if(String(history.station&&history.station.station_id)!=="18101"||!history.samples.length) throw new Error("istasyon verisi yok");
     return core.calculateModelRealization(snapshot,history.samples,Date.now(),sondes.soundings||[],upper);
   }catch(error){console.warn("Canlı puanlama yapılamadı",error);return stored;}
 }
+function when(v){return v?new Date(v).toLocaleString("tr-TR",{day:"numeric",month:"long",hour:"2-digit",minute:"2-digit",timeZone:"Europe/Istanbul",hour12:false})+" TSİ":"henüz yok";}
 function render(snapshot,scores,scoreDoc){
+ const seen=scoreDoc.observations||{};
+ document.getElementById("last-scores").innerHTML="📍 Son istasyon puanı: "+when(seen.last_station_score_time_utc)+"<br>🎈 Son balon puanı: "+when(seen.last_sounding_score_time_utc);
  const all=MODELS.map(m=>({m,...scores[m]})).filter(x=>x.score!=null).sort((a,b)=>b.score-a.score);
  const ranked=all.filter(x=>!x.provisional);
  document.getElementById("scoreboard").innerHTML=[...MODELS].sort((a,b)=>(scores[b].score??-1)-(scores[a].score??-1)).map(m=>{
