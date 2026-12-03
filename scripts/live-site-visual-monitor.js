@@ -418,6 +418,7 @@ function assertF003Clock(data, label) {
         return {
           title: document.title,
           run: document.querySelector("#ai-table-run")?.textContent || "",
+          first_time_cell: rows[0]?.cells[1]?.innerText || "",
           status: document.querySelector("#ai-table-status")?.textContent || "",
           active_model: document.querySelector("#ai-table-model-buttons .ai-model-button.active")?.dataset.model || "",
           rows: rows.length,
@@ -435,6 +436,7 @@ function assertF003Clock(data, label) {
           document_width: document.documentElement.scrollWidth
         };
       });
+      assertF003Clock(report.ai_page_viewports[view.name], "AIFS/AIGFS " + view.name);
       console.log("AIFS_AIGFS_VISUAL_RESULT", JSON.stringify(report.ai_page_viewports[view.name]));
 
       // The Köy page has its own MeteoPT table and must prove that the
