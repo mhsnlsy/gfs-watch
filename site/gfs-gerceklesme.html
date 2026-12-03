@@ -583,19 +583,16 @@ html.ipad-mobile-layout .footer{
 <section class="panel table-panel">
   <h2>📊 Hangi model ne kadar doğru?</h2>
   <p class="intro">Genel puan, altı ana bileşenin ağırlıklı ortalamasıdır. Aşağıda her ölçümün toplam puana doğrudan etkisi, alt kırılımlarıyla birlikte gösterilir. Bir saatte modellerden birinin değeri veya istasyon ölçümü eksikse o saat o alanda hiçbir modele yazılmaz. Bileşenlerin örnek sayıları ayrı gösterilir.</p>
-  <h3 class="weight-title">📐 Her verinin genel puana etkisi · tüm veriler mevcutken</h3>
+  <h3 class="weight-title">📐 Güncel genel puan ağırlıkları</h3>
   <div class="weight-grid">
-    <div class="weight-card"><span class="weight-name">🌡️ 2 m sıcaklık</span><strong class="weight-value">%25</strong><span class="weight-group">Sıcaklık ana bileşeni</span></div>
-    <div class="weight-card"><span class="weight-name">🌧️ Yağış var / yok isabeti</span><strong class="weight-value">%12,5</strong><span class="weight-group">Yağış bileşeninin yarısı</span></div>
-    <div class="weight-card"><span class="weight-name">🌧️ Yağış miktarı isabeti</span><strong class="weight-value">%12,5</strong><span class="weight-group">Yağış bileşeninin yarısı</span></div>
-    <div class="weight-card"><span class="weight-name">💨 10 m rüzgâr hızı</span><strong class="weight-value">%7,5</strong><span class="weight-group">10 m rüzgâr bileşeninin yarısı</span></div>
-    <div class="weight-card"><span class="weight-name">🧭 10 m rüzgâr yönü</span><strong class="weight-value">%7,5</strong><span class="weight-group">10 m rüzgâr bileşeninin yarısı</span></div>
-    <div class="weight-card"><span class="weight-name">🌬️ 850 hPa rüzgâr hızı</span><strong class="weight-value">%5</strong><span class="weight-group">850 hPa rüzgâr bileşeninin yarısı</span></div>
-    <div class="weight-card"><span class="weight-name">🧭 850 hPa rüzgâr yönü</span><strong class="weight-value">%5</strong><span class="weight-group">850 hPa rüzgâr bileşeninin yarısı</span></div>
-    <div class="weight-card"><span class="weight-name">🌡️ 850 hPa sıcaklık</span><strong class="weight-value">%15</strong><span class="weight-group">Üst seviye sıcaklık bileşeni</span></div>
-    <div class="weight-card"><span class="weight-name">🌡️ 500 hPa sıcaklık</span><strong class="weight-value">%10</strong><span class="weight-group">Üst seviye sıcaklık bileşeni</span></div>
+    <div class="weight-card"><span class="weight-name">🌡️ Sıcaklık</span><strong class="weight-value">%25</strong></div>
+    <div class="weight-card"><span class="weight-name">🌧️ Yağış</span><strong class="weight-value">%25</strong></div>
+    <div class="weight-card"><span class="weight-name">💨 10 m rüzgâr</span><strong class="weight-value">%15</strong></div>
+    <div class="weight-card"><span class="weight-name">🌬️ 850 hPa rüzgâr</span><strong class="weight-value">%10</strong></div>
+    <div class="weight-card"><span class="weight-name">🌡️ 850 hPa sıcaklık</span><strong class="weight-value">%15</strong></div>
+    <div class="weight-card"><span class="weight-name">🌡️ 500 hPa sıcaklık</span><strong class="weight-value">%10</strong></div>
   </div>
-  <p class="weight-note"><b>Toplam: %100.</b> Bu oranlar tüm altı ana bileşende veri bulunduğundaki ağırlıklardır. Bir ana bileşen için henüz yeterli veri yoksa o bileşen çıkarılır ve kalan ana bileşenlerin ağırlıkları kendi aralarında oransal olarak artırılır. Rüzgâr yönü ölçümü yoksa ilgili rüzgâr puanı hız verisi üzerinden hesaplanır.</p>
+  <p class="weight-note"><b>Toplam: %100.</b> Bu yüzdeler altı ana bileşenin genel puana katkısını gösterir. Yağış puanı var/yok isabeti ile miktar isabetinin; rüzgâr puanları ise hız ve yön puanlarının kendi içinde birleştirilmesiyle hesaplanır. Bir ana bileşende henüz yeterli veri yoksa o bileşen geçici olarak hesaptan çıkarılır ve kalan ana bileşenlerin ağırlıkları oransal olarak yeniden ölçeklenir.</p>
   <div class="table-wrap">
     <table>
       <thead id="score-head"></thead>
