@@ -29,7 +29,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: cloudflare-platform-deploy
+  # A workflow_run that will be skipped must not cancel a real deploy in progress.
+  group: cloudflare-platform-deploy${{ github.event_name == 'workflow_run' && (github.event.workflow_run.head_sha == github.sha || github.event.workflow_run.conclusion != 'success') && format('-skip-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 jobs:

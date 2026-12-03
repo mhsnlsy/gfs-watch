@@ -2,7 +2,7 @@ name: Model Realization Scoring
 
 on:
   schedule:
-    # Every three hours at minute 23; GitHub often delays top-of-hour schedules.
+    # Backup record only (the page scores live). Every three hours at minute 23; GitHub often delays top-of-hour schedules.
     - cron: "23 */3 * * *"
   workflow_dispatch:
   push:

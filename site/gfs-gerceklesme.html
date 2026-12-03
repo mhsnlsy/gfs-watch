@@ -565,7 +565,7 @@ html.ipad-mobile-layout .footer{
 
 <section class="panel">
   <h2>🏆 Güncel sıralama</h2>
-  <p class="intro">Puan yükseldikçe, ortalama hata (±) küçüldükçe tahmin daha isabetlidir. Dört model aynı saatlerde, aynı ölçümlerle puanlanır. Sonuçlar her 3 saatte bir otomatik yenilenir; az örnekli puanlar geçici gösterilir.</p>
+  <p class="intro">Puan yükseldikçe, ortalama hata (±) küçüldükçe tahmin daha isabetlidir. Dört model aynı saatlerde, aynı ölçümlerle puanlanır. Puan, sayfa açıldığında güncel ölçümlerle hesaplanır; az örnekli puanlar geçici gösterilir.</p>
   <div id="scoreboard" class="scoreboard"></div>
 </section>
 
@@ -643,9 +643,9 @@ function render(snapshot,scores,scoreDoc){
      ? "Henüz eşleşen gerçekleşme yok"
      : s.provisional
        ? "Geçici puan · "+s.componentCount+"/6 alan · en az "+s.minimumSamples+" ortak saat"
-       : "Kesinleşen puan";
+       : scoreDoc.final ? "Kesin sonuç" : "Ara sonuç · yarış sürüyor";
    return '<div class="model"><h3>'+NAME[m]+'</h3><div class="score">'+(s.score==null?"—":fmt(s.score,1))+'<small>/100</small></div>'+
-   '<div class="rank">'+(rank?"#"+rank:status)+'</div>'+
+   '<div class="rank">'+(rank?"#"+rank+" · ":"")+status+'</div>'+
    '<div class="bar"><i style="width:'+(s.score||0)+'%"></i></div>'+
    '<div class="metrics">'+
    metric("Sıcaklık",s.t,fmt(s.t?.mae,1)+" °C")+metric("Yağış",s.r,fmt(s.r?.mae,1)+" mm")+
