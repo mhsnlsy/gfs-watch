@@ -18,6 +18,8 @@ import argparse
 import concurrent.futures
 import json
 import sys
+import time
+import urllib.error
 import urllib.parse
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -311,6 +313,30 @@ def update_backfill(now: datetime, workers: int, errors: list, soundings: list, 
     return doc
 
 
+def refresh_backfill(now: datetime, workers: int, errors: list, climate: dict,
+                     download=None, pause: float = 10.0) -> dict:
+    """Update the score archive from NOAA IGRA; if NOAA is down keep the published one.
+
+    The AIFS/AIGFS forecasts are already collected by now, so an IGRA outage (HTTP 503)
+    must not throw them away. Verification pairs catch up on the next successful run.
+    """
+    download = download or history.download_igra_period_of_record
+    for attempt in range(1, 4):
+        try:
+            por_zip, _ = download()
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
+            errors.append(f"IGRA download attempt {attempt}/3 failed: {error}")
+            if attempt < 3:
+                time.sleep(pause * attempt)
+            continue
+        return update_backfill(now, workers, errors, parse_zip(por_zip), climate)
+    previous = load(BACKFILL_PATH, BACKFILL_SCHEMA)
+    if not previous.get("pair_counts"):
+        raise RuntimeError("NOAA IGRA is unavailable and there is no published score archive to keep")
+    errors.append("IGRA unavailable: kept the previously published score archive")
+    return previous
+
+
 def problems(now: datetime, recent: dict, backfill: dict) -> list[str]:
     """Reasons the published data must not be considered healthy."""
     found = []
@@ -336,8 +362,7 @@ def main() -> int:
 
     errors: list[str] = []
     recent = update_recent(now, args.workers, errors)
-    por_zip, _ = history.download_igra_period_of_record()
-    backfill = update_backfill(now, args.workers, errors, parse_zip(por_zip), climate)
+    backfill = refresh_backfill(now, args.workers, errors, climate)
 
     for line in errors[:40]:
         print("transient error:", line, file=sys.stderr)
