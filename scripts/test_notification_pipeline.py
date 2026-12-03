@@ -419,8 +419,13 @@ def main() -> None:
         assert "[3,[168,85,247]]" in compact_colour_source
         assert "[5,[239,68,68]]" in compact_colour_source
         assert "v<=0" in compact_colour_source
-    assert "forecast-model-table.js?v=20261130-home-debug-1" in index
-    assert "koy.js?v=20261202-feels-like-1" in koy_html
+    forecast_table = read("site/forecast-model-table.js")
+    assert "forecastIstanbulWallClock" in forecast_table
+    assert "valid_time_istanbul: point.valid_time_istanbul || null" in forecast_table
+    assert 'timeZone: "UTC"' in forecast_table
+    assert "forecast-model-table.js?v=20261203-tsi-wallclock-fix-3" in index
+    assert "forecast-model-table.js?v=20261203-tsi-wallclock-fix-3" in koy_html
+    assert "koy.js?v=20261203-tsi-wallclock-fix-3" in koy_html
     assert "precipitation_colours" in read("scripts/live-site-visual-monitor.js")
     assert "if (MULTI_MODEL_TABLE) return;" in read("site/meteopt-gfs-table.js")
 
