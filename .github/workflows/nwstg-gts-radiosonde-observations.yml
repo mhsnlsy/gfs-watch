@@ -3,7 +3,7 @@ name: NOAA NWSTG GTS Radiosonde Observations
 on:
   schedule:
     # Soundings are launched twice a day; poll every 3 hours so each arrives promptly.
-    - cron: "50 */3 * * *"
+    - cron: "7,37 * * * *"
   workflow_dispatch:
   push:
     branches: [main]
@@ -59,7 +59,9 @@ jobs:
         env:
           # Run once after the daily station-specific IGRA/BUFR refresh.
           # A 26-hour ring scan recovers delayed or missed Istanbul bulletins.
-          NWSTG_FULL_SCAN: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_run' }}
+          # Always scan the whole ring: scheduled runs arrive hours apart, so an
+          # 80-minute incremental window silently loses soundings.
+          NWSTG_FULL_SCAN: "true"
         run: python3 scripts/update_gts_raob_observations.py
 
       - name: Validate merged Istanbul radiosonde archive
