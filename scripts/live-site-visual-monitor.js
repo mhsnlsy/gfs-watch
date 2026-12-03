@@ -10,6 +10,7 @@ const report = {
   koy_viewports: {},
   ai_page_viewports: {},
   f180: null,
+  snow_warning_audit: null,
   console_errors: [],
   page_errors: [],
   failed_requests: [],
@@ -29,6 +30,138 @@ function assertF003Clock(data, label) {
       (displayed[2] != null && Number(displayed[2]) !== expectedMinute)) {
     throw new Error(label + ": F003 must display " +
       String(expectedHour).padStart(2, "0") + " TSİ; got " + firstCell);
+  }
+}
+
+
+async function captureSnowWarningAudit(page) {
+  try {
+    const toggle = page.locator("#weather-alerts-toggle");
+    await toggle.waitFor({ state: "visible", timeout: 20000 });
+    if (await toggle.getAttribute("aria-expanded") !== "true") await toggle.click();
+    await page.waitForFunction(() =>
+      (document.querySelector("#weather-alerts-status")?.textContent || "").includes("GFS · MeteoPT"),
+      null,
+      { timeout: 30000 }
+    ).catch(() => {});
+    return await page.evaluate(async () => {
+      const fetchJson = async url => {
+        const response = await fetch(url + (url.includes("?") ? "&" : "?") + "snow-audit=" + Date.now(), {
+          cache: "no-store"
+        });
+        if (!response.ok) throw new Error(url + " HTTP " + response.status);
+        return response.json();
+      };
+      const [gfs, aifs, sst] = await Promise.all([
+        fetchJson("/gfs/latest"),
+        fetchJson("/ai/verification?runs=4"),
+        fetchJson("/data/istanbul-north-sst.json").catch(() => null)
+      ]);
+      const evaluator = window.__ISTANBUL_HAVASI_ALERTS__;
+      if (!evaluator) throw new Error("Weather-alert evaluator is not available on the live page.");
+      window.__ISTANBUL_HAVASI_AIFS_DOC__ = aifs;
+      const evaluation = evaluator.evaluateForecast(gfs, Date.now(), sst);
+      const latestAifs = (aifs?.models?.aifs?.runs || [])
+        .filter(run => run?.run_id_utc && Array.isArray(run.forecast_3_hourly))
+        .sort((a, b) => Date.parse(b.run_id_utc) - Date.parse(a.run_id_utc))[0] || null;
+      const dateKey = ms => {
+        const parts = new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit"
+        }).formatToParts(new Date(ms));
+        const part = type => parts.find(item => item.type === type)?.value || "";
+        return part("year") + "-" + part("month") + "-" + part("day");
+      };
+      const time = ms => new Intl.DateTimeFormat("tr-TR", {
+        timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit",
+        hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+      }).format(new Date(ms));
+      const targetDays = new Set(["2026-12-07", "2026-12-08"]);
+      const gfsRaw = (gfs.forecast_6_hourly || []).map((point, index, rows) => {
+        const stamp = Date.parse(point?.valid_time_utc || "");
+        const nextStamp = index + 1 < rows.length ? Date.parse(rows[index + 1]?.valid_time_utc || "") : NaN;
+        const declared = Number(point?.precipitation_interval_hours);
+        const gap = (nextStamp - stamp) / 3600000;
+        const duration = Number.isFinite(gap) && gap >= 1 && gap <= 6 ? gap
+          : Number.isFinite(declared) && declared > 0 && declared <= 6 ? declared : 3;
+        const scored = evaluator.scoreSnowPotential(point, evaluation.seaTemperature);
+        const rain = Number(point?.precipitation_6h_mm ?? point?.precipitation_interval_mm);
+        const temp2 = Number(point?.temperature_2m_c);
+        const humidity = Number(point?.humidity_2m_percent);
+        return { point, stamp, duration, scored, rain, temp2, humidity };
+      }).filter(item => Number.isFinite(item.stamp) && targetDays.has(dateKey(item.stamp)))
+        .map(item => ({
+          valid_time_tsI: time(item.stamp),
+          interval_end_tsI: time(item.stamp + item.duration * 3600000),
+          forecast_hour: item.point.forecast_hour ?? null,
+          precipitation_mm: Number.isFinite(item.rain) ? item.rain : null,
+          t2m_c: Number.isFinite(item.temp2) ? item.temp2 : null,
+          wet_bulb_c: Number.isFinite(item.temp2) && Number.isFinite(item.humidity)
+            ? evaluator.wetBulb(item.temp2, item.humidity) : null,
+          rh2m_percent: Number.isFinite(item.humidity) ? item.humidity : null,
+          t850_c: item.point.temperature_850hpa_c ?? null,
+          snowline_m: item.point.snowln ?? item.point.snowln_m ?? item.point.snow_level_m ?? null,
+          wind10_kmh: item.point.wind_speed_10m_kmh ?? null,
+          wind10_direction_deg: item.point.wind_direction_10m_deg ?? null,
+          classification: item.scored ? item.scored.type : (Number.isFinite(item.rain) && item.rain >= 0.2
+            ? "Yağmur (kar koşulu yok)" : "Yağış yok / eşik altı"),
+          probability_level: item.scored?.level ?? null,
+          score: item.scored?.score ?? null,
+          reasons: item.scored?.reasons ?? []
+        }));
+      const aifsRaw = (latestAifs?.forecast_3_hourly || []).map(point => {
+        const stamp = Date.parse(point?.valid_time_utc || "");
+        const classified = evaluator.classifyAifsPoint(point);
+        const slice = Number.isFinite(stamp) ? evaluator.aifsSliceAt(aifs, stamp) : null;
+        const span = Number(point?.precipitation_interval_hours) || 6;
+        return { point, stamp, classified, slice, span };
+      }).filter(item => Number.isFinite(item.stamp) && targetDays.has(dateKey(item.stamp)))
+        .map(item => ({
+          valid_time_tsI: time(item.stamp),
+          interval_end_tsI: item.slice?.window?.to ? time(item.slice.window.to) : null,
+          forecast_hour: item.point.forecast_hour ?? null,
+          precipitation_mm: item.classified?.precip ?? null,
+          precipitation_interval_hours: item.span,
+          t2m_c: item.classified?.temp2 ?? null,
+          wet_bulb_c: item.classified?.wet ?? null,
+          rh2m_percent: item.point.humidity_2m_percent ?? null,
+          t850_c: item.classified?.t850 ?? null,
+          snowline_m: item.classified?.snowline ?? null,
+          classification: item.classified?.summary ?? "Veri yok"
+        }));
+      const uiDays = document.querySelector("#weather-alerts-snow-days")?.innerText || "";
+      const status = document.querySelector("#weather-alerts-status")?.textContent || "";
+      return {
+        checked_at_local: time(Date.now()),
+        gfs: {
+          run_id_utc: gfs.run_id_utc,
+          published_at_utc: gfs.published_at_utc ?? null,
+          horizon_hours: gfs.forecast_horizon_hours ?? Math.max(0, ...(gfs.forecast_6_hourly || []).map(p => Number(p.forecast_hour) || 0)),
+          sea_temperature_c: evaluation.seaTemperature,
+          points_7_8_dec: gfsRaw
+        },
+        aifs: {
+          run_id_utc: latestAifs?.run_id_utc ?? null,
+          points_7_8_dec: aifsRaw
+        },
+        evaluator_output: {
+          target_days: evaluation.days.filter(day => targetDays.has(day.key)).map(day => ({
+            date: day.key,
+            gfs_snowy_steps: day.steps.filter(step => step.cat === "snow" || step.cat === "mixed").length,
+            aifs_snowy_steps: day.steps.filter(step => step.aifsCat === "snow" || step.aifsCat === "mixed").length,
+            summary_html: evaluator.daySummary(day.steps)
+          })),
+          strongest_gfs_slices: evaluation.snowAlerts.filter(item => targetDays.has(item.key)).map(item => ({
+            date: item.key, time_tsI: time(item.stamp), type: item.type, level: item.level,
+            score: item.score, t2m_c: item.temp2, wet_bulb_c: item.wet,
+            t850_c: item.temp850, snowline_m: item.snowline, precipitation_mm: item.rain
+          }))
+        },
+        rendered_warning_text: uiDays,
+        status
+      };
+    });
+  } catch (error) {
+    return { error: String(error), stack: error.stack };
   }
 }
 
@@ -123,6 +256,7 @@ function assertF003Clock(data, label) {
       await page.locator("#meteopt-table-status").waitFor({ state: "visible", timeout: 30000 });
       homepageDefaultModel = await page.locator("#meteopt-gfs-table").getAttribute("data-default-model") || "gfs";
       report.homepage_default_model = homepageDefaultModel;
+      if (view.name === "desktop") report.snow_warning_audit = await captureSnowWarningAudit(page);
       await page.waitForFunction(expectedModel => {
         const status = document.querySelector("#meteopt-table-status")?.textContent || "";
         const rows = document.querySelectorAll("#meteopt-table-body tr").length;
@@ -615,6 +749,7 @@ function assertF003Clock(data, label) {
     console.log(JSON.stringify({
       checked_at_utc: report.checked_at_utc,
       f180: report.f180,
+      snow_warning_audit: report.snow_warning_audit,
       climate_month_switch: report.climate_month_switch,
       climate_layout: report.climate_layout,
       history_layout: report.history_layout,
