@@ -86,9 +86,14 @@
     }).format(date) + " TSİ";
   }
   function dateLabel(point, runId, step) {
-    const date = point && point.valid_time_utc
-      ? new Date(point.valid_time_utc)
-      : new Date(new Date(runId).getTime() + step * 3600000);
+    // The model cycle and forecast lead define the valid instant unambiguously.
+    // Derive it from run_id_utc + forecast_hour so a stale/mislabelled
+    // valid_time_utc value cannot introduce an extra UTC+3 shift.
+    const runMs = Date.parse(runId || "");
+    const leadHours = Number(step);
+    const date = Number.isFinite(runMs) && Number.isFinite(leadHours)
+      ? new Date(runMs + leadHours * 3600000)
+      : new Date(point && point.valid_time_utc || "");
     if (!Number.isFinite(date.getTime())) return "—";
     const tz = { timeZone: "Europe/Istanbul" };
     const datePart = new Intl.DateTimeFormat("en-GB", {
