@@ -584,15 +584,21 @@ html.ipad-mobile-layout .footer{
   <h2>📊 Hangi model ne kadar doğru?</h2>
   <p class="intro">Genel puan, altı ana bileşenin ağırlıklı ortalamasıdır. Aşağıda her ölçümün toplam puana doğrudan etkisi, alt kırılımlarıyla birlikte gösterilir. Bir saatte modellerden birinin değeri veya istasyon ölçümü eksikse o saat o alanda hiçbir modele yazılmaz. Bileşenlerin örnek sayıları ayrı gösterilir.</p>
   <h3 class="weight-title">📐 Güncel genel puan ağırlıkları</h3>
-  <div class="weight-grid">
-    <div class="weight-card"><span class="weight-name">🌡️ Sıcaklık</span><strong class="weight-value">%25</strong></div>
-    <div class="weight-card"><span class="weight-name">🌧️ Yağış</span><strong class="weight-value">%25</strong></div>
-    <div class="weight-card"><span class="weight-name">💨 10 m rüzgâr</span><strong class="weight-value">%15</strong></div>
-    <div class="weight-card"><span class="weight-name">🌬️ 850 hPa rüzgâr</span><strong class="weight-value">%10</strong></div>
-    <div class="weight-card"><span class="weight-name">🌡️ 850 hPa sıcaklık</span><strong class="weight-value">%15</strong></div>
-    <div class="weight-card"><span class="weight-name">🌡️ 500 hPa sıcaklık</span><strong class="weight-value">%10</strong></div>
+  <div class="table-wrap">
+    <table class="weight-table">
+      <thead><tr><th>Alan</th><th style="text-align:right">Ağırlık</th></tr></thead>
+      <tbody>
+        <tr><td>🌡️ Sıcaklık</td><td class="num"><b>%25</b></td></tr>
+        <tr><td>🌧️ Yağış</td><td class="num"><b>%25</b></td></tr>
+        <tr><td>💨 10 m rüzgâr</td><td class="num"><b>%15</b></td></tr>
+        <tr><td>🌬️ 850 hPa rüzgâr</td><td class="num"><b>%10</b></td></tr>
+        <tr><td>🌡️ 850 hPa sıcaklık</td><td class="num"><b>%15</b></td></tr>
+        <tr><td>🌡️ 500 hPa sıcaklık</td><td class="num"><b>%10</b></td></tr>
+        <tr><td><b>Toplam</b></td><td class="num"><b>%100</b></td></tr>
+      </tbody>
+    </table>
   </div>
-  <p class="weight-note"><b>Toplam: %100.</b> Bu yüzdeler altı ana bileşenin genel puana katkısını gösterir. Yağış puanı var/yok isabeti ile miktar isabetinin; rüzgâr puanları ise hız ve yön puanlarının kendi içinde birleştirilmesiyle hesaplanır. Bir ana bileşende henüz yeterli veri yoksa o bileşen geçici olarak hesaptan çıkarılır ve kalan ana bileşenlerin ağırlıkları oransal olarak yeniden ölçeklenir.</p>
+  <p class="weight-note">Bu yüzdeler altı ana bileşenin genel puana katkısını gösterir. Yağış puanı var/yok isabeti ile miktar isabetinin; rüzgâr puanları ise hız ve yön puanlarının kendi içinde birleştirilmesiyle hesaplanır. Bir ana bileşende henüz yeterli veri yoksa o bileşen geçici olarak hesaptan çıkarılır ve kalan ana bileşenlerin ağırlıkları oransal olarak yeniden ölçeklenir.</p>
   <div class="table-wrap">
     <table>
       <thead id="score-head"></thead>
