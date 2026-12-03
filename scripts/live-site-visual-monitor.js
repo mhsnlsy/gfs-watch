@@ -16,6 +16,23 @@ const report = {
   bad_responses: []
 };
 
+// Enforce the product's explicit cycle-clock contract for every live model:
+// F003 is run UTC + 3 hours and is displayed directly as TSİ (12Z -> 15:00).
+function assertF003Clock(data, label) {
+  const cycle = String(data?.run || "").match(/(\\d{1,2}):(\\d{2})Z/i);
+  if (!cycle) throw new Error(label + ": cannot read the UTC model cycle from " + data?.run);
+  const expectedHour = (Number(cycle[1]) + 3) % 24;
+  const expectedMinute = Number(cycle[2]);
+  const firstCell = String(data?.first_time_cell || "");
+  const displayed = firstCell.match(/\\b(\\d{1,2})(?::(\\d{2}))?\\s*TSİ\\b/i);
+  if (!displayed || Number(displayed[1]) !== expectedHour ||
+      Number(displayed[2] || 0) !== expectedMinute) {
+    throw new Error(label + ": F003 must display " +
+      String(expectedHour).padStart(2, "0") + ":" +
+      String(expectedMinute).padStart(2, "0") + " TSİ; got " + firstCell);
+  }
+}
+
 (async () => {
   let homepageDefaultModel = "gfs";
   const browser = await chromium.launch({ headless: true });
@@ -335,12 +352,14 @@ const report = {
             return Number.isFinite(value) && hasInlineColour(row.cells[7]);
           }),
           first_row: rows[0]?.innerText || "",
+          first_time_cell: rows[0]?.cells[1]?.innerText || "",
           last_row: rows[rows.length - 1]?.innerText || "",
           viewport_width: window.innerWidth,
           document_width: document.documentElement.scrollWidth,
           horizontal_overflow_px: Math.max(0, document.documentElement.scrollWidth - window.innerWidth)
         };
       });
+      assertF003Clock(report.viewports[view.name], "homepage " + view.name);
 
       // Check the dedicated AIFS ↔ AIGFS table separately from the
       // homepage and Köy table. AIGFS must carry RH.2m and Wet-bulb on all
@@ -496,6 +515,7 @@ const report = {
         return {
           title: document.title,
           run: document.querySelector("#meteopt-table-run")?.textContent || "",
+          first_time_cell: rows[0]?.cells[1]?.innerText || "",
           status: document.querySelector("#meteopt-table-status")?.textContent || "",
           active_model: document.querySelector("#meteopt-table-model-buttons .ai-model-button.active")?.dataset.model || "",
           table_heading: document.querySelector("#meteopt-table-heading")?.textContent || "",
@@ -528,6 +548,7 @@ const report = {
           document_width: document.documentElement.scrollWidth
         };
       });
+      assertF003Clock(report.koy_viewports[view.name], "Köy " + view.name);
       await context.close();
     }
 
