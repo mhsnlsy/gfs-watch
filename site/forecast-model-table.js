@@ -141,6 +141,7 @@
     return {
       forecast_hour: num(point.forecast_hour),
       valid_time_utc: point.valid_time_utc || null,
+      valid_time_istanbul: point.valid_time_istanbul || null,
       temperature_2m_c: num(point.temperature_2m_c),
       precipitation_3h_mm: ai ? null : num(point.precipitation_3h_mm),
       precipitation_6h_mm: num(point.precipitation_6h_mm),
