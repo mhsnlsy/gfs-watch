@@ -1,4 +1,4 @@
-// Expandable weather alerts for Istanbul Havası live observation card.
+// Expandable weather alerts displayed below the Istanbul Havası live observation board.
 (function () {
   "use strict";
 

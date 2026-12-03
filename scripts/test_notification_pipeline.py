@@ -311,6 +311,7 @@ def main() -> None:
 
     api_config = read("site/gfs-api-config.js")
     index = read("site/index.html")
+    home_css = read("site/home.css")
     home_app = read("site/home-app.js")
     pressure_detector = read("scripts/pressure_centers/detector.py")
     koy_page = read("site/koy.js")
@@ -331,6 +332,20 @@ def main() -> None:
     assert "a.isCurrent?-1:1" in home_app
     assert "sort(chronologicalOrder)" in home_app
     assert "home-app.js?v=20261202-feels-like-1" in index
+    # The expandable warning accordion must follow the complete station board,
+    # including its 24-hour charts, rather than occupying one half of the card grid.
+    station_card_start = index.index('<article class="weather-card station-card"')
+    history_start = index.index('<section class="station-history-inline history-panel"', station_card_start)
+    history_close = index.index('</section>', history_start)
+    station_card_close = index.index('</article>', history_close)
+    alerts_start = index.index('<div class="weather-alerts" id="weather-alerts">')
+    briefing_start = index.index('<section class="dashboard-briefing station-briefing-inline"')
+    assert station_card_start < history_start < history_close < station_card_close < alerts_start < briefing_start
+    assert 'body > main.shell .dashboard-left > .weather-alerts' in index
+    assert '#balmumcu > .weather-alerts' not in index
+    assert '/* 20261203: warnings follow the complete live-observation board at every viewport. */' in home_css
+    assert '.dashboard-left > .weather-alerts' in home_css
+
     forecast_table = read("site/forecast-model-table.js")
     ai_models = read("istanbul-gfs-worker/src/ai-models.js")
     assert "AIFS_FAST_WINDOWS = [[2, 5], [8, 11], [14, 17], [20, 23]]" in ai_models

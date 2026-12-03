@@ -17,8 +17,8 @@
       el.hidden = true;
       el.style.cssText = "background:#1e3a5f;color:#7dd3fc;border-color:#38bdf8;display:inline-flex;width:fit-content;max-width:100%;align-self:flex-start;margin:6px 0;";
       el.textContent = "Deniz etkili yağış olabilir";
-      // Keep the sea-effect notice inside the live forecast stack:
-      // directly below the MeteoPT GFS message and before the statistics/history.
+      // Keep the sea-effect notice inside the expandable warning panel below
+      // the complete live-observation board.
       const host = document.getElementById("weather-alerts-sea-effect") || document.getElementById("rain-brief");
       if (host) host.appendChild(el);
       else {
