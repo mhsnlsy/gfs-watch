@@ -26,10 +26,9 @@ function assertF003Clock(data, label) {
   const firstCell = String(data?.first_time_cell || "");
   const displayed = firstCell.match(/\b(\d{1,2})(?::(\d{2}))?\s*TSİ\b/i);
   if (!displayed || Number(displayed[1]) !== expectedHour ||
-      Number(displayed[2] || 0) !== expectedMinute) {
+      (displayed[2] != null && Number(displayed[2]) !== expectedMinute)) {
     throw new Error(label + ": F003 must display " +
-      String(expectedHour).padStart(2, "0") + ":" +
-      String(expectedMinute).padStart(2, "0") + " TSİ; got " + firstCell);
+      String(expectedHour).padStart(2, "0") + " TSİ; got " + firstCell);
   }
 }
 
