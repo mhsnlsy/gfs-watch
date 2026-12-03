@@ -192,6 +192,8 @@ const aloft = run(aloftSnapshot, [], Date.parse("2026-12-03T05:00:00Z"), soundin
 assert.equal(aloft.models.gfs.u850.score, 100);
 assert.equal(aloft.models.aifs.u850.score, 50);
 assert.equal(aloft.models.gfs.u500, null);
+assert.equal(aloft.observations.last_sounding_score_time_utc, t00);
+assert.equal(aloft.observations.last_station_score_time_utc, null);
 const weighted = run(aloftSnapshot, [sample, ...windHistory([sample])], Date.parse("2026-12-03T05:00:00Z"), soundings, upperFile).models.aifs;
 assert.ok(Math.abs(weighted.score -
   (25 * (weighted.t.score + weighted.r.score) + 15 * (weighted.w.score + weighted.u850.score)) / 80) < 1e-9);
