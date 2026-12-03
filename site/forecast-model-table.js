@@ -88,7 +88,7 @@
   // Parse the clock printed in a +03:00 Istanbul timestamp as a wall clock.
   // Do not parse that string into an instant and then add the Istanbul zone again.
   function parseIstanbulWallClock(value) {
-    const match = /^(\\d{4})-(\\d{2})-(\\d{2})[T ](\\d{2}):(\\d{2})(?::(\\d{2}))?/.exec(String(value || ""));
+    const match = /^([0-9]{4})-([0-9]{2})-([0-9]{2})[T ]([0-9]{2}):([0-9]{2})(?::([0-9]{2}))?/.exec(String(value || ""));
     if (!match) return null;
     const parts = match.slice(1).map(value => value == null ? 0 : Number(value));
     const [year, month, day, hour, minute, second] = parts;
