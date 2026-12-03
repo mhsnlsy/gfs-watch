@@ -435,7 +435,9 @@ function windValueCell(speed,direction,digits=0){
 function tableDate(validTime,runId,step){
   const d=validTime?new Date(validTime):new Date(new Date(runId).getTime()+step*3600000);
   if(!Number.isFinite(d.getTime()))return "—";
-  const tz={timeZone:"Europe/Istanbul"};
+  // Shared product rule: display the UTC forecast clock directly as TSİ.
+  // A 12Z run's F003 (15Z) must read 15:00 TSİ, not 18:00 TSİ.
+  const tz={timeZone:"UTC"};
   const day=new Intl.DateTimeFormat("tr-TR",{...tz,day:"2-digit"}).format(d);
   const month=new Intl.DateTimeFormat("tr-TR",{...tz,month:"2-digit"}).format(d);
   const weekday=new Intl.DateTimeFormat("tr-TR",{...tz,weekday:"short"}).format(d);
