@@ -621,6 +621,19 @@ function localDayKey(timestamp){
  const d=new Date(timestamp+3*60*60*1000);
  return d.getUTCFullYear()+"-"+String(d.getUTCMonth()+1).padStart(2,"0")+"-"+String(d.getUTCDate()).padStart(2,"0");
 }
+// GitHub's scheduled jobs are unreliable, so the page scores live with the same
+// core module; the stored file is the fallback and, once final, the record.
+async function liveScores(snapshot,stored){
+  if(stored.final) return stored;
+  try{
+    const hours=Math.ceil((Date.now()-Date.parse(snapshot.started_at_utc))/3600000)+2;
+    const [core,history,sondes,upper]=await Promise.all([
+      import("/model-realization-core.js?v=1"),get("/api/history/eyupsultan?hours="+hours),
+      get("/data/radiosonde-observations.json"),get("/data/model-realization-upper.json")]);
+    if(String(history.station&&history.station.station_id)!=="18101"||!history.samples.length) throw new Error("istasyon verisi yok");
+    return core.calculateModelRealization(snapshot,history.samples,Date.now(),sondes.soundings||[],upper);
+  }catch(error){console.warn("Canlı puanlama yapılamadı",error);return stored;}
+}
 function render(snapshot,scores,scoreDoc){
  const all=MODELS.map(m=>({m,...scores[m]})).filter(x=>x.score!=null).sort((a,b)=>b.score-a.score);
  const ranked=all.filter(x=>!x.provisional);
@@ -664,13 +677,14 @@ function render(snapshot,scores,scoreDoc){
 async function load(){
  const status=document.getElementById("status");
  try{
-   const [snapshot,scoreDoc]=await Promise.all([get(SNAP),get(SCORES)]);
+   const [snapshot,stored]=await Promise.all([get(SNAP),get(SCORES)]);
+   const scoreDoc=await liveScores(snapshot,stored);
    if(scoreDoc.schema!=="istanbul-model-realization-scores.v1") throw new Error("Puanlama kaydının sürümü geçersiz.");
    render(snapshot,scoreDoc.models,scoreDoc);
    const startText=new Date(snapshot.started_at_utc).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",hour12:false});
    const freezeText=new Date(snapshot.frozen_at_utc).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",hour12:false});
    const updateText=new Date(scoreDoc.updated_at_utc).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",hour12:false});
-   status.textContent="Başlangıç: "+startText+" TSİ · Döngüler donduruldu: "+freezeText+" TSİ · Son puanlama: "+updateText+" TSİ · "+(scoreDoc.final?"Yarışma tamamlandı":"Hesap 3 saatte bir yenilenir; sayfa yeni sonucu 5 dakikada bir kontrol eder")+" · Model bazında gerçekleşen eşleşme: GFS "+scoreDoc.observations.matched_times_by_model.gfs+" · ECMWF "+scoreDoc.observations.matched_times_by_model.ecmwf+" · AIFS "+scoreDoc.observations.matched_times_by_model.aifs+" · AIGFS "+scoreDoc.observations.matched_times_by_model.aigfs+" saat.";
+   status.textContent="Başlangıç: "+startText+" TSİ · Döngüler donduruldu: "+freezeText+" TSİ · Son puanlama: "+updateText+" TSİ · "+(scoreDoc.final?"Yarışma tamamlandı":"Puan sayfa açıkken 5 dakikada bir yeniden hesaplanır")+" · Model bazında gerçekleşen eşleşme: GFS "+scoreDoc.observations.matched_times_by_model.gfs+" · ECMWF "+scoreDoc.observations.matched_times_by_model.ecmwf+" · AIFS "+scoreDoc.observations.matched_times_by_model.aifs+" · AIGFS "+scoreDoc.observations.matched_times_by_model.aigfs+" saat.";
  }catch(e){status.textContent="Model çıktıları hazır; Eyüpsultan ölçüm servisi şu anda alınamıyor. Ölçümler geldiğinde puanlama otomatik hesaplanacak. ("+e.message+")";}
 }
 load();setInterval(load,5*60*1000);

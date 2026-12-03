@@ -10,6 +10,7 @@ on:
       - "scripts/build_site_icons.py"
       - "scripts/build_ios12.mjs"
       - "scripts/ios12-polyfills.js"
+      - "scripts/model_realization_score_core.mjs"
       - "web-worker/**"
       - "istanbul-gfs-worker/**"
       - "shared/meteopt-source.js"
@@ -136,6 +137,9 @@ jobs:
           touch web-worker/public/.nojekyll
           test -s web-worker/public/index.html
           test -s web-worker/public/koy.html
+
+          # The realization page scores live with the same core as the scheduled job.
+          cp scripts/model_realization_score_core.mjs web-worker/public/model-realization-core.js
 
           # iOS 12 Safari: lower modern JS/CSS in the assembled copy only.
           npm install --prefix "$RUNNER_TEMP/ios12" --no-save esbuild@0.25.10 postcss@8.5.6 postcss-safe-parser@7.0.1
