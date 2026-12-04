@@ -22,18 +22,25 @@ const V=[
 ];
 const HISTORY_PREFS_KEY="home-observation-history-prefs-v1";
 // Calendar periods in TSİ (UTC+3): this week starts Monday 00:00, this month on the 1st, this year on 1 January.
-function periodHours(period){
+function periodRange(period){
  const shifted=new Date(Date.now()+3*3600000),y=shifted.getUTCFullYear(),m=shifted.getUTCMonth(),d=shifted.getUTCDate();
- const start=period==="week"?Date.UTC(y,m,d-((shifted.getUTCDay()+6)%7)):period==="month"?Date.UTC(y,m,1):Date.UTC(y,0,1);
- return Math.max(24,Math.ceil((shifted.getTime()-start)/3600000)+1);
+ const monday=Date.UTC(y,m,d-((shifted.getUTCDay()+6)%7));
+ const spans={week:[monday,null],lastweek:[monday-7*864e5,monday],month:[Date.UTC(y,m,1),null],lastmonth:[Date.UTC(y,m-1,1),Date.UTC(y,m,1)],year:[Date.UTC(y,0,1),null]};
+ const [start,end]=spans[period];
+ return {start:start-3*3600000,end:end===null?null:end-3*3600000};
 }
+function periodHours(period){
+ const r=periodRange(period);
+ return Math.max(24,Math.ceil((Date.now()-r.start)/3600000)+1);
+}
+function cacheKey(){return state.period?state.period+":"+state.hours:String(state.hours);}
 const DEFAULT_HISTORY_PREFS={hours:720,selected:["temperature","dailyPrecipitation","pressure"]};
 function loadHistoryPrefs(){
  try{
   const raw=localStorage.getItem(HISTORY_PREFS_KEY);
   if(!raw)return {...DEFAULT_HISTORY_PREFS,selected:[...DEFAULT_HISTORY_PREFS.selected]};
   const p=JSON.parse(raw);
-  const period=["week","month","year"].includes(p.period)?p.period:null;
+  const period=["week","lastweek","month","lastmonth","year"].includes(p.period)?p.period:null;
   const hours=period?periodHours(period):[24,48,168,720].includes(Number(p.hours))?Number(p.hours):DEFAULT_HISTORY_PREFS.hours;
   const selected=Array.isArray(p.selected)?p.selected.filter(id=>V.some(v=>v.id===id)):[];
   return {hours,period,selected:selected.length?selected:[...DEFAULT_HISTORY_PREFS.selected]};
@@ -67,9 +74,9 @@ function injectStyle(){
  "#home-observation-history .oh-sub{font-size:10px;color:#8998a7;margin-top:4px}",
  "#home-observation-history .oh-current-time{font-size:10px;color:#8d99a6;margin-top:17px}",
  "#home-observation-history .oh-toggle-row{flex-wrap:wrap;display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px}",
- "#home-observation-history .oh-segment,#home-observation-history .oh-zone{display:flex;background:#111821;border:1px solid rgba(204,225,239,.08);border-radius:13px;padding:3px}",
+ "#home-observation-history .oh-segment,#home-observation-history .oh-zone{display:flex;flex-wrap:wrap;background:#111821;border:1px solid rgba(204,225,239,.08);border-radius:13px;padding:3px}",
  "#home-observation-history button{font-family:DM Sans,sans-serif}",
- "#home-observation-history .oh-segment button{white-space:nowrap;border:0;background:transparent;color:#697786;font-size:10px;font-weight:700;padding:8px 17px;border-radius:10px;cursor:pointer}",
+ "#home-observation-history .oh-segment button{white-space:nowrap;border:0;background:transparent;color:#697786;font-size:10px;font-weight:700;padding:8px 12px;border-radius:10px;cursor:pointer}",
  "#home-observation-history .oh-segment button.active{background:#202a38;color:#edf5f8;box-shadow:0 2px 10px rgba(0,0,0,.12)}",
  "#home-observation-history .oh-zone button{border:0;background:transparent;color:#697786;font-size:10px;font-weight:700;padding:8px 15px;border-radius:10px;cursor:pointer}",
  "#home-observation-history .oh-zone button.active{background:#202a38;color:#edf5f8}",
@@ -123,8 +130,7 @@ function build(){
  '<section class="oh-content" id="oh-content" hidden aria-label="Observation History"><div class="oh-panel">'+
  '<div class="oh-head"><div class="oh-title">Observation History</div><div class="oh-sub">MGM Eyüpsultan · istasyon gözlemleri</div><div class="oh-current-time" id="oh-current-time">Son ölçüm zamanı bekleniyor</div>'+
  '<div class="oh-toggle-row"><div class="oh-segment" id="oh-window">'+
- '<button type="button" data-hours="24" class="active">24h</button><button type="button" data-hours="48">48h</button><button type="button" data-hours="168">7d</button><button type="button" data-hours="720">30d</button></div>'+
- '<div class="oh-segment" id="oh-period"><button type="button" data-period="week">This week</button><button type="button" data-period="month">This month</button><button type="button" data-period="year">This year</button></div>'+
+ '<button type="button" data-hours="24" class="active">24h</button><button type="button" data-hours="48">48h</button><button type="button" data-hours="168">7d</button><button type="button" data-hours="720">30d</button><button type="button" data-period="week">This week</button><button type="button" data-period="lastweek">Last week</button><button type="button" data-period="month">This month</button><button type="button" data-period="lastmonth">Last month</button><button type="button" data-period="year">This year</button></div>'+
  '<div class="oh-zone" id="oh-zone"><button type="button" data-zone="local" class="active">TSİ (UTC+3)</button></div></div></div>'+
  '<div class="oh-vars" id="oh-vars"></div><button type="button" class="oh-add" id="oh-add">＋ Add variable</button>'+
  '<div class="oh-chart-list" id="oh-charts"><div class="oh-empty">Geçmiş veriler yükleniyor…</div></div></div></section>'+
@@ -135,7 +141,7 @@ bind();renderChips();renderCharts();
 }
 function markWindow(){
  $("oh-window").querySelectorAll("button[data-hours]").forEach(x=>x.classList.toggle("active",!state.period&&Number(x.dataset.hours)===state.hours));
- $("oh-period").querySelectorAll("button[data-period]").forEach(x=>x.classList.toggle("active",x.dataset.period===state.period));
+ $("oh-window").querySelectorAll("button[data-period]").forEach(x=>x.classList.toggle("active",x.dataset.period===state.period));
 }
 function bind(){
  $("oh-toggle").addEventListener("click",()=>{
@@ -148,7 +154,7 @@ function bind(){
   $("oh-content").hidden=!state.opened;
   $("oh-toggle").setAttribute("aria-expanded",String(state.opened));
   if(state.opened){
-    if(state.cache.has(state.hours))renderCharts();else load();
+    if(state.cache.has(cacheKey()))renderCharts();else load();
   }else if(state.openPicker)closePicker();
   requestAnimationFrame(()=>{
     const afterTop=$("oh-toggle").getBoundingClientRect().top;
@@ -157,7 +163,7 @@ function bind(){
   });
 });
  $("oh-window").addEventListener("click",e=>{const b=e.target.closest("button[data-hours]");if(!b)return;state.period=null;state.hours=Number(b.dataset.hours);saveHistoryPrefs();markWindow();load();});
- $("oh-period").addEventListener("click",e=>{const b=e.target.closest("button[data-period]");if(!b)return;state.period=b.dataset.period;state.hours=periodHours(state.period);saveHistoryPrefs();markWindow();load();});
+ $("oh-window").addEventListener("click",e=>{const b=e.target.closest("button[data-period]");if(!b)return;state.period=b.dataset.period;state.hours=periodHours(state.period);saveHistoryPrefs();markWindow();load();});
  $("oh-zone").addEventListener("click",e=>{const b=e.target.closest("button[data-zone]");if(!b)return;state.zone=b.dataset.zone;$("oh-zone").querySelectorAll("button").forEach(x=>x.classList.toggle("active",x===b));renderCharts();});
  $("oh-charts").addEventListener("click",e=>{if(e.target.closest("[data-retry]"))load();});
  $("oh-add").addEventListener("click",openPicker);$("oh-backdrop").addEventListener("click",closePicker);
@@ -174,15 +180,16 @@ function renderChips(){
  $("oh-vars").innerHTML=state.selected.map(id=>{const v=V.find(item=>item.id===id);if(!v)return "";return '<span class="oh-chip" style="--chip-color:'+v.color+'"><span class="oh-chip-dot"></span>'+esc(v.label)+'<button type="button" class="oh-chip-x" data-remove="'+v.id+'" aria-label="Remove '+esc(v.label)+'">×</button></span>';}).join("");
 }
 async function load(){
- const key=state.hours;if(state.cache.has(key)){renderCharts();return;}if(state.loading.has(key))return;
+ const key=cacheKey(),hoursBack=state.hours,range=state.period?periodRange(state.period):null;if(state.cache.has(key)){renderCharts();return;}if(state.loading.has(key))return;
  state.loading.add(key);$("oh-charts").innerHTML='<div class="oh-empty">Geçmiş veriler yükleniyor…</div>';
  try{
-  const bucket=bucketMinutes(key);
-  const response=await fetch(API+"/history-graph/eyupsultan?hours="+key+"&bucket="+bucket+"&v="+Date.now(),{cache:"no-store"});
+  const bucket=bucketMinutes(hoursBack);
+  const response=await fetch(API+"/history-graph/eyupsultan?hours="+hoursBack+"&bucket="+bucket+"&v="+Date.now(),{cache:"no-store"});
   if(!response.ok)throw new Error("HTTP "+response.status);
   const data=await response.json();if(data.ok!==true||!Array.isArray(data.samples))throw new Error(data.error||"Invalid history payload");
+  if(range)data.samples=data.samples.filter(x=>{const t=new Date(x.bucket_utc).getTime();return t>=range.start&&(range.end===null||t<range.end);});
   state.cache.set(key,data);renderCharts();
- }catch(error){if(state.hours===key)$("oh-charts").innerHTML='<div class="oh-empty">Geçmiş veriler şu anda alınamadı.<br><button type="button" class="oh-retry" data-retry>Tekrar dene</button></div>';console.error("Home Observation History:",error);}
+ }catch(error){if(cacheKey()===key)$("oh-charts").innerHTML='<div class="oh-empty">Geçmiş veriler şu anda alınamadı.<br><button type="button" class="oh-retry" data-retry>Tekrar dene</button></div>';console.error("Home Observation History:",error);}
  finally{state.loading.delete(key);}
 }
 function bucketMinutes(hours){return hours<=48?10:hours<=168?30:hours<=1500?60:120;}
@@ -190,9 +197,9 @@ function bucketMinutes(hours){return hours<=48?10:hours<=168?30:hours<=1500?60:1
 // The Worker validates counter increments against the station's 1-hour and rolling 24-hour measurements.
 function renderCharts(){
  if(!state.opened)return;
- const data=state.cache.get(state.hours);
+ const data=state.cache.get(cacheKey());
  // Önbellekte olmayan pencere için "kayıt yok" demek yanlış: ya yükleniyordur ya da henüz istenmemiştir.
- if(!data){if(state.loading.has(state.hours))$("oh-charts").innerHTML='<div class="oh-empty">Geçmiş veriler yükleniyor…</div>';else load();return;}
+ if(!data){if(state.loading.has(cacheKey()))$("oh-charts").innerHTML='<div class="oh-empty">Geçmiş veriler yükleniyor…</div>';else load();return;}
  if(!Array.isArray(data.samples)||!data.samples.length){$("oh-current-time").textContent="Bu dönem için kayıt bulunamadı";$("oh-charts").innerHTML='<div class="oh-empty">Bu dönem için kayıt bulunamadı.</div>';return;}
  const latest=data.samples[data.samples.length-1];$("oh-current-time").textContent=dateLabel(latest.latest_fetched_at_utc||latest.bucket_utc,state.hours,false);
  // Tüm grafikler aynı zaman aralığını paylaşır; böylece eksik veri boşlukları sıkışmaz ve
