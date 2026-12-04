@@ -127,7 +127,7 @@ function createHarness({
   await h.click();
   assert.equal(h.shareData.title, "İstanbul Havası · 7 günlük kar uyarısı");
   assert.equal(h.shareData.text,
-    "İstanbul Havası · 7 günlük kar / sulu kar uyarısı\\nhttps://istanbulunhavasi.com/#weather-alerts");
+    "İstanbul Havası · 7 günlük kar / sulu kar uyarısı\nhttps://istanbulunhavasi.com/#weather-alerts");
   assert.equal(h.shareData.files.length, 1, "non-Mac platforms keep text plus one PNG file");
 }
 {
