@@ -13,7 +13,10 @@ function createHarness({ nativeShare = true, clipboardFails = false, pathname = 
     listeners: {},
     addEventListener(name, callback) { this.listeners[name] = callback; }
   };
-  const container = { id: "weather-alerts", offsetWidth: 720, offsetHeight: 1650 };
+  const container = {
+    id: "weather-alerts", offsetWidth: 720, offsetHeight: 1650,
+    style: { backgroundColor: "", backgroundImage: "", color: "" }
+  };
   let shareData = null;
   let copiedText = null;
   let promptData = null;
@@ -88,6 +91,10 @@ function createHarness({ nativeShare = true, clipboardFails = false, pathname = 
   assert.equal(h.shareData.files[0].name, "istanbul-havasi-7-gunluk-kar-uyarisi.png");
   assert.equal(h.captureArgs.node, h.container, "the whole expanded alerts container is captured");
   assert.equal(h.captureArgs.options.scale, 2);
+  assert.equal(h.captureArgs.options.backgroundColor, "#081827");
+  assert.equal(h.container.style.backgroundColor, "#081827");
+  assert.equal(h.container.style.backgroundImage, "none");
+  assert.equal(h.container.style.color, "#e8f1f6");
   assert.equal(h.captureArgs.options.width, 720);
   assert.equal(h.captureArgs.options.height, 1650);
   assert.equal(h.button.style.display, "inline-flex", "the on-page button is restored");
