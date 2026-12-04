@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { aifsRefreshIntervalMinutes, isAifsRefreshDue, aiCycleReadyAtF180, aiForceAllowed, viewAiRuns, readAiRuns, AI_RUNS_SCHEMA, AI_RUNS_KEY, AI_KOY_RUNS_KEY, AI_LOCATIONS, aiTableNeedsEnrichment, candidateCycles, refreshAiRuns, surfacePoints, tablePoints, upperPoints } from "../istanbul-gfs-worker/src/ai-models.js";
+import { aifsRefreshIntervalMinutes, isAifsRefreshDue, aiArchiveNeedsRefresh, aiCycleReadyAtF180, aiForceAllowed, viewAiRuns, readAiRuns, AI_RUNS_SCHEMA, AI_RUNS_KEY, AI_KOY_RUNS_KEY, AI_LOCATIONS, aiTableNeedsEnrichment, candidateCycles, refreshAiRuns, surfacePoints, tablePoints, upperPoints } from "../istanbul-gfs-worker/src/ai-models.js";
 
 const HOUR = 3600000;
 const NOW = Date.parse("2026-11-30T09:15:00Z");
@@ -31,6 +31,28 @@ for (const [localTime, interval, due] of scheduleCases) {
   assert.equal(aifsRefreshIntervalMinutes(timeMs), interval, localTime + " interval");
   assert.equal(isAifsRefreshDue(timeMs), due, localTime + " trigger");
 }
+
+// A delayed/missed Cron must not leave the homepage on an old AIFS archive.
+// Fast windows refresh every 2 min (5 min tolerance); other windows refresh
+// every 15 min (30 min tolerance).
+const fastNow = Date.parse("2026-11-30T00:00:00Z"); // 03:00 TSİ · fast window
+assert.equal(aiArchiveNeedsRefresh({
+  checked_at_utc: new Date(fastNow - 4 * 60 * 1000).toISOString()
+}, fastNow), false, "a recent fast-window check stays fresh");
+assert.equal(aiArchiveNeedsRefresh({
+  checked_at_utc: new Date(fastNow - 6 * 60 * 1000).toISOString()
+}, fastNow), true, "a stale fast-window archive triggers read-through refresh");
+const normalNow = Date.parse("2026-11-30T09:15:00Z"); // 12:15 TSİ · normal window
+assert.equal(aiArchiveNeedsRefresh({
+  checked_at_utc: new Date(normalNow - 29 * 60 * 1000).toISOString()
+}, normalNow), false, "normal-window cadence allows a 30-minute tolerance");
+assert.equal(aiArchiveNeedsRefresh({
+  checked_at_utc: new Date(normalNow - 31 * 60 * 1000).toISOString()
+}, normalNow), true, "a missed normal-window refresh is repaired on read");
+assert.equal(aiArchiveNeedsRefresh({}, normalNow), true, "an archive without a check timestamp is refreshed");
+assert.equal(aiArchiveNeedsRefresh({
+  checked_at_utc: new Date(normalNow + 2 * 60 * 1000).toISOString()
+}, normalNow), true, "a materially future-dated check is invalid");
 
 const legacyArchive = {
   schema: "istanbul-ai-model-runs.v1",
