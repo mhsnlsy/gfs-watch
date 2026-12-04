@@ -100,7 +100,9 @@ def main() -> None:
     assert "/koy-data/gfs/*" in web["assets"]["run_worker_first"]
     assert "/data/notifications/*" in web["assets"]["run_worker_first"]
     assert "/" in web["assets"]["run_worker_first"]
-    assert "/koy*" in web["assets"]["run_worker_first"]
+    assert "/koy" in web["assets"]["run_worker_first"]
+    assert "/koy/" in web["assets"]["run_worker_first"]
+    assert "/koy.html" in web["assets"]["run_worker_first"]
     services = {item["binding"]: item["service"] for item in web["services"]}
     assert services == {
         "ISTANBUL_GFS": "gfs-watch-istanbul-gfs",
