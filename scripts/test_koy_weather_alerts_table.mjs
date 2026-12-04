@@ -40,8 +40,8 @@ for (let lead = 3; lead <= 180; lead += 3) {
   const coldEvent = lead === 24;
   gfsRows.push({
     forecast_hour: lead, valid_time_utc: valid,
-    temperature_2m_c: coldEvent ? 0 : 7,
-    humidity_2m_percent: coldEvent ? 100 : 75,
+    temperature_2m_c: coldEvent ? 1.5 : 7,
+    humidity_2m_percent: coldEvent ? 95 : 75,
     temperature_850hpa_c: coldEvent ? -10 : 1,
     snowln_m: coldEvent ? 50 : 1400,
     precipitation_3h_mm: coldEvent ? 1.2 : 0,
@@ -50,7 +50,7 @@ for (let lead = 3; lead <= 180; lead += 3) {
   });
   aifsRows.push({
     forecast_hour: lead, valid_time_utc: valid,
-    temperature_2m_c: coldEvent ? 1 : 7,
+    temperature_2m_c: coldEvent ? 1.5 : 7,
     humidity_2m_percent: coldEvent ? 95 : 75,
     temperature_850hpa_c: coldEvent ? -8 : 1,
     snowln_m: coldEvent ? 100 : 1400,
@@ -81,7 +81,7 @@ const result = api.evaluateTableSnapshot(snapshot, now);
 assert.ok(result, "the table snapshot should produce a seven-day alert evaluation");
 assert.equal(result.snowAlerts.length, 1);
 assert.equal(result.snowAlerts[0].type, "Kar ihtimali");
-assert.equal(result.snowAlerts[0].sticks, true, "0.5 °C or lower surface temperature allows settling");
+assert.equal(result.snowAlerts[0].sticks, true, "1.5 °C inclusive surface-temperature limit allows settling with a precipitation-cooling allowance");
 assert.ok(result.days.length > 0);
 assert.ok(api.daySummary(result.days[0].steps).includes("AIFS:"), "AIFS summary remains alongside GFS");
 

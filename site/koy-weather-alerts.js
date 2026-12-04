@@ -159,8 +159,8 @@
         "°C. Wet-bulb 1,0°C'nin altında olduğu için kar bekleniyor."
       );
       reasons.push(phase.sticks
-        ? "2 m sıcaklığı 0,5°C veya altında; yağan karın zeminde tutması bekleniyor."
-        : "2 m sıcaklığı 0,5°C üzerinde; kar yağabilir ancak yerde örtü tutması beklenmiyor.");
+        ? "2 m sıcaklığı 1,5°C veya altında; yağış sırasında oluşabilecek yüzey soğuması da hesaba katıldığında kar zeminde tutabilir."
+        : "2 m sıcaklığı 1,5°C üzerinde; modele göre birikim olasılığı daha düşük, ancak yağışla gelişebilecek yerel soğuma nedeniyle tamamen dışlanamaz.");
     } else {
       reasons.push(
         "Yağış var; wet-bulb " + fmt(wet) + "°C ve 2 m sıcaklığı " + fmt(temp2) +
@@ -382,7 +382,7 @@
   function conciseReason(item) {
     const notes = [];
     if (item.category === "snow" && item.sticks) notes.push("kar zeminde tutabilir");
-    else if (item.category === "snow") notes.push("kar yağar; tutma garantisi yok");
+    else if (item.category === "snow") notes.push("kar yağar; yerde birikim ihtimali daha düşük");
     if (item.category === "mixed") notes.push("sulu kar sıcaklık aralığı");
     if (item.temp850 !== null && item.temp850 > -7) notes.push("üst seviye soğuğu sınırlı");
     if (item.snowline !== null && item.snowline > 300) notes.push("kar seviyesi yüksek");
@@ -476,7 +476,7 @@
         const phrase = kind === "snow" ? "kar" : "sulu kar";
         const sticking = kind === "snow"
           ? (run.steps.some(step => step.gfs?.sticks)
-            ? " (zeminde tutması bekleniyor)" : " (zeminde tutma garantisi yok)")
+            ? " (zeminde tutması bekleniyor)" : " (zeminde tutma ihtimali daha düşük)")
           : "";
         return time + " saatlerinde " + run.level + " olasılıklı " + phrase + sticking;
       })
@@ -490,7 +490,7 @@
     const groups = ["snow", "mixed"].flatMap(kind => {
       const ranges = aifsSnowRuns(steps, kind).map(range =>
         rangeLabel(range, range) + (kind === "snow"
-          ? (range.sticks ? " (zeminde tutması bekleniyor)" : " (zeminde tutma garantisi yok)")
+          ? (range.sticks ? " (zeminde tutması bekleniyor)" : " (zeminde tutma ihtimali daha düşük)")
           : "")
       );
       return ranges.length
@@ -530,7 +530,7 @@
         rangeLabel(best, best) + '</b> saatlerinde ' +
         (best.cat === "snow" ? "kar" : "sulu kar") +
         ' (' + best.level + ' olasılık).' +
-        (best.cat === "snow" ? (best.sticks ? " Karın zeminde tutması bekleniyor." : " 2 m sıcaklığı 0,5°C üzerinde; örtü tutması beklenmiyor.") : "") +
+        (best.cat === "snow" ? (best.sticks ? " Karın zeminde tutması bekleniyor." : " 2 m sıcaklığı 1,5°C üzerinde; yerde birikim olasılığı daha düşük.") : "") +
         '</p>';
     }
 
@@ -544,7 +544,7 @@
         return '<p class="weather-alert-lead">AIFS\'ye göre kar ihtimali: <b>' + localDayLabel(day.key) + ' ' +
           rangeLabel(event, event) + '</b> saatlerinde ' +
           (step.aifsCat === "snow" ? "kar" : "sulu kar") +
-          (step.aifsCat === "snow" ? (step.aifs?.sticks ? " (zeminde tutması bekleniyor)" : " (zeminde tutma garantisi yok)") : "") +
+          (step.aifsCat === "snow" ? (step.aifs?.sticks ? " (zeminde tutması bekleniyor)" : " (zeminde tutma ihtimali daha düşük)") : "") +
           '. GFS bu saatler için kar ihtimali göstermiyor.</p>';
       }
     }

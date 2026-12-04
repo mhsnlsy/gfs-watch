@@ -1,6 +1,7 @@
 // One fixed snow / sleet / rain rule shared by every site-wide weather alert.
 (function (root) {
   "use strict";
+  const SETTLING_SURFACE_MAX_C = 1.5;
   function number(value) {
     return value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value))
       ? Number(value) : null;
@@ -28,8 +29,8 @@
       precipitation,
       temperature2mC: surface,
       wetBulbC: wetBulb,
-      sticks: category === "snow" && surface !== null && surface <= 0.5
+      sticks: category === "snow" && surface !== null && surface <= SETTLING_SURFACE_MAX_C
     };
   }
-  root.IstanbulHavasiPrecipitationRules = Object.freeze({ classify });
+  root.IstanbulHavasiPrecipitationRules = Object.freeze({ classify, settlingSurfaceMaxC: SETTLING_SURFACE_MAX_C });
 })(typeof window !== "undefined" ? window : globalThis);
