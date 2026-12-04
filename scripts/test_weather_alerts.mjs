@@ -185,7 +185,7 @@ const aifsMixed = api.classifyAifsPoint({
 assert.equal(aifsMixed.summary, "Sulu kar ihtimali");
 
 const aifsRain = api.classifyAifsPoint({
-  temperature_2m_c: 4.1,
+  temperature_2m_c: 4.1, humidity_2m_percent: 85,
   precipitation_6h_mm: 0.8,
   temperature_850hpa_c: -7
 });
