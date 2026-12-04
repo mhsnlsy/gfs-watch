@@ -2,6 +2,7 @@ import fs from "node:fs";
 import vm from "node:vm";
 import assert from "node:assert/strict";
 
+const rulesSource = fs.readFileSync("site/precipitation-type.js", "utf8");
 const source = fs.readFileSync("site/weather-alerts.js", "utf8");
 const styles = fs.readFileSync("site/home.css", "utf8");
 const sandbox = {
@@ -14,6 +15,7 @@ const sandbox = {
   fetch: async () => { throw new Error("not called in evaluator test"); },
   console: { warn() {} }
 };
+vm.runInNewContext(rulesSource, sandbox);
 vm.runInNewContext(source, sandbox);
 const api = sandbox.window.__ISTANBUL_HAVASI_ALERTS__;
 assert.ok(api && typeof api.evaluateForecast === "function");
@@ -60,7 +62,7 @@ assert.equal(strong.snowAlerts[0].type, "Kar ihtimali");
 // Marginal surface temperatures plus northerly wind and warm sea should
 // retain a low-probability sea-effect sleet/snow-mix signal.
 const mixed = api.evaluateForecast(doc([point(48, {
-  temperature_2m_c: 3.8,
+  temperature_2m_c: 3.0,
   humidity_2m_percent: 85,
   temperature_850hpa_c: -5,
   snowln: 750,
@@ -69,14 +71,14 @@ const mixed = api.evaluateForecast(doc([point(48, {
   wind_direction_10m_deg: 35
 })]), now, sea);
 assert.equal(mixed.snowAlerts.length, 1);
-assert.match(mixed.snowAlerts[0].type, /Deniz etkili karla karışık yağmur/);
+assert.match(mixed.snowAlerts[0].type, /Deniz etkili sulu kar/);
 assert.equal(mixed.snowAlerts[0].level, "Düşük");
-assert.ok(mixed.snowAlerts[0].reasons.some(reason => reason.includes("üst sınıra yakın")));
+assert.ok(mixed.snowAlerts[0].reasons.some(reason => reason.includes("0,5–3,0°C aralığı")));
 assert.ok(mixed.snowAlerts[0].reasons.some(reason => reason.includes("Deniz etkisi")));
 
 // A south wind must not be treated as a marine snow contribution.
 const south = api.evaluateForecast(doc([point(48, {
-  temperature_2m_c: 3.8,
+  temperature_2m_c: 3.0,
   humidity_2m_percent: 85,
   temperature_850hpa_c: -5,
   snowln: 750,
@@ -88,7 +90,7 @@ assert.ok(south.snowAlerts.length === 0 || !south.snowAlerts[0].marineSupport);
 
 // Wind alone, without precipitation, must not create a snow or sleet alert.
 const noPrecip = api.evaluateForecast(doc([point(48, {
-  temperature_2m_c: 3.8,
+  temperature_2m_c: 3.0,
   humidity_2m_percent: 85,
   temperature_850hpa_c: -5,
   snowln: 750,
@@ -118,9 +120,9 @@ assert.equal(api.isNortherly(270), false);
  assert.equal(warmRain.snowAlerts.length, 0);
 
 
-// 4.0 °C is included in the accepted range.
+// 3.0 °C is the inclusive upper edge of the sleet range.
 const atLimit = api.evaluateForecast(doc([point(48, {
-  temperature_2m_c: 4.0,
+  temperature_2m_c: 3.0,
   humidity_2m_percent: 95,
   temperature_850hpa_c: -5,
   snowln: 300,
@@ -128,7 +130,7 @@ const atLimit = api.evaluateForecast(doc([point(48, {
   wind_speed_10m_kmh: 14,
   wind_direction_10m_deg: 35
 })]), now, sea);
-assert.equal(atLimit.snowAlerts.length, 1, "4.0 °C is inclusive");
+assert.equal(atLimit.snowAlerts.length, 1, "3.0 °C is inclusive for sleet");
 
 // Any value above 4.0 °C must not produce snow/sleet, even with a strong
 // northerly wind, warm sea and upper-air cold signal.
@@ -151,8 +153,8 @@ for (const temp of [4.1, 5.0, 6.4, 8.0]) {
   const target = point(24, { precipitation_6h_mm: 0 });
   const aifsPoint = {
     valid_time_utc: target.valid_time_utc,
-    temperature_2m_c: 1.0,
-    humidity_2m_percent: 95,
+    temperature_2m_c: 0.4,
+    humidity_2m_percent: 100,
     temperature_850hpa_c: -8,
     snowln_m: 100,
     precipitation_6h_mm: 1.2,
@@ -176,11 +178,11 @@ for (const temp of [4.1, 5.0, 6.4, 8.0]) {
 }
 
 const aifsMixed = api.classifyAifsPoint({
-  temperature_2m_c: 3.6,
+  temperature_2m_c: 3.0, humidity_2m_percent: 85,
   precipitation_6h_mm: 0.7,
   temperature_850hpa_c: -5
 });
-assert.equal(aifsMixed.summary, "Karla karışık yağmur ihtimali");
+assert.equal(aifsMixed.summary, "Sulu kar ihtimali");
 
 const aifsRain = api.classifyAifsPoint({
   temperature_2m_c: 4.1,
@@ -190,32 +192,32 @@ const aifsRain = api.classifyAifsPoint({
 assert.equal(aifsRain.summary, "Yağmur");
 
 const aifsMissingRain = api.classifyAifsPoint({
-  temperature_2m_c: 4.3,
+  temperature_2m_c: 4.3, humidity_2m_percent: 90,
   precipitation_6h_mm: null,
   temperature_850hpa_c: -6.6
 });
 assert.equal(aifsMissingRain.summary, "Yağış verisi yok");
-assert.equal(api.shortAifsLabel("Karla karışık yağmur ihtimali"), "Karla karışık yağmur");
+assert.equal(api.shortAifsLabel("Sulu kar ihtimali"), "Sulu kar");
 
 const aifsSnow = api.classifyAifsPoint({
-  temperature_2m_c: 1.2,
+  temperature_2m_c: 0.4, humidity_2m_percent: 100,
   precipitation_6h_mm: 1.0,
   temperature_850hpa_c: -8
 });
 assert.equal(aifsSnow.summary, "Kar ihtimali");
 
 const aifsAtLimit = api.classifyAifsPoint({
-  temperature_2m_c: 4.0,
+  temperature_2m_c: 3.0, humidity_2m_percent: 95,
   precipitation_6h_mm: 0.5,
   temperature_850hpa_c: -5
 });
-assert.equal(aifsAtLimit.summary, "Karla karışık yağmur ihtimali");
+assert.equal(aifsAtLimit.summary, "Sulu kar ihtimali");
 
 
-assert.equal(api.shortSnowLabel({ marineSupport: true, type: "Deniz etkili karla karışık yağmur ihtimali" }), "Deniz etkili karla karışık yağmur");
-assert.equal(api.shortSnowLabel({ marineSupport: false, type: "Karla karışık yağmur ihtimali" }), "Karla karışık yağmur");
-assert.equal(api.shortSnowLabel({ marineSupport: false, type: "Kar ihtimali" }), "Kar");
-assert.equal(api.shortSnowLabel({ marineSupport: true, type: "Kar ihtimali" }), "Kar");
+assert.equal(api.shortSnowLabel({ category: "mixed", marineSupport: true, type: "Deniz etkili sulu kar ihtimali" }), "Deniz etkili sulu kar");
+assert.equal(api.shortSnowLabel({ category: "mixed", marineSupport: false, type: "Sulu kar ihtimali" }), "Sulu kar");
+assert.equal(api.shortSnowLabel({ category: "snow", marineSupport: false, type: "Kar ihtimali" }), "Kar");
+assert.equal(api.shortSnowLabel({ category: "snow", marineSupport: true, type: "Kar ihtimali" }), "Kar");
 assert.match(api.conciseReason({
   marineSupport: true, temp2: 3.5, wet: 1.7, temp850: -8.2, snowline: 100
 }), /^yüzey sıcaklığı sınırda/);
@@ -284,7 +286,7 @@ assert.ok(source.includes("Sınırlayıcı etken yok"), "every alert card keeps 
         precipitation_interval_hours: 3
       }),
       stamp: Date.parse("2026-12-03T12:00:00Z"), hours: 3
-    }, { type: "Karla karışık yağmur ihtimali", level: "Düşük", score: 5, rain: 1,
+    }, { category: "mixed", type: "Sulu kar ihtimali", level: "Düşük", score: 5, rain: 1,
       temp2: 2, wet: 1, temp850: -7, snowline: 200 }, {
       summary: "Yağmur", precip: 1, window: { from: Date.parse("2026-12-03T12:00:00Z"), to: Date.parse("2026-12-03T18:00:00Z"), mm: 1 }
     }, "2026-12-03"),
@@ -302,7 +304,7 @@ assert.ok(source.includes("Sınırlayıcı etken yok"), "every alert card keeps 
   ];
   const differenceText = api.daySummary(disagreeSteps);
   assert.match(differenceText, /Modellerin ayrıldığı saatler/);
-  assert.match(differenceText, /GFS karla karışık yağmur ihtimali veriyor; AIFS ise yağmur bekliyor/);
+  assert.match(differenceText, /GFS sulu kar ihtimali veriyor; AIFS ise yağmur bekliyor/);
   assert.doesNotMatch(differenceText, /farklı düşünüyor|kar sinyali/);
 
   sandbox.window.__ISTANBUL_HAVASI_AIFS_DOC__ = null;
