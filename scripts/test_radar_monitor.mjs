@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import zlib from "node:zlib";
-import worker from "../radar-worker/src/index.js";
+import worker, { approachMetrics, classifyDbz, formatIntensityLine } from "../radar-worker/src/index.js";
 
 const source = fs.readFileSync("radar-worker/src/index.js", "utf8");
 const zoom = Number(source.match(/^const ZOOM = (\d+);/m)[1]);
@@ -33,7 +33,9 @@ function png(paint, bitDepth = 8, colourType = 6) {
 }
 
 // Pixel position of the monitored point inside its own tile.
-const lat = 41.015, lon = 28.95, n = 2 ** zoom * 256;
+const lat = Number(source.match(/^const LAT = ([\d.]+);/m)[1]);
+const lon = Number(source.match(/^const LON = ([\d.]+);/m)[1]);
+const n = 2 ** zoom * 256;
 const px = Math.floor((lon + 180) / 360 * n);
 const py = Math.floor((1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * n);
 const tx = Math.floor(px / 256), ty = Math.floor(py / 256);
@@ -167,4 +169,26 @@ assert.ok(wd.open_keys.includes("scan"));
 await scan((RealDate.parse("2026-12-02T04:05:00Z") - start) / 60000, 6); // 07:05
 assert.match(texts.at(-1), /arızalı/, "held message goes out at 07:00");
 
-console.log("Radar monitor: zoom limit, alert, cooldown, stale reporting and watchdog passed.");
+// dBZ scale with rain rate.
+assert.equal(classifyDbz(10).label, "Çok hafif / çisenti");
+assert.equal(classifyDbz(31).label, "Orta yağmur");
+assert.equal(classifyDbz(40).label, "Kuvvetli yağmur");
+assert.equal(classifyDbz(52).label, "Şiddetli sağanak");
+assert.equal(classifyDbz(58).label, "Çok şiddetli, dolu olabilir");
+assert.match(formatIntensityLine(30), /≈30 dBZ, ~2,7 mm\/sa/);
+
+// Approach rule (point + 250 m).
+const cfg = `${lat},${lon},25,${zoom}`;
+const hist = (...d) => d.map((km, i) => ({ ts: 600 * i, cfg, min_dist_km: km }));
+const curr = (km) => ({ min_dist_km: km, near_dx: -5, near_dy: 0 });
+let m = approachMetrics(curr(5), hist(9, 7), 1200);
+assert.equal(m.approaching, true); assert.equal(m.from_dir, "B");
+assert.equal(m.eta_min, 24, "4.75 km at 0.2 km/min");
+assert.equal(approachMetrics(curr(4.1), hist(5, 4.1), 1200).approaching, false, "one-pixel jitter is not movement");
+assert.equal(approachMetrics(curr(20), hist(24, 22), 1200).approaching, false, "arrival beyond 60 min does not alert");
+assert.equal(approachMetrics(curr(9), hist(5, 7), 1200).approaching, false, "receding rain does not alert");
+m = approachMetrics(curr(0), hist(3, 1.8), 1200);
+assert.equal(m.reached, true); assert.equal(m.approaching, false);
+assert.equal(approachMetrics(curr(0), hist(1, 0), 1200).reached, false, "already over the point: no repeat");
+
+console.log("Radar monitor: zoom limit, alert, cooldown, stale reporting, watchdog, dBZ scale and 250 m rule passed.");

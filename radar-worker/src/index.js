@@ -1,15 +1,24 @@
 import { tomorrowLocalWind } from "../../shared/tomorrow-local-wind.js";
 
 // RADAR CRON LIVE — Cloudflare Paid
-// Same monitored centre as the "Radar Uyarı" bot (Istanbul, Fatih).
-const LAT = 41.015;
-const LON = 28.950;
-// Only precipitation inside this circle is analysed and can trigger an alert.
+// Monitored point chosen by the owner (2026-12-04).
+const LAT = 41.090595;
+const LON = 28.943603;
+// Precipitation inside this circle is tracked; only rain heading for the point alerts.
 const ANALYSIS_RADIUS_KM = 25;
+// Alert when the nearest rain is expected to come within this distance of the point.
+// RainViewer's finest grid (z7) is ≈0.92 km per pixel here, so 250 m in practice means
+// "rain over the pixel that contains the point".
+const ALERT_REACH_KM = 0.25;
+// Only warn about arrivals expected within this many minutes.
+const ALERT_ETA_MAX_MIN = 60;
+// The nearest rain edge must have closed in by at least this much over the tracked
+// frames, so single-pixel radar jitter is not taken for movement (≈2 pixels).
+const MIN_CLOSING_KM = 1.5;
 // Minimum gap between two Telegram radar alerts (persisted in D1 radar_state.last_alert_ts).
 const ALERT_COOLDOWN_SEC = 60 * 60;
 const THRESHOLD_DBZ_STRONG = 30;
-const RADAR_BUILD = "paid-cron-2026-12-04-watchdog-1";
+const RADAR_BUILD = "paid-cron-2026-12-04-point250-1";
 // /health reports the radar as stale when the newest saved frame is older than this.
 const RADAR_STALE_SEC = 60 * 60;
 const RADAR_CRON = "*/6 * * * *";
@@ -48,16 +57,27 @@ const DBZ_HINTS = [
   [61,[255,108,255]],[62,[255,98,255]],[63,[255,88,255]],[64,[255,78,255]]
 ];
 
-// Lower-inclusive bins: [1,5), [5,10), [10,20), [20,30), [30,40), [40,50), >=50.
+// Lower-inclusive bins on the usual radar rain scale. Rain rate from Marshall–Palmer
+// (Z = 200·R^1.6): 15 dBZ ≈ 0.3 mm/h, 25 ≈ 1.3, 35 ≈ 5.6, 45 ≈ 24, 55 ≈ 100 mm/h.
 export const DBZ_CLASSES = [
-  { min: 1, max: 5, label: "Çok hafif yağmur", emoji: "🌦️" },
-  { min: 5, max: 10, label: "Hafif", emoji: "☔" },
-  { min: 10, max: 20, label: "Orta", emoji: "🌧️" },
-  { min: 20, max: 30, label: "Güçlü", emoji: "⛈️" },
-  { min: 30, max: 40, label: "Çok güçlü", emoji: "🌩️" },
-  { min: 40, max: 50, label: "Çok çok güçlü", emoji: "⚠️" },
-  { min: 50, max: null, label: "Dolu ihtimali", emoji: "🧊" },
+  { min: 1, max: 15, label: "Çok hafif / çisenti", emoji: "🌦️" },
+  { min: 15, max: 25, label: "Hafif yağmur", emoji: "☔" },
+  { min: 25, max: 35, label: "Orta yağmur", emoji: "🌧️" },
+  { min: 35, max: 45, label: "Kuvvetli yağmur", emoji: "⛈️" },
+  { min: 45, max: 55, label: "Şiddetli sağanak", emoji: "⚠️" },
+  { min: 55, max: null, label: "Çok şiddetli, dolu olabilir", emoji: "🧊" },
 ];
+
+export function rainRateMmH(dbz) {
+  const n = Number(dbz);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return Math.pow(Math.pow(10, n / 10) / 200, 1 / 1.6);
+}
+function fmtRate(r) {
+  if (r == null) return "—";
+  if (r < 0.1) return "<0,1";
+  return "~" + (r < 10 ? String(Math.round(r * 10) / 10) : String(Math.round(r))).replace(".", ",");
+}
 
 export function classifyDbz(dbz) {
   const n = Number(dbz);
@@ -72,7 +92,7 @@ export function formatIntensityLine(dbz) {
   const cls = classifyDbz(dbz);
   const n = Number(dbz);
   const shown = Number.isFinite(n) ? String(Math.round(n)) : "—";
-  return "Yağış şiddeti: " + (cls.label || "—") + " (≈" + shown + " dBZ)";
+  return "Yağış şiddeti: " + (cls.label || "—") + " (≈" + shown + " dBZ, " + fmtRate(rainRateMmH(n)) + " mm/sa)";
 }
 
 function haversine(a,b,c,d){
@@ -173,42 +193,38 @@ function compassFromVector(dx,dy){
   const dirs=["K","K-KD","KD","D-KD","D","D-GD","GD","G-GD","G","G-GB","GB","B-GB","B","B-KB","KB","K-KB"];
   return dirs[Math.round(deg/22.5)%16];
 }
-function motionMetrics(curr,history,currentTs){
-  // Ignore history written with a different centre/radius (e.g. before this build).
-  const samples=history.filter(p=>p && p.cfg===ANALYSIS_CFG && p.avg_dx!=null && p.avg_dy!=null && p.ts!=null);
-  if(!samples.length || curr.avg_dx==null || curr.avg_dy==null || curr.centroid_dist==null)
-    return {approaching:false,speed_kmh:null,eta_min:null,motion_dir:"—"};
-
-  const prev=samples[samples.length-1];
-  const dtMin=Math.max((currentTs-prev.ts)/60,0.1);
-  let vx=curr.avg_dx-prev.avg_dx, vy=curr.avg_dy-prev.avg_dy, dt=dtMin;
-
-  // Use up to four consecutive radar frames to stabilize the motion vector.
-  // This avoids an ETA being dominated by one noisy six-minute scan.
-  if(samples.length>=2){
-    const first=samples[Math.max(0,samples.length-3)];
-    const spanMin=Math.max((currentTs-first.ts)/60,dtMin);
-    vx=(curr.avg_dx-first.avg_dx);
-    vy=(curr.avg_dy-first.avg_dy);
-    dt=spanMin;
-  }
-
-  const tx=-curr.avg_dx, ty=-curr.avg_dy;
-  const motionLen=Math.hypot(vx,vy), targetLen=Math.hypot(tx,ty);
-  if(motionLen<0.25 || targetLen<=0)
-    return {approaching:false,speed_kmh:null,eta_min:null,motion_dir:compassFromVector(vx,vy)};
-
-  const toward=(vx*tx+vy*ty)/(motionLen*targetLen);
-  const speedKmh=motionLen*PIXEL_KM*(60/dt);
-  const radialKmPerMin=(motionLen*PIXEL_KM*toward)/dt;
-  const etaMin=radialKmPerMin>0 ? curr.centroid_dist/radialKmPerMin : null;
+// Is the nearest rain edge closing in on the point, and when will it be within
+// ALERT_REACH_KM? Uses a least-squares slope over the last frames (same cfg only).
+export function approachMetrics(curr,history,currentTs){
+  const none={approaching:false,reached:false,closing_kmh:null,eta_min:null,from_dir:"—"};
+  if(curr.min_dist_km==null) return none;
+  const from_dir=compassFromVector(curr.near_dx,curr.near_dy);
+  const prev=history.filter(p=>p&&p.cfg===ANALYSIS_CFG&&p.ts!=null&&p.ts<currentTs&&currentTs-p.ts<=45*60);
+  const last=prev[prev.length-1];
+  const reached=curr.min_dist_km<=ALERT_REACH_KM;
+  const newlyReached=reached&&(!last||last.min_dist_km==null||last.min_dist_km>ALERT_REACH_KM);
+  const pts=prev.filter(p=>p.min_dist_km!=null).slice(-3).map(p=>[p.ts/60,p.min_dist_km]);
+  pts.push([currentTs/60,curr.min_dist_km]);
+  if(pts.length<2) return {...none,reached:newlyReached,from_dir,eta_min:newlyReached?0:null};
+  const mx=pts.reduce((s,p)=>s+p[0],0)/pts.length, my=pts.reduce((s,p)=>s+p[1],0)/pts.length;
+  const sxx=pts.reduce((s,p)=>s+(p[0]-mx)**2,0);
+  const slope=sxx>0?pts.reduce((s,p)=>s+(p[0]-mx)*(p[1]-my),0)/sxx:0; // km per minute
+  const closedKm=Math.max(...pts.map(p=>p[1]))-curr.min_dist_km;
+  const closing=slope<0&&closedKm>=MIN_CLOSING_KM;
+  const rate=-slope;
+  const eta=reached?0:closing?Math.max(1,Math.round((curr.min_dist_km-ALERT_REACH_KM)/rate)):null;
   return {
-    approaching:toward>0,
-    speed_kmh:Math.round(speedKmh*10)/10,
-    eta_min:etaMin!=null?Math.max(1,Math.round(etaMin)):null,
-    motion_dir:compassFromVector(vx,vy)
+    approaching:closing&&!reached&&eta<=ALERT_ETA_MAX_MIN,
+    reached:newlyReached,
+    closing_kmh:closing?Math.round(rate*60*10)/10:null,
+    eta_min:eta,
+    from_dir
   };
 }
+
+const DIR_NAMES={"K":"kuzey","K-KD":"kuzey-kuzeydoğu","KD":"kuzeydoğu","D-KD":"doğu-kuzeydoğu","D":"doğu","D-GD":"doğu-güneydoğu","GD":"güneydoğu","G-GD":"güney-güneydoğu","G":"güney","G-GB":"güney-güneybatı","GB":"güneybatı","B-GB":"batı-güneybatı","B":"batı","B-KB":"batı-kuzeybatı","KB":"kuzeybatı","K-KB":"kuzey-kuzeybatı"};
+function fmtKm(v){ return v==null?"—":String(v<10?Math.round(v*10)/10:Math.round(v)).replace(".",","); }
+
 function analyzeImage(img){
   const [px,py]=latlonToPixel(LAT,LON,ZOOM);
   const localX=(px%TILE_SIZE)+TILE_SIZE, localY=(py%TILE_SIZE)+TILE_SIZE, radius=ANALYSIS_RADIUS_PX;
@@ -226,15 +242,18 @@ function analyzeImage(img){
       if(a>40 && (img.ct===6 || dbz>0)) high.push({dx,dy,dist_km:Math.hypot(dx,dy)*PIXEL_KM,dbz});
     }
   }
-  if(!high.length)return {max_dbz:0,count:0,min_dist_km:null,centroid_dist:null,strong_count:0,strong_max:0,avg_dx:null,avg_dy:null,area_km2:0,width_km:0,height_km:0};
+  if(!high.length)return {max_dbz:0,lead_dbz:0,near_dx:null,near_dy:null,count:0,min_dist_km:null,centroid_dist:null,strong_count:0,strong_max:0,avg_dx:null,avg_dy:null,area_km2:0,width_km:0,height_km:0};
   const avg_dx=high.reduce((s,p)=>s+p.dx,0)/high.length;
   const avg_dy=high.reduce((s,p)=>s+p.dy,0)/high.length;
-  const min_dist_km=Math.min(...high.map(p=>p.dist_km));
+  const nearest=high.reduce((a,p)=>p.dist_km<a.dist_km?p:a);
+  const min_dist_km=nearest.dist_km;
   const max_dbz=Math.max(...high.map(p=>p.dbz));
+  // Intensity of the part that will arrive first: rain within 5 km of the nearest edge.
+  const lead_dbz=Math.max(...high.filter(p=>p.dist_km<=min_dist_km+5).map(p=>p.dbz));
   const min_dx=Math.min(...high.map(p=>p.dx)), max_dx=Math.max(...high.map(p=>p.dx));
   const min_dy=Math.min(...high.map(p=>p.dy)), max_dy=Math.max(...high.map(p=>p.dy));
   const strong=high.filter(p=>p.dbz>=THRESHOLD_DBZ_STRONG);
-  return {max_dbz,count:high.length,min_dist_km:Math.round(min_dist_km*10)/10,centroid_dist:Math.round(Math.hypot(avg_dx,avg_dy)*PIXEL_KM*10)/10,
+  return {max_dbz,lead_dbz,near_dx:nearest.dx,near_dy:nearest.dy,count:high.length,min_dist_km:Math.round(min_dist_km*100)/100,centroid_dist:Math.round(Math.hypot(avg_dx,avg_dy)*PIXEL_KM*10)/10,
     strong_count:strong.length,strong_max:strong.length?Math.max(...strong.map(p=>p.dbz)):0,avg_dx,avg_dy,
     area_km2:Math.round(high.length*PIXEL_KM*PIXEL_KM),
     width_km:Math.round((max_dx-min_dx+1)*PIXEL_KM*10)/10,
@@ -316,7 +335,7 @@ function drawCircle(rgba,w,cx,cy,r,color,width=2){const h=rgba.length/(w*4);for(
 function drawMarker(rgba,w,cx,cy){drawCircle(rgba,w,cx,cy,9,[0,92,230],3);drawCircle(rgba,w,cx,cy,4,[255,255,255],2);drawLine(rgba,w,cx-14,cy,cx+14,cy,[255,255,255],1);drawLine(rgba,w,cx,cy-14,cx,cy+14,[255,255,255],1);}
 function drawArrow(rgba,w,x0,y0,x1,y1){drawLine(rgba,w,x0,y0,x1,y1,[255,255,255],3);const ang=Math.atan2(y1-y0,x1-x0),len=14;drawLine(rgba,w,x1,y1,x1-len*Math.cos(ang-0.5),y1-len*Math.sin(ang-0.5),[255,255,255],3);drawLine(rgba,w,x1,y1,x1-len*Math.cos(ang+0.5),y1-len*Math.sin(ang+0.5),[255,255,255],3);}
 function compositeRadar(base,radar){const rgba=new Uint8Array(base.w*base.h*4),bb=base.ct===6?4:3,rb=radar.ct===6?4:3;for(let p=0,i=0;p<base.w*base.h;p++,i+=4){const bi=p*bb,ri=p*rb;rgba[i]=base.data[bi]||0;rgba[i+1]=base.data[bi+1]||0;rgba[i+2]=base.data[bi+2]||0;rgba[i+3]=255;const a=(radar.ct===6?(radar.data[ri+3]||0):255)/255;if(a>0){rgba[i]=Math.round((radar.data[ri]||0)*a+rgba[i]*(1-a));rgba[i+1]=Math.round((radar.data[ri+1]||0)*a+rgba[i+1]*(1-a));rgba[i+2]=Math.round((radar.data[ri+2]||0)*a+rgba[i+2]*(1-a));}}return rgba;}
-async function makeRadarReportPng(base,radar,curr){const rgba=compositeRadar(base,radar),w=base.w,h=base.h,[px,py]=latlonToPixel(LAT,LON,ZOOM),cx=(px%TILE_SIZE)+TILE_SIZE,cy=(py%TILE_SIZE)+TILE_SIZE;drawCircle(rgba,w,cx,cy,Math.round(ANALYSIS_RADIUS_KM/PIXEL_KM),[255,255,255],2);drawMarker(rgba,w,cx,cy);if(curr.centroid_dist!=null){const mx=cx+curr.avg_dx,my=cy+curr.avg_dy;drawCircle(rgba,w,mx,my,8,[255,255,255],2);drawArrow(rgba,w,cx,cy,mx,my);}return encodePngRGBA(w,h,rgba);}
+async function makeRadarReportPng(base,radar,curr){const rgba=compositeRadar(base,radar),w=base.w,h=base.h,[px,py]=latlonToPixel(LAT,LON,ZOOM),cx=(px%TILE_SIZE)+TILE_SIZE,cy=(py%TILE_SIZE)+TILE_SIZE;drawCircle(rgba,w,cx,cy,Math.round(ANALYSIS_RADIUS_KM/PIXEL_KM),[255,255,255],2);drawMarker(rgba,w,cx,cy);if(curr.near_dx!=null){const mx=cx+curr.near_dx,my=cy+curr.near_dy;drawCircle(rgba,w,mx,my,8,[255,255,255],2);drawArrow(rgba,w,cx,cy,mx,my);}return encodePngRGBA(w,h,rgba);}
 
 async function check(env){
   const timeline=await (await fetch("https://api.rainviewer.com/public/weather-maps.json",{cf:{cacheTtl:0}})).json();
@@ -353,7 +372,7 @@ async function check(env){
   const hBefore = history.slice(-HISTORY_LEN);
   const previous = hBefore.length ? hBefore[hBefore.length - 1] : null;
   const rainDetected = curr.count > 0 && curr.min_dist_km != null;
-  const motionInfo = motionMetrics(curr,hBefore,ts);
+  const motionInfo = approachMetrics(curr,hBefore,ts);
   history.push({ts,cfg:ANALYSIS_CFG,avg_dx:curr.avg_dx,avg_dy:curr.avg_dy,min_dist_km:curr.min_dist_km,centroid_dist:curr.centroid_dist,max_dbz:curr.max_dbz,approaching:motionInfo.approaching});
   const h=history.slice(-HISTORY_LEN);
 
@@ -368,7 +387,9 @@ async function check(env){
   const lastAlert=Number(state.last_alert_ts||0);
   const cooldownRemainingSec=lastAlert>0?Math.max(0,ALERT_COOLDOWN_SEC-(nowSec-lastAlert)):0;
   const withinRadius = rainDetected && curr.min_dist_km<=ANALYSIS_RADIUS_KM;
-  const wouldAlert = withinRadius && motionInfo.approaching;
+  // Rain heading for the point (expected within 250 m in ≤60 min), or rain that has
+  // just reached the point without an earlier warning.
+  const wouldAlert = withinRadius && (motionInfo.approaching || motionInfo.reached);
 
   // Quiet hours: do not send RainViewer Telegram alerts from 01:00 through 06:59
   // Europe/Istanbul local time. Radar analysis/history continues normally.
@@ -380,15 +401,18 @@ async function check(env){
   const quietHours = localHour >= 1 && localHour < 7;
   const alert = wouldAlert && cooldownRemainingSec===0 && !quietHours;
 
-  const intensityClass = classifyDbz(curr.max_dbz);
+  const intensityClass = classifyDbz(curr.lead_dbz);
   const intensity = intensityClass.label;
   const emoji = intensityClass.emoji || "🌦️";
-  const intensityLine = formatIntensityLine(curr.max_dbz);
+  const intensityLine = formatIntensityLine(curr.lead_dbz);
 
   const now=Math.floor(Date.now()/1000);
   let sent=false, telegramStatus=0, telegramError="";
   if(alert){ try{
-    const caption = `${emoji} <b>YAĞIŞ YAKLAŞIYOR — İstanbul</b>\n${intensityLine}\n📍 Merkez: ${curr.centroid_dist??"—"} km ${compassFromVector(curr.avg_dx,curr.avg_dy)}\n🧭 Hareket: ${motionInfo.motion_dir} yönünde\n💨 Hız: ${motionInfo.speed_kmh??"—"} km/sa\n⏱️ Tahmini varış: ${motionInfo.eta_min!=null?motionInfo.eta_min+" dakika":"hesaplanamıyor"}\n⚠️ Varış süresi tahminidir.\n📡 RainViewer: ${new Date(ts*1000).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul"})}`;
+    const dirName = DIR_NAMES[motionInfo.from_dir] || motionInfo.from_dir;
+    const caption = motionInfo.reached
+      ? `${emoji} <b>YAĞIŞ ULAŞTI</b>\n${intensityLine}\n🧭 Geldiği yön: ${dirName}\n📡 RainViewer: ${new Date(ts*1000).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul"})}`
+      : `${emoji} <b>YAĞIŞ YAKLAŞIYOR</b>\n${intensityLine}\n📍 En yakın yağış: ${fmtKm(curr.min_dist_km)} km, ${dirName} tarafında\n💨 Yaklaşma hızı: ${fmtKm(motionInfo.closing_kmh)} km/sa\n⏱️ Tahmini varış: ~${motionInfo.eta_min} dakika\n⚠️ Varış süresi tahminidir.\n📡 RainViewer: ${new Date(ts*1000).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul"})}`;
     let reportPhotoBytes=null;
     try{
     const baseTiles=await Promise.all(tiles.map(async t=>{const u=`https://tile.openstreetmap.org/${ZOOM}/${tx+t.ox}/${ty+t.oy}.png`;const r=await fetch(u,{cf:{cacheTtl:3600},headers:{"User-Agent":"gfs-watch-radar-monitor/1.0 (+https://github.com/mhsnlsy/gfs-watch)"}});if(!r.ok)throw new Error("base_map_tile_download_failed");return {...t,bytes:await r.arrayBuffer()};}));
@@ -431,7 +455,7 @@ async function check(env){
   } }
   state.history=h;state.last_frame_ts=ts;
   await saveState(env.RADAR_DB,state);
-  return {status:"ok",build:RADAR_BUILD,frame_ts:ts,alert,would_alert:wouldAlert,quiet_hours:quietHours,local_hour:localHour,cooldown_remaining_sec:cooldownRemainingSec,rain_detected:rainDetected,approaching:motionInfo.approaching,motion_direction:motionInfo.motion_dir,speed_kmh:motionInfo.speed_kmh,eta_min:motionInfo.eta_min,pixel_count:curr.count,max_dbz:curr.max_dbz,intensity,intensity_line:intensityLine,area_km2:curr.area_km2,width_km:curr.width_km,height_km:curr.height_km,min_dist_km:curr.min_dist_km,previous_min_dist_km:previous?.min_dist_km??null,centroid_dist:curr.centroid_dist,telegram_sent:sent,telegram_status:telegramStatus,telegram_error:telegramError};
+  return {status:"ok",build:RADAR_BUILD,frame_ts:ts,alert,would_alert:wouldAlert,quiet_hours:quietHours,local_hour:localHour,cooldown_remaining_sec:cooldownRemainingSec,rain_detected:rainDetected,approaching:motionInfo.approaching,reached:motionInfo.reached,from_direction:motionInfo.from_dir,closing_kmh:motionInfo.closing_kmh,eta_min:motionInfo.eta_min,pixel_count:curr.count,max_dbz:curr.max_dbz,lead_dbz:curr.lead_dbz,intensity,intensity_line:intensityLine,area_km2:curr.area_km2,width_km:curr.width_km,height_km:curr.height_km,min_dist_km:curr.min_dist_km,previous_min_dist_km:previous?.min_dist_km??null,centroid_dist:curr.centroid_dist,telegram_sent:sent,telegram_status:telegramStatus,telegram_error:telegramError};
 }
 
 // ---------------------------------------------------------------------------
@@ -669,7 +693,7 @@ export default {
         service: "radar-monitor",
         interval: "6m",
         build: RADAR_BUILD,
-        alert_rule: "RainViewer yağış 25 km içinde ve yaklaşıyorsa, 60 dk cooldown, 01:00–06:59 sessiz",
+        alert_rule: "En yakın yağış 60 dk içinde noktanın 250 m yakınına ulaşacaksa (veya ulaştıysa), 25 km içinde izlenir, 60 dk cooldown, 01:00–06:59 sessiz",
         info: DBZ_CLASSES.map(cls => (cls.min + "–" + (cls.max === null ? "∞" : cls.max) + " dBZ: " + cls.label)).join("; "),
         intensity_classes: DBZ_CLASSES.map(cls => ({
           min_dbz: cls.min,
@@ -677,7 +701,7 @@ export default {
           label: cls.label,
           emoji: cls.emoji,
         })),
-        center: { lat: LAT, lon: LON, analysis_radius_km: ANALYSIS_RADIUS_KM, zoom: ZOOM, cooldown_min: ALERT_COOLDOWN_SEC / 60 },
+        center: { lat: LAT, lon: LON, analysis_radius_km: ANALYSIS_RADIUS_KM, alert_reach_km: ALERT_REACH_KM, alert_eta_max_min: ALERT_ETA_MAX_MIN, pixel_km: Math.round(PIXEL_KM * 1000) / 1000, zoom: ZOOM, cooldown_min: ALERT_COOLDOWN_SEC / 60 },
         crons: [RADAR_CRON, TOMORROW_CRON],
         tomorrow_cooldown_min: TOMORROW_COOLDOWN_MIN,
         last_tomorrow_ts: await readTomorrowTs(env.RADAR_DB),
