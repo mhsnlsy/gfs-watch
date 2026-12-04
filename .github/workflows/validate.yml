@@ -104,6 +104,9 @@ jobs:
       - name: Feels-like rule (worker, home and Köy copies)
         run: node scripts/test_feels_like.mjs
 
+      - name: Heat index chart series
+        run: node scripts/test_heat_index.mjs
+
       - name: Test 5-day temperature swings and rain hours
         run: node scripts/test_briefing_swings.mjs
 
