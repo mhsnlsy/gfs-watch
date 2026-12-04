@@ -6,23 +6,34 @@ const sandbox = { window: {} };
 vm.runInNewContext(fs.readFileSync("site/precipitation-type.js", "utf8"), sandbox);
 const classify = sandbox.window.IstanbulHavasiPrecipitationRules.classify;
 
-assert.equal(classify(0, 0, 0).category, "none", "no precipitation means no snow/sleet alert");
-assert.equal(classify(null, -1, -1).category, "unknown", "missing precipitation is not dry/snow");
-assert.equal(classify(0.1, 0.49, 0.49).category, "snow", "below 0.5 °C is snow");
-assert.equal(classify(0.1, 0.5, 0.2).category, "mixed", "0.5 °C surface temperature is sleet");
-assert.equal(classify(0.1, 3.0, 2.2).category, "mixed", "3.0 °C is still sleet");
-assert.equal(classify(0.1, 3.01, 2.2).category, "rain", "above 3.0 °C surface temperature is rain");
-assert.equal(classify(0.1, 2.0, 0.5).category, "mixed", "0.5 °C wet-bulb is sleet");
-assert.equal(classify(0.1, 2.0, 3.0).category, "mixed", "3.0 °C wet-bulb is sleet");
-assert.equal(classify(0.1, 2.0, 3.01).category, "rain", "above 3.0 °C wet-bulb is rain");
-assert.equal(classify(0.1, 0.49, null).category, "unknown", "missing wet-bulb is not guessed");
-assert.equal(classify(0.1, null, 0.1).category, "unknown", "missing 2 m temperature is not guessed");
+// Precipitation is mandatory.
+assert.equal(classify(0, 0, 0).category, "none");
+assert.equal(classify(null, -1, -1).category, "unknown");
 
-const settling = classify(0.5, -0.1, -0.2);
-assert.equal(settling.category, "snow");
-assert.equal(settling.sticks, true, "snow can settle below 0 °C");
-const noSettling = classify(0.5, 0.1, 0.0);
-assert.equal(noSettling.category, "snow");
-assert.equal(noSettling.sticks, false, "at or above 0 °C no accumulation is asserted");
+// Wet-bulb alone determines the type: below 1.0 °C is snow; 1.0–3.5 °C
+// inclusive is sleet; above 3.5 °C is rain.
+assert.equal(classify(0.1, 0.4, 0.99).category, "snow");
+assert.equal(classify(0.1, 3.0, 0.99).category, "snow");
+assert.equal(classify(0.1, 1.0, 1.0).category, "mixed");
+assert.equal(classify(0.1, 3.0, 2.0).category, "mixed");
+assert.equal(classify(0.1, 3.5, 3.5).category, "mixed");
+assert.equal(classify(0.1, 3.5, 3.51).category, "rain");
 
-console.log("Shared precipitation rules: precipitation gate, wet-bulb/surface thresholds and snow settling passed.");
+// Ground settling is a separate 2 m temperature threshold: 0.5 °C inclusive.
+const atSettlingLimit = classify(0.5, 0.5, 0.4);
+assert.equal(atSettlingLimit.category, "snow");
+assert.equal(atSettlingLimit.sticks, true);
+const aboveSettlingLimit = classify(0.5, 0.5001, 0.4);
+assert.equal(aboveSettlingLimit.category, "snow");
+assert.equal(aboveSettlingLimit.sticks, false);
+const warmSurfaceSnow = classify(0.5, 3.0, 0.8);
+assert.equal(warmSurfaceSnow.category, "snow");
+assert.equal(warmSurfaceSnow.sticks, false);
+
+// Missing wet-bulb prevents phase classification; missing surface temp only
+// prevents the separate settling assessment.
+assert.equal(classify(0.1, 0.5, null).category, "unknown");
+assert.equal(classify(0.1, null, 0.5).category, "snow");
+assert.equal(classify(0.1, null, 0.5).sticks, false);
+
+console.log("Shared precipitation rules: precipitation gate, 1.0–3.5 °C sleet band and 0.5 °C settling limit passed.");
