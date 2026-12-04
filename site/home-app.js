@@ -503,50 +503,63 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         forecastDateRange.textContent=fmt.format(firstDate)+"–"+fmt.format(lastDate);
       }
       const futureSteps=steps.filter(step=>step&&step.valid_time_utc&&istanbulDateKey(step.valid_time_utc)>=todayKey);
-      const lowByBasin=new Map(),highByBasin=new Map();
+      const lowBySystem=new Map(),highBySystem=new Map();
       const currentHour=Number(currentStep&&currentStep.forecast_hour||0);
-      const displayHours=[currentHour,...[12,24,48,72,96,120].filter(hour=>hour>currentHour)];
+      // Keep every six-hourly forecast step. Sparse sampling hid the exact
+      // onset and deepening phases of important Black Sea and Mediterranean lows.
+      const displaySteps=[
+        currentStep,
+        ...futureSteps.filter(step=>!currentStep||Number(step.forecast_hour)!==currentHour)
+      ].filter(Boolean).sort((a,b)=>Date.parse(a.valid_time_utc)-Date.parse(b.valid_time_utc));
       const validClockLabel=step=>new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(step.valid_time_utc))+" TSİ";
-      const retainOnePerBasin=(map,selection,kind,isCurrent,dateLabel)=>{
+      const retainBestPerSystem=(map,selection,kind,isCurrent,dateLabel)=>{
         const basin=pressureForecastBasin(selection.center);
-        const key=basin.key;
-        const value=Number(selection.center.pressure_hpa);
+        // A basin can contain multiple independent cyclones. Use the detector's
+        // track identity, never the basin name, as the primary display key.
+        const trackId=selection.track&&selection.track.id;
+        const lat=Number(selection.center.latitude),lon=Number(selection.center.longitude);
+        const key=trackId?kind+":"+trackId:kind+":untracked:"+basin.key+":"+lat.toFixed(1)+":"+lon.toFixed(1);
         const previous=map.get(key);
+        const value=Number(selection.center.pressure_hpa);
         const previousValue=previous?Number(previous.center.pressure_hpa):NaN;
-        const stronger=kind==="low"?value<previousValue:value>previousValue;
+        const stronger=!previous||(kind==="low"?value<previousValue:value>previousValue);
         const sameStrength=previous&&value===previousValue;
-        const betterTie= sameStrength
+        const betterTie=Boolean(sameStrength)
           && Number(selection.center.prominence_hpa||selection.center.pressure_prominence_hpa||0)
              > Number(previous.center.prominence_hpa||previous.center.pressure_prominence_hpa||0);
-        // A live/current centre always wins over a deeper future forecast in
-        // the same basin. Otherwise keep only the strongest one per basin.
-        if(!previous || (isCurrent&&!previous.isCurrent)
-          || (isCurrent===previous.isCurrent&&(stronger||betterTie))){
-          map.set(key,{...selection,basin,isCurrent,dateLabel});
-        }
+        // Show the strongest forecast point for each independent track, while
+        // remembering whether that track is already present in the current step.
+        const chosen=stronger||betterTie?selection:previous;
+        map.set(key,{
+          ...chosen,
+          basin,
+          containsCurrent:Boolean(isCurrent||(previous&&previous.containsCurrent))
+        });
       };
-      displayHours.forEach(hour=>{
-        const step=Number(hour)===currentHour?currentStep:futureSteps.find(s=>Number(s.forecast_hour)===hour);
-        if(!step)return;
-        const isCurrent=Number(step.forecast_hour)===currentHour;
+      displaySteps.forEach(step=>{
+        const isCurrent=Number(step.forecast_hour)===currentHour
+          && currentStep
+          && Number(step.forecast_hour)===Number(currentStep.forecast_hour);
         const dateLabel=(isCurrent?"GÜNCEL · ":"")+validDayLabel(step)+" · "+validClockLabel(step);
-        allAt(step,"low").forEach(low=>retainOnePerBasin(lowByBasin,low,"low",isCurrent,dateLabel));
-        allAt(step,"high").forEach(high=>retainOnePerBasin(highByBasin,high,"high",isCurrent,dateLabel));
+        allAt(step,"low").forEach(low=>retainBestPerSystem(lowBySystem,low,"low",isCurrent,dateLabel));
+        allAt(step,"high").forEach(high=>retainBestPerSystem(highBySystem,high,"high",isCurrent,dateLabel));
       });
       const chronologicalOrder=(a,b)=>{
-        // Current observations are always pinned to the top. Forecast entries
-        // then follow the model timeline from the nearest future step onward.
-        if(Boolean(a.isCurrent)!==Boolean(b.isCurrent))return a.isCurrent?-1:1;
+        // Keep systems already present in the current step near the top, but
+        // never suppress a second or later cyclone in the same basin.
+        if(Boolean(a.containsCurrent)!==Boolean(b.containsCurrent))return a.containsCurrent?-1:1;
         return Number(a.forecastHour??a.point.forecast_hour??0)
           - Number(b.forecastHour??b.point.forecast_hour??0);
       };
-      const lowRows=[...lowByBasin.values()]
+      const lowRows=[...lowBySystem.values()]
         .sort(chronologicalOrder)
         .map(low=>{
-          const systemLabel=low.basin.blackSea?"🔴 KARADENİZ SİKLONU":"Siklon";
+          const systemLabel=low.basin.key==="black-sea"?"🔴 KARADENİZ SİKLONU":
+            (low.basin.key==="east-med"||low.basin.key==="west-med")?"🔵 AKDENİZ SİKLONU":
+            low.basin.key==="aegean"?"🌊 EGE SİKLONU":"Siklon";
           return "<li><span style='display:block;flex:1;min-width:0'><strong>"+low.dateLabel+" · "+systemLabel+"</strong> · <strong>"+esc(low.basin.label)+"</strong><br><span style='display:block;margin:3px 0;color:#9fb5c1;font-size:10px;line-height:1.5'>"+esc(pressureLocationDetails(low.center))+"</span><span>~"+Number(low.center.pressure_hpa).toFixed(1)+" hPa "+lifecycleBadge(low)+"</span></span></li>";
         });
-      const highRows=[...highByBasin.values()]
+      const highRows=[...highBySystem.values()]
         .sort(chronologicalOrder)
         .map(high=>{
           return "<li><span style='display:block;flex:1;min-width:0'><strong>"+high.dateLabel+" · Yüksek basınç</strong> · <strong>"+esc(high.basin.label)+"</strong><br><span style='display:block;margin:3px 0;color:#9fb5c1;font-size:10px;line-height:1.5'>"+esc(pressureLocationDetails(high.center))+"</span><span>~"+Number(high.center.pressure_hpa).toFixed(1)+" hPa "+lifecycleBadge(high)+"</span></span></li>";
