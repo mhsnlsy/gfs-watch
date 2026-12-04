@@ -612,7 +612,10 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
           <span class="delta-badge" id="sea-effect-precip-badge" hidden>Deniz etkili yağış olabilir</span>
         </section>
         <section class="weather-alert-item weather-alert-snow" id="weather-alerts-snow" hidden>
-          <div class="weather-alert-item-head"><strong>7 gün · kar / karla karışık yağmur ihtimali</strong><span class="weather-alert-caption">GFS ve AIFS tahminleri ayrı ayrı gösterilir · saatler TSİ</span></div>
+          <div class="weather-alert-item-head">
+            <div class="weather-alert-heading-copy"><strong>7 gün · kar / karla karışık yağmur ihtimali</strong><span class="weather-alert-caption">GFS ve AIFS tahminleri ayrı ayrı gösterilir · saatler TSİ</span></div>
+            <button type="button" id="weather-alerts-share-button" class="briefing-share-button weather-alert-share-button" aria-label="7 günlük kar uyarısını görsel ve bağlantıyla paylaş" title="Uyarılar kutusunu görsel olarak paylaş">↗ Paylaş</button>
+          </div>
           <div class="weather-alert-snow-list" id="weather-alerts-snow-days"></div>
         </section>
         <div class="weather-alerts-status" id="weather-alerts-status" hidden aria-live="polite"></div>
@@ -930,6 +933,7 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
 <script id="remove-stray-literal-newline">(()=>{const w=document.createTreeWalker(document,NodeFilter.SHOW_TEXT);const n=[];while(w.nextNode())if(w.currentNode.nodeValue.trim()==="\\n")n.push(w.currentNode);n.forEach(x=>x.remove())})();</script>
 <script src="./sea-effect-badge.js?v=20261204-sea-effect-winds20-rain-1" defer></script>
 <script src="./precipitation-type.js?v=20261204-alert-parentheses-end-1" defer></script>
+<script src="./weather-alerts-share.js?v=20261204-alert-share-1" defer></script>
 <script src="./weather-alerts.js?v=20261204-sea-effect-winds20-rain-2&app=1.6.1" defer></script>
 <script src="/analytics.js" defer></script>
 </body>

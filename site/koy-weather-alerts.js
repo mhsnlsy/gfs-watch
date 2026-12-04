@@ -721,6 +721,15 @@
   }
 
   function init() {
+    if (typeof window.initWeatherAlertsShare === "function") {
+      window.initWeatherAlertsShare({
+        buttonId: "weather-alerts-share-button",
+        containerId: "weather-alerts",
+        shareTitle: "Köy Evi · 7 günlük kar uyarısı",
+        shareLabel: "Köy Evi · 7 günlük kar / sulu kar uyarısı",
+        filename: "koy-evi-7-gunluk-kar-uyarisi.png"
+      });
+    }
     const button = $("weather-alerts-toggle");
     const panel = $("weather-alerts-panel");
     if (button && panel) {

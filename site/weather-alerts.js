@@ -695,6 +695,15 @@
   }
 
   function init() {
+    if (typeof window.initWeatherAlertsShare === "function") {
+      window.initWeatherAlertsShare({
+        buttonId: "weather-alerts-share-button",
+        containerId: "weather-alerts",
+        shareTitle: "İstanbul Havası · 7 günlük kar uyarısı",
+        shareLabel: "İstanbul Havası · 7 günlük kar / sulu kar uyarısı",
+        filename: "istanbul-havasi-7-gunluk-kar-uyarisi.png"
+      });
+    }
     const button = $("weather-alerts-toggle");
     const panel = $("weather-alerts-panel");
     if (button && panel) {

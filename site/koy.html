@@ -2170,8 +2170,11 @@ html.ipad-mobile-layout .footer{
         <div class="weather-alerts-panel" id="weather-alerts-panel" hidden>
           <section class="weather-alert-item weather-alert-snow" id="weather-alerts-snow" hidden>
             <div class="weather-alert-item-head">
-              <strong>7 gün · kar / karla karışık yağmur ihtimali</strong>
-              <span class="weather-alert-caption">GFS ve AIFS tahminleri ayrı ayrı gösterilir · Çanakçı koordinatları · saatler TSİ</span>
+              <div class="weather-alert-heading-copy">
+                <strong>7 gün · kar / karla karışık yağmur ihtimali</strong>
+                <span class="weather-alert-caption">GFS ve AIFS tahminleri ayrı ayrı gösterilir · Çanakçı koordinatları · saatler TSİ</span>
+              </div>
+              <button type="button" id="weather-alerts-share-button" class="briefing-share-button weather-alert-share-button" aria-label="7 günlük Köy kar uyarısını görsel ve bağlantıyla paylaş" title="Uyarılar kutusunu görsel olarak paylaş">↗ Paylaş</button>
             </div>
             <div class="weather-alert-snow-list" id="weather-alerts-snow-days"></div>
           </section>
@@ -2527,6 +2530,7 @@ html.ipad-mobile-layout .footer{
     <script src="./gfs-api-config.js?v=20261111-api-config-1&app=1.6.1"></script>
     <script src="./koy.js?v=20261203-tsi-cycle-clock-4&app=1.6.1" defer></script>
     <script src="./precipitation-type.js?v=20261204-alert-parentheses-end-1" defer></script>
+    <script src="./weather-alerts-share.js?v=20261204-alert-share-1" defer></script>
     <script src="./koy-weather-alerts.js?v=20261204-alert-parentheses-end-1" defer></script>
     <script src="./forecast-model-table.js?v=20261204-koy-snow-table-feed-1&app=1.6.1" defer></script>
     <script src="./koy-observation-history.js?v=20261204-feels-1" defer></script>
