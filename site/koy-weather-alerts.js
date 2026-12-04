@@ -1,4 +1,4 @@
-// Expandable weather alerts displayed below the Istanbul Havası live observation board.
+// Seven-day snow/sleet alert panel for the Köy Evi model point (not the Çanakçı station).
 (function () {
   "use strict";
 
@@ -626,7 +626,7 @@
           timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
         }).format(aifsCheckedDate) + " TSİ"
         : "—";
-      status.textContent = "GFS · MeteoPT Çanakçı" +
+      status.textContent = "Köy Evi · GFS MeteoPT" +
         (result.seaTemperature === null ? "" : " · Karadeniz SST " + fmt(result.seaTemperature) + "°C") +
         " · GFS döngü " + runText + " · GFS son kayıt " + gfsUpdatedText +
         " · AIFS " + aifsRunText +
