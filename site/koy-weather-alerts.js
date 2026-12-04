@@ -156,15 +156,15 @@
     if (phase.category === "snow") {
       reasons.push(
         "Yağış var; wet-bulb " + fmt(wet) + "°C ve 2 m sıcaklığı " + fmt(temp2) +
-        "°C. İkisi de 0,5°C altında olduğu için kar bekleniyor."
+        "°C. Wet-bulb 1,0°C'nin altında olduğu için kar bekleniyor."
       );
       reasons.push(phase.sticks
-        ? "2 m sıcaklığı 0°C'nin altında; yağan karın zeminde tutması bekleniyor."
-        : "Yüzey sıcaklığı 0°C veya üzerinde; kar yağabilir ancak yerde örtü tutması garanti değil.");
+        ? "2 m sıcaklığı 0,5°C veya altında; yağan karın zeminde tutması bekleniyor."
+        : "2 m sıcaklığı 0,5°C üzerinde; kar yağabilir ancak yerde örtü tutması beklenmiyor.");
     } else {
       reasons.push(
         "Yağış var; wet-bulb " + fmt(wet) + "°C ve 2 m sıcaklığı " + fmt(temp2) +
-        "°C. 0,5–3,0°C aralığı nedeniyle sulu kar bekleniyor."
+        "°C. Wet-bulb 1,0–3,5°C aralığında olduğu için sulu kar bekleniyor."
       );
     }
     if (temp850 !== null && temp850 > -7) {
@@ -530,7 +530,7 @@
         rangeLabel(best, best) + '</b> saatlerinde ' +
         (best.cat === "snow" ? "kar" : "sulu kar") +
         ' (' + best.level + ' olasılık).' +
-        (best.cat === "snow" ? (best.sticks ? " Karın zeminde tutması bekleniyor." : " Yüzey 0°C veya üzerinde; örtü tutması garanti değil.") : "") +
+        (best.cat === "snow" ? (best.sticks ? " Karın zeminde tutması bekleniyor." : " 2 m sıcaklığı 0,5°C üzerinde; örtü tutması beklenmiyor.") : "") +
         '</p>';
     }
 
