@@ -2,6 +2,7 @@ import fs from "node:fs";
 import vm from "node:vm";
 import assert from "node:assert/strict";
 
+const rulesSource = fs.readFileSync("site/precipitation-type.js", "utf8");
 const alertsSource = fs.readFileSync("site/koy-weather-alerts.js", "utf8");
 const tableSource = fs.readFileSync("site/forecast-model-table.js", "utf8");
 assert.ok(tableSource.includes("window.__KOY_FORECAST_MODEL_TABLE__ = snapshot"));
@@ -24,6 +25,7 @@ const sandbox = {
     constructor(type, init) { this.type = type; this.detail = init && init.detail; }
   }
 };
+vm.runInNewContext(rulesSource, sandbox);
 vm.runInNewContext(alertsSource, sandbox);
 const api = sandbox.window.__KOY_HAVASI_ALERTS__;
 assert.ok(api && typeof api.evaluateTableSnapshot === "function");
