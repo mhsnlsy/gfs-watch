@@ -1,3 +1,4 @@
+import { heatIndexC } from "./heat-index.js";
 import {
   ENKA_CAMERA_URL,
   observationFromCameraReading,
@@ -1044,21 +1045,6 @@ function windChillC(temperatureC, windKmh) {
   return round(13.12 + 0.6215 * temperatureC - 11.37 * Math.pow(windKmh, 0.16) + 0.3965 * temperatureC * Math.pow(windKmh, 0.16), 1);
 }
 
-function heatIndexC(temperatureC, humidityPercent) {
-  if (!Number.isFinite(temperatureC) || !Number.isFinite(humidityPercent) || temperatureC < 27 || humidityPercent < 40) return null;
-  const t = temperatureC * 9 / 5 + 32;
-  const rh = humidityPercent;
-  let hi = -42.379 + 2.04901523 * t + 10.14333127 * rh - 0.22475541 * t * rh
-    - 0.00683783 * t * t - 0.05481717 * rh * rh
-    + 0.00122874 * t * t * rh + 0.00085282 * t * rh * rh
-    - 0.00000199 * t * t * rh * rh;
-  if (rh < 13 && t >= 80 && t <= 112) {
-    hi -= ((13 - rh) / 4) * Math.sqrt((17 - Math.abs(t - 95)) / 17);
-  } else if (rh > 85 && t >= 80 && t <= 87) {
-    hi += ((rh - 85) / 10) * ((87 - t) / 5);
-  }
-  return round((hi - 32) * 5 / 9, 1);
-}
 
 async function getHistoryGraph(env, stationKey, hours, bucketMinutes) {
   const safeBucket = Math.max(10, Math.min(120, Number.isFinite(bucketMinutes) ? bucketMinutes : 30));
