@@ -97,7 +97,7 @@
     const button = $(options.buttonId);
     if (!button || button.dataset.weatherAlertsShareBound === "true") return;
     button.dataset.weatherAlertsShareBound = "true";
-    button.addEventListener("click", () => { void share(options); });
+    button.addEventListener("click", () => share(options));
   }
 
   window.initWeatherAlertsShare = init;
