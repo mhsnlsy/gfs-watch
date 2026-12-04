@@ -13,7 +13,7 @@ assert.match(js, /querySelector\("\.koy-climate-panel"\)/);
 assert.match(js, /Geçmiş/);
 assert.match(js, /aria-expanded/);
 for (const token of ["24h", "48h", "7d", "30d", "Local", "UTC", "Add variable",
-  "Wind Chill", "Heat Index", "Relative Humidity", "Wind Direction", "Pressure",
+  "Feels Like", "Relative Humidity", "Wind Direction", "Pressure",
   "Precipitation 10m", "Precipitation 6h", "Precipitation 12h", "Precipitation 24h"]) {
   assert.ok(js.includes(token), "Missing UI feature: " + token);
 }
