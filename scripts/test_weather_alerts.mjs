@@ -73,7 +73,7 @@ const mixed = api.evaluateForecast(doc([point(48, {
 assert.equal(mixed.snowAlerts.length, 1);
 assert.match(mixed.snowAlerts[0].type, /Deniz etkili sulu kar/);
 assert.equal(mixed.snowAlerts[0].level, "Düşük");
-assert.ok(mixed.snowAlerts[0].reasons.some(reason => reason.includes("0,5–3,0°C aralığı")));
+assert.ok(mixed.snowAlerts[0].reasons.some(reason => reason.includes("Wet-bulb 1,0–3,5°C aralığında")));
 assert.ok(mixed.snowAlerts[0].reasons.some(reason => reason.includes("Deniz etkisi")));
 
 // A south wind must not be treated as a marine snow contribution.
@@ -212,10 +212,16 @@ const aifsAtLimit = api.classifyAifsPoint({
   temperature_850hpa_c: -5
 });
 assert.equal(aifsAtLimit.summary, "Sulu kar ihtimali");
+const aifsAtUpperSleetLimit = api.classifyAifsPoint({
+  temperature_2m_c: 3.5, humidity_2m_percent: 100,
+  precipitation_6h_mm: 0.5
+});
+assert.equal(aifsAtUpperSleetLimit.summary, "Sulu kar ihtimali");
+
 
 // Wet-bulb is decisive for phase; 2 m temperature only controls accumulation.
 assert.equal(api.classifyAifsPoint({
-  temperature_2m_c: 3.0, humidity_2m_percent: 100,
+  temperature_2m_c: 3.0, humidity_2m_percent: 40,
   precipitation_6h_mm: 0.4
 }).summary, "Kar ihtimali");
 assert.equal(api.classifyAifsPoint({
