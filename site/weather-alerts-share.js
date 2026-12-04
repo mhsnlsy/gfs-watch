@@ -59,6 +59,14 @@
     return url.href;
   }
 
+  function isMacChromeShare() {
+    const ua = navigator.userAgent || "";
+    const platform = navigator.userAgentData?.platform || navigator.platform || "";
+    return /mac/i.test(platform + " " + ua) &&
+      /Chrome\//i.test(ua) &&
+      !/(Edg|OPR|CriOS)\//i.test(ua);
+  }
+
   async function copyFallback(button, text) {
     try {
       await navigator.clipboard.writeText(text);
@@ -82,17 +90,30 @@
       const imageFile = await buildShareImage(
         container, button, options.buttonId, options.filename
       );
-      const shareText = options.shareLabel + "\n" + alertPageUrl();
+      const shareUrl = alertPageUrl();
 
       try {
         if (navigator.share) {
-          // Match the working homepage share buttons: one File attachment and
-          // one text body containing the canonical alerts destination.
-          const data = { title: options.shareTitle, text: shareText };
-          if (imageFile && navigator.canShare && navigator.canShare({ files: [imageFile] })) {
-            data.files = [imageFile];
+          const canShareImage = imageFile && navigator.canShare &&
+            navigator.canShare({ files: [imageFile] });
+          if (isMacChromeShare() && canShareImage) {
+            // Chromium's macOS share picker maps title to a plain NSString,
+            // text to a separate NSString, and files to file URLs. Sending
+            // both title + text + file made some macOS targets surface the
+            // temporary WebShare path inside the message body. For Mac Chrome,
+            // send only the URL as the single text item (title) plus one PNG.
+            await navigator.share({
+              title: shareUrl,
+              files: [imageFile]
+            });
+          } else {
+            const data = {
+              title: options.shareTitle,
+              text: options.shareLabel + "\n" + shareUrl
+            };
+            if (canShareImage) data.files = [imageFile];
+            await navigator.share(data);
           }
-          await navigator.share(data);
           return;
         }
       } catch (error) {
