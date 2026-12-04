@@ -394,6 +394,8 @@
       forecastHorizonHours: num(doc?.forecast_horizon_hours),
       seaTemperature,
       aifsRunId: aifsRun?.run_id_utc || null,
+      aifsCheckedAt: doc?.checked_at_utc || null,
+      aifsRefreshError: doc?.aifs_refresh_error || doc?.models?.aifs?.last_error || null,
       aifsCheckedSteps,
       snowAlerts: [...snowByDay.values()].sort((a, b) => a.stamp - b.stamp),
       days
@@ -611,9 +613,17 @@
           hour: "2-digit", minute: "2-digit", hourCycle: "h23"
         }).format(aifsDate) + " TSİ"
         : "veri yok";
+      const aifsCheckedDate = result.aifsCheckedAt ? new Date(result.aifsCheckedAt) : null;
+      const aifsCheckedText = aifsCheckedDate && Number.isFinite(aifsCheckedDate.getTime())
+        ? new Intl.DateTimeFormat("tr-TR", {
+          timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+        }).format(aifsCheckedDate) + " TSİ"
+        : "—";
       status.textContent = "GFS · MeteoPT" +
         (result.seaTemperature === null ? "" : " · Karadeniz SST " + fmt(result.seaTemperature) + "°C") +
         " · GFS döngü " + runText + " · AIFS " + aifsRunText +
+        " · AIFS son kontrol " + aifsCheckedText +
+        (result.aifsRefreshError ? " · AIFS yenileme hatası" : "") +
         " · AIFS ile karşılaştırılan saat " + result.aifsCheckedSteps;
     }
   }
