@@ -84,6 +84,8 @@
     const snowline = num(point.snowln ?? point.snowln_m ?? point.snow_level_m);
     const wind = num(point.wind_speed_10m_kmh);
     const direction = num(point.wind_direction_10m_deg);
+    const wind850 = num(point.wind_speed_850hpa_kmh);
+    const direction850 = num(point.wind_direction_850hpa_deg);
     const phase = precipitationRules.classify(rain, temp2, wet);
     if (phase.category !== "snow" && phase.category !== "mixed") return null;
 
@@ -122,8 +124,9 @@
     else if (rain >= 0.8) score += 0.8;
     else score += 0.4;
 
-    const northerly = isNortherly(direction);
-    const northerlyWind = northerly && wind !== null && wind > 10.5;
+    const northerly = isNortherly(direction) && isNortherly(direction850);
+    const northerlyWind = northerly && wind !== null && wind > 20 &&
+      wind850 !== null && wind850 > 20;
     const seaVsSurface = seaTemperature !== null && temp2 !== null
       ? seaTemperature - temp2 : null;
     const seaVs850 = seaTemperature !== null && temp850 !== null
@@ -144,15 +147,16 @@
       (temp850 !== null && temp850 > -5) ||
       (snowline !== null && snowline > 500);
     const type = phase.category === "snow"
-      ? "Kar ihtimali"
+      ? (marineSupport ? "Deniz etkili kar ihtimali" : "Kar ihtimali")
       : (marineSupport ? "Deniz etkili sulu kar ihtimali" : "Sulu kar ihtimali");
     const level = score >= 8 && !boundaryLimited ? "Orta" : "Düşük";
     const reasons = [];
 
     if (marineSupport) {
       reasons.push(
-        "Kuzeyli rüzgâr " + fmt(wind) + " km/sa; deniz suyu " +
-        fmt(seaTemperature) + "°C, 850 hPa hava " + fmt(temp850) +
+        "10 m'de kuzeyli rüzgâr " + fmt(wind) + " km/sa, 850 hPa'da " +
+        fmt(wind850) + " km/sa; deniz suyu " + fmt(seaTemperature) +
+        "°C, 850 hPa hava " + fmt(temp850) +
         "°C. Deniz etkisi yağış bantlarını destekleyebilir."
       );
     }
@@ -179,7 +183,7 @@
 
     return {
       score, category: phase.category, sticks: phase.sticks, type, level,
-      temp2, temp850, wet, snowline, rain, wind, direction, marineSupport, reasons
+      temp2, temp850, wet, snowline, rain, wind, direction, wind850, direction850, marineSupport, reasons
     };
   }
 
