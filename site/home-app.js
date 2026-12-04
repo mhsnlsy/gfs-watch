@@ -588,9 +588,9 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       const lowRows=[...lowBySystem.values()]
         .sort(chronologicalOrder)
         .map(low=>{
-          const systemLabel=low.basin.key==="black-sea"?"Karadeniz siklonu":
-            (low.basin.key==="east-med"||low.basin.key==="west-med")?"Akdeniz siklonu":
-            low.basin.key==="aegean"?"Ege siklonu":"Siklon";
+          const systemLabel=low.basin.key==="black-sea"?"🔴 KARADENİZ SİKLONU":
+            (low.basin.key==="east-med"||low.basin.key==="west-med")?"🔵 AKDENİZ SİKLONU":
+            low.basin.key==="aegean"?"🌊 EGE SİKLONU":"Siklon";
           const remaining=remainingTrackDuration(low);
           const durationClass=remaining.known?"":" pressure-duration-unknown";
           const durationHtml="<span class='pressure-duration-chip"+durationClass+"' title='"+esc(remaining.detail)+"'>⏳ <span>O tarihten itibaren</span> <strong>"+esc(remaining.value)+"</strong></span>";
