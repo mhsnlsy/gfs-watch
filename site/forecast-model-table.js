@@ -5,6 +5,7 @@
   if (!root || root.getAttribute("data-forecast-model-table") !== "true") return;
 
   const locationName = root.getAttribute("data-model-table-location") === "koy" ? "koy" : "istanbul";
+  const KOY_TABLE_COORDINATES = { latitude: KOY_LAT_REMOVED, longitude: KOY_LON_REMOVED };
   const MODELS = ["aifs", "aigfs", "gfs", "ecmwf"];
   const MODEL_NAMES = {
     aifs: "AIFS",
@@ -569,11 +570,43 @@
       esc(COORDINATE_DETAILS[state.selected] || "Koordinat bilgisi bulunamadı") + '</span>';
   }
 
+  function publishForecastSnapshot() {
+    if (locationName !== "koy") return;
+    const latestRun = model => (state.runs[model] || [])[0] || null;
+    const gfsRun = latestRun("gfs");
+    const aifsRun = latestRun("aifs");
+    const snapshot = {
+      version: 1,
+      locationName: "koy",
+      coordinates: { ...KOY_TABLE_COORDINATES },
+      docs: {
+        gfs: state.docs.gfs || null,
+        aifs: state.docs.aifs || null
+      },
+      runs: {
+        gfs: (state.runs.gfs || []).slice(),
+        aifs: (state.runs.aifs || []).slice()
+      },
+      // These are the exact normalized 3-hour rows used by renderTable().
+      rows: {
+        gfs: gfsRun ? buildThreeHourlyRows(gfsRun, "gfs") : [],
+        aifs: aifsRun ? buildThreeHourlyRows(aifsRun, "aifs") : []
+      },
+      errors: { ...state.errors },
+      updatedAt: state.lastUpdated ? new Date(state.lastUpdated).toISOString() : null
+    };
+    window.__KOY_FORECAST_MODEL_TABLE__ = snapshot;
+    window.dispatchEvent(new CustomEvent("koy-forecast-model-table-updated", {
+      detail: snapshot
+    }));
+  }
+
   function render() {
     updateModelButtons();
     renderCycleButtons();
     renderTable();
     renderCoordinates();
+    publishForecastSnapshot();
   }
   function bindControls() {
     const modelHolder = $("meteopt-table-model-buttons");
@@ -653,6 +686,7 @@
         state.selected = requestedDefault;
       }
       state.lastUpdated = Date.now();
+      render(); // Publish a complete snapshot after all model-table sources settle.
     } finally {
       state.loading = false;
     }
