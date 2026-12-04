@@ -3,14 +3,13 @@
 const API=(window.GFS_WATCH_STATIONS_API||"https://gfs-watch-stations.muhsin-ulusoy.workers.dev")+"/api";
 // Köy History v1.1 — published asset marker
 const TZ="Europe/Istanbul";
-const C={temperature:"#ef4444",wetBulb:"#3b82f6",precipitation1h:"#19a7e0",dailyPrecipitation:"#f97316",windChill:"#8b5cf6",heatIndex:"#eab308",humidity:"#16b981",windSpeed:"#10b981",windDirection:"#6366f1",pressure:"#f59e0b",precipitation10m:"#14b8a6",precipitation6h:"#8b5cf6",precipitation12h:"#ec4899",precipitation24h:"#f43f5e"};
+const C={temperature:"#ef4444",wetBulb:"#3b82f6",precipitation1h:"#19a7e0",dailyPrecipitation:"#f97316",feelsLike:"#8b5cf6",humidity:"#16b981",windSpeed:"#10b981",windDirection:"#6366f1",pressure:"#f59e0b",precipitation10m:"#14b8a6",precipitation6h:"#8b5cf6",precipitation12h:"#ec4899",precipitation24h:"#f43f5e"};
 const V=[
 {id:"temperature",label:"Temperature",color:C.temperature,field:"temperature_c",unit:"°C",digits:1},
 {id:"wetBulb",label:"Wet-bulb",color:C.wetBulb,field:"wet_bulb_c",unit:"°C",digits:1},
 {id:"precipitation1h",label:"Precipitation 1h",color:C.precipitation1h,field:"rain_1h_mm",unit:"mm",digits:1,rain:true},
 {id:"dailyPrecipitation",label:"Daily Precipitation",color:C.dailyPrecipitation,field:"rain_00_now_mm",unit:"mm",digits:1,rain:true},
-{id:"windChill",label:"Wind Chill",color:C.windChill,field:"wind_chill_c",unit:"°C",digits:1},
-{id:"heatIndex",label:"Heat Index",color:C.heatIndex,field:"heat_index_c",unit:"°C",digits:1},
+{id:"feelsLike",label:"Feels Like",color:C.feelsLike,field:"feels_like_c",unit:"°C",digits:1},
 {id:"humidity",label:"Relative Humidity",color:C.humidity,field:"humidity_percent",unit:"%",digits:0},
 {id:"windSpeed",label:"Wind Speed",color:C.windSpeed,field:"wind_speed_kmh",unit:"km/h",digits:1},
 {id:"windDirection",label:"Wind Direction",color:C.windDirection,field:"wind_direction",unit:"°",digits:0},
@@ -42,7 +41,7 @@ function loadHistoryPrefs(){
   const p=JSON.parse(raw);
   const period=["week","lastweek","month","lastmonth","year"].includes(p.period)?p.period:null;
   const hours=period?periodHours(period):[24,48,168,720].includes(Number(p.hours))?Number(p.hours):DEFAULT_HISTORY_PREFS.hours;
-  const selected=Array.isArray(p.selected)?p.selected.filter(id=>V.some(v=>v.id===id)):[];
+  const selected=Array.isArray(p.selected)?[...new Set(p.selected.map(id=>id==="windChill"||id==="heatIndex"?"feelsLike":id))].filter(id=>V.some(v=>v.id===id)):[];
   return {hours,period,selected:selected.length?selected:[...DEFAULT_HISTORY_PREFS.selected]};
  }catch(_){return {...DEFAULT_HISTORY_PREFS,selected:[...DEFAULT_HISTORY_PREFS.selected]};}
 }
