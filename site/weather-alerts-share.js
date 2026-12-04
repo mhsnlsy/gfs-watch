@@ -3,7 +3,6 @@
   let captureLibraryPromise = null;
   let shareInProgress = false;
   const $ = id => document.getElementById(id);
-
   function ensureCaptureLibrary() {
     if (typeof window.html2canvas === "function") return Promise.resolve();
     if (captureLibraryPromise) return captureLibraryPromise;
@@ -16,8 +15,7 @@
     }).catch(error => { captureLibraryPromise = null; throw error; });
     return captureLibraryPromise;
   }
-
-  async function buildShareImage(container, button, buttonId, filename) {
+  async function buildShareImage(container, button, buttonId) {
     const previousDisplay = button.style.display;
     button.style.display = "none";
     try {
@@ -25,12 +23,8 @@
       const canvas = await window.html2canvas(container, {
         backgroundColor: "#081827",
         scale: Math.min(2, Math.max(1, window.devicePixelRatio || 1)),
-        useCORS: true,
-        logging: false,
-        scrollX: 0,
-        scrollY: -window.scrollY,
-        width: container.offsetWidth,
-        height: container.offsetHeight,
+        useCORS: true, logging: false, scrollX: 0, scrollY: -window.scrollY,
+        width: container.offsetWidth, height: container.offsetHeight,
         onclone: doc => {
           const cloneContainer = doc.getElementById(container.id);
           if (cloneContainer) {
@@ -42,9 +36,7 @@
           if (cloneButton) cloneButton.style.display = "none";
         }
       });
-      const png = await new Promise(resolve => canvas.toBlob(resolve, "image/png", 0.95));
-      if (!png) return null;
-      return new File([png], filename, { type: "image/png" });
+      return await new Promise(resolve => canvas.toBlob(resolve, "image/png", 0.95));
     } catch (error) {
       console.warn("[WEATHER ALERTS SHARE IMAGE]", error);
       return null;
@@ -52,82 +44,63 @@
       button.style.display = previousDisplay;
     }
   }
-
-  function alertPageUrl() {
-    const url = new URL(window.location.pathname || "/", window.location.origin);
-    url.hash = "weather-alerts";
-    return url.href;
+  async function uploadShareImage(blob) {
+    const endpoint = new URL("/api/weather-share-images", window.location.origin);
+    if (/^\/koy(?:\.html)?\/?$/i.test(window.location.pathname || "")) endpoint.searchParams.set("page", "koy");
+    const response = await window.fetch(endpoint.href, {
+      method: "POST", headers: { "Content-Type": "image/png" },
+      body: blob, cache: "no-store", credentials: "same-origin"
+    });
+    const result = await response.json().catch(() => null);
+    if (!response.ok || !result?.ok || !result.share_url) throw new Error(result?.error || "Share image upload failed");
+    return result.share_url;
   }
-
-  function isMacChromeShare() {
-    const ua = navigator.userAgent || "";
-    const platform = navigator.userAgentData?.platform || navigator.platform || "";
-    return /mac/i.test(platform + " " + ua) &&
-      /Chrome\//i.test(ua) &&
-      !/(Edg|OPR|CriOS)\//i.test(ua);
-  }
-
   async function copyFallback(button, text) {
     try {
       await navigator.clipboard.writeText(text);
       const old = button.textContent;
       button.textContent = "✓";
       setTimeout(() => { button.textContent = old; }, 1800);
-    } catch (_) {
-      window.prompt("Paylaşım bağlantısı", text);
-    }
+    } catch (_) { window.prompt("Paylaşım bağlantısı", text); }
   }
-
+  function alertPageUrlFallback() {
+    const url = new URL(window.location.pathname || "/", window.location.origin);
+    url.hash = "weather-alerts";
+    return url.href;
+  }
   async function share(options) {
-    const button = $(options.buttonId);
-    const container = $(options.containerId);
+    const button = $(options.buttonId), container = $(options.containerId);
     if (!button || !container || shareInProgress) return;
-
     shareInProgress = true;
     const wasDisabled = !!button.disabled;
     button.disabled = true;
     try {
-      const imageFile = await buildShareImage(
-        container, button, options.buttonId, options.filename
-      );
-      const shareUrl = alertPageUrl();
-      const shareText = options.shareLabel + "\n" + shareUrl;
-
+      let shareUrl = alertPageUrlFallback();
+      try {
+        const imageBlob = await buildShareImage(container, button, options.buttonId);
+        if (!imageBlob) throw new Error("Share image could not be created");
+        shareUrl = await uploadShareImage(imageBlob);
+      } catch (error) {
+        console.error("[WEATHER ALERTS SHARE IMAGE]", error);
+        await copyFallback(button, shareUrl);
+        return;
+      }
+      // Share one URL item only. Its unique token makes the direct alerts page
+      // expose this PNG as its OG preview. No File goes to macOS Chrome.
       try {
         if (navigator.share) {
-          const canShareImage = imageFile && navigator.canShare &&
-            navigator.canShare({ files: [imageFile] });
-          if (isMacChromeShare() && canShareImage) {
-            // Chromium's macOS share picker maps title to a plain NSString,
-            // text to a separate NSString, and files to file URLs. Sending
-            // both title + text + file made some macOS targets surface the
-            // temporary WebShare path inside the message body. For Mac Chrome,
-            // send only the URL as the single text item (title) plus one PNG.
-            await navigator.share({
-              title: shareUrl,
-              files: [imageFile]
-            });
-          } else {
-            const data = {
-              title: options.shareTitle,
-              text: shareText
-            };
-            if (canShareImage) data.files = [imageFile];
-            await navigator.share(data);
-          }
+          await navigator.share({ title: options.shareTitle, url: shareUrl });
           return;
         }
       } catch (error) {
         if (error && error.name === "AbortError") return;
       }
-
-      await copyFallback(button, shareText);
+      await copyFallback(button, shareUrl);
     } finally {
       button.disabled = wasDisabled;
       shareInProgress = false;
     }
   }
-
   function init(options) {
     const button = $(options.buttonId);
     if (!button || button.dataset.weatherAlertsShareBound === "true") return;

@@ -208,9 +208,12 @@ async function createWeatherShareImage(request, env, url) {
     httpMetadata: { contentType: "image/png", cacheControl: "public, max-age=86400, stale-while-revalidate=604800" },
     customMetadata: { kind: "weather-alert-share", createdAt: new Date().toISOString(), target }
   });
+  const directPage = new URL(target === "koy" ? "/koy" : "/", url.origin);
+  directPage.searchParams.set("share", id);
+  directPage.hash = "weather-alerts";
   return responseJson({
     ok: true,
-    share_url: url.origin + "/share/" + id,
+    share_url: directPage.href,
     image_url: url.origin + "/api/weather-share-images/" + id + ".png",
     expires_in_days: 30
   }, 201);
@@ -232,6 +235,58 @@ async function serveWeatherShareImage(request, env, id) {
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("Cache-Control", "public, max-age=86400, stale-while-revalidate=604800");
   return new Response(request.method === "HEAD" ? null : object.body, { status: 200, headers });
+}
+
+
+async function serveDirectAlertSharePage(request, env, url, id, target) {
+  const object = await getWeatherShareObject(env, id);
+  if (!object) return new Response("Paylaşım görseli bulunamadı veya süresi doldu.", {
+    status: 404,
+    headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" }
+  });
+  const storedTarget = object.customMetadata?.target === "koy" ? "koy" : "home";
+  if (storedTarget !== target) return new Response("Share target mismatch", { status: 404 });
+
+  const assetPath = target === "koy" ? "/koy.html" : "/";
+  const asset = await env.ASSETS.fetch(new Request(new URL(assetPath, url.origin), {
+    method: "GET", headers: request.headers
+  }));
+  if (!asset.ok) return asset;
+
+  const title = target === "koy" ? "Köy Evi · 7 günlük kar uyarısı"
+    : "İstanbul Havası · 7 günlük kar uyarısı";
+  const description = "GFS ve AIFS modellerinin 7 günlük kar ve sulu kar tahmini.";
+  const imageUrl = url.origin + "/api/weather-share-images/" + id + ".png";
+  const canonical = new URL(target === "koy" ? "/koy" : "/", url.origin);
+  canonical.searchParams.set("share", id);
+  canonical.hash = "weather-alerts";
+  const esc = value => String(value).replace(/[&<>"']/g, ch => ({
+    "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+  })[ch]);
+  const t=esc(title), d=esc(description), img=esc(imageUrl), canonicalUrl=esc(canonical.href);
+  const meta = '<meta property="og:type" content="website">' +
+    '<meta property="og:site_name" content="İstanbul Havası">' +
+    '<meta property="og:title" content="' + t + '">' +
+    '<meta property="og:description" content="' + d + '">' +
+    '<meta property="og:url" content="' + canonicalUrl + '">' +
+    '<meta property="og:image" content="' + img + '">' +
+    '<meta property="og:image:secure_url" content="' + img + '">' +
+    '<meta property="og:image:type" content="image/png">' +
+    '<meta name="twitter:card" content="summary_large_image">' +
+    '<meta name="twitter:title" content="' + t + '">' +
+    '<meta name="twitter:description" content="' + d + '">' +
+    '<meta name="twitter:image" content="' + img + '">';
+  const html = await asset.text();
+  const patched = /<\/head>/i.test(html) ? html.replace(/<\/head>/i, meta + "</head>") : meta + html;
+  const headers = new Headers(asset.headers);
+  headers.set("Content-Type", "text/html; charset=utf-8");
+  headers.set("Cache-Control", "no-store, max-age=0");
+  headers.set("CDN-Cache-Control", "no-store");
+  headers.delete("Content-Length");
+  headers.delete("Content-Encoding");
+  headers.delete("ETag");
+  headers.delete("Last-Modified");
+  return new Response(request.method === "HEAD" ? null : patched, { status: 200, headers });
 }
 
 async function serveWeatherSharePage(request, env, id, url) {
@@ -631,6 +686,15 @@ export default {
     const imageMatch = path.match(/^\/api\/weather-share-images\/([a-f0-9]{32})\.png$/i);
     if (imageMatch && (request.method === "GET" || request.method === "HEAD"))
       return serveWeatherShareImage(request, env, imageMatch[1]);
+
+    if (request.method === "GET" || request.method === "HEAD") {
+      const shareId = url.searchParams.get("share") || "";
+      const target = path === "/koy" || path === "/koy.html" ? "koy" : (path === "/" ? "home" : null);
+      if (target && validWeatherShareId(shareId)) {
+        return serveDirectAlertSharePage(request, env, url, shareId, target);
+      }
+    }
+
     const pageMatch = path.match(/^\/share\/([a-f0-9]{32})$/i);
     if (pageMatch && (request.method === "GET" || request.method === "HEAD"))
       return serveWeatherSharePage(request, env, pageMatch[1], url);
