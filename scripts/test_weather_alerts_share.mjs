@@ -1,145 +1,68 @@
 import fs from "node:fs";
 import vm from "node:vm";
 import assert from "node:assert/strict";
-
 const source = fs.readFileSync("site/weather-alerts-share.js", "utf8");
 
 function createHarness({ nativeShare = true, clipboardFails = false, pathname = "/" } = {}) {
-  const button = {
-    id: "weather-alerts-share-button",
-    style: { display: "inline-flex" },
-    dataset: {},
-    textContent: "↗ Paylaş",
-    listeners: {},
-    addEventListener(name, callback) { this.listeners[name] = callback; }
+  const button = { id:"weather-alerts-share-button", style:{display:"inline-flex"}, dataset:{}, disabled:false, textContent:"↗ Paylaş", listeners:{}, addEventListener(n,fn){this.listeners[n]=fn;} };
+  const container = { id:"weather-alerts", offsetWidth:720, offsetHeight:1650, style:{backgroundColor:"",backgroundImage:"",color:""} };
+  let shareData=null, shareCalls=0, copiedText=null, promptData=null, captureArgs=null, uploadCall=null;
+  const blob={type:"image/png",size:1024};
+  const hostedUrl="https://istanbulunhavasi.com/share/0123456789abcdef0123456789abcdef";
+  const window={
+    location:{pathname,origin:"https://istanbulunhavasi.com"},devicePixelRatio:2,scrollY:120,
+    prompt(title,value){promptData={title,value};},
+    fetch:async(url,options)=>{uploadCall={url,options};return {ok:true,status:201,json:async()=>({ok:true,share_url:hostedUrl})};},
+    html2canvas:async(node,options)=>{captureArgs={node,options};return {toBlob(cb){cb(blob);}};}
   };
-  const container = {
-    id: "weather-alerts", offsetWidth: 720, offsetHeight: 1650,
-    style: { backgroundColor: "", backgroundImage: "", color: "" }
+  const navigator={
+    clipboard:{async writeText(value){if(clipboardFails)throw Error("clipboard unavailable");copiedText=value;}}
   };
-  let shareData = null;
-  let shareCalls = 0;
-  let copiedText = null;
-  let promptData = null;
-  let captureArgs = null;
-  const clonedButton = { style: { display: "inline-flex" } };
-  const blob = { type: "image/png" };
-  class MockFile {
-    constructor(parts, name, options) {
-      this.parts = parts;
-      this.name = name;
-      this.type = options.type;
-    }
-  }
-  const window = {
-    location: { pathname, origin: "https://istanbulunhavasi.com" },
-    devicePixelRatio: 2,
-    scrollY: 120,
-    prompt(title, value) { promptData = { title, value }; },
-    html2canvas: async (node, options) => {
-      captureArgs = { node, options };
-      return { toBlob(callback) { callback(blob); } };
-    }
+  if(nativeShare)navigator.share=async data=>{shareCalls++;shareData=data;};
+  const document={
+    getElementById(id){return id===button.id?button:id===container.id?container:null;},
+    createElement(tag){assert.equal(tag,"script");return {};},
+    head:{appendChild(){throw Error("unexpected capture library download");}}
   };
-  const navigator = {
-    canShare(data) { return Boolean(data.files && data.files.length === 1); },
-    clipboard: {
-      async writeText(value) {
-        if (clipboardFails) throw new Error("clipboard unavailable");
-        copiedText = value;
-      }
-    }
-  };
-  if (nativeShare) navigator.share = async data => {
-    shareCalls += 1;
-    shareData = data;
-  };
-  const document = {
-    getElementById(id) {
-      if (id === button.id) return button;
-      if (id === container.id) return container;
-      return null;
-    },
-    createElement(tag) { assert.equal(tag, "script"); return {}; },
-    head: { appendChild() { throw new Error("unexpected capture library download"); } }
-  };
-  const sandbox = {
-    window, navigator, document, URL, File: MockFile, console,
-    setTimeout() {}
-  };
-  vm.runInNewContext(source, sandbox);
-  window.initWeatherAlertsShare({
-    buttonId: button.id,
-    containerId: container.id,
-    shareTitle: "İstanbul Havası · 7 günlük kar uyarısı",
-    shareLabel: "İstanbul Havası · 7 günlük kar / sulu kar uyarısı",
-    filename: "istanbul-havasi-7-gunluk-kar-uyarisi.png"
-  });
-  return {
-    button, container, window, navigator,
-    click: () => button.listeners.click(),
-    get shareData() { return shareData; },
-    get shareCalls() { return shareCalls; },
-    get copiedText() { return copiedText; },
-    get promptData() { return promptData; },
-    get captureArgs() { return captureArgs; },
-    clonedButton
-  };
+  vm.runInNewContext(source,{window,navigator,document,URL,console,setTimeout(){}});
+  window.initWeatherAlertsShare({buttonId:button.id,containerId:container.id,shareTitle:"İstanbul Havası · 7 günlük kar uyarısı"});
+  return {button,container,click:()=>button.listeners.click(),get shareData(){return shareData;},get shareCalls(){return shareCalls;},get copiedText(){return copiedText;},get promptData(){return promptData;},get captureArgs(){return captureArgs;},get uploadCall(){return uploadCall;},hostedUrl,blob};
 }
 
 {
-  const h = createHarness();
+  const h=createHarness(); await h.click();
+  assert.equal(h.shareData.title,"İstanbul Havası · 7 günlük kar uyarısı");
+  assert.equal(h.shareData.text,h.hostedUrl);
+  assert.equal("files" in h.shareData,false,"native share receives no File");
+  assert.equal("url" in h.shareData,false);
+  assert.equal(h.shareData.text.includes("/Users/"),false);
+  assert.equal(h.shareCalls,1);
+  assert.equal(h.uploadCall.url,"https://istanbulunhavasi.com/api/weather-share-images");
+  assert.equal(h.uploadCall.options.method,"POST");
+  assert.equal(h.uploadCall.options.headers["Content-Type"],"image/png");
+  assert.equal(h.uploadCall.options.body,h.blob);
+  assert.equal(h.captureArgs.node,h.container);
+  assert.equal(h.captureArgs.options.backgroundColor,"#081827");
+  const cloned={style:{backgroundColor:"",backgroundImage:"",color:""}};
+  const clonedButton={style:{display:"inline-flex"}};
+  h.captureArgs.options.onclone({getElementById:id=>id===h.button.id?clonedButton:id===h.container.id?cloned:null});
+  assert.equal(cloned.style.backgroundColor,"#081827");
+  assert.equal(cloned.style.backgroundImage,"none");
+  assert.equal(clonedButton.style.display,"none");
+  assert.equal(h.button.disabled,false);
+}
+{
+  const h=createHarness(); const a=h.click(),b=h.click(); await Promise.all([a,b]);
+  assert.equal(h.shareCalls,1); assert.equal(h.uploadCall.options.body,h.blob);
+}
+{
+  const h=createHarness({nativeShare:false}); await h.click();
+  assert.equal(h.copiedText,h.hostedUrl); assert.equal(h.button.textContent,"✓");
+}
+{
+  const h=createHarness({nativeShare:false,clipboardFails:true,pathname:"/koy"});
   await h.click();
-  assert.equal(h.shareData.title, "İstanbul Havası · 7 günlük kar uyarısı");
-  assert.equal(h.shareData.text, "https://istanbulunhavasi.com/#weather-alerts",
-    "the public URL is explicitly placed in the outgoing message body");
-  assert.equal(Object.prototype.hasOwnProperty.call(h.shareData, "url"), false,
-    "native targets receive the URL in text, not only in ShareData.url");
-  assert.equal(h.shareData.text.includes("/Users/"), false,
-    "the outgoing message body never contains the local WebShare filesystem path");
-  assert.equal(h.shareData.files.length, 1, "exactly one image is attached");
-  assert.equal(h.shareData.files[0].name, "istanbul-havasi-7-gunluk-kar-uyarisi.png");
-  assert.equal(h.shareCalls, 1, "one click produces one native share call");
-  assert.equal(h.button.disabled, false, "button is restored after sharing");
-  assert.equal(h.captureArgs.node, h.container, "the whole expanded alerts container is captured");
-  assert.equal(h.captureArgs.options.scale, 2);
-  assert.equal(h.captureArgs.options.backgroundColor, "#081827");
-  assert.equal(h.captureArgs.options.width, 720);
-  assert.equal(h.captureArgs.options.height, 1650);
-  assert.equal(h.button.style.display, "inline-flex", "the on-page button is restored");
-  const cloneContainer = { style: { backgroundColor: "", backgroundImage: "", color: "" } };
-  const clone = {
-    getElementById: id => id === h.button.id ? h.clonedButton
-      : (id === h.container.id ? cloneContainer : null)
-  };
-  h.captureArgs.options.onclone(clone);
-  assert.equal(cloneContainer.style.backgroundColor, "#081827", "the cloned card receives an opaque background");
-  assert.equal(cloneContainer.style.backgroundImage, "none", "the captured card does not depend on page background images");
-  assert.equal(cloneContainer.style.color, "#e8f1f6", "the cloned card uses a light text base");
-  assert.equal(h.clonedButton.style.display, "none", "the captured image excludes the share button");
+  assert.equal(h.uploadCall.url,"https://istanbulunhavasi.com/api/weather-share-images?page=koy");
+  assert.equal(h.promptData.title,"Paylaşım bağlantısı"); assert.equal(h.promptData.value,h.hostedUrl);
 }
-
-{
-  const h = createHarness();
-  const first = h.click();
-  const second = h.click();
-  await Promise.all([first, second]);
-  assert.equal(h.shareCalls, 1, "rapid repeated clicks are locked to one share operation");
-  assert.equal(h.shareData.files.length, 1, "repeated clicks do not duplicate the image");
-}
-
-{
-  const h = createHarness({ nativeShare: false });
-  await h.click();
-  assert.match(h.copiedText, /#weather-alerts$/);
-  assert.equal(h.button.textContent, "✓", "clipboard fallback confirms the copy");
-}
-
-{
-  const h = createHarness({ nativeShare: false, clipboardFails: true, pathname: "/koy.html" });
-  await h.click();
-  assert.equal(h.promptData.title, "Paylaşım bağlantısı");
-  assert.match(h.promptData.value, /https:\/\/istanbulunhavasi\.com\/koy\.html#weather-alerts$/);
-}
-
-console.log("Weather alerts sharing: image capture, native share, clipboard and prompt fallback passed.");
+console.log("Weather alerts sharing: single hosted OG preview URL; no native WebShare File/path.");

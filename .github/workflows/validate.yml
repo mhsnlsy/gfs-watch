@@ -118,6 +118,8 @@ jobs:
         run: node scripts/test_koy_weather_alerts_table.mjs
       - name: Test weather alerts image sharing
         run: node scripts/test_weather_alerts_share.mjs
+      - name: Test hosted weather share preview Worker
+        run: node scripts/test_weather_share_worker.mjs
 
       - name: Test tomorrow local wind phrase
         run: node scripts/test_tomorrow_local_wind.mjs

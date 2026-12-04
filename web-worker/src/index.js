@@ -181,6 +181,103 @@ async function fetchD1PublicationAsset(request, env, key) {
   return response.ok ? response : null;
 }
 
+
+const WEATHER_SHARE_PREFIX = "weather-shares/";
+const WEATHER_SHARE_MAX_BYTES = 12 * 1024 * 1024;
+const WEATHER_SHARE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+function validWeatherShareId(value) { return /^[a-f0-9]{32}$/i.test(String(value || "")); }
+function weatherShareKey(id) { return WEATHER_SHARE_PREFIX + id + ".png"; }
+
+async function createWeatherShareImage(request, env, url) {
+  if (!env.LIVE_ARCHIVE) return responseJson({ ok: false, error: "share_storage_unavailable" }, 503);
+  const contentType = (request.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+  if (contentType !== "image/png") return responseJson({ ok: false, error: "png_required" }, 415);
+  const declaredSize = Number(request.headers.get("Content-Length"));
+  if (Number.isFinite(declaredSize) && declaredSize > WEATHER_SHARE_MAX_BYTES)
+    return responseJson({ ok: false, error: "image_too_large" }, 413);
+  const bytes = new Uint8Array(await request.arrayBuffer());
+  if (bytes.length < 24 || bytes.length > WEATHER_SHARE_MAX_BYTES)
+    return responseJson({ ok: false, error: "invalid_image_size" }, 413);
+  const signature = [137, 80, 78, 71, 13, 10, 26, 10];
+  if (!signature.every((value, index) => bytes[index] === value))
+    return responseJson({ ok: false, error: "invalid_png" }, 415);
+
+  const id = crypto.randomUUID().replace(/-/g, "").toLowerCase();
+  const target = url.searchParams.get("page") === "koy" ? "koy" : "home";
+  await env.LIVE_ARCHIVE.put(weatherShareKey(id), bytes, {
+    httpMetadata: { contentType: "image/png", cacheControl: "public, max-age=86400, stale-while-revalidate=604800" },
+    customMetadata: { kind: "weather-alert-share", createdAt: new Date().toISOString(), target }
+  });
+  return responseJson({
+    ok: true,
+    share_url: url.origin + "/share/" + id,
+    image_url: url.origin + "/api/weather-share-images/" + id + ".png",
+    expires_in_days: 30
+  }, 201);
+}
+
+async function getWeatherShareObject(env, id) {
+  if (!env.LIVE_ARCHIVE || !validWeatherShareId(id)) return null;
+  try { return await env.LIVE_ARCHIVE.get(weatherShareKey(id)); }
+  catch (error) { console.warn("Weather share image read failed:", String(error?.message || error)); return null; }
+}
+
+async function serveWeatherShareImage(request, env, id) {
+  const object = await getWeatherShareObject(env, id);
+  if (!object) return new Response("Share image not found", { status: 404 });
+  const headers = new Headers();
+  object.writeHttpMetadata(headers);
+  headers.set("Content-Type", "image/png");
+  headers.set("Content-Disposition", 'inline; filename="weather-alerts.png"');
+  headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("Cache-Control", "public, max-age=86400, stale-while-revalidate=604800");
+  return new Response(request.method === "HEAD" ? null : object.body, { status: 200, headers });
+}
+
+async function serveWeatherSharePage(request, env, id, url) {
+  const object = await getWeatherShareObject(env, id);
+  if (!object) return new Response("Paylaşım görseli bulunamadı veya süresi doldu.", {
+    status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" }
+  });
+  const target = object.customMetadata?.target === "koy" ? "koy" : "home";
+  const title = target === "koy" ? "Köy Evi · 7 günlük kar uyarısı" : "İstanbul Havası · 7 günlük kar uyarısı";
+  const description = "GFS ve AIFS modellerinin 7 günlük kar ve sulu kar tahmini.";
+  const alertUrl = url.origin + (target === "koy" ? "/koy" : "/") + "#weather-alerts";
+  const imageUrl = url.origin + "/api/weather-share-images/" + id + ".png";
+  const pageUrl = url.origin + "/share/" + id;
+  const esc = value => String(value).replace(/[&<>"']/g, ch => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  })[ch]);
+  const t=esc(title), d=esc(description), img=esc(imageUrl), page=esc(pageUrl), targetUrl=esc(alertUrl);
+  const html='<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
+    '<title>'+t+'</title><meta name="description" content="'+d+'">'+
+    '<meta property="og:type" content="website"><meta property="og:site_name" content="İstanbul Havası">'+
+    '<meta property="og:title" content="'+t+'"><meta property="og:description" content="'+d+'">'+
+    '<meta property="og:url" content="'+page+'"><meta property="og:image" content="'+img+'">'+
+    '<meta property="og:image:secure_url" content="'+img+'"><meta property="og:image:type" content="image/png">'+
+    '<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="'+t+'">'+
+    '<meta name="twitter:description" content="'+d+'"><meta name="twitter:image" content="'+img+'">'+
+    '<style>html{background:#081827;color:#e8f1f6;font:16px system-ui,sans-serif}body{margin:0;padding:24px;display:grid;justify-items:center}main{width:min(100%,1100px)}img{display:block;width:100%;height:auto;border-radius:16px}a{display:inline-block;margin-top:18px;color:#bfeaff;background:#153246;padding:12px 18px;border-radius:10px;text-decoration:none;font-weight:700}</style>'+
+    '</head><body><main><img src="'+img+'" alt="'+t+'"><a href="'+targetUrl+'">Tahminleri görüntüle</a></main></body></html>';
+  return new Response(request.method === "HEAD" ? null : html, {
+    status: 200, headers: { "Content-Type":"text/html; charset=utf-8", "Cache-Control":"public, max-age=300, s-maxage=1800", "X-Content-Type-Options":"nosniff" }
+  });
+}
+
+async function cleanupWeatherShareImages(env) {
+  if (!env.LIVE_ARCHIVE) return;
+  const cutoff = Date.now() - WEATHER_SHARE_TTL_MS;
+  let cursor;
+  try {
+    do {
+      const page = await env.LIVE_ARCHIVE.list({ prefix: WEATHER_SHARE_PREFIX, limit: 1000, ...(cursor ? { cursor } : {}) });
+      const expired = (page.objects || []).filter(o => o.uploaded && new Date(o.uploaded).getTime() < cutoff).map(o => o.key);
+      if (expired.length) await env.LIVE_ARCHIVE.delete(expired);
+      cursor = page.truncated ? page.cursor : undefined;
+    } while (cursor);
+  } catch (error) { console.warn("Weather share cleanup failed:", String(error?.message || error)); }
+}
+
 function stripStrayLiteralNewlineText(response, requestPath = "") {
   const contentType = response.headers.get("content-type") || "";
   if (!contentType.toLowerCase().includes("text/html")) return response;
@@ -509,6 +606,7 @@ export default {
       day: "2-digit"
     }).format(new Date(now.getTime() - 24 * 60 * 60 * 1000));
     ctx.waitUntil(snapshotAnalyticsDay(env, day));
+    ctx.waitUntil(cleanupWeatherShareImages(env));
   },
 
   async fetch(request, env) {
@@ -526,6 +624,16 @@ export default {
         },
       });
     }
+
+    if (path === "/api/weather-share-images" && request.method === "POST") {
+      return createWeatherShareImage(request, env, url);
+    }
+    const imageMatch = path.match(/^\/api\/weather-share-images\/([a-f0-9]{32})\.png$/i);
+    if (imageMatch && (request.method === "GET" || request.method === "HEAD"))
+      return serveWeatherShareImage(request, env, imageMatch[1]);
+    const pageMatch = path.match(/^\/share\/([a-f0-9]{32})$/i);
+    if (pageMatch && (request.method === "GET" || request.method === "HEAD"))
+      return serveWeatherSharePage(request, env, pageMatch[1], url);
 
     // Clean station-share URLs are real homepage routes. Keep the browser URL
     // as /enka, /eyupsultan or /sisli while serving the homepage document.
