@@ -5780,3 +5780,11 @@ html body main .dashboard-top .dashboard-left #balmumcu #sea-effect-precip-badge
   max-width:100%!important;
   box-sizing:border-box!important;
 }
+
+/* Touch-target polish (20261204): small controls get a comfortable hit area without changing the layout. */
+@media (max-width:900px){
+  .station-switch button,
+  .dashboard-left .station-card>.station-switch button{min-height:34px!important;padding:7px 12px!important;font-size:11px!important}
+  .model-picker button{min-height:36px!important}
+}
+.briefing-share-button,.gfs-chart-share-global{font-size:10px!important;padding:6px 10px!important;min-height:26px!important}
