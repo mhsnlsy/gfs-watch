@@ -373,7 +373,9 @@
   }
 
   function shortSnowLabel(item) {
-    if (item.category === "snow" || item.type === "Kar ihtimali") return "Kar";
+    if (item.category === "snow" || item.type === "Kar ihtimali" || item.type === "Deniz etkili kar ihtimali") {
+      return item.marineSupport ? "Deniz etkili kar" : "Kar";
+    }
     if (item.marineSupport) return "Deniz etkili sulu kar";
     return "Sulu kar";
   }
