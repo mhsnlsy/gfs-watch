@@ -257,7 +257,7 @@ assert.equal(api.classifyAifsPoint({
 assert.equal(api.shortSnowLabel({ category: "mixed", marineSupport: true, type: "Deniz etkili sulu kar ihtimali" }), "Deniz etkili sulu kar");
 assert.equal(api.shortSnowLabel({ category: "mixed", marineSupport: false, type: "Sulu kar ihtimali" }), "Sulu kar");
 assert.equal(api.shortSnowLabel({ category: "snow", marineSupport: false, type: "Kar ihtimali" }), "Kar");
-assert.equal(api.shortSnowLabel({ category: "snow", marineSupport: true, type: "Kar ihtimali" }), "Kar");
+assert.equal(api.shortSnowLabel({ category: "snow", marineSupport: true, type: "Deniz etkili kar ihtimali" }), "Deniz etkili kar");
 assert.match(api.conciseReason({
   category: "mixed", marineSupport: true, temp2: 3.0, wet: 1.7, temp850: -8.2, snowline: 100
 }), /^sulu kar sıcaklık aralığı/);
