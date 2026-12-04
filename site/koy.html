@@ -2087,6 +2087,7 @@ html.ipad-mobile-layout .footer{
 }
 
 </style>
+  <link rel="stylesheet" href="./koy-weather-alerts.css?v=20261204-koy-snow-1">
 </head>
 <body data-default-station="home">
   <script>
@@ -2157,6 +2158,27 @@ html.ipad-mobile-layout .footer{
         <div class="history-source-note" id="history-source-note">Sıcaklık ve yağış: MGM Çanakçı gerçek istasyon ölçümleri.</div>
       </section>
       </article>
+      <div class="weather-alerts" id="weather-alerts">
+        <button type="button" class="weather-alerts-toggle" id="weather-alerts-toggle"
+          aria-expanded="false" aria-controls="weather-alerts-panel">
+          <span class="weather-alerts-toggle-copy">
+            <strong>UYARILAR</strong>
+            <span>7 günlük kar / karla karışık yağmur senaryosu</span>
+          </span>
+          <span class="weather-alerts-chevron" aria-hidden="true">⌄</span>
+        </button>
+        <div class="weather-alerts-panel" id="weather-alerts-panel" hidden>
+          <section class="weather-alert-item weather-alert-snow" id="weather-alerts-snow" hidden>
+            <div class="weather-alert-item-head">
+              <strong>7 gün · kar / karla karışık yağmur ihtimali</strong>
+              <span class="weather-alert-caption">GFS ve AIFS tahminleri ayrı ayrı gösterilir · Çanakçı koordinatları · saatler TSİ</span>
+            </div>
+            <div class="weather-alert-snow-list" id="weather-alerts-snow-days"></div>
+          </section>
+          <div class="weather-alerts-status" id="weather-alerts-status" hidden aria-live="polite"></div>
+        </div>
+      </div>
+
       <section class="dashboard-briefing station-briefing-inline" aria-label="Kısa tahmin özeti">
         <div class="briefing" id="briefing" aria-live="polite">
           <div class="briefing-row" id="brief-rain">
@@ -2504,6 +2526,7 @@ html.ipad-mobile-layout .footer{
     <script src="./gfs-cycle-theme.js?v=20261111-theme-fix-1&app=1.6.1"></script>
     <script src="./gfs-api-config.js?v=20261111-api-config-1&app=1.6.1"></script>
     <script src="./koy.js?v=20261203-tsi-cycle-clock-4&app=1.6.1" defer></script>
+    <script src="./koy-weather-alerts.js?v=20261204-live-snow-1" defer></script>
     <script src="./forecast-model-table.js?v=20261203-tsi-cycle-clock-4&app=1.6.1" defer></script>
     <script src="./koy-observation-history.js?v=20261204-feels-1" defer></script>
     <script src="./koy-climate.js?v=20261204-prev-day-1&app=1.6.1" defer></script>
