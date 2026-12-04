@@ -1,0 +1,91 @@
+import fs from "node:fs";
+import vm from "node:vm";
+import assert from "node:assert/strict";
+
+const alertsSource = fs.readFileSync("site/koy-weather-alerts.js", "utf8");
+const tableSource = fs.readFileSync("site/forecast-model-table.js", "utf8");
+assert.ok(tableSource.includes("window.__KOY_FORECAST_MODEL_TABLE__ = snapshot"));
+assert.ok(tableSource.includes('"koy-forecast-model-table-updated"'));
+assert.ok(tableSource.includes('buildThreeHourlyRows(gfsRun, "gfs")'));
+assert.ok(tableSource.includes('buildThreeHourlyRows(aifsRun, "aifs")'));
+assert.ok(alertsSource.includes('const TABLE_EVENT = "koy-forecast-model-table-updated"'));
+assert.ok(!alertsSource.includes("meteopt-f180-live"), "alerts must not use the separate legacy GFS endpoint");
+assert.ok(!alertsSource.includes("weather-alerts="), "alerts must not initiate duplicate forecast requests");
+
+const sandbox = {
+  window: { setInterval() {}, addEventListener() {}, dispatchEvent() {} },
+  document: {
+    readyState: "loading",
+    addEventListener() {},
+    getElementById() { return null; }
+  },
+  console: { warn() {} },
+  CustomEvent: class CustomEvent {
+    constructor(type, init) { this.type = type; this.detail = init && init.detail; }
+  }
+};
+vm.runInNewContext(alertsSource, sandbox);
+const api = sandbox.window.__KOY_HAVASI_ALERTS__;
+assert.ok(api && typeof api.evaluateTableSnapshot === "function");
+
+const runId = "2026-12-04T00:00:00Z";
+const now = Date.parse(runId);
+const coordinates = { latitude: 40.95568999978863, longitude: 39.00662467093394 };
+const gfsRows = [];
+const aifsRows = [];
+for (let lead = 3; lead <= 180; lead += 3) {
+  const valid = new Date(now + lead * 3600000).toISOString();
+  const coldEvent = lead === 24;
+  gfsRows.push({
+    forecast_hour: lead, valid_time_utc: valid,
+    temperature_2m_c: coldEvent ? 0 : 7,
+    humidity_2m_percent: coldEvent ? 100 : 75,
+    temperature_850hpa_c: coldEvent ? -10 : 1,
+    snowln_m: coldEvent ? 50 : 1400,
+    precipitation_3h_mm: coldEvent ? 1.2 : 0,
+    precipitation_6h_mm: null, wind_speed_10m_kmh: 8,
+    wind_direction_10m_deg: 180, precipitation_interval_hours: 3
+  });
+  aifsRows.push({
+    forecast_hour: lead, valid_time_utc: valid,
+    temperature_2m_c: coldEvent ? 1 : 7,
+    humidity_2m_percent: coldEvent ? 95 : 75,
+    temperature_850hpa_c: coldEvent ? -8 : 1,
+    snowln_m: coldEvent ? 100 : 1400,
+    precipitation_6h_mm: lead % 6 === 0 ? (coldEvent ? 1.0 : 0) : null,
+    precipitation_interval_hours: 6, wind_speed_10m_kmh: 8
+  });
+}
+const gfsRun = { run_id_utc: runId, forecast_6_hourly: [{ forecast_hour: 180 }] };
+const aifsRun = { run_id_utc: runId, forecast_3_hourly: aifsRows };
+const snapshot = {
+  version: 1, locationName: "koy", coordinates,
+  docs: {
+    gfs: { location: coordinates, checked_at_utc: runId },
+    aifs: { location: coordinates, models: { aifs: { runs: [aifsRun] } } }
+  },
+  runs: { gfs: [gfsRun], aifs: [aifsRun] },
+  rows: { gfs: gfsRows, aifs: aifsRows }, errors: {}
+};
+
+assert.equal(api.isKoyTableSnapshot(snapshot), true);
+const gfsDoc = api.gfsForecastFromTable(snapshot);
+assert.equal(gfsDoc.location.latitude, coordinates.latitude);
+assert.equal(gfsDoc.location.longitude, coordinates.longitude);
+assert.equal(gfsDoc.forecast_3_hourly.length, 60);
+assert.equal(gfsDoc.forecast_3_hourly.find(row => row.forecast_hour === 24).precipitation_3h_mm, 1.2);
+
+const result = api.evaluateTableSnapshot(snapshot, now);
+assert.ok(result, "the table snapshot should produce a seven-day alert evaluation");
+assert.equal(result.snowAlerts.length, 1);
+assert.equal(result.snowAlerts[0].type, "Kar ihtimali");
+assert.ok(result.days.length > 0);
+assert.ok(api.daySummary(result.days[0].steps).includes("AIFS:"), "AIFS summary remains alongside GFS");
+
+const wrongPoint = {
+  ...snapshot,
+  docs: { ...snapshot.docs, gfs: { location: { latitude: 41.014, longitude: 28.95 } } }
+};
+assert.equal(api.gfsForecastFromTable(wrongPoint), null, "a different model point must never be consumed");
+assert.equal(api.evaluateTableSnapshot({ ...snapshot, locationName: "istanbul" }, now), null);
+console.log("Köy snow alerts: same AIFS/GFS 3-hour table feed and exact house coordinates passed.");
