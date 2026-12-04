@@ -67,14 +67,32 @@ const mixed = api.evaluateForecast(doc([point(48, {
   temperature_850hpa_c: -5,
   snowln: 750,
   precipitation_6h_mm: 0.8,
-  wind_speed_10m_kmh: 14,
-  wind_direction_10m_deg: 35
+  wind_speed_10m_kmh: 25,
+  wind_direction_10m_deg: 35,
+  wind_speed_850hpa_kmh: 25,
+  wind_direction_850hpa_deg: 35
 })]), now, sea);
 assert.equal(mixed.snowAlerts.length, 1);
 assert.match(mixed.snowAlerts[0].type, /Deniz etkili sulu kar/);
 assert.equal(mixed.snowAlerts[0].level, "Düşük");
 assert.ok(mixed.snowAlerts[0].reasons.some(reason => reason.includes("Wet-bulb 1,0–3,5°C aralığında")));
 assert.ok(mixed.snowAlerts[0].reasons.some(reason => reason.includes("Deniz etkisi")));
+
+// Marine support requires both wind layers >20 km/h and both directions northerly.
+{
+  const marineBase = point(48, {
+    temperature_2m_c: 3.0, humidity_2m_percent: 85,
+    temperature_850hpa_c: -5, snowln: 750, precipitation_6h_mm: 0.8,
+    wind_speed_10m_kmh: 25, wind_direction_10m_deg: 35,
+    wind_speed_850hpa_kmh: 25, wind_direction_850hpa_deg: 35
+  });
+  assert.equal(api.scoreSnowPotential({ ...marineBase, wind_speed_10m_kmh: 20 }, 14.2).marineSupport, false);
+  assert.equal(api.scoreSnowPotential({ ...marineBase, wind_speed_850hpa_kmh: 20 }, 14.2).marineSupport, false);
+  assert.equal(api.scoreSnowPotential({ ...marineBase, wind_direction_10m_deg: 180 }, 14.2).marineSupport, false);
+  assert.equal(api.scoreSnowPotential({ ...marineBase, wind_direction_850hpa_deg: 180 }, 14.2).marineSupport, false);
+  assert.equal(api.scoreSnowPotential({ ...marineBase, wind_speed_10m_kmh: 20.1, wind_speed_850hpa_kmh: 20.1 }, 14.2).marineSupport, true);
+}
+
 
 // A south wind must not be treated as a marine snow contribution.
 const south = api.evaluateForecast(doc([point(48, {
@@ -83,8 +101,10 @@ const south = api.evaluateForecast(doc([point(48, {
   temperature_850hpa_c: -5,
   snowln: 750,
   precipitation_6h_mm: 0.8,
-  wind_speed_10m_kmh: 14,
-  wind_direction_10m_deg: 180
+  wind_speed_10m_kmh: 25,
+  wind_direction_10m_deg: 180,
+  wind_speed_850hpa_kmh: 25,
+  wind_direction_850hpa_deg: 180
 })]), now, sea);
 assert.ok(south.snowAlerts.length === 0 || !south.snowAlerts[0].marineSupport);
 
