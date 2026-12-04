@@ -15,7 +15,9 @@
     "binding": "ASSETS",
     "run_worker_first": [
       "/",
-      "/koy*",
+      "/koy",
+      "/koy/",
+      "/koy.html",
       "/__health",
       "/share/*",
       "/admin",
