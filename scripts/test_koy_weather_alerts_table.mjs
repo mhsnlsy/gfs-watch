@@ -81,6 +81,7 @@ const result = api.evaluateTableSnapshot(snapshot, now);
 assert.ok(result, "the table snapshot should produce a seven-day alert evaluation");
 assert.equal(result.snowAlerts.length, 1);
 assert.equal(result.snowAlerts[0].type, "Kar ihtimali");
+assert.equal(result.snowAlerts[0].sticks, true, "0.5 °C or lower surface temperature allows settling");
 assert.ok(result.days.length > 0);
 assert.ok(api.daySummary(result.days[0].steps).includes("AIFS:"), "AIFS summary remains alongside GFS");
 
