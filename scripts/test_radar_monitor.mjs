@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import zlib from "node:zlib";
-import worker from "../radar-worker/src/index.js";
+import worker, { approachMetrics, classifyDbz, formatIntensityLine } from "../radar-worker/src/index.js";
 
 const source = fs.readFileSync("radar-worker/src/index.js", "utf8");
 const zoom = Number(source.match(/^const ZOOM = (\d+);/m)[1]);
@@ -33,12 +33,14 @@ function png(paint, bitDepth = 8, colourType = 6) {
 }
 
 // Pixel position of the monitored point inside its own tile.
-const lat = 41.015, lon = 28.95, n = 2 ** zoom * 256;
+const lat = Number(source.match(/^const LAT = ([\d.]+);/m)[1]);
+const lon = Number(source.match(/^const LON = ([\d.]+);/m)[1]);
+const n = 2 ** zoom * 256;
 const px = Math.floor((lon + 180) / 360 * n);
 const py = Math.floor((1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * n);
 const tx = Math.floor(px / 256), ty = Math.floor(py / 256);
 
-let frame, rainOffset, placeholder = false, sent = [];
+let frame, rainOffset, placeholder = false, telegramDown = false, sent = [], texts = [];
 globalThis.fetch = async (url, init) => {
   url = String(url);
   if (url.includes("weather-maps.json")) {
@@ -53,17 +55,24 @@ globalThis.fetch = async (url, init) => {
     return new Response(png((ix, iy) => x === tx && y === ty && Math.hypot(ix - cx, iy - cy) <= 3 ? [0, 163, 224, 255] : null));
   }
   if (url.includes("tile.openstreetmap.org")) return new Response(png(() => [200, 200, 200, 255]));
-  if (url.includes("api.telegram.org")) { sent.push(url.split("/").pop()); return Response.json({ ok: true }); }
+  if (url.includes("api.telegram.org")) {
+    const method = url.split("/").pop();
+    if (telegramDown) return new Response("{\"ok\":false}", { status: 401 });
+    sent.push(method); if (method === "sendMessage") texts.push(JSON.parse(init.body).text);
+    return Response.json({ ok: true });
+  }
   throw new Error("unexpected request " + url);
 };
 
-let row = null;
+let row = null, wd = null;
 const db = { prepare: sql => ({
-  first: async () => (/radar_state/.test(sql) ? row : null),
+  first: async () => (/FROM radar_state/.test(sql) ? row : /FROM radar_watchdog/.test(sql) ? wd : null),
   run: async () => {},
   bind: (...v) => ({ run: async () => {
     if (/INSERT INTO radar_state/.test(sql)) row = { history_json: v[0], last_frame_ts: v[1], last_alert_ts: v[2],
       last_intensity: v[3], last_telegram_status: v[4], last_telegram_error: v[5], updated_at: v[6] };
+    if (/INSERT INTO radar_watchdog/.test(sql)) wd = { fail_count: v[0], last_error: v[1], open_keys: v[2],
+      notified_keys: v[3], since_ts: v[4], last_notify_ts: v[5], last_send_status: v[6], last_send_error: v[7], checked_at: v[8] };
   } }),
 }) };
 const env = { RADAR_DB: db, TELEGRAM_TOKEN: "test", CHAT_ID: "test" };
@@ -110,4 +119,76 @@ assert.equal(row.last_frame_ts, saved);
 status = await health();
 assert.equal(status.radar_stale, true, "no frame for an hour is reported as stale");
 
-console.log("Radar monitor: zoom limit, alert, cooldown and stale reporting passed.");
+// Watchdog: the stale frame above is a broken chain and is reported once on Telegram.
+assert.equal(sent.at(-1), "sendMessage");
+assert.match(texts.at(-1), /Radar uyarı sistemi arızalı/);
+assert.match(texts.at(-1), /güncellenmiyor/);
+assert.equal(status.watchdog.notified_problems, "stale");
+const before = sent.length;
+await scan(96, 6);
+assert.equal(sent.length, before, "an already reported problem is not repeated every scan");
+await scan(102, 6);
+assert.equal(wd.fail_count, 3);
+assert.match(texts.at(-1), /art arda 3 kez/, "a newly broken part is reported");
+await scan(108, 6);
+assert.equal(sent.length, before + 1);
+await scan(108 + 360, 6);
+assert.match(texts.at(-1), /hâlâ arızalı/, "a reminder follows after 6 hours");
+
+// Provider back: one recovery message, then silence.
+placeholder = false;
+await scan(480, 30);
+assert.match(texts.at(-1), /yeniden çalışıyor/);
+assert.equal(wd.open_keys, ""); assert.equal(wd.notified_keys, "");
+const quietCount = sent.length;
+await scan(490, 30);
+assert.equal(sent.length, quietCount, "a healthy chain sends nothing");
+
+// A failed rain alert is a watchdog problem; Telegram down means the watchdog send fails too
+// and health exposes that for the outside GitHub check.
+telegramDown = true;
+row.last_alert_ts = 0;
+await scan(500, 24); await scan(510, 18);
+assert.notEqual(row.last_telegram_error, "");
+assert.equal(wd.open_keys, "telegram");
+assert.equal(wd.last_send_status, 401);
+status = await health();
+assert.equal(status.watchdog.open_problems, "telegram");
+assert.equal(status.watchdog.notified_problems, "");
+telegramDown = false;
+await scan(520, 12);
+assert.match(texts.at(-1), /yeniden çalışıyor|arızalı/);
+
+// Quiet hours (01:00–06:59 Istanbul) hold watchdog messages back.
+placeholder = true;
+const night = RealDate.parse("2026-12-02T00:30:00Z"); // 03:30 Istanbul
+const nightCount = sent.length;
+for (let i = 0; i < 4; i++) await scan((night - start) / 60000 + i * 6, 6);
+assert.equal(sent.length, nightCount, "no watchdog message in quiet hours");
+assert.ok(wd.open_keys.includes("scan"));
+await scan((RealDate.parse("2026-12-02T04:05:00Z") - start) / 60000, 6); // 07:05
+assert.match(texts.at(-1), /arızalı/, "held message goes out at 07:00");
+
+// dBZ scale with rain rate.
+assert.equal(classifyDbz(10).label, "Çok hafif / çisenti");
+assert.equal(classifyDbz(31).label, "Orta yağmur");
+assert.equal(classifyDbz(40).label, "Kuvvetli yağmur");
+assert.equal(classifyDbz(52).label, "Şiddetli sağanak");
+assert.equal(classifyDbz(58).label, "Çok şiddetli, dolu olabilir");
+assert.match(formatIntensityLine(30), /≈30 dBZ, ~2,7 mm\/sa/);
+
+// Approach rule (point + 250 m).
+const cfg = `${lat},${lon},25,${zoom}`;
+const hist = (...d) => d.map((km, i) => ({ ts: 600 * i, cfg, min_dist_km: km }));
+const curr = (km) => ({ min_dist_km: km, near_dx: -5, near_dy: 0 });
+let m = approachMetrics(curr(5), hist(9, 7), 1200);
+assert.equal(m.approaching, true); assert.equal(m.from_dir, "B");
+assert.equal(m.eta_min, 24, "4.75 km at 0.2 km/min");
+assert.equal(approachMetrics(curr(4.1), hist(5, 4.1), 1200).approaching, false, "one-pixel jitter is not movement");
+assert.equal(approachMetrics(curr(20), hist(24, 22), 1200).approaching, false, "arrival beyond 60 min does not alert");
+assert.equal(approachMetrics(curr(9), hist(5, 7), 1200).approaching, false, "receding rain does not alert");
+m = approachMetrics(curr(0), hist(3, 1.8), 1200);
+assert.equal(m.reached, true); assert.equal(m.approaching, false);
+assert.equal(approachMetrics(curr(0), hist(1, 0), 1200).reached, false, "already over the point: no repeat");
+
+console.log("Radar monitor: zoom limit, alert, cooldown, stale reporting, watchdog, dBZ scale and 250 m rule passed.");
