@@ -11,7 +11,7 @@
     height:auto!important;
     padding:10px 0!important;
     column-gap:10px!important;
-    row-gap:30px!important;
+    row-gap:8px!important;
   }
   .topbar .brand{grid-column:1;grid-row:1!important;margin:0!important}
   .topbar .top-right{grid-column:2;grid-row:1!important;margin-left:0!important}
@@ -22,9 +22,9 @@
     width:100%!important;
     max-width:100%!important;
     display:flex!important;
-    gap:16px!important;
+    gap:0!important;
     margin:0!important;
-    padding:0 12px!important;
+    padding:0 6px!important;
     box-sizing:border-box!important;
     overflow-x:auto!important;
     white-space:nowrap!important;
@@ -32,11 +32,12 @@
   }
   .topbar nav::-webkit-scrollbar{display:none!important}
   .topbar nav a{
-    min-height:0!important;
+    min-height:38px!important;
     height:auto!important;
-    display:inline!important;
+    display:inline-flex!important;
+    align-items:center!important;
     flex:none!important;
-    padding:0!important;
+    padding:0 4px!important;
     margin:0!important;
     border:0!important;
     border-radius:0!important;
@@ -49,5 +50,5 @@
 
 /* Longer navigation labels on narrow phones */
 @media(max-width:420px){
-  .topbar nav{gap:11px!important}
+  .topbar nav{gap:0!important}
 }
