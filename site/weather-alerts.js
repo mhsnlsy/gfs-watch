@@ -414,8 +414,13 @@
     const out = [];
     for (const step of steps) {
       const last = out[out.length - 1];
-      if (last && last.cat === step.cat && last.level === step.level) last.steps.push(step);
-      else out.push({ cat: step.cat, level: step.level, steps: [step] });
+      const sameSnowSettling = step.cat !== "snow" ||
+        (last && last.steps[last.steps.length - 1].sticks === step.sticks);
+      if (last && last.cat === step.cat && last.level === step.level && sameSnowSettling) {
+        last.steps.push(step);
+      } else {
+        out.push({ cat: step.cat, level: step.level, steps: [step] });
+      }
     }
     return out;
   }
@@ -431,9 +436,10 @@
       const startStamp = Number.isFinite(window?.from) ? window.from : step.startStamp;
       const endStamp = Number.isFinite(window?.to) ? window.to : step.endStamp;
       const last = out[out.length - 1];
-      if (last && last.kind === kind && startStamp <= last.endStamp + 30 * 60000) {
+      const sticks = !!step.aifs?.sticks;
+      if (last && last.kind === kind && last.sticks === sticks &&
+          startStamp <= last.endStamp + 30 * 60000) {
         last.endStamp = Math.max(last.endStamp, endStamp);
-        last.sticks = last.sticks || !!step.aifs?.sticks;
       } else {
         out.push({ kind, startStamp, endStamp, sticks: !!step.aifs?.sticks });
       }
@@ -479,27 +485,26 @@
           ? (run.steps.some(step => step.gfs?.sticks)
             ? " (zeminde tutması bekleniyor)" : " (zeminde tutma ihtimali daha düşük)")
           : "";
-        return time + " saatlerinde " + run.level + " olasılıklı " + phrase + sticking;
+        return time + " saatlerinde " + run.level + " olasılıklı " + phrase + sticking + ".";
       })
     );
     return groups.length
-      ? "GFS: " + groups.join("; ") + "."
+      ? "GFS: " + groups.join(" ")
       : "GFS: Bu gün için kar veya sulu kar ihtimali vermiyor.";
   }
 
   function aifsSnowLine(steps) {
     const groups = ["snow", "mixed"].flatMap(kind => {
       const ranges = aifsSnowRuns(steps, kind).map(range =>
-        rangeLabel(range, range) + (kind === "snow"
-          ? (range.sticks ? " (zeminde tutması bekleniyor)" : " (zeminde tutma ihtimali daha düşük)")
-          : "")
+        rangeLabel(range, range) + " saatlerinde " +
+        (kind === "snow" ? "kar" : "sulu kar") + " ihtimali" +
+        (kind === "snow"
+          ? (range.sticks ? " (zeminde tutması bekleniyor)." : " (zeminde tutma ihtimali daha düşük).")
+          : ".")
       );
-      return ranges.length
-        ? [ranges.join(" ve ") + " saatlerinde " +
-          (kind === "snow" ? "kar" : "sulu kar") + " ihtimali"]
-        : [];
+      return ranges;
     });
-    if (groups.length) return "AIFS: " + groups.join("; ") + ".";
+    if (groups.length) return "AIFS: " + groups.join(" ");
     return steps.some(step => step.aifsCat !== null)
       ? "AIFS: Bu gün için kar veya sulu kar ihtimali vermiyor."
       : "AIFS: Bu gün için karşılaştırılabilir tahmin verisi yok.";

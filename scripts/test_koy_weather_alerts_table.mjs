@@ -91,4 +91,31 @@ const wrongPoint = {
 };
 assert.equal(api.gfsForecastFromTable(wrongPoint), null, "a different model point must never be consumed");
 assert.equal(api.evaluateTableSnapshot({ ...snapshot, locationName: "istanbul" }, now), null);
+
+{
+  const start = Date.parse("2026-12-04T00:00:00Z");
+  const hour = 3600000;
+  const parentheticalSteps = [
+    {
+      cat: "snow", level: "Düşük", startStamp: start, endStamp: start + 3 * hour,
+      sticks: false, gfs: { sticks: false, rain: 1 },
+      aifsCat: "snow", aifs: { sticks: false, window: { from: start, to: start + 6 * hour } }
+    },
+    {
+      cat: "snow", level: "Düşük", startStamp: start + 3 * hour, endStamp: start + 6 * hour,
+      sticks: true, gfs: { sticks: true, rain: 1 },
+      aifsCat: "snow", aifs: { sticks: true, window: { from: start + 6 * hour, to: start + 12 * hour } }
+    }
+  ];
+  const summary = api.daySummary(parentheticalSteps);
+  assert.match(summary,
+    /GFS: 03–06 saatlerinde düşük olasılıklı kar \\(zeminde tutma ihtimali daha düşük\\)\\. 06–09 saatlerinde düşük olasılıklı kar \\(zeminde tutması bekleniyor\\)\\./,
+    "GFS parentheticals end their own sentences and separate settling states");
+  assert.match(summary,
+    /AIFS: 03–09 saatlerinde kar ihtimali \\(zeminde tutma ihtimali daha düşük\\)\\. 09–15 saatlerinde kar ihtimali \\(zeminde tutması bekleniyor\\)\\./,
+    "AIFS parentheticals end their own sentences and separate settling states");
+  assert.doesNotMatch(summary, /03–09 \\(zeminde|09–15 \\(zeminde/,
+    "settling notes must not interrupt a time-range phrase");
+}
+
 console.log("Köy snow alerts: same AIFS/GFS 3-hour table feed and exact house coordinates passed.");
