@@ -642,14 +642,14 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
               </div>
               <article class="pressure-card pressure-center-dashboard">
                 <div class="pressure-summary">
-                  <div class="pressure-summary-block">
-                    <span class="pressure-summary-title">🔴 Siklonlar</span>
+                  <div class="pressure-summary-block pressure-cyclone-block">
+                    <div class="pressure-summary-title"><span>🔴 Siklonlar</span><span class="pressure-count" id="pressure-cyclone-count">— iz</span></div>
                     <ul class="pressure-list pressure-forecast-list" id="pressure-cyclone-forecast">
                       <li>GFS 0–120 saat siklon tahmini yükleniyor…</li>
                     </ul>
                   </div>
-                  <div class="pressure-summary-block">
-                    <span class="pressure-summary-title">🔵 Yüksek basınç</span>
+                  <div class="pressure-summary-block pressure-high-block">
+                    <div class="pressure-summary-title"><span>🔵 Yüksek basınç</span><span class="pressure-count" id="pressure-high-count">— merkez</span></div>
                     <ul class="pressure-list pressure-forecast-list" id="pressure-high-forecast">
                       <li>GFS 0–120 saat yüksek basınç tahmini yükleniyor…</li>
                     </ul>
@@ -661,7 +661,7 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
                 </div>
                 <div class="pressure-trend" id="pressure-trend"><strong>Hareket ve trend:</strong> GFS merkez hareketi ve basınç eğilimi hesaplanıyor…</div>
 <div class="pressure-impact"><strong>İstanbul özeti:</strong> 0–120 saatlik GFS basınç merkezi tahmini, her yeni GFS döngüsünde otomatik yenilenir. Karadeniz özel siklon filtresi, sığ ve kapalı alçakları da ayrıca tarar.</div>
-                <div class="pressure-explainer">Güncel merkezler, geçerlilik saati şu ana en yakın GFS 0.25° deniz seviyesi basıncı adımından seçilir. 1500 km ana kapsama alanına uzanan siklonların gerçek merkezini bulmak için 500 km dış tarama tamponu kullanılır; 120 saatlik tahminler model senaryosudur.</div>
+                <div class="pressure-explainer">Siklonun “o tarihten itibaren kalan süresi”, karttaki geçerlilik saatinden GFS izindeki son tespit adımına kadar hesaplanır. Tek adımlı izlerde süre verilmez; son tespit zamanı kesin dağılma tarihi değildir. Tüm saatler TSİ'dir.</div>
               </article>
             </aside>
   </div>
@@ -850,7 +850,7 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
   <script src="./gfs-api-config.js?v=20261107-cloudflare-edge-2&app=1.6.1" defer></script>
   <script src="./gfs-comparison-tooltip.js?v=20261114-gfs-share-3&app=1.6.1" defer></script>
     <script type="module" src="./istanbul-sky.js?v=20261111-station-weather-icons-1"></script>
-    <script src="./home-app.js?v=20261204-cyclone-tracks-2&app=1.6.1" defer></script>
+    <script src="./home-app.js?v=20261204-pressure-life-1&app=1.6.1" defer></script>
     <script src="./koy-climate.js?v=20261204-prev-day-1&app=1.6.1" defer></script>
     <script src="./home-observation-history.js?v=20261204-feels-1&app=1.6.1" defer></script>
   
