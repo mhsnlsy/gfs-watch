@@ -154,6 +154,8 @@ document.addEventListener("DOMContentLoaded", () => {
 .koy-climate-panel,.koy-climate-side-panel{width:100%;min-width:0;box-sizing:border-box}
 .koy-climate-side-panel{background:linear-gradient(145deg,rgba(11,29,45,.98),rgba(8,23,37,.99));border:1px solid rgba(125,211,215,.12);border-radius:24px;padding:22px;overflow:hidden}
 .koy-climate-side-panel .climate-longterm-section{margin-top:0;padding-top:0;border-top:0}
+.climate-day-nav{margin-left:auto;align-self:center;white-space:nowrap;border:1px solid rgba(125,211,215,.28);background:rgba(125,211,215,.06);color:#c6f0ec;border-radius:999px;min-height:34px;padding:0 14px;font:600 11px "DM Sans",sans-serif;cursor:pointer}
+.climate-day-nav[hidden]{display:none}
 .koy-climate-side-panel .climate-long-title{margin-top:17px}
 .koy-climate-panel{background:linear-gradient(145deg,rgba(11,29,45,.98),rgba(8,23,37,.99));border:1px solid rgba(125,211,215,.12);border-radius:24px;padding:22px;overflow:hidden}
 .koy-climate-head{display:flex;justify-content:space-between;gap:18px;align-items:flex-start}
@@ -768,6 +770,8 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
         <button class="climate-tab active" type="button" data-model="cerra" role="tab" aria-selected="true">CERRA</button>
         <button class="climate-tab" type="button" data-model="era5" role="tab" aria-selected="false">ERA5</button>
         <button class="climate-tab" type="button" data-model="era5_land" role="tab" aria-selected="false">ERA5-Land</button>
+        <button type="button" class="climate-day-nav" id="climate-prev-day">← Önceki gün</button>
+        <button type="button" class="climate-day-nav" id="climate-current-day" hidden>Bugüne dön</button>
       </div>
       <div class="climate-long-title" id="climate-long-title">LONG TERM FOR NOV 19 · CERRA · 1984–2026 · 5.5 KM</div>
     <div class="climate-range">
@@ -784,7 +788,7 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
 
     <div class="climate-extra">
       <div class="climate-card wide">
-        <div class="label">Bugünün ortalama sıcaklığı</div>
+        <div class="label" id="climate-today-label">Bugünün ortalama sıcaklığı</div>
         <div class="value" id="climate-today-mean">— °C</div>
         <div class="small" id="climate-today-count">— ölçüm · 2 dk aralıklarla</div>
         <div class="small" id="climate-today-updated">Son ölçüm: — · veri kontrolü: —</div>
@@ -796,7 +800,7 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
         <div class="small" id="climate-record-year">—</div>
       </div>
       <div class="climate-card wide">
-        <div class="label">Bugün ölçülen yağış · TSİ 00:00&#39;dan itibaren</div>
+        <div class="label" id="climate-precip-label">Bugün ölçülen yağış · TSİ 00:00&#39;dan itibaren</div>
         <div class="value" id="climate-today-precip">— mm</div>
         <div class="small" id="climate-precip-ratio">—</div>
       </div>
@@ -847,7 +851,7 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
   <script src="./gfs-comparison-tooltip.js?v=20261114-gfs-share-3&app=1.6.1" defer></script>
     <script type="module" src="./istanbul-sky.js?v=20261111-station-weather-icons-1"></script>
     <script src="./home-app.js?v=20261202-feels-like-1&app=1.6.1" defer></script>
-    <script src="./koy-climate.js?v=20261202-verified-daily-rain-1&app=1.6.1" defer></script>
+    <script src="./koy-climate.js?v=20261204-prev-day-1&app=1.6.1" defer></script>
     <script src="./home-observation-history.js?v=20261204-chip-1&app=1.6.1" defer></script>
   
   <div id="pull-refresh-indicator" role="status" aria-live="polite"><span class="pull-refresh-icon">↓</span><span class="pull-refresh-label">Yenilemek için aşağı çek</span></div>

@@ -73,8 +73,11 @@ assert.ok(html.includes('id="climate-current-month"'), "homepage must render the
 assert.ok(ui.includes('$("climate-prev-month")?.addEventListener("click", selectPreviousMonth)'),
   "previous-month button must have a working click handler");
 assert.ok(ui.includes("getJSON(monthlyEndpoint(target))"), "previous-month click must retrieve historical station data");
-assert.ok(ui.includes("const todayMean = asNumber(currentMonthData?.today?.mean_temp_c);"),
+assert.ok(ui.includes("const todayMean = asNumber(view.today.mean_temp_c);") &&
+  ui.includes("return { past: false, today: currentMonthData?.today || {}, current: currentMonthData?.current || {} };"),
   "today's live reading must remain tied to the current month while a historical month is selected");
+assert.ok(html.includes('id="climate-prev-day"') && html.includes('id="climate-current-day"'), "homepage must render the previous-day buttons");
+assert.ok(ui.includes('"&date=" + encodeURIComponent(selectedDay.date)'), "previous-day view must request the stored long-term snapshot of that date");
 
 // The panel script is shared with the Köy page and falls back to its station name.
 const climateSection = html.match(/<section[^>]*id="istanbul-climate"[^>]*>/)?.[0] || "";
