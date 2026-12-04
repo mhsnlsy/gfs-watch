@@ -118,4 +118,68 @@ assert.equal(api.evaluateTableSnapshot({ ...snapshot, locationName: "istanbul" }
     "settling notes must not interrupt a time-range phrase");
 }
 
-console.log("Köy snow alerts: same AIFS/GFS 3-hour table feed and exact house coordinates passed.");
+
+{
+  function createHashBoot(hash) {
+    const listeners = {};
+    const button = {
+      attributes: { "aria-expanded": "false" },
+      listeners: {},
+      getAttribute(name) { return this.attributes[name] ?? null; },
+      setAttribute(name, value) { this.attributes[name] = value; },
+      addEventListener(name, callback) { this.listeners[name] = callback; }
+    };
+    const panel = { hidden: true };
+    const status = { hidden: true, textContent: "" };
+    const elements = {
+      "weather-alerts-toggle": button,
+      "weather-alerts-panel": panel,
+      "weather-alerts-status": status
+    };
+    const window = {
+      location: { hash },
+      setInterval() {},
+      addEventListener(name, callback) { listeners[name] = callback; },
+      dispatchEvent() {}
+    };
+    const sandbox = {
+      window,
+      document: {
+        readyState: "complete",
+        addEventListener() {},
+        getElementById(id) { return elements[id] || null; }
+      },
+      console: { warn() {} },
+      CustomEvent: class CustomEvent {
+        constructor(type, init) { this.type = type; this.detail = init && init.detail; }
+      }
+    };
+    vm.runInNewContext(rulesSource, sandbox);
+    vm.runInNewContext(alertsSource, sandbox);
+    return { button, panel, listeners, window };
+  }
+
+  const directLink = createHashBoot("#weather-alerts");
+  assert.equal(directLink.button.getAttribute("aria-expanded"), "true",
+    "opening /koy#weather-alerts directly expands the alert panel");
+  assert.equal(directLink.panel.hidden, false,
+    "the alert panel is visible for a direct hash link");
+
+  const hashChange = createHashBoot("");
+  assert.equal(hashChange.panel.hidden, true,
+    "without the alerts hash the panel preserves its normal collapsed state");
+  hashChange.window.location.hash = "#weather-alerts";
+  hashChange.listeners.hashchange();
+  assert.equal(hashChange.button.getAttribute("aria-expanded"), "true",
+    "changing the hash to #weather-alerts expands the panel");
+
+  hashChange.button.listeners.click();
+  assert.equal(hashChange.panel.hidden, true,
+    "the normal toggle still closes the panel");
+  hashChange.window.location.hash = "#other-section";
+  hashChange.listeners.hashchange();
+  assert.equal(hashChange.panel.hidden, true,
+    "unrelated hashes do not force the panel open");
+}
+
+console.log("Köy snow alerts: same AIFS/GFS 3-hour table feed, direct hash opening and exact house coordinates passed.");
