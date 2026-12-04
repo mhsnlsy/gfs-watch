@@ -62,6 +62,18 @@ export function isAifsRefreshDue(nowMs) {
   return local.getUTCMinutes() % aifsRefreshIntervalMinutes(nowMs) === 0;
 }
 
+// Read-through freshness guard for public pages. Cron normally refreshes AIFS
+// every 2 minutes in fast windows and every 15 minutes otherwise. If Cron is
+// delayed or disabled, the next page request repairs the archive instead of
+// silently serving an old model check forever.
+export function aiArchiveNeedsRefresh(doc, nowMs = Date.now()) {
+  const checkedAt = Date.parse(doc?.checked_at_utc || "");
+  if (!Number.isFinite(checkedAt)) return true;
+  const ageMs = nowMs - checkedAt;
+  const staleAfterMs = Math.max(5 * 60 * 1000, aifsRefreshIntervalMinutes(nowMs) * 2 * 60 * 1000);
+  return ageMs < -60 * 1000 || ageMs > staleAfterMs;
+}
+
 export function candidateCycles(nowMs) {
   const latest = Math.floor((nowMs - EARLIEST_AGE_HOURS * HOUR_MS) / (STEP * HOUR_MS)) * STEP * HOUR_MS;
   const cycles = [];
