@@ -91,6 +91,7 @@
         container, button, options.buttonId, options.filename
       );
       const shareUrl = alertPageUrl();
+      const shareText = options.shareLabel + "\n" + shareUrl;
 
       try {
         if (navigator.share) {
@@ -109,7 +110,7 @@
           } else {
             const data = {
               title: options.shareTitle,
-              text: options.shareLabel + "\n" + shareUrl
+              text: shareText
             };
             if (canShareImage) data.files = [imageFile];
             await navigator.share(data);
