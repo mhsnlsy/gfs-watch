@@ -132,7 +132,7 @@ const atLimit = api.evaluateForecast(doc([point(48, {
 })]), now, sea);
 assert.equal(atLimit.snowAlerts.length, 1, "3.0 °C is inclusive for sleet");
 
-// Any value above 4.0 °C must not produce snow/sleet, even with a strong
+// Any value above 3.0 °C must not produce snow/sleet, even with a strong
 // northerly wind, warm sea and upper-air cold signal.
 for (const temp of [4.1, 5.0, 6.4, 8.0]) {
   const aboveLimit = api.evaluateForecast(doc([point(48, {
