@@ -338,7 +338,7 @@ def main() -> None:
     assert "pressure-cyclone-count" in index and "pressure-high-count" in index
     assert ".pressure-forecast-item" in home_css
     assert "20261204 — GFS pressure panel" in home_css
-    assert "home-app.js?v=20261204-pressure-life-1" in index
+    assert "home-app.js?v=20261204-pressure-life-2" in index
     assert "const trackId=selection.track&&selection.track.id;" in home_app
     assert "const displaySteps=[" in home_app
     assert "const lowByBasin" not in home_app
