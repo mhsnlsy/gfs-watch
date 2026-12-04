@@ -109,7 +109,7 @@ assert.equal(api.evaluateTableSnapshot({ ...snapshot, locationName: "istanbul" }
   ];
   const summary = api.daySummary(parentheticalSteps);
   assert.match(summary,
-    /GFS: 03–06 saatlerinde düşük olasılıklı kar \(zeminde tutma ihtimali daha düşük\)\. 06–09 saatlerinde düşük olasılıklı kar \(zeminde tutması bekleniyor\)\./,
+    /GFS: 03–06 saatlerinde Düşük olasılıklı kar \(zeminde tutma ihtimali daha düşük\)\. 06–09 saatlerinde Düşük olasılıklı kar \(zeminde tutması bekleniyor\)\./,
     "GFS parentheticals end their own sentences and separate settling states");
   assert.match(summary,
     /AIFS: 03–09 saatlerinde kar ihtimali \(zeminde tutma ihtimali daha düşük\)\. 09–15 saatlerinde kar ihtimali \(zeminde tutması bekleniyor\)\./,
