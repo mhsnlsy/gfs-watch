@@ -112,6 +112,8 @@ jobs:
 
       - name: Test live-card weather alerts
         run: node scripts/test_weather_alerts.mjs
+      - name: Test Köy snow alerts consume model table
+        run: node scripts/test_koy_weather_alerts_table.mjs
 
       - name: Test tomorrow local wind phrase
         run: node scripts/test_tomorrow_local_wind.mjs
@@ -144,6 +146,7 @@ jobs:
           node --check site/model-score.js
           node --check site/aifs-aigfs.js
           node --check site/forecast-model-table.js
+          node --check site/koy-weather-alerts.js
           node --check site/home-app.js
           node --check site/weather-alerts.js
           node --check koy-gfs-worker/src/index.js
