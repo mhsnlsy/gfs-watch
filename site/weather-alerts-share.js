@@ -3,6 +3,7 @@
   "use strict";
 
   let captureLibraryPromise = null;
+  let shareInProgress = false;
   const $ = id => document.getElementById(id);
 
   function ensureCaptureLibrary() {
@@ -71,33 +72,47 @@
   async function share(options) {
     const button = $(options.buttonId);
     const container = $(options.containerId);
-    if (!button || !container) return;
+    if (!button || !container || shareInProgress) return;
 
-    const imageFile = await buildShareImage(
-      container, button, options.buttonId, options.filename
-    );
-    const text = options.shareLabel + "\n" + shareUrl();
-
+    shareInProgress = true;
+    const wasDisabled = !!button.disabled;
+    button.disabled = true;
     try {
-      if (navigator.share) {
-        const data = { title: options.shareTitle, text };
-        if (imageFile && navigator.canShare && navigator.canShare({ files: [imageFile] })) {
-          data.files = [imageFile];
+      const imageFile = await buildShareImage(
+        container, button, options.buttonId, options.filename
+      );
+      const url = shareUrl();
+      const text = options.shareLabel + "\n" + url;
+
+      try {
+        if (navigator.share) {
+          // One PNG attachment only. Keep the destination in ShareData.url:
+          // Chromium can expose a temporary WebShare file path in text when
+          // files and text are sent together.
+          const data = { title: options.shareTitle, url };
+          const files = imageFile ? [imageFile] : [];
+          const canShareFile = files.length === 1 && navigator.canShare &&
+            navigator.canShare({ files });
+          if (canShareFile) data.files = files;
+          else data.text = text;
+          await navigator.share(data);
+          return;
         }
-        await navigator.share(data);
-        return;
+      } catch (error) {
+        if (error && error.name === "AbortError") return;
       }
-    } catch (error) {
-      if (error && error.name === "AbortError") return;
-    }
 
-    try {
-      await navigator.clipboard.writeText(text);
-      const old = button.textContent;
-      button.textContent = "✓";
-      setTimeout(() => { button.textContent = old; }, 1800);
-    } catch (_) {
-      window.prompt("Paylaşım bağlantısı", text);
+      try {
+        await navigator.clipboard.writeText(text);
+        const old = button.textContent;
+        button.textContent = "✓";
+        setTimeout(() => { button.textContent = old; }, 1800);
+      } catch (_) {
+        window.prompt("Paylaşım bağlantısı", text);
+      }
+    } finally {
+      button.disabled = wasDisabled;
+      shareInProgress = false;
     }
   }
 
