@@ -182,4 +182,46 @@ assert.equal(api.evaluateTableSnapshot({ ...snapshot, locationName: "istanbul" }
     "unrelated hashes do not force the panel open");
 }
 
-console.log("Köy snow alerts: same AIFS/GFS 3-hour table feed, direct hash opening and exact house coordinates passed.");
+
+{
+  const start = Date.parse("2026-12-03T21:00:00Z"); // 00:00 TSİ
+  const hour = 3600000;
+  const adjacentSnowSteps = [
+    {
+      cat: "snow", level: "orta", startStamp: start, endStamp: start + 3 * hour,
+      sticks: true, gfs: { sticks: true, rain: 1 }, aifsCat: null, aifs: null
+    },
+    {
+      cat: "snow", level: "düşük", startStamp: start + 3 * hour, endStamp: start + 6 * hour,
+      sticks: true, gfs: { sticks: true, rain: 1 }, aifsCat: null, aifs: null
+    }
+  ];
+  const summary = api.daySummary(adjacentSnowSteps);
+  assert.match(summary,
+    /GFS: 00–03 orta, 03–06 düşük olasılıklı kar \\(zeminde tutması bekleniyor\\)\\./,
+    "adjacent GFS snow periods with different chances stay in one sentence");
+}
+
+{
+  const stamp = Date.parse("2026-12-04T00:00:00Z");
+  const aifsDoc = {
+    models: { aifs: { runs: [{
+      run_id_utc: "2026-12-04T00:00:00Z",
+      forecast_3_hourly: [{
+        valid_time_utc: new Date(stamp).toISOString(),
+        temperature_2m_c: 0.4,
+        humidity_2m_percent: 100,
+        temperature_850hpa_c: -8,
+        precipitation_6h_mm: 0.8,
+        // Older/foreign metadata must not turn the native six-hour amount into a 24h window.
+        precipitation_interval_hours: 24
+      }]
+    }] } }
+  };
+  const slice = api.aifsSliceAt(aifsDoc, stamp);
+  assert.equal(slice.category, "snow");
+  assert.equal(slice.window.to - slice.window.from, 6 * 3600000,
+    "AIFS native six-hour rainfall is displayed as an exact six-hour window");
+}
+
+console.log("Köy snow alerts: adjacent GFS probability ranges and exact AIFS six-hour windows passed.");

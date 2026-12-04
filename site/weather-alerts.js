@@ -261,9 +261,9 @@
     return null; // Missing precipitation or thermal diagnostics are never counted as a verdict.
   }
 
-  // AIFS gives rain only as 6-hour totals at its native endpoints (the table shows them
-  // the same way: F006, F012, ...). The 3-hour half-steps between them carry temperature
-  // and profile but no rain, so they report "no 3-hour rain data" instead of borrowing.
+  // AIFS precipitation is published as native six-hour totals at F006, F012, ...
+  // Keep the alert window at six hours even when legacy interval metadata is missing
+  // or incorrect. The 3-hour rows between native endpoints do not carry their own rain.
   function aifsSliceAt(doc, stamp) {
     const run = latestAifsRun(doc);
     const point = aifsPointAtTime(run, stamp);
@@ -271,8 +271,11 @@
     const own = num(point.precipitation_6h_mm ?? point.precipitation_interval_mm);
     const verdict = classifyAifsPoint(point, own);
     if (!verdict) return null;
-    const span = num(point.precipitation_interval_hours) || 6;
-    const window = own !== null && span > 3 ? { from: stamp, to: stamp + span * HOUR_MS, mm: own } : null;
+    const pointStamp = Date.parse(point.valid_time_utc || "");
+    const startStamp = Number.isFinite(pointStamp) ? pointStamp : stamp;
+    const window = own !== null
+      ? { from: startStamp, to: startStamp + 6 * HOUR_MS, mm: own }
+      : null;
     return { ...verdict, window };
   }
 
@@ -420,15 +423,37 @@
     const out = [];
     for (const step of steps) {
       const last = out[out.length - 1];
+      const previousStep = last?.steps[last.steps.length - 1];
+      const contiguous = last && step.startStamp <= previousStep.endStamp + 30 * 60000;
       const sameSnowSettling = step.cat !== "snow" ||
-        (last && last.steps[last.steps.length - 1].sticks === step.sticks);
-      if (last && last.cat === step.cat && last.level === step.level && sameSnowSettling) {
+        (last?.cat === "snow" && previousStep?.sticks === step.sticks);
+      if (last && last.cat === step.cat && contiguous && sameSnowSettling) {
+        // Keep adjacent snow periods together across probability-level changes.
+        // The individual levels are rendered as sub-ranges below.
         last.steps.push(step);
       } else {
-        out.push({ cat: step.cat, level: step.level, steps: [step] });
+        out.push({ cat: step.cat, steps: [step] });
       }
     }
     return out;
+  }
+
+  function gfsProbabilitySegments(run) {
+    const segments = [];
+    for (const step of run.steps) {
+      const last = segments[segments.length - 1];
+      if (last && last.level === step.level &&
+          step.startStamp <= last.endStamp + 30 * 60000) {
+        last.endStamp = Math.max(last.endStamp, step.endStamp);
+      } else {
+        segments.push({
+          startStamp: step.startStamp,
+          endStamp: step.endStamp,
+          level: step.level || "belirsiz"
+        });
+      }
+    }
+    return segments;
   }
 
   const KIND_TEXT = { snow: "Kar ihtimali", mixed: "Sulu kar ihtimali" };
@@ -440,7 +465,9 @@
       if (step.aifsCat !== kind) continue;
       const window = step.aifs?.window;
       const startStamp = Number.isFinite(window?.from) ? window.from : step.startStamp;
-      const endStamp = Number.isFinite(window?.to) ? window.to : step.endStamp;
+      const candidateEnd = Number.isFinite(window?.to) ? window.to : null;
+      const endStamp = candidateEnd !== null && candidateEnd > startStamp
+        ? candidateEnd : startStamp + 6 * HOUR_MS;
       const last = out[out.length - 1];
       const sticks = !!step.aifs?.sticks;
       if (last && last.kind === kind && last.sticks === sticks &&
@@ -485,13 +512,19 @@
   function gfsSnowLine(steps) {
     const groups = ["snow", "mixed"].flatMap(kind =>
       runs(steps).filter(item => item.cat === kind).map(run => {
-        const time = rangeLabel(run.steps[0], run.steps[run.steps.length - 1]);
+        const segments = gfsProbabilitySegments(run);
         const phrase = kind === "snow" ? "kar" : "sulu kar";
+        const probability = segments.length === 1
+          ? rangeLabel(segments[0], segments[0]) + " saatlerinde " +
+            segments[0].level + " olasılıklı "
+          : segments.map(segment =>
+              rangeLabel(segment, segment) + " " + segment.level
+            ).join(", ") + " olasılıklı ";
         const sticking = kind === "snow"
-          ? (run.steps.some(step => step.gfs?.sticks)
+          ? (run.steps.every(step => step.gfs?.sticks)
             ? " (zeminde tutması bekleniyor)" : " (zeminde tutma ihtimali daha düşük)")
           : "";
-        return time + " saatlerinde " + run.level + " olasılıklı " + phrase + sticking + ".";
+        return probability + phrase + sticking + ".";
       })
     );
     return groups.length
