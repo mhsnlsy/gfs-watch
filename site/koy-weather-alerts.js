@@ -2,14 +2,11 @@
 (function () {
   "use strict";
 
-  const GFS_URLS = [
-    "https://gfs-watch-koy-gfs.muhsin-ulusoy.workers.dev/api/meteopt-f180-live",
-    "/api/koy-gfs/meteopt-f180-live"
-  ];
-  const AIFS_URLS = [
-    "https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev/ai/koy-verification?runs=4",
-    "/ai/koy-verification?runs=4"
-  ];
+  const TABLE_EVENT = "koy-forecast-model-table-updated";
+  const EXPECTED_COORDINATES = {
+    latitude: 40.95568999978863,
+    longitude: 39.00662467093394
+  };
   const SST_URL = null; // Do not reuse Istanbul coastal SST for inland Çanakçı.
   const SEVEN_DAYS_MS = 168 * 3600000;
   const SST_MAX_AGE_MS = 48 * 3600000;
@@ -73,7 +70,7 @@
   }
 
   function scoreSnowPotential(point, seaTemperature) {
-    const rain = num(point.precipitation_6h_mm ?? point.precipitation_interval_mm);
+    const rain = num(point.precipitation_3h_mm ?? point.precipitation_6h_mm ?? point.precipitation_interval_mm);
     const temp2 = num(point.temperature_2m_c);
     const temp850 = num(point.temperature_850hpa_c);
     const humidity = num(point.humidity_2m_percent);
@@ -317,7 +314,7 @@
 
   function buildStep(item, scored, aifs, key) {
     const point = item.point;
-    const rain = num(point.precipitation_6h_mm ?? point.precipitation_interval_mm);
+    const rain = num(point.precipitation_3h_mm ?? point.precipitation_6h_mm ?? point.precipitation_interval_mm);
     const temp2 = num(point.temperature_2m_c);
     const humidity = num(point.humidity_2m_percent);
     let cat, level = null, note;
@@ -349,7 +346,8 @@
   function evaluateForecast(doc, nowMs, seaDocument) {
     const now = Number.isFinite(nowMs) ? nowMs : Date.now();
     const seaTemperature = usableSeaTemperature(seaDocument, now);
-    const raw = Array.isArray(doc?.forecast_6_hourly) ? doc.forecast_6_hourly : [];
+    const raw = Array.isArray(doc?.forecast_3_hourly) ? doc.forecast_3_hourly
+      : (Array.isArray(doc?.forecast_6_hourly) ? doc.forecast_6_hourly : []);
     const sorted = raw.map(point => ({ point, stamp: Date.parse(point?.valid_time_utc || "") }))
       .filter(item => Number.isFinite(item.stamp)).sort((a, b) => a.stamp - b.stamp);
     // Slices follow the model table: the row at 06:00 is the 06:00-09:00 slice. Its length is
@@ -385,7 +383,7 @@
     // Include a day when either model independently signals snow or sleet.
     // Otherwise an AIFS-only snow scenario disappears whenever GFS says rain/dry.
     const days = entries.filter(([, steps]) => steps.some(snowy)).map(([key, steps]) => ({ key, steps }));
-    const aifsRun = latestAifsRun(window.__ISTANBUL_HAVASI_AIFS_DOC__);
+    const aifsRun = latestAifsRun(window.__KOY_HAVASI_AIFS_DOC__);
     const aifsCheckedSteps = entries.reduce((count, [, steps]) =>
       count + steps.filter(step => step.aifsCat !== null).length, 0);
 
@@ -635,94 +633,110 @@
         " · AIFS ile karşılaştırılan saat " + result.aifsCheckedSteps;
     }
   }
-  async function loadSeaTemperature() {
-    if (!SST_URL) return null;
-    try {
-      const response = await fetch(SST_URL + "?weather-alerts=" + Date.now(), { cache: "no-store" });
-      if (!response.ok) return null;
-      return await response.json();
-    } catch (_) {
+  function isKoyTableSnapshot(snapshot) {
+    const coordinates = snapshot && snapshot.coordinates || {};
+    return snapshot?.locationName === "koy" &&
+      Math.abs(Number(coordinates.latitude) - EXPECTED_COORDINATES.latitude) <= 1e-6 &&
+      Math.abs(Number(coordinates.longitude) - EXPECTED_COORDINATES.longitude) <= 1e-6;
+  }
+
+  function gfsForecastFromTable(snapshot) {
+    if (!isKoyTableSnapshot(snapshot)) return null;
+    const sourceDoc = snapshot.docs?.gfs || {};
+    const run = Array.isArray(snapshot.runs?.gfs) ? snapshot.runs.gfs[0] : null;
+    const rows = Array.isArray(snapshot.rows?.gfs) ? snapshot.rows.gfs : [];
+    if (!run || rows.length < 2 || !run.run_id_utc) return null;
+
+    // Reject a source payload that explicitly identifies a different model point.
+    const sourceLocation = sourceDoc.location || run.location || {};
+    const sourceLat = num(sourceLocation.latitude ?? sourceLocation.lat);
+    const sourceLon = num(sourceLocation.longitude ?? sourceLocation.lon);
+    if ((sourceLat !== null && Math.abs(sourceLat - EXPECTED_COORDINATES.latitude) > 1e-6) ||
+        (sourceLon !== null && Math.abs(sourceLon - EXPECTED_COORDINATES.longitude) > 1e-6)) {
       return null;
     }
+
+    const runMs = Date.parse(run.run_id_utc);
+    const forecastRows = rows.map(point => {
+      const lead = num(point.forecast_hour);
+      const fallbackStamp = Number.isFinite(runMs) && lead !== null
+        ? new Date(runMs + lead * HOUR_MS).toISOString()
+        : null;
+      return { ...point, valid_time_utc: point.valid_time_utc || fallbackStamp };
+    }).filter(point => Number.isFinite(Date.parse(point.valid_time_utc || "")))
+      .sort((a, b) => Date.parse(a.valid_time_utc) - Date.parse(b.valid_time_utc));
+    const horizon = forecastRows.reduce((max, point) =>
+      Math.max(max, num(point.forecast_hour) || 0), 0);
+    if (forecastRows.length < 2 || horizon < 168) return null;
+
+    return {
+      ...sourceDoc,
+      ...run,
+      schema: "koy-gfs.run.v1",
+      forecast_source: "meteopt",
+      location: { ...EXPECTED_COORDINATES },
+      run_id_utc: run.run_id_utc,
+      forecast_3_hourly: forecastRows,
+      forecast_horizon_hours: horizon,
+      source_cached_at_utc: sourceDoc.checked_at_utc || sourceDoc.updated_at_utc ||
+        sourceDoc.generated_at_utc || run.updated_at_utc || run.run_id_utc,
+      published_at_utc: run.published_at_utc || sourceDoc.published_at_utc ||
+        run.updated_at_utc || null
+    };
   }
 
-  async function loadAifsForecast() {
-    for (const url of AIFS_URLS) {
-      try {
-        const response = await fetch(url + (url.includes("?") ? "&" : "?") + "weather-alerts=" + Date.now(), {
-          cache: "no-store",
-          mode: url.startsWith("/") ? "same-origin" : "cors"
-        });
-        if (!response.ok) continue;
-        const doc = await response.json();
-        const lat = Number(doc?.location?.latitude);
-        const lon = Number(doc?.location?.longitude);
-        if (Math.abs(lat - 40.95568999978863) > 1e-6 ||
-            Math.abs(lon - 39.00662467093394) > 1e-6) continue;
-        if (doc?.models?.aifs?.runs?.length) return doc;
-      } catch (_) {}
+  function aifsDocumentFromTable(snapshot) {
+    if (!isKoyTableSnapshot(snapshot)) return null;
+    const sourceDoc = snapshot.docs?.aifs;
+    const runs = Array.isArray(snapshot.runs?.aifs) ? snapshot.runs.aifs : [];
+    if (!sourceDoc || !runs.length) return null;
+    const sourceLocation = sourceDoc.location || {};
+    const sourceLat = num(sourceLocation.latitude ?? sourceLocation.lat);
+    const sourceLon = num(sourceLocation.longitude ?? sourceLocation.lon);
+    if ((sourceLat !== null && Math.abs(sourceLat - EXPECTED_COORDINATES.latitude) > 1e-6) ||
+        (sourceLon !== null && Math.abs(sourceLon - EXPECTED_COORDINATES.longitude) > 1e-6)) {
+      return null;
     }
-    return null;
+    const models = sourceDoc.models || {};
+    return {
+      ...sourceDoc,
+      location: { ...EXPECTED_COORDINATES },
+      models: {
+        ...models,
+        aifs: { ...(models.aifs || {}), runs: runs.slice() }
+      }
+    };
   }
 
-  let lastLoadedAt = 0;
-  let loading = false;
-  let lastDocument = null;
+  function evaluateTableSnapshot(snapshot, nowMs) {
+    if (!isKoyTableSnapshot(snapshot)) return null;
+    const gfsDocument = gfsForecastFromTable(snapshot);
+    if (!gfsDocument) return null;
+    window.__KOY_HAVASI_AIFS_DOC__ = aifsDocumentFromTable(snapshot);
+    return evaluateForecast(gfsDocument, nowMs, null);
+  }
 
-  async function loadForecast(force) {
-    if (loading || (!force && lastLoadedAt && Date.now() - lastLoadedAt < 4 * 60000)) return;
-    loading = true;
-    let lastError = null;
-    try {
-      for (const base of GFS_URLS) {
-        try {
-          const url = base + (base.includes("?") ? "&" : "?") + "weather-alerts=" + Date.now();
-          const response = await fetch(url, {
-            cache: "no-store",
-            mode: base.startsWith("/") ? "same-origin" : "cors"
-          });
-          if (!response.ok) {
-            lastError = new Error("GFS HTTP " + response.status);
-            continue;
-          }
-          const doc = await response.json();
-          const points = Array.isArray(doc?.forecast_6_hourly) ? doc.forecast_6_hourly : [];
-          const maxLead = points.reduce((max, point) =>
-            Math.max(max, Number(point?.forecast_hour) || 0), 0);
-          const lat = Number(doc?.location?.latitude);
-          const lon = Number(doc?.location?.longitude);
-          if (!doc || !["koy-gfs.run.v1"].includes(doc.schema) ||
-              Math.abs(lat - 40.95568999978863) > 1e-6 ||
-              Math.abs(lon - 39.00662467093394) > 1e-6 ||
-              doc.forecast_source !== "meteopt" ||
-              points.length < 2 || maxLead < 168) {
-            lastError = new Error("GFS F168+ tahmin paketi henüz hazır değil.");
-            continue;
-          }
-          const [seaDocument, aifsDocument] = await Promise.all([
-            loadSeaTemperature(),
-            loadAifsForecast()
-          ]);
-          window.__ISTANBUL_HAVASI_AIFS_DOC__ = aifsDocument;
-          lastDocument = doc;
-          lastLoadedAt = Date.now();
-          render(evaluateForecast(doc, Date.now(), seaDocument));
-          return;
-        } catch (error) {
-          lastError = error;
-        }
-      }
-      const status = $("weather-alerts-status");
+  let lastSuccessfulResult = null;
+
+  function consumeTableSnapshot(snapshot) {
+    if (!isKoyTableSnapshot(snapshot)) return;
+    const result = evaluateTableSnapshot(snapshot, Date.now());
+    const status = $("weather-alerts-status");
+    if (!result) {
       if (status) {
         status.hidden = false;
-        status.textContent = lastDocument
-          ? "Yeni Köy GFS/AIFS verisi şu anda alınamıyor; son başarılı tahmin korunuyor."
-          : "Köy GFS uzun vadeli tahmin özeti şu anda alınamıyor.";
+        const error = snapshot.errors?.gfs;
+        status.textContent = error
+          ? "Köy GFS 3 saatlik tablo verisi alınamadı: " + error
+          : "Köy GFS 3 saatlik tahmin tablosunun 168. saate ulaşması bekleniyor.";
+        if (lastSuccessfulResult) {
+          status.textContent = "Yeni tablo döngüsü bekleniyor; son başarılı kar özeti korunuyor.";
+        }
       }
-    } finally {
-      loading = false;
+      return;
     }
-    if (lastError) console.warn("KÖY KAR UYARISI GFS özeti:", lastError);
+    lastSuccessfulResult = result;
+    render(result);
   }
 
   function init() {
@@ -733,18 +747,29 @@
         const open = button.getAttribute("aria-expanded") !== "true";
         button.setAttribute("aria-expanded", String(open));
         panel.hidden = !open;
-        if (open) loadForecast(false);
+        if (open && window.__KOY_FORECAST_MODEL_TABLE__) {
+          consumeTableSnapshot(window.__KOY_FORECAST_MODEL_TABLE__);
+        }
       });
     }
-    loadForecast(true);
-    window.setInterval(() => loadForecast(true), 5 * 60000);
+    const status = $("weather-alerts-status");
+    if (status) {
+      status.hidden = false;
+      status.textContent = "Köy AIFS ve GFS 3 saatlik tahmin tabloları yükleniyor…";
+    }
+    window.addEventListener(TABLE_EVENT, event => consumeTableSnapshot(event.detail));
+    if (window.__KOY_FORECAST_MODEL_TABLE__) {
+      consumeTableSnapshot(window.__KOY_FORECAST_MODEL_TABLE__);
+    }
   }
 
   // Pure evaluator is exposed for offline contract tests; the page UI remains private.
   window.__KOY_HAVASI_ALERTS__ = {
     evaluateForecast, wetBulb, scoreSnowPotential, isNortherly, usableSeaTemperature,
     aifsSummaryAtTime, classifyAifsPoint, buildStep, renderDay, daySummary, leadSentence, aifsSliceAt,
-    aifsCategory, aifsSnowRuns, modelDifferenceRuns, modelCategoryPhrase, isSnowyCategory, shortSnowLabel, shortAifsLabel, conciseReason
+    aifsCategory, aifsSnowRuns, modelDifferenceRuns, modelCategoryPhrase, isSnowyCategory,
+    shortSnowLabel, shortAifsLabel, conciseReason, isKoyTableSnapshot,
+    gfsForecastFromTable, aifsDocumentFromTable, evaluateTableSnapshot, consumeTableSnapshot
   };
 
   if (document.readyState === "loading") {
