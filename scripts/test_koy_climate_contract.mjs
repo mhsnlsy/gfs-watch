@@ -28,7 +28,7 @@ for (const text of [
 
 for (const text of [
   'import { LOCATIONS } from "../../shared/koy-climate-core.js"',
-  'params.get("location") || "koy"', "getClimateCache(env, model, location)",
+  'params.get("location") || "koy"', "getClimateCache(env, model, location, requestedDate)", "date needs a model and YYYY-MM-DD",
   "climateLocationMatches", "Unknown climate location"
 ]) assert.ok(worker.includes(text), "missing Worker API contract: " + text);
 
