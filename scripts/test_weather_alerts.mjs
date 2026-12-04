@@ -169,7 +169,7 @@ for (const temp of [4.1, 5.0, 6.4, 8.0]) {
   const aifsOnly = api.evaluateForecast(doc([target]), now, sea);
   assert.equal(aifsOnly.snowAlerts.length, 0, "GFS itself does not issue a snow alert in this case");
   assert.equal(aifsOnly.days.length, 1, "AIFS-only snow is included in the day list");
-  assert.match(api.daySummary(aifsOnly.days[0].steps), /GFS: Bu gün için kar veya karla karışık yağmur ihtimali vermiyor/);
+  assert.match(api.daySummary(aifsOnly.days[0].steps), /GFS: Bu gün için kar veya sulu kar ihtimali vermiyor/);
   assert.match(api.daySummary(aifsOnly.days[0].steps), /AIFS: .*kar ihtimali/);
   assert.doesNotMatch(api.daySummary(aifsOnly.days[0].steps), /kar sinyali|ayrıca gösteriyor|farklı düşünüyor/);
   assert.match(api.leadSentence(aifsOnly.days), /AIFS'ye göre kar ihtimali/);
