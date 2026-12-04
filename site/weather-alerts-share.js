@@ -82,19 +82,19 @@
         container, button, options.buttonId, options.filename
       );
       const url = shareUrl();
-      const text = options.shareLabel + "\n" + url;
+      // Keep the actual destination in the message body. Some native share
+      // targets ignore ShareData.url when a file is attached.
+      const text = url;
 
       try {
         if (navigator.share) {
-          // One PNG attachment only. Keep the destination in ShareData.url:
-          // Chromium can expose a temporary WebShare file path in text when
-          // files and text are sent together.
-          const data = { title: options.shareTitle, url };
+          // Exactly one PNG attachment; the message text contains only the
+          // public URL, never a temporary WebShare filesystem path.
+          const data = { title: options.shareTitle, text };
           const files = imageFile ? [imageFile] : [];
           const canShareFile = files.length === 1 && navigator.canShare &&
             navigator.canShare({ files });
           if (canShareFile) data.files = files;
-          else data.text = text;
           await navigator.share(data);
           return;
         }

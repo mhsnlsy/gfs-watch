@@ -91,9 +91,12 @@ function createHarness({ nativeShare = true, clipboardFails = false, pathname = 
   const h = createHarness();
   await h.click();
   assert.equal(h.shareData.title, "İstanbul Havası · 7 günlük kar uyarısı");
-  assert.equal(h.shareData.url, "https://istanbulunhavasi.com/#weather-alerts");
-  assert.equal(Object.prototype.hasOwnProperty.call(h.shareData, "text"), false,
-    "native image sharing does not add a local temporary path to the message text");
+  assert.equal(h.shareData.text, "https://istanbulunhavasi.com/#weather-alerts",
+    "the public URL is explicitly placed in the outgoing message body");
+  assert.equal(Object.prototype.hasOwnProperty.call(h.shareData, "url"), false,
+    "native targets receive the URL in text, not only in ShareData.url");
+  assert.equal(h.shareData.text.includes("/Users/"), false,
+    "the outgoing message body never contains the local WebShare filesystem path");
   assert.equal(h.shareData.files.length, 1, "exactly one image is attached");
   assert.equal(h.shareData.files[0].name, "istanbul-havasi-7-gunluk-kar-uyarisi.png");
   assert.equal(h.shareCalls, 1, "one click produces one native share call");
