@@ -10,8 +10,11 @@
   const SST_URL = null; // Do not reuse Istanbul coastal SST for inland Çanakçı.
   const SEVEN_DAYS_MS = 168 * 3600000;
   const SST_MAX_AGE_MS = 48 * 3600000;
-  const MAX_SNOW_SURFACE_TEMP_C = 4.0;
   const $ = id => document.getElementById(id);
+  const precipitationRules = window.IstanbulHavasiPrecipitationRules;
+  if (!precipitationRules || typeof precipitationRules.classify !== "function") {
+    throw new Error("Shared precipitation type rules must load before the weather alerts.");
+  }
   const finite = value => value !== null && value !== undefined && value !== "" &&
     Number.isFinite(Number(value));
   const num = value => finite(value) ? Number(value) : null;
@@ -78,15 +81,12 @@
     const snowline = num(point.snowln ?? point.snowln_m ?? point.snow_level_m);
     const wind = num(point.wind_speed_10m_kmh);
     const direction = num(point.wind_direction_10m_deg);
+    const phase = precipitationRules.classify(rain, temp2, wet);
+    if (phase.category !== "snow" && phase.category !== "mixed") return null;
 
-    // A precipitation signal and a near-surface temperature at or below 4.0 °C
-    // are mandatory for snow/sleet potential, including sea-effect scenarios.
-    // Above this limit the event is treated as rain, regardless of wind or SST.
-    if (rain === null || rain < 0.2) return null;
-    if (temp2 === null || temp2 > MAX_SNOW_SURFACE_TEMP_C) return null;
-
+    // The type itself is determined only by precipitation + wet-bulb + 2 m temperature.
+    // Upper-air, wind and snowline fields influence the relative signal level, never the type.
     let score = 0;
-
     if (temp850 !== null) {
       if (temp850 <= -10) score += 3.2;
       else if (temp850 <= -8) score += 2.8;
@@ -95,23 +95,19 @@
       else if (temp850 <= -2) score += 0.8;
       else if (temp850 <= 0) score += 0.2;
     }
-
     if (wet !== null) {
       if (wet <= 0) score += 3.0;
-      else if (wet <= 0.5) score += 2.5;
+      else if (wet < 0.5) score += 2.5;
       else if (wet <= 1.0) score += 2.0;
       else if (wet <= 2.0) score += 1.0;
-      else if (wet <= 2.8) score += 0.5;
+      else if (wet <= 3.0) score += 0.5;
     }
-
     if (temp2 !== null) {
-      if (temp2 <= 0) score += 2.0;
+      if (temp2 < 0) score += 2.0;
+      else if (temp2 < 0.5) score += 1.8;
       else if (temp2 <= 1.5) score += 1.7;
-      else if (temp2 <= 3) score += 1.2;
-      else if (temp2 <= 4.5) score += 0.7;
-      else if (temp2 <= 6) score += 0.2;
+      else if (temp2 <= 3.0) score += 1.2;
     }
-
     if (snowline !== null) {
       if (snowline <= 100) score += 2.0;
       else if (snowline <= 300) score += 1.6;
@@ -119,7 +115,6 @@
       else if (snowline <= 1000) score += 0.6;
       else if (snowline <= 1500) score += 0.2;
     }
-
     if (rain >= 2) score += 1.1;
     else if (rain >= 0.8) score += 0.8;
     else score += 0.4;
@@ -130,10 +125,6 @@
       ? seaTemperature - temp2 : null;
     const seaVs850 = seaTemperature !== null && temp850 !== null
       ? seaTemperature - temp850 : null;
-    // Sea-effect snow support is a compound signal: fresh Black Sea SST,
-    // WNW–N–ENE wind above the site's 10.5 km/h threshold, warmer sea than
-    // land, and a cold enough 850 hPa air mass. Wind alone never creates
-    // a snow alert.
     const marineSupport = northerlyWind &&
       seaVsSurface !== null && seaVsSurface >= 0.5 &&
       seaVs850 !== null && seaVs850 >= 5 &&
@@ -144,79 +135,48 @@
       if (seaVs850 >= 8) score += 0.8;
     }
 
-    // Do not suppress marginal mixed-precipitation setups merely because
-    // one diagnostic is outside the narrow ideal-snow range.
-    const hasColdPotential =
-      (temp850 !== null && temp850 <= -2) ||
-      (wet !== null && wet <= 2.8 && temp2 !== null && temp2 <= 5.5) ||
-      (snowline !== null && snowline <= 1200 && temp2 !== null && temp2 <= 4.5) ||
-      marineSupport;
-    if (!hasColdPotential) return null;
-
-    const strongSnowProfile = score >= 8 &&
-      (wet === null || wet <= 0.3) &&
-      (temp2 === null || temp2 <= 1.5) &&
-      (temp850 === null || temp850 <= -7) &&
-      (snowline === null || snowline <= 350);
-
-    const boundaryLimited =
+    const boundaryLimited = phase.category === "mixed" ||
       (temp2 !== null && temp2 > 2.5) ||
       (wet !== null && wet > 1.2) ||
       (temp850 !== null && temp850 > -5) ||
       (snowline !== null && snowline > 500);
-
-    let type;
-    if (strongSnowProfile) {
-      type = "Kar ihtimali";
-    } else if (marineSupport) {
-      type = "Deniz etkili karla karışık yağmur ihtimali";
-    } else {
-      type = "Karla karışık yağmur ihtimali";
-    }
-
-    let level = score >= 8 && !boundaryLimited ? "Orta" : "Düşük";
-    if (score < 5) level = "Düşük";
-
+    const type = phase.category === "snow"
+      ? "Kar ihtimali"
+      : (marineSupport ? "Deniz etkili sulu kar ihtimali" : "Sulu kar ihtimali");
+    const level = score >= 8 && !boundaryLimited ? "Orta" : "Düşük";
     const reasons = [];
+
     if (marineSupport) {
       reasons.push(
         "Kuzeyli rüzgâr " + fmt(wind) + " km/sa; deniz suyu " +
         fmt(seaTemperature) + "°C, 850 hPa hava " + fmt(temp850) +
         "°C. Deniz etkisi yağış bantlarını destekleyebilir."
       );
-    } else if (northerlyWind && seaTemperature !== null && temp850 !== null && temp850 > -2) {
-      reasons.push("Kuzeyli rüzgâr deniz etkisini destekliyor; ancak üst seviyedeki soğuk hava henüz sınırlı.");
     }
-
-    if (temp2 !== null && temp2 > 2.5) {
-      reasons.push("2 m sıcaklığı " + fmt(temp2) + "°C; kar için üst sınıra yakın.");
-    }
-    if (wet !== null && wet > 0.5) {
-      reasons.push("Wet-bulb " + fmt(wet) + "°C; pozitif değer karın yere kadar ulaşmasını zorlaştırıyor.");
+    if (phase.category === "snow") {
+      reasons.push(
+        "Yağış var; wet-bulb " + fmt(wet) + "°C ve 2 m sıcaklığı " + fmt(temp2) +
+        "°C. İkisi de 0,5°C altında olduğu için kar bekleniyor."
+      );
+      reasons.push(phase.sticks
+        ? "2 m sıcaklığı 0°C'nin altında; yağan karın zeminde tutması bekleniyor."
+        : "Yüzey sıcaklığı 0°C'nin üzerinde; kar yağabilir ancak yerde örtü tutması garanti değil.");
+    } else {
+      reasons.push(
+        "Yağış var; wet-bulb " + fmt(wet) + "°C ve 2 m sıcaklığı " + fmt(temp2) +
+        "°C. 0,5–3,0°C aralığı nedeniyle sulu kar bekleniyor."
+      );
     }
     if (temp850 !== null && temp850 > -7) {
-      reasons.push("T.850 " + fmt(temp850) + "°C; üst seviyedeki soğuk hava kuvvetli kar için yeterince güçlü değil.");
+      reasons.push("T.850 " + fmt(temp850) + "°C; üst seviyedeki soğuk hava kuvvetli karı sınırlıyor.");
     }
     if (snowline !== null && snowline > 300) {
-      reasons.push("Snowln " + Math.round(snowline) + " m; kar seviyesi deniz seviyesine kadar inmiyor.");
-    }
-    if (!reasons.length) {
-      reasons.push("Yağış ve sıcaklık profili kar oluşumunu destekliyor; saat yaklaştıkça güncellenecek.");
+      reasons.push("Snowln " + Math.round(snowline) + " m; modelin kar seviyesi daha yüksek.");
     }
 
     return {
-      score,
-      type,
-      level,
-      temp2,
-      temp850,
-      wet,
-      snowline,
-      rain,
-      wind,
-      direction,
-      marineSupport,
-      reasons
+      score, category: phase.category, sticks: phase.sticks, type, level,
+      temp2, temp850, wet, snowline, rain, wind, direction, marineSupport, reasons
     };
   }
 
@@ -256,23 +216,19 @@
       : num(point.precipitation_6h_mm ?? point.precipitation_interval_mm);
     const snowline = num(point.snowln_m);
     if (temp2 === null && precip === null) return null;
-    if (precip === null) return {
-      summary: "Yağış verisi yok",
+
+    const phase = precipitationRules.classify(precip, temp2, wet);
+    const summary = ({
+      none: "Yağış yok",
+      rain: "Yağmur",
+      snow: "Kar ihtimali",
+      mixed: "Sulu kar ihtimali",
+      unknown: precip === null ? "Yağış verisi yok" : "Sıcaklık / wet-bulb verisi yok"
+    })[phase.category] || "Tahmin verisi yok";
+    return {
+      summary, category: phase.category, sticks: phase.sticks,
       temp2, wet, t850, wind, precip, snowline
     };
-    if (precip < 0.2) return {
-      summary: "Yağış yok",
-      temp2, wet, t850, wind, precip, snowline
-    };
-    if (temp2 !== null && temp2 > MAX_SNOW_SURFACE_TEMP_C) return {
-      summary: "Yağmur",
-      temp2, wet, t850, wind, precip, snowline
-    };
-    let summary = "Karla karışık yağmur ihtimali";
-    if (temp2 !== null && temp2 <= 1.5 && (t850 === null || t850 <= -7)) {
-      summary = "Kar ihtimali";
-    }
-    return { summary, temp2, wet, t850, wind, precip, snowline };
   }
 
   function aifsSummaryAtTime(doc, targetMs) {
@@ -281,7 +237,7 @@
     return classifyAifsPoint(point);
   }
 
-  const CATEGORY_LABEL = { none: "Yağış yok", rain: "Yağmur", mixed: "Karla karışık", snow: "Kar" };
+  const CATEGORY_LABEL = { none: "Yağış yok", rain: "Yağmur", mixed: "Sulu kar", snow: "Kar" };
   const HOUR_MS = 3600000;
 
   function isSnowyCategory(category) {
@@ -290,11 +246,12 @@
 
   function aifsCategory(aifs) {
     if (!aifs) return null;
+    if (["none", "rain", "snow", "mixed"].includes(aifs.category)) return aifs.category;
     if (aifs.summary === "Yağış yok") return "none";
     if (aifs.summary === "Yağmur") return "rain";
     if (aifs.summary === "Kar ihtimali") return "snow";
-    if (aifs.summary === "Karla karışık yağmur ihtimali") return "mixed";
-    return null; // "Yağış verisi yok": never counts as agreement
+    if (aifs.summary === "Sulu kar ihtimali" || aifs.summary === "Karla karışık yağmur ihtimali") return "mixed";
+    return null; // Missing precipitation or thermal diagnostics are never counted as a verdict.
   }
 
   // AIFS gives rain only as 6-hour totals at its native endpoints (the table shows them
@@ -317,24 +274,33 @@
     const rain = num(point.precipitation_3h_mm ?? point.precipitation_6h_mm ?? point.precipitation_interval_mm);
     const temp2 = num(point.temperature_2m_c);
     const humidity = num(point.humidity_2m_percent);
+    const wet = temp2 !== null && humidity !== null ? wetBulb(temp2, humidity) : null;
+    const phase = precipitationRules.classify(rain, temp2, wet);
     let cat, level = null, note;
     if (scored) {
-      cat = scored.type.includes("Kar ihtimali") ? "snow" : "mixed";
+      cat = scored.category;
       level = scored.level.toLocaleLowerCase("tr-TR");
       note = conciseReason(scored) || "Sınırlayıcı etken yok";
-    } else if (rain === null || rain < 0.2) {
+    } else if (phase.category === "none") {
       cat = "none";
-      note = "Anlamlı yağış beklenmiyor";
-    } else {
+      note = "Yağış beklenmiyor";
+    } else if (phase.category === "rain") {
       cat = "rain";
-      note = "Yağış var ama yüzey sıcaklığı kar için fazla yüksek";
+      note = "Sıcaklık eşikleri yağmuru gösteriyor";
+    } else {
+      cat = null;
+      note = phase.category === "unknown"
+        ? "Yağış türünü belirlemek için sıcaklık verisi eksik"
+        : "Kar / sulu kar değerlendirmesi yapılamadı";
     }
     return {
       key, stamp: item.stamp, startStamp: item.stamp, endStamp: item.stamp + (item.hours || 3) * HOUR_MS, cat, level,
       score: scored ? scored.score : 0,
+      sticks: scored ? scored.sticks : false,
       note,
       gfs: {
-        temp2, wet: temp2 !== null && humidity !== null ? wetBulb(temp2, humidity) : null,
+        temp2, wet,
+        sticks: scored ? scored.sticks : false,
         t850: num(point.temperature_850hpa_c), wind: num(point.wind_speed_10m_kmh),
         rain, snowline: num(point.snowln ?? point.snowln_m ?? point.snow_level_m)
       },
@@ -402,21 +368,22 @@
   }
 
   function shortSnowLabel(item) {
-    if (item.type.includes("Kar ihtimali")) return "Kar";
-    if (item.marineSupport) return "Deniz etkili karla karışık yağmur";
-    return item.type.includes("Karla karışık") ? "Karla karışık yağmur" : "Kar";
+    if (item.category === "snow" || item.type === "Kar ihtimali") return "Kar";
+    if (item.marineSupport) return "Deniz etkili sulu kar";
+    return "Sulu kar";
   }
 
   function shortAifsLabel(summary) {
-    if (summary === "Karla karışık yağmur ihtimali") return "Karla karışık yağmur";
+    if (summary === "Sulu kar ihtimali" || summary === "Karla karışık yağmur ihtimali") return "Sulu kar";
     if (summary === "Kar ihtimali") return "Kar";
     return summary || "Veri yok";
   }
 
   function conciseReason(item) {
     const notes = [];
-    if (item.temp2 !== null && item.temp2 > 2.5) notes.push("yüzey sıcaklığı sınırda");
-    if (item.wet !== null && item.wet > 0.5) notes.push("wet-bulb pozitif");
+    if (item.category === "snow" && item.sticks) notes.push("kar zeminde tutabilir");
+    else if (item.category === "snow") notes.push("kar yağar; tutma garantisi yok");
+    if (item.category === "mixed") notes.push("sulu kar sıcaklık aralığı");
     if (item.temp850 !== null && item.temp850 > -7) notes.push("üst seviye soğuğu sınırlı");
     if (item.snowline !== null && item.snowline > 300) notes.push("kar seviyesi yüksek");
     return notes.slice(0, 2).join(" · ");
@@ -452,7 +419,7 @@
     return out;
   }
 
-  const KIND_TEXT = { snow: "Kar ihtimali", mixed: "Karla karışık yağmur ihtimali" };
+  const KIND_TEXT = { snow: "Kar ihtimali", mixed: "Sulu kar ihtimali" };
 
   // Plain-language line for one day: which hours carry which snow chance, and whether AIFS agrees.
   function aifsSnowRuns(steps, kind) {
@@ -465,8 +432,9 @@
       const last = out[out.length - 1];
       if (last && last.kind === kind && startStamp <= last.endStamp + 30 * 60000) {
         last.endStamp = Math.max(last.endStamp, endStamp);
+        last.sticks = last.sticks || !!step.aifs?.sticks;
       } else {
-        out.push({ kind, startStamp, endStamp });
+        out.push({ kind, startStamp, endStamp, sticks: !!step.aifs?.sticks });
       }
     }
     return out;
@@ -495,39 +463,44 @@
   function modelCategoryPhrase(category) {
     return ({
       snow: "kar ihtimali veriyor",
-      mixed: "karla karışık yağmur ihtimali veriyor",
+      mixed: "sulu kar ihtimali veriyor",
       rain: "yağmur bekliyor",
       none: "yağış beklemiyor"
     })[category] || "tahmin veremiyor";
   }
 
   function gfsSnowLine(steps) {
-    const groups = ["snow", "mixed"].flatMap(kind => {
-      const byLevel = new Map();
-      for (const run of runs(steps).filter(item => item.cat === kind)) {
-        if (!byLevel.has(run.level)) byLevel.set(run.level, []);
-        byLevel.get(run.level).push(rangeLabel(run.steps[0], run.steps[run.steps.length - 1]));
-      }
-      return [...byLevel.entries()].map(([level, ranges]) =>
-        ranges.join(" ve ") + " saatlerinde " + level + " olasılıklı " +
-        (kind === "snow" ? "kar" : "karla karışık yağmur"));
-    });
+    const groups = ["snow", "mixed"].flatMap(kind =>
+      runs(steps).filter(item => item.cat === kind).map(run => {
+        const time = rangeLabel(run.steps[0], run.steps[run.steps.length - 1]);
+        const phrase = kind === "snow" ? "kar" : "sulu kar";
+        const sticking = kind === "snow"
+          ? (run.steps.some(step => step.gfs?.sticks)
+            ? " (zeminde tutması bekleniyor)" : " (zeminde tutma garantisi yok)")
+          : "";
+        return time + " saatlerinde " + run.level + " olasılıklı " + phrase + sticking;
+      })
+    );
     return groups.length
       ? "GFS: " + groups.join("; ") + "."
-      : "GFS: Bu gün için kar veya karla karışık yağmur ihtimali vermiyor.";
+      : "GFS: Bu gün için kar veya sulu kar ihtimali vermiyor.";
   }
 
   function aifsSnowLine(steps) {
     const groups = ["snow", "mixed"].flatMap(kind => {
-      const ranges = aifsSnowRuns(steps, kind).map(range => rangeLabel(range, range));
+      const ranges = aifsSnowRuns(steps, kind).map(range =>
+        rangeLabel(range, range) + (kind === "snow"
+          ? (range.sticks ? " (zeminde tutması bekleniyor)" : " (zeminde tutma garantisi yok)")
+          : "")
+      );
       return ranges.length
         ? [ranges.join(" ve ") + " saatlerinde " +
-          (kind === "snow" ? "kar" : "karla karışık yağmur") + " ihtimali"]
+          (kind === "snow" ? "kar" : "sulu kar") + " ihtimali"]
         : [];
     });
     if (groups.length) return "AIFS: " + groups.join("; ") + ".";
     return steps.some(step => step.aifsCat !== null)
-      ? "AIFS: Bu gün için kar veya karla karışık yağmur ihtimali vermiyor."
+      ? "AIFS: Bu gün için kar veya sulu kar ihtimali vermiyor."
       : "AIFS: Bu gün için karşılaştırılabilir tahmin verisi yok.";
   }
 
@@ -555,8 +528,10 @@
     if (best) {
       return '<p class="weather-alert-lead">GFS\'ye göre en belirgin ihtimal: <b>' + localDayLabel(bestDay.key) + ' ' +
         rangeLabel(best, best) + '</b> saatlerinde ' +
-        (best.cat === "snow" ? "kar" : "karla karışık yağmur") +
-        ' (' + best.level + ' olasılık).</p>';
+        (best.cat === "snow" ? "kar" : "sulu kar") +
+        ' (' + best.level + ' olasılık).' +
+        (best.cat === "snow" ? (best.sticks ? " Karın zeminde tutması bekleniyor." : " Yüzey 0°C üstünde; örtü tutması garanti değil.") : "") +
+        '</p>';
     }
 
     for (const day of days) for (const step of day.steps) {
@@ -568,7 +543,8 @@
         };
         return '<p class="weather-alert-lead">AIFS\'ye göre kar ihtimali: <b>' + localDayLabel(day.key) + ' ' +
           rangeLabel(event, event) + '</b> saatlerinde ' +
-          (step.aifsCat === "snow" ? "kar" : "karla karışık yağmur") +
+          (step.aifsCat === "snow" ? "kar" : "sulu kar") +
+          (step.aifsCat === "snow" ? (step.aifs?.sticks ? " (zeminde tutması bekleniyor)" : " (zeminde tutma garantisi yok)") : "") +
           '. GFS bu saatler için kar ihtimali göstermiyor.</p>';
       }
     }
