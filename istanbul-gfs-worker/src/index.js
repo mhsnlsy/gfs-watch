@@ -2,7 +2,7 @@
 // Manual GFS reconciliation trigger marker: 2026-11-17 19:xx TSİ
 import { buildIstanbulInteractiveSvg, buildIstanbulAifsInteractiveSvg, buildIstanbulBriefingSvg, buildIstanbulReportText } from "./publication.js";
 import { METEOPT_ECMWF_API, METEOPT_ECMWF_WEB, METEOPT_GFS_API, METEOPT_SOURCE_POLICY, meteoptSourceMetadata } from "../../shared/meteopt-source.js";
-import { AI_LOCATIONS, aifsRefreshIntervalMinutes, aiCycleReadyAtF180, aiForceAllowed, aiTableNeedsEnrichment, isAifsRefreshDue, readAiRuns, refreshAiRuns, viewAiRuns } from "./ai-models.js";
+import { AI_LOCATIONS, aifsRefreshIntervalMinutes, aiArchiveNeedsRefresh, aiCycleReadyAtF180, aiForceAllowed, aiTableNeedsEnrichment, isAifsRefreshDue, readAiRuns, refreshAiRuns, viewAiRuns } from "./ai-models.js";
 import { loadIstanbulTelegramFont, renderIstanbulPhotoPng, renderIstanbulBriefingPhotoPng } from "./photo.js";
 // Istanbul GFS Worker: canonical MeteoPT collector + D1 event dispatcher
 const SITE_HOME_URL = "https://istanbulunhavasi.com/";
@@ -1971,6 +1971,21 @@ async function handleApi(request, env, ctx) {
           }));
           doc = await readAiRuns(env, locationName) || doc;
         }
+      } else if (aiArchiveNeedsRefresh(doc, now) && aiForceAllowed(doc, now)) {
+        // GFS already repairs stale data on read. Apply the same guarantee to
+        // the AIFS archive so the homepage never depends solely on Cron uptime.
+        try {
+          await refreshAiRuns(env, now, fetch, { location: locationName });
+          doc = await readAiRuns(env, locationName) || doc;
+        } catch (error) {
+          repairError = String(error?.message || error).slice(0, 240);
+          console.error(JSON.stringify({
+            event: "ai_models_read_refresh_error",
+            location: locationName,
+            message: repairError,
+          }));
+          doc = await readAiRuns(env, locationName) || doc;
+        }
       } else if (aiTableNeedsEnrichment(doc, now) && aiForceAllowed(doc, now) && ctx?.waitUntil) {
         ctx.waitUntil(refreshAiRuns(env, now, fetch, { location: locationName }).catch(error => {
           console.error(JSON.stringify({
@@ -1985,6 +2000,7 @@ async function handleApi(request, env, ctx) {
         ok: true,
         ...doc,
         ...(repairError ? { repair_error: repairError } : {}),
+        ...(doc?.models?.aifs?.last_error ? { aifs_refresh_error: doc.models.aifs.last_error } : {}),
       });
     } catch (error) {
       return json({ ok: false, error: String(error?.message || error) }, 503);
