@@ -120,19 +120,19 @@ assert.equal(api.isNortherly(270), false);
  assert.equal(warmRain.snowAlerts.length, 0);
 
 
-// 3.0 °C is the inclusive upper edge of the sleet range.
+// 3.5 °C wet-bulb is the inclusive upper edge of the sleet range.
 const atLimit = api.evaluateForecast(doc([point(48, {
-  temperature_2m_c: 3.0,
-  humidity_2m_percent: 95,
+  temperature_2m_c: 3.5,
+  humidity_2m_percent: 100,
   temperature_850hpa_c: -5,
   snowln: 300,
   precipitation_6h_mm: 1.0,
   wind_speed_10m_kmh: 14,
   wind_direction_10m_deg: 35
 })]), now, sea);
-assert.equal(atLimit.snowAlerts.length, 1, "3.0 °C is inclusive for sleet");
+assert.equal(atLimit.snowAlerts.length, 1, "3.5 °C wet-bulb is inclusive for sleet");
 
-// Any value above 3.0 °C must not produce snow/sleet, even with a strong
+// Any wet-bulb value above 3.5 °C must produce rain, even with a strong
 // northerly wind, warm sea and upper-air cold signal.
 for (const temp of [4.1, 5.0, 6.4, 8.0]) {
   const aboveLimit = api.evaluateForecast(doc([point(48, {
@@ -185,7 +185,7 @@ const aifsMixed = api.classifyAifsPoint({
 assert.equal(aifsMixed.summary, "Sulu kar ihtimali");
 
 const aifsRain = api.classifyAifsPoint({
-  temperature_2m_c: 4.1, humidity_2m_percent: 85,
+  temperature_2m_c: 4.1, humidity_2m_percent: 100,
   precipitation_6h_mm: 0.8,
   temperature_850hpa_c: -7
 });
@@ -212,6 +212,20 @@ const aifsAtLimit = api.classifyAifsPoint({
   temperature_850hpa_c: -5
 });
 assert.equal(aifsAtLimit.summary, "Sulu kar ihtimali");
+
+// Wet-bulb is decisive for phase; 2 m temperature only controls accumulation.
+assert.equal(api.classifyAifsPoint({
+  temperature_2m_c: 3.0, humidity_2m_percent: 100,
+  precipitation_6h_mm: 0.4
+}).summary, "Kar ihtimali");
+assert.equal(api.classifyAifsPoint({
+  temperature_2m_c: 0.5, humidity_2m_percent: 100,
+  precipitation_6h_mm: 0.4
+}).sticks, true);
+assert.equal(api.classifyAifsPoint({
+  temperature_2m_c: 0.6, humidity_2m_percent: 100,
+  precipitation_6h_mm: 0.4
+}).sticks, false);
 
 
 assert.equal(api.shortSnowLabel({ category: "mixed", marineSupport: true, type: "Deniz etkili sulu kar ihtimali" }), "Deniz etkili sulu kar");
