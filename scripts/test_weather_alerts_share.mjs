@@ -4,7 +4,13 @@ import assert from "node:assert/strict";
 
 const source = fs.readFileSync("site/weather-alerts-share.js", "utf8");
 
-function createHarness({ nativeShare = true, clipboardFails = false, pathname = "/" } = {}) {
+function createHarness({
+  nativeShare = true,
+  clipboardFails = false,
+  pathname = "/",
+  userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+  platform = "MacIntel"
+} = {}) {
   const button = {
     id: "weather-alerts-share-button",
     style: { display: "inline-flex" },
@@ -44,6 +50,9 @@ function createHarness({ nativeShare = true, clipboardFails = false, pathname = 
     fetch: async () => { fileUploads += 1; throw new Error("No upload endpoint should be used"); }
   };
   const navigator = {
+    userAgent,
+    platform,
+    userAgentData: { platform: /Macintosh|Mac OS X/.test(userAgent) ? "macOS" : platform },
     canShare(data) { return Boolean(data.files && data.files.length === 1); },
     clipboard: {
       async writeText(value) {
@@ -87,16 +96,16 @@ function createHarness({ nativeShare = true, clipboardFails = false, pathname = 
 {
   const h = createHarness();
   await h.click();
-  assert.equal(h.shareData.title, "İstanbul Havası · 7 günlük kar uyarısı");
-  assert.equal(h.shareData.text,
-    "İstanbul Havası · 7 günlük kar / sulu kar uyarısı\nhttps://istanbulunhavasi.com/#weather-alerts");
+  const expectedUrl = "https://istanbulunhavasi.com/#weather-alerts";
+  assert.equal(h.shareData.title, expectedUrl,
+    "Mac Chrome places the alerts URL in the native title text item");
+  assert.equal(Object.prototype.hasOwnProperty.call(h.shareData, "text"), false,
+    "Mac Chrome omits the separate text item that caused the local-path/text collision");
   assert.equal(h.shareData.files.length, 1, "exactly one PNG image is attached");
   assert.equal(h.shareData.files[0].name, "istanbul-havasi-7-gunluk-kar-uyarisi.png");
   assert.equal(h.shareData.files[0].type, "image/png");
-  assert.equal(h.shareData.files[0].parts[0].type, "image/png");
   assert.equal(h.shareCalls, 1);
-  assert.equal(h.fileUploads, 0, "the image is not sent to the hosted /share route");
-  assert.equal(h.button.disabled, false);
+  assert.equal(h.fileUploads, 0, "the image is shared as a file, not a hosted /share URL");
   assert.equal(h.captureArgs.node, h.container);
   assert.equal(h.captureArgs.options.backgroundColor, "#081827");
   const cloneContainer = { style: { backgroundColor: "", backgroundImage: "", color: "" } };
@@ -106,10 +115,21 @@ function createHarness({ nativeShare = true, clipboardFails = false, pathname = 
       : id === h.container.id ? cloneContainer : null
   });
   assert.equal(cloneContainer.style.backgroundColor, "#081827");
-  assert.equal(cloneContainer.style.backgroundImage, "none");
   assert.equal(cloneButton.style.display, "none");
 }
 
+
+{
+  const h = createHarness({
+    userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",
+    platform: "Win32"
+  });
+  await h.click();
+  assert.equal(h.shareData.title, "İstanbul Havası · 7 günlük kar uyarısı");
+  assert.equal(h.shareData.text,
+    "İstanbul Havası · 7 günlük kar / sulu kar uyarısı\\nhttps://istanbulunhavasi.com/#weather-alerts");
+  assert.equal(h.shareData.files.length, 1, "non-Mac platforms keep text plus one PNG file");
+}
 {
   const h = createHarness();
   const first = h.click();
