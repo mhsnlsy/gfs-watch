@@ -231,7 +231,7 @@ assert.equal(api.evaluateTableSnapshot({ ...snapshot, locationName: "istanbul" }
       gfs: { rain: 0 }, aifs: nextSlice, aifsCat: "snow" }
   ]);
   assert.match(aifsSummary,
-    /AIFS: 03–09 saatlerinde kar ihtimali \\(zeminde tutması bekleniyor\\)\\. 09–15 saatlerinde kar ihtimali \\(zeminde tutması bekleniyor\\)\\./,
+    /AIFS: 03–09 saatlerinde kar ihtimali \(zeminde tutması bekleniyor\)\. 09–15 saatlerinde kar ihtimali \(zeminde tutması bekleniyor\)\./,
     "AIFS keeps both consecutive native six-hour periods as explicit six-hour windows");
   assert.doesNotMatch(aifsSummary, /03–03|09–09/,
     "AIFS must never render zero-duration clock ranges");
