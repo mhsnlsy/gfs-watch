@@ -566,7 +566,7 @@
           host.innerHTML = leadSentence(result.days) + result.days.map(renderDay).join("");
         } else {
           const message = result.aifsCheckedSteps > 0
-            ? "Önümüzdeki 7 günde GFS ve AIFS kar veya karla karışık yağmur sinyali üretmiyor."
+            ? "Önümüzdeki 7 günde GFS ve AIFS kar veya sulu kar sinyali üretmiyor."
             : "GFS kar sinyali üretmiyor; AIFS ile eşleşen veri alınamadığı için model karşılaştırması eksik.";
           host.innerHTML = '<p class="weather-alert-snow-day">' + message + '</p>';
         }
