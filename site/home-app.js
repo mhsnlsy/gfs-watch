@@ -415,6 +415,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
           return {
             center,
             forecastHour:hour,
+            validTimeUtc:step.valid_time_utc||null,
             point:point||{
               forecast_hour:hour,
               pressure_hpa:center.pressure_hpa,
@@ -453,6 +454,34 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         if(value==="veri yetersiz")return '<span class="pressure-lifecycle pressure-lifecycle-unknown">takip verisi yetersiz</span>';
         const label=value==="aktif"?"sabit":value;
         return '<span class="pressure-lifecycle pressure-lifecycle-'+label+'">'+esc(label)+'</span>';
+      };
+      // Estimate how long the cyclone remains represented in this GFS track
+      // after the date shown on its card. This is a model-tracking window,
+      // not a claim that the real cyclone certainly dissipates at that time.
+      const remainingTrackDuration=(selection)=>{
+        const track=selection&&selection.track;
+        const referenceMs=Date.parse(selection&&selection.validTimeUtc||"");
+        const points=Array.isArray(track&&track.points)
+          ?track.points.filter(point=>point&&Number.isFinite(Date.parse(point.valid_time_utc)))
+            .sort((a,b)=>Date.parse(a.valid_time_utc)-Date.parse(b.valid_time_utc))
+          :[];
+        if(points.length<2||!Number.isFinite(referenceMs)){
+          return {value:"Hesaplanamıyor",known:false,detail:"Siklon izi kalan süreyi hesaplamak için yeterli ardışık GFS adımı içermiyor."};
+        }
+        const lastPoint=points[points.length-1];
+        const lastMs=Date.parse(lastPoint.valid_time_utc);
+        const hours=Math.max(0,Math.round((lastMs-referenceMs)/3600000));
+        const endLabel=validDayLabel({valid_time_utc:lastPoint.valid_time_utc})+" · "+validClockLabel({valid_time_utc:lastPoint.valid_time_utc});
+        if(hours<6){
+          return {value:"İz son adımda",known:false,detail:"GFS izinin son tespit adımı: "+endLabel+". Bu, siklonun kesin dağılma zamanı anlamına gelmez."};
+        }
+        const days=Math.floor(hours/24),remainingHours=hours%24;
+        const value=[days?days+" gün":"",remainingHours?remainingHours+" saat":""].filter(Boolean).join(" ");
+        return {
+          value:"+"+value,
+          known:true,
+          detail:"GFS izinin son tespit adımı: "+endLabel+". Bu tarih siklonun kesin dağılma zamanı değil, modelin sistemi izlemeyi sürdürdüğü son adımdır."
+        };
       };
       // The pressure forecast is based on the latest GFS cycle's full 120-hour
       // window, but the UI must never show a calendar date that is already past
@@ -559,18 +588,25 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       const lowRows=[...lowBySystem.values()]
         .sort(chronologicalOrder)
         .map(low=>{
-          const systemLabel=low.basin.key==="black-sea"?"🔴 KARADENİZ SİKLONU":
-            (low.basin.key==="east-med"||low.basin.key==="west-med")?"🔵 AKDENİZ SİKLONU":
-            low.basin.key==="aegean"?"🌊 EGE SİKLONU":"Siklon";
-          return "<li><span style='display:block;flex:1;min-width:0'><strong>"+low.dateLabel+" · "+systemLabel+"</strong> · <strong>"+esc(low.basin.label)+"</strong><br><span style='display:block;margin:3px 0;color:#9fb5c1;font-size:10px;line-height:1.5'>"+esc(pressureLocationDetails(low.center))+"</span><span>~"+Number(low.center.pressure_hpa).toFixed(1)+" hPa "+lifecycleBadge(low)+"</span></span></li>";
+          const systemLabel=low.basin.key==="black-sea"?"Karadeniz siklonu":
+            (low.basin.key==="east-med"||low.basin.key==="west-med")?"Akdeniz siklonu":
+            low.basin.key==="aegean"?"Ege siklonu":"Siklon";
+          const remaining=remainingTrackDuration(low);
+          const durationClass=remaining.known?"":" pressure-duration-unknown";
+          const durationHtml="<span class='pressure-duration-chip"+durationClass+"' title='"+esc(remaining.detail)+"'>⏳ <span>O tarihten itibaren</span> <strong>"+esc(remaining.value)+"</strong></span>";
+          return "<li class='pressure-forecast-item pressure-forecast-cyclone'><div class='pressure-forecast-top'><span class='pressure-forecast-date'>"+esc(low.dateLabel)+"</span><span class='pressure-forecast-basin'>"+systemLabel+" · "+esc(low.basin.label)+"</span></div><div class='pressure-forecast-location'>"+esc(pressureLocationDetails(low.center))+"</div><div class='pressure-forecast-metrics'><strong class='pressure-forecast-value'>"+Number(low.center.pressure_hpa).toFixed(1)+" hPa</strong>"+lifecycleBadge(low)+durationHtml+"</div></li>";
         });
       const highRows=[...highBySystem.values()]
         .sort(chronologicalOrder)
         .map(high=>{
-          return "<li><span style='display:block;flex:1;min-width:0'><strong>"+high.dateLabel+" · Yüksek basınç</strong> · <strong>"+esc(high.basin.label)+"</strong><br><span style='display:block;margin:3px 0;color:#9fb5c1;font-size:10px;line-height:1.5'>"+esc(pressureLocationDetails(high.center))+"</span><span>~"+Number(high.center.pressure_hpa).toFixed(1)+" hPa "+lifecycleBadge(high)+"</span></span></li>";
+          return "<li class='pressure-forecast-item pressure-forecast-high'><div class='pressure-forecast-top'><span class='pressure-forecast-date'>"+esc(high.dateLabel)+"</span><span class='pressure-forecast-basin'>Yüksek basınç · "+esc(high.basin.label)+"</span></div><div class='pressure-forecast-location'>"+esc(pressureLocationDetails(high.center))+"</div><div class='pressure-forecast-metrics'><strong class='pressure-forecast-value'>"+Number(high.center.pressure_hpa).toFixed(1)+" hPa</strong>"+lifecycleBadge(high)+"</div></li>";
         });
-      if(lows)lows.innerHTML=lowRows.length?lowRows.join(""):"<li>Belirgin siklon merkezi bulunamadı.</li>";
-      if(highs)highs.innerHTML=highRows.length?highRows.join(""):"<li>Belirgin yüksek basınç merkezi bulunamadı.</li>";
+      const cycloneCount=document.getElementById("pressure-cyclone-count");
+      const highCount=document.getElementById("pressure-high-count");
+      if(cycloneCount)cycloneCount.textContent=lowRows.length+" iz";
+      if(highCount)highCount.textContent=highRows.length+" merkez";
+      if(lows)lows.innerHTML=lowRows.length?lowRows.join(""):"<li class='pressure-forecast-empty'>Belirgin siklon izi bulunamadı.</li>";
+      if(highs)highs.innerHTML=highRows.length?highRows.join(""):"<li class='pressure-forecast-empty'>Belirgin yüksek basınç merkezi bulunamadı.</li>";
 
       const trend=document.getElementById("pressure-trend");
       if(trend){
