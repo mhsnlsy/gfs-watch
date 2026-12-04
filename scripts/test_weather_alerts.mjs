@@ -219,8 +219,8 @@ assert.equal(api.shortSnowLabel({ category: "mixed", marineSupport: false, type:
 assert.equal(api.shortSnowLabel({ category: "snow", marineSupport: false, type: "Kar ihtimali" }), "Kar");
 assert.equal(api.shortSnowLabel({ category: "snow", marineSupport: true, type: "Kar ihtimali" }), "Kar");
 assert.match(api.conciseReason({
-  marineSupport: true, temp2: 3.5, wet: 1.7, temp850: -8.2, snowline: 100
-}), /^yüzey sıcaklığı sınırda/);
+  category: "mixed", marineSupport: true, temp2: 3.0, wet: 1.7, temp850: -8.2, snowline: 100
+}), /^sulu kar sıcaklık aralığı/);
 
 assert.ok(!styles.includes(".weather-alert-strip") && !styles.includes(".weather-alert-table"), "boxes, strips and tables are gone");
 assert.ok(styles.includes(".weather-alert-snow-day{margin:0 0 6px"), "each day is one plain line");
