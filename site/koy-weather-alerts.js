@@ -733,14 +733,27 @@
     const button = $("weather-alerts-toggle");
     const panel = $("weather-alerts-panel");
     if (button && panel) {
-      button.addEventListener("click", () => {
-        const open = button.getAttribute("aria-expanded") !== "true";
+      const setOpen = open => {
+        const wasOpen = button.getAttribute("aria-expanded") === "true" && !panel.hidden;
         button.setAttribute("aria-expanded", String(open));
         panel.hidden = !open;
-        if (open && window.__KOY_FORECAST_MODEL_TABLE__) {
+        if (open && !wasOpen && window.__KOY_FORECAST_MODEL_TABLE__) {
           consumeTableSnapshot(window.__KOY_FORECAST_MODEL_TABLE__);
         }
+      };
+      button.addEventListener("click", () => {
+        setOpen(button.getAttribute("aria-expanded") !== "true");
       });
+
+      // A direct /koy#weather-alerts link must reveal the panel as soon as
+      // the page initialises. Also handle hash changes while the page is open.
+      const syncAlertsHash = () => {
+        if (window.location && window.location.hash === "#weather-alerts") {
+          setOpen(true);
+        }
+      };
+      window.addEventListener("hashchange", syncAlertsHash);
+      syncAlertsHash();
     }
     const status = $("weather-alerts-status");
     if (status) {
