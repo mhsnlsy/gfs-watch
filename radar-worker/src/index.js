@@ -9,7 +9,7 @@ const ANALYSIS_RADIUS_KM = 25;
 // Minimum gap between two Telegram radar alerts (persisted in D1 radar_state.last_alert_ts).
 const ALERT_COOLDOWN_SEC = 60 * 60;
 const THRESHOLD_DBZ_STRONG = 30;
-const RADAR_BUILD = "paid-cron-2026-12-01-zoom7-1";
+const RADAR_BUILD = "paid-cron-2026-12-04-watchdog-1";
 // /health reports the radar as stale when the newest saved frame is older than this.
 const RADAR_STALE_SEC = 60 * 60;
 const RADAR_CRON = "*/6 * * * *";
@@ -434,6 +434,118 @@ async function check(env){
   return {status:"ok",build:RADAR_BUILD,frame_ts:ts,alert,would_alert:wouldAlert,quiet_hours:quietHours,local_hour:localHour,cooldown_remaining_sec:cooldownRemainingSec,rain_detected:rainDetected,approaching:motionInfo.approaching,motion_direction:motionInfo.motion_dir,speed_kmh:motionInfo.speed_kmh,eta_min:motionInfo.eta_min,pixel_count:curr.count,max_dbz:curr.max_dbz,intensity,intensity_line:intensityLine,area_km2:curr.area_km2,width_km:curr.width_km,height_km:curr.height_km,min_dist_km:curr.min_dist_km,previous_min_dist_km:previous?.min_dist_km??null,centroid_dist:curr.centroid_dist,telegram_sent:sent,telegram_status:telegramStatus,telegram_error:telegramError};
 }
 
+// ---------------------------------------------------------------------------
+// Watchdog: after every six-minute scan, check that the alert chain itself works
+// (scans succeed, RainViewer frames are fresh, the last alert reached Telegram).
+// A problem is reported once on Telegram, repeated every 6 h while it lasts, and
+// a recovery message follows. Same quiet hours as the rain alerts; a message held
+// back at night goes out at 07:00. The GitHub workflow radar-watchdog.yml watches
+// this watchdog from outside (Worker down, Cron stopped, Telegram unreachable).
+// ---------------------------------------------------------------------------
+const WD_SCAN_FAIL_LIMIT = 3;          // ≈18 min of failed scans
+const WD_FRAME_STALE_SEC = 45 * 60;    // RainViewer frames normally arrive every 10 min
+const WD_REMIND_SEC = 6 * 60 * 60;
+
+function istanbulHour(d = new Date()) {
+  return Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Istanbul", hour: "2-digit", hourCycle: "h23" }).format(d));
+}
+function isQuietHour(d = new Date()) { const h = istanbulHour(d); return h >= 1 && h < 7; }
+function escapeHtml(s) { return String(s).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c])); }
+function fmtMinutes(sec) {
+  const m = Math.max(0, Math.round(sec / 60));
+  return m < 90 ? m + " dk" : Math.floor(m / 60) + " sa " + (m % 60) + " dk";
+}
+
+async function ensureWatchdogTable(db) {
+  await db.prepare(`CREATE TABLE IF NOT EXISTS radar_watchdog (
+    id INTEGER PRIMARY KEY CHECK (id = 1), fail_count INTEGER NOT NULL DEFAULT 0,
+    last_error TEXT NOT NULL DEFAULT '', open_keys TEXT NOT NULL DEFAULT '',
+    notified_keys TEXT NOT NULL DEFAULT '', since_ts INTEGER NOT NULL DEFAULT 0,
+    last_notify_ts INTEGER NOT NULL DEFAULT 0, last_send_status INTEGER NOT NULL DEFAULT 0,
+    last_send_error TEXT NOT NULL DEFAULT '', checked_at INTEGER NOT NULL DEFAULT 0)`).run();
+}
+async function getWatchdog(db) {
+  await ensureWatchdogTable(db);
+  const r = await db.prepare("SELECT * FROM radar_watchdog WHERE id=1").first();
+  return r || { fail_count: 0, last_error: "", open_keys: "", notified_keys: "", since_ts: 0, last_notify_ts: 0, last_send_status: 0, last_send_error: "", checked_at: 0 };
+}
+async function saveWatchdog(db, w) {
+  await db.prepare(`INSERT INTO radar_watchdog(id,fail_count,last_error,open_keys,notified_keys,since_ts,last_notify_ts,last_send_status,last_send_error,checked_at)
+    VALUES(1,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET fail_count=excluded.fail_count,last_error=excluded.last_error,
+    open_keys=excluded.open_keys,notified_keys=excluded.notified_keys,since_ts=excluded.since_ts,last_notify_ts=excluded.last_notify_ts,
+    last_send_status=excluded.last_send_status,last_send_error=excluded.last_send_error,checked_at=excluded.checked_at`)
+    .bind(w.fail_count || 0, w.last_error || "", w.open_keys || "", w.notified_keys || "", w.since_ts || 0,
+      w.last_notify_ts || 0, w.last_send_status || 0, w.last_send_error || "", w.checked_at || 0).run();
+}
+
+// Pure: which parts of the alert chain are broken right now.
+export function detectRadarProblems({ failCount, lastError, lastFrameTs, lastTelegramError, lastTelegramStatus, telegramConfigured, nowSec }) {
+  const problems = [];
+  if (failCount >= WD_SCAN_FAIL_LIMIT)
+    problems.push({ key: "scan", text: `RainViewer taraması art arda ${failCount} kez başarısız oldu (son hata: ${lastError || "bilinmiyor"}).` });
+  if (lastFrameTs > 0 && nowSec - lastFrameTs > WD_FRAME_STALE_SEC)
+    problems.push({ key: "stale", text: `En yeni radar karesi ${fmtMinutes(nowSec - lastFrameTs)} eski; RainViewer verisi güncellenmiyor.` });
+  if (!telegramConfigured)
+    problems.push({ key: "telegram", text: "Telegram bilgileri (TELEGRAM_TOKEN / CHAT_ID) Worker'da tanımlı değil." });
+  else if (lastTelegramError)
+    problems.push({ key: "telegram", text: `Son yağış uyarısı Telegram'a gönderilemedi (HTTP ${lastTelegramStatus || "—"}): ${String(lastTelegramError).slice(0, 200)}` });
+  return problems;
+}
+
+async function runWatchdog(env, result) {
+  const db = env.RADAR_DB;
+  const nowSec = Math.floor(Date.now() / 1000);
+  const w = await getWatchdog(db);
+  const scanOk = result && (result.status === "ok" || result.status === "duplicate_frame");
+  w.fail_count = scanOk ? 0 : Number(w.fail_count || 0) + 1;
+  if (!scanOk) w.last_error = String((result && (result.error || result.status)) || "bilinmeyen hata").slice(0, 300);
+  const state = await getState(db);
+  const problems = detectRadarProblems({
+    failCount: w.fail_count, lastError: w.last_error, lastFrameTs: Number(state.last_frame_ts || 0),
+    lastTelegramError: state.last_telegram_error || "", lastTelegramStatus: Number(state.last_telegram_status || 0),
+    telegramConfigured: Boolean(env.TELEGRAM_TOKEN && env.CHAT_ID), nowSec,
+  });
+  const keys = problems.map(p => p.key).sort().join(",");
+  w.open_keys = keys;
+  const quiet = isQuietHour();
+  let text = null;
+  if (keys) {
+    if (!w.since_ts) w.since_ts = nowSec;
+    const isNew = keys !== w.notified_keys;
+    if (isNew || nowSec - Number(w.last_notify_ts || 0) >= WD_REMIND_SEC) {
+      text = `🚨 <b>Radar uyarı sistemi ${isNew ? "arızalı" : "hâlâ arızalı"}</b>\n` +
+        problems.map(p => "• " + escapeHtml(p.text)).join("\n") +
+        `\n⏱️ Süre: ${fmtMinutes(nowSec - w.since_ts)}\n` +
+        "Bu sürede yaklaşan yağış için uyarı gelmeyebilir.";
+    }
+  } else if (w.notified_keys) {
+    text = `✅ <b>Radar uyarı sistemi yeniden çalışıyor</b>\nArıza süresi: ${fmtMinutes(nowSec - Number(w.since_ts || nowSec))}.`;
+  } else {
+    w.since_ts = 0;
+  }
+  if (text && !quiet) {
+    const r = await telegramText(env, text);
+    w.last_send_status = r.status || 0;
+    w.last_send_error = r.ok ? "" : String(r.body || "").slice(0, 300);
+    if (r.ok) {
+      w.notified_keys = keys;
+      w.last_notify_ts = nowSec;
+      if (!keys) w.since_ts = 0;
+    }
+  }
+  w.checked_at = nowSec;
+  await saveWatchdog(db, w);
+  return { watchdog_problems: keys, watchdog_sent: Boolean(text && !quiet), watchdog_held_quiet: Boolean(text && quiet) };
+}
+
+async function scanAndWatch(env) {
+  let result;
+  try { result = await check(env); }
+  catch (e) { console.error(e && e.stack || e); result = { status: "error", error: String(e && e.message || e).slice(0, 300) }; }
+  try { Object.assign(result, await runWatchdog(env, result)); }
+  catch (e) { console.error("watchdog_failed: " + (e && e.stack || e)); }
+  return result;
+}
 
 // ---------------------------------------------------------------------------
 // Daily 19:45 (Europe/Istanbul) tomorrow-weather Telegram message.
@@ -578,6 +690,17 @@ export default {
         last_telegram_status: Number(state.last_telegram_status || 0),
         last_telegram_error: state.last_telegram_error || ""
       };
+      const wd = await getWatchdog(env.RADAR_DB);
+      health.watchdog = {
+        checked_at: Number(wd.checked_at || 0),
+        scan_fail_count: Number(wd.fail_count || 0),
+        last_scan_error: wd.last_error || "",
+        open_problems: wd.open_keys || "",
+        notified_problems: wd.notified_keys || "",
+        problem_since: Number(wd.since_ts || 0),
+        last_send_status: Number(wd.last_send_status || 0),
+        last_send_error: wd.last_send_error || "",
+      };
       return new Response(JSON.stringify(health), {
         headers: { "content-type": "application/json" }
       });
@@ -592,7 +715,7 @@ export default {
     });
   },
   async scheduled(event,env,ctx){
-    const job = event && event.cron === TOMORROW_CRON ? sendTomorrowWeather(env) : check(env);
+    const job = event && event.cron === TOMORROW_CRON ? sendTomorrowWeather(env) : scanAndWatch(env);
     ctx.waitUntil(job.then(r=>console.log(JSON.stringify(r))).catch(e=>console.error(e.stack||e.message||e)));
   }
 };

@@ -1,0 +1,10 @@
+import assert from "node:assert/strict";
+import { evaluate } from "./check_radar_watchdog.mjs";
+const now = 2_000_000_000;
+const ok = { ok: true, telegram_configured: true, watchdog: { checked_at: now - 300, open_problems: "", notified_problems: "", problem_since: 0, last_send_error: "" } };
+assert.deepEqual(evaluate(ok, now), []);
+assert.equal(evaluate(null, now).length, 1);
+assert.match(evaluate({ ...ok, watchdog: { ...ok.watchdog, checked_at: now - 3600 } }, now)[0], /60 dakikadır/);
+assert.deepEqual(evaluate({ ...ok, watchdog: { ...ok.watchdog, open_problems: "stale", problem_since: now - 7200 } }, now), [], "quiet-hour hold is fine");
+assert.match(evaluate({ ...ok, watchdog: { ...ok.watchdog, open_problems: "telegram", problem_since: now - 7200, last_send_status: 401, last_send_error: "x" } }, now)[0], /bildiremedi \(HTTP 401\)/);
+console.log("outside check ok");

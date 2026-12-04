@@ -1,0 +1,80 @@
+name: Radar Watchdog (outside check)
+
+# Watches the Cloudflare radar Worker from outside every 30 minutes.
+# The Worker reports its own problems on Telegram; this run catches the cases it
+# cannot report itself (Worker down, Cron stopped, Telegram delivery failing).
+# A failing run also makes GitHub e-mail the owner, which still works if Telegram is down.
+
+on:
+  schedule:
+    - cron: "13,43 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: radar-watchdog
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+          sparse-checkout: scripts
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      - name: Check radar alert chain
+        id: check
+        run: node scripts/check_radar_watchdog.mjs
+
+      # Telegram once per outage: only when the previous finished run was healthy,
+      # or when it failed inside quiet hours (01:00–06:59 Istanbul) and that has ended.
+      - name: Report on Telegram
+        if: failure() && steps.check.outputs.message != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          CHAT_ID: ${{ secrets.CHAT_ID }}
+          MESSAGE: ${{ steps.check.outputs.message }}
+        run: |
+          set -euo pipefail
+          hour() { TZ=Europe/Istanbul date -d "$1" +%-H; }
+          quiet() { [ "$1" -ge 1 ] && [ "$1" -lt 7 ]; }
+          now_hour="$(TZ=Europe/Istanbul date +%-H)"
+          if quiet "$now_hour"; then echo "Quiet hours: Telegram held back."; exit 0; fi
+          prev="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow radar-watchdog.yml --status completed --limit 1 \
+            --json conclusion,createdAt --jq '.[0] | "\(.conclusion) \(.createdAt)"' || true)"
+          conclusion="${prev%% *}"; created="${prev#* }"
+          if [ "$conclusion" = "failure" ] && ! quiet "$(hour "$created")"; then
+            echo "Already reported in the previous run."; exit 0
+          fi
+          test -n "$TELEGRAM_TOKEN" && test -n "$CHAT_ID" || { echo "::error::Telegram secrets missing"; exit 0; }
+          curl --silent --show-error --max-time 20 "https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${CHAT_ID}" --data-urlencode "text=${MESSAGE}" \
+            --data-urlencode "disable_web_page_preview=true" -o /dev/null -w "Telegram HTTP %{http_code}\n" || true
+
+      - name: Report recovery on Telegram
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          CHAT_ID: ${{ secrets.CHAT_ID }}
+        run: |
+          set -euo pipefail
+          prev="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow radar-watchdog.yml --status completed --limit 1 \
+            --json conclusion --jq '.[0].conclusion' || true)"
+          [ "$prev" = "failure" ] || exit 0
+          test -n "$TELEGRAM_TOKEN" && test -n "$CHAT_ID" || exit 0
+          curl --silent --show-error --max-time 20 "https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${CHAT_ID}" \
+            --data-urlencode "text=✅ Radar uyarı sistemi — dış denetim: Worker yeniden erişilebilir ve tarama çalışıyor." \
+            -o /dev/null -w "Telegram HTTP %{http_code}\n" || true
