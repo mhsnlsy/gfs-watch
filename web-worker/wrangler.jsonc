@@ -14,6 +14,7 @@
     "directory": "./public",
     "binding": "ASSETS",
     "run_worker_first": [
+      // Dynamic per-share OG image metadata is served on the real alerts pages.
       "/",
       "/koy",
       "/koy/",
