@@ -56,8 +56,12 @@ function climateLocationMatches(candidate, expected) {
     Math.abs(longitude - expected.longitude) < 0.000001;
 }
 
-async function getClimateCache(env, model = null, location = LOCATION) {
-  const result = model
+async function getClimateCache(env, model = null, location = LOCATION, periodDate = null) {
+  const result = model && periodDate
+    ? await env.GFS_DB.prepare(
+        "SELECT model, payload_json FROM climate_cache WHERE model = ? AND period_date = ? ORDER BY period_date DESC"
+      ).bind(model, periodDate).all()
+    : model
     ? await env.GFS_DB.prepare(
         "SELECT model, payload_json FROM climate_cache WHERE model = ? ORDER BY period_date DESC"
       ).bind(model).all()
@@ -1375,8 +1379,13 @@ async function api(request, env) {
         return json({ ok: false, error: "Unknown climate model" }, 400);
       }
 
+      // Optional stored snapshot of an earlier day (the cache keeps the last 14 days).
+      const requestedDate = params.get("date");
+      if (requestedDate && (!model || !/^\d{4}-\d{2}-\d{2}$/.test(requestedDate))) {
+        return json({ ok: false, error: "date needs a model and YYYY-MM-DD" }, 400);
+      }
       // Public requests only read precomputed D1 rows; they do not fetch reanalysis.
-      const data = await getClimateCache(env, model, location);
+      const data = await getClimateCache(env, model, location, requestedDate);
       if (!data || (!model && !Object.keys(data).length)) {
         return json({
           ok: false,

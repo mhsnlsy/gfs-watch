@@ -29,6 +29,48 @@
   let sameDayAverageC = null;
   let longTermComparisonReady = false;
   let monthlyRefreshInFlight = false;
+  let selectedDay = null; // null = today; otherwise { date, row } = the stored previous-day snapshot.
+  let selectedDayRequest = 0;
+
+  // What the right-hand panel shows: live today, or the stored snapshot of the previous day.
+  function viewState() {
+    if (selectedDay && selectedDay.row) {
+      const row = selectedDay.row;
+      return {
+        past: true,
+        today: {
+          mean_temp_c: row.mean_temperature_c,
+          temperature_samples: row.temperature_samples,
+          precipitation_mm: row.precipitation_mm,
+          precipitation_complete: row.precipitation_complete,
+          last_sample_at_utc: row.last_sample_at_utc
+        },
+        current: { temperature_c: row.mean_temperature_c }
+      };
+    }
+    return { past: false, today: currentMonthData?.today || {}, current: currentMonthData?.current || {} };
+  }
+
+  function dayLabel(date) {
+    const [y, m, d] = String(date).split("-").map(Number);
+    return new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
+      .format(new Date(Date.UTC(y, m - 1, d)));
+  }
+
+  function applyDayLabels() {
+    const past = Boolean(selectedDay && selectedDay.row);
+    setText("climate-today-label", past ? "Dünün ortalama sıcaklığı" : "Bugünün ortalama sıcaklığı");
+    setText("climate-precip-label", past ? "Dün ölçülen yağış · TSİ 00:00–24:00" : "Bugün ölçülen yağış · TSİ 00:00'dan itibaren");
+    if (past) {
+      setText("climate-today-updated", "Kayıtlı özet · " + dayLabel(selectedDay.date) + " (TSİ)");
+    }
+    const prev = $("climate-prev-day");
+    const current = $("climate-current-day");
+    if (prev) prev.hidden = Boolean(selectedDay);
+    if (current) current.hidden = !selectedDay;
+    const anomaly = root.querySelector(".climate-anomaly");
+    if (anomaly) anomaly.hidden = Boolean(selectedMonth || selectedDay);
+  }
 
   const fmt = (value, digits = 1) => {
     if (value === null || value === undefined || value === "" || !Number.isFinite(Number(value))) return "—";
@@ -50,12 +92,13 @@
   }
 
   function renderTodayTemperature() {
-    const todayMean = asNumber(currentMonthData?.today?.mean_temp_c);
+    const view = viewState();
+    const todayMean = asNumber(view.today.mean_temp_c);
     setText("climate-today-mean",
       todayMean === null ? "— °C" : fmt(todayMean, 2) + " °C");
 
     const todaySampleCount = Number(
-      currentMonthData?.today?.temperature_samples ?? currentMonthData?.today?.sample_count
+      view.today.temperature_samples ?? view.today.sample_count
     );
     setText("climate-today-count",
       Number.isFinite(todaySampleCount) && todaySampleCount > 0
@@ -73,6 +116,7 @@
       delta === null ? "Aynı takvim gününün uzun dönem ortalaması yok" :
       (delta >= 0 ? "+" : "") + fmt(delta) +
       " °C · aynı günün uzun dönem ortalamasına göre");
+    applyDayLabels();
   }
 
   function monthName(data) {
@@ -244,10 +288,13 @@
     const long = data.long_term || {};
     const normal = data.precipitation_normal_to_date || {};
     const supported = data.supported || {};
-    const today = currentMonthData?.today || {};
-    const current = currentMonthData?.current || {};
+    const view = viewState();
+    const today = view.today;
+    const current = view.current;
     const month = currentMonthData?.month || {};
-    const monthLabel = monthName(currentMonthData);
+    const monthLabel = view.past
+      ? monthName({ month: { month: Number(String(data.period_date || "").slice(5, 7)) } })
+      : monthName(currentMonthData);
     const currentTemperature = asNumber(current.temperature_c);
     sameDayAverageC = asNumber(long.avg_c);
     longTermComparisonReady = true;
@@ -277,7 +324,7 @@
     if (label) {
       label.style.display = currentTemperature === null ? "none" : "block";
       label.style.left = position + "%";
-      label.textContent = "MGM now " + fmt(currentTemperature) + "°C";
+      label.textContent = (view.past ? "MGM ort. " : "MGM now ") + fmt(currentTemperature) + "°C";
     }
 
     setText("climate-min-label", fmt(long.min_c) + "°C · " + (long.min_year ?? "—"));
@@ -371,7 +418,7 @@
     if (previousButton) previousButton.hidden = Boolean(selectedMonth);
     if (currentButton) currentButton.hidden = !selectedMonth;
     const anomaly = root.querySelector(".climate-anomaly");
-    if (anomaly) anomaly.hidden = Boolean(selectedMonth);
+    if (anomaly) anomaly.hidden = Boolean(selectedMonth || selectedDay);
   }
 
   async function selectPreviousMonth() {
@@ -411,12 +458,59 @@
     if (cachedLongTermData) renderLongTerm(cachedLongTermData, activeLongTermModel);
   }
 
+  function tsiDate(offsetDays = 0) {
+    const base = new Date(Date.now() + 3 * 3600000 + offsetDays * 86400000);
+    return base.toISOString().slice(0, 10);
+  }
+
+  async function selectPreviousDay() {
+    if (selectedDay) return;
+    const todayKey = currentMonthData?.today?.date || tsiDate(0);
+    const [y, m, d] = todayKey.split("-").map(Number);
+    const target = new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
+    const requestId = ++selectedDayRequest;
+    const button = $("climate-prev-day");
+    if (button) button.disabled = true;
+    setText("climate-status", dayLabel(target) + " · kayıtlı özet yükleniyor…");
+    try {
+      const sameMonthAsLive = currentMonthData?.month &&
+        Number(currentMonthData.month.year) === Number(target.slice(0, 4)) &&
+        Number(currentMonthData.month.month) === Number(target.slice(5, 7));
+      const monthData = sameMonthAsLive ? currentMonthData : await getJSON(monthlyEndpoint({
+        year: Number(target.slice(0, 4)), month: Number(target.slice(5, 7))
+      }));
+      const row = (monthData.daily || []).find(item => item.date === target);
+      if (!row) throw new Error("bu gün için kayıt yok");
+      if (requestId !== selectedDayRequest) return;
+      selectedDay = { date: target, row };
+      await loadModel(activeLongTermModel);
+    } catch (error) {
+      if (requestId !== selectedDayRequest) return;
+      selectedDay = null;
+      applyDayLabels();
+      setText("climate-status", "Önceki gün verisi alınamadı: " + String(error?.message || error));
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
+  async function selectCurrentDay() {
+    ++selectedDayRequest;
+    selectedDay = null;
+    await loadModel(activeLongTermModel);
+  }
+
   async function refreshMonthlyData() {
     if (monthlyRefreshInFlight) return;
     monthlyRefreshInFlight = true;
     try {
       const monthData = await getJSON(monthlyEndpoint());
       currentMonthData = monthData;
+      if (selectedDay) {
+        if (!selectedMonth) renderMonth(monthData);
+        applyDayLabels();
+        return;
+      }
       if (!selectedMonth) renderMonth(monthData);
       else {
         renderTodayTemperature();
@@ -464,7 +558,8 @@
     const selectedSnapshot = selectedMonth ? { ...selectedMonth } : null;
     const results = await Promise.allSettled([
       getJSON(API + "?location=" + encodeURIComponent(LOCATION_KEY) +
-        "&model=" + encodeURIComponent(model) + "&v=2"),
+        "&model=" + encodeURIComponent(model) + "&v=2" +
+        (selectedDay ? "&date=" + encodeURIComponent(selectedDay.date) : "")),
       getJSON(monthlyEndpoint())
     ]);
     if (requestId !== activeRequest) return;
@@ -535,6 +630,8 @@
   });
   $("climate-prev-month")?.addEventListener("click", selectPreviousMonth);
   $("climate-current-month")?.addEventListener("click", selectCurrentMonth);
+  $("climate-prev-day")?.addEventListener("click", selectPreviousDay);
+  $("climate-current-day")?.addEventListener("click", selectCurrentDay);
 
   loadModel("cerra");
   // Station collection runs every two minutes; keep the card in step with it.
