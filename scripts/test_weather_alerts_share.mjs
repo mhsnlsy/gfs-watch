@@ -92,14 +92,18 @@ function createHarness({ nativeShare = true, clipboardFails = false, pathname = 
   assert.equal(h.captureArgs.node, h.container, "the whole expanded alerts container is captured");
   assert.equal(h.captureArgs.options.scale, 2);
   assert.equal(h.captureArgs.options.backgroundColor, "#081827");
-  assert.equal(h.container.style.backgroundColor, "#081827");
-  assert.equal(h.container.style.backgroundImage, "none");
-  assert.equal(h.container.style.color, "#e8f1f6");
   assert.equal(h.captureArgs.options.width, 720);
   assert.equal(h.captureArgs.options.height, 1650);
   assert.equal(h.button.style.display, "inline-flex", "the on-page button is restored");
-  const clone = { getElementById: id => id === h.button.id ? h.clonedButton : null };
+  const cloneContainer = { style: { backgroundColor: "", backgroundImage: "", color: "" } };
+  const clone = {
+    getElementById: id => id === h.button.id ? h.clonedButton
+      : (id === h.container.id ? cloneContainer : null)
+  };
   h.captureArgs.options.onclone(clone);
+  assert.equal(cloneContainer.style.backgroundColor, "#081827", "the cloned card receives an opaque background");
+  assert.equal(cloneContainer.style.backgroundImage, "none", "the captured card does not depend on page background images");
+  assert.equal(cloneContainer.style.color, "#e8f1f6", "the cloned card uses a light text base");
   assert.equal(h.clonedButton.style.display, "none", "the captured image excludes the share button");
 }
 
