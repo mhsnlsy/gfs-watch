@@ -529,10 +529,15 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
              > Number(previous.center.prominence_hpa||previous.center.pressure_prominence_hpa||0);
         // Show the strongest forecast point for each independent track, while
         // remembering whether that track is already present in the current step.
-        const chosen=stronger||betterTie?selection:previous;
+        const chosenIsSelection=stronger||betterTie;
+        const chosen=chosenIsSelection?selection:previous;
         map.set(key,{
           ...chosen,
           basin,
+          // The chosen pressure extreme may be on a future step. Preserve that
+          // exact step's already formatted TSİ date instead of rendering undefined.
+          dateLabel:chosenIsSelection?dateLabel:previous.dateLabel,
+          forecastHour:chosenIsSelection?selection.forecastHour:previous.forecastHour,
           containsCurrent:Boolean(isCurrent||(previous&&previous.containsCurrent))
         });
       };
