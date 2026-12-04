@@ -82,7 +82,7 @@
       const imageFile = await buildShareImage(
         container, button, options.buttonId, options.filename
       );
-      const shareText = options.shareLabel + "\\n" + alertPageUrl();
+      const shareText = options.shareLabel + "\n" + alertPageUrl();
 
       try {
         if (navigator.share) {
