@@ -461,14 +461,10 @@
       const candidateEnd = Number.isFinite(window?.to) ? window.to : null;
       const endStamp = candidateEnd !== null && candidateEnd > startStamp
         ? candidateEnd : startStamp + 6 * HOUR_MS;
-      const last = out[out.length - 1];
       const sticks = !!step.aifs?.sticks;
-      if (last && last.kind === kind && last.sticks === sticks &&
-          startStamp <= last.endStamp + 30 * 60000) {
-        last.endStamp = Math.max(last.endStamp, endStamp);
-      } else {
-        out.push({ kind, startStamp, endStamp, sticks: !!step.aifs?.sticks });
-      }
+      // Keep each native AIFS six-hour rain total as its own six-hour interval.
+      // Do not merge adjacent 6h windows into longer ranges such as 03–03.
+      out.push({ kind, startStamp, endStamp, sticks });
     }
     return out;
   }

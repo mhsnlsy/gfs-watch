@@ -198,7 +198,7 @@ assert.equal(api.evaluateTableSnapshot({ ...snapshot, locationName: "istanbul" }
   ];
   const summary = api.daySummary(adjacentSnowSteps);
   assert.match(summary,
-    /GFS: 00–03 orta, 03–06 düşük olasılıklı kar \\(zeminde tutması bekleniyor\\)\\./,
+    /GFS: 00–03 orta, 03–06 düşük olasılıklı kar \(zeminde tutması bekleniyor\)\./,
     "adjacent GFS snow periods with different chances stay in one sentence");
 }
 
@@ -207,21 +207,34 @@ assert.equal(api.evaluateTableSnapshot({ ...snapshot, locationName: "istanbul" }
   const aifsDoc = {
     models: { aifs: { runs: [{
       run_id_utc: "2026-12-04T00:00:00Z",
-      forecast_3_hourly: [{
-        valid_time_utc: new Date(stamp).toISOString(),
+      forecast_3_hourly: [0, 6].map(offset => ({
+        valid_time_utc: new Date(stamp + offset * 3600000).toISOString(),
         temperature_2m_c: 0.4,
         humidity_2m_percent: 100,
         temperature_850hpa_c: -8,
         precipitation_6h_mm: 0.8,
         // Older/foreign metadata must not turn the native six-hour amount into a 24h window.
         precipitation_interval_hours: 24
-      }]
+      }))
     }] } }
   };
   const slice = api.aifsSliceAt(aifsDoc, stamp);
+  const nextSlice = api.aifsSliceAt(aifsDoc, stamp + 6 * 3600000);
   assert.equal(slice.category, "snow");
   assert.equal(slice.window.to - slice.window.from, 6 * 3600000,
     "AIFS native six-hour rainfall is displayed as an exact six-hour window");
+  assert.equal(nextSlice.window.to - nextSlice.window.from, 6 * 3600000);
+  const aifsSummary = api.daySummary([
+    { cat: "none", startStamp: stamp, endStamp: stamp + 3 * 3600000,
+      gfs: { rain: 0 }, aifs: slice, aifsCat: "snow" },
+    { cat: "none", startStamp: stamp + 6 * 3600000, endStamp: stamp + 9 * 3600000,
+      gfs: { rain: 0 }, aifs: nextSlice, aifsCat: "snow" }
+  ]);
+  assert.match(aifsSummary,
+    /AIFS: 03–09 saatlerinde kar ihtimali \\(zeminde tutması bekleniyor\\)\\. 09–15 saatlerinde kar ihtimali \\(zeminde tutması bekleniyor\\)\\./,
+    "AIFS keeps both consecutive native six-hour periods as explicit six-hour windows");
+  assert.doesNotMatch(aifsSummary, /03–03|09–09/,
+    "AIFS must never render zero-duration clock ranges");
 }
 
 console.log("Köy snow alerts: adjacent GFS probability ranges and exact AIFS six-hour windows passed.");
