@@ -326,10 +326,19 @@ def main() -> None:
     assert "MAX_CENTERS_PER_TYPE" not in pressure_detector
     assert "deduplicate_center_candidates(candidates)" in pressure_detector
     assert "const pressureForecastBasin=(center)=>" in home_app
-    assert "const lowByBasin=new Map(),highByBasin=new Map();" in home_app
-    assert "isCurrent&&!previous.isCurrent" in home_app
+    # Independent cyclones must remain visible even when they share a basin.
+    # Every six-hourly GFS step is considered; no single-per-basin suppression.
+    assert "const lowBySystem=new Map(),highBySystem=new Map();" in home_app
+    assert "const retainBestPerSystem=" in home_app
+    assert "const trackId=selection.track&&selection.track.id;" in home_app
+    assert "const displaySteps=[" in home_app
+    assert "const lowByBasin" not in home_app
+    assert "retainOnePerBasin" not in home_app
+    assert "const displayHours=" not in home_app
+    assert "KARADENİZ SİKLONU" in home_app
+    assert "AKDENİZ SİKLONU" in home_app
     assert "const chronologicalOrder=(a,b)=>" in home_app
-    assert "a.isCurrent?-1:1" in home_app
+    assert "containsCurrent" in home_app
     assert "sort(chronologicalOrder)" in home_app
     assert "home-app.js?v=20261202-feels-like-1" in index
     # The expandable warning accordion must follow the complete station board,
