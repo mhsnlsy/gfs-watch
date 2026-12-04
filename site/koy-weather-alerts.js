@@ -160,7 +160,7 @@
       );
       reasons.push(phase.sticks
         ? "2 m sıcaklığı 0°C'nin altında; yağan karın zeminde tutması bekleniyor."
-        : "Yüzey sıcaklığı 0°C'nin üzerinde; kar yağabilir ancak yerde örtü tutması garanti değil.");
+        : "Yüzey sıcaklığı 0°C veya üzerinde; kar yağabilir ancak yerde örtü tutması garanti değil.");
     } else {
       reasons.push(
         "Yağış var; wet-bulb " + fmt(wet) + "°C ve 2 m sıcaklığı " + fmt(temp2) +
@@ -530,7 +530,7 @@
         rangeLabel(best, best) + '</b> saatlerinde ' +
         (best.cat === "snow" ? "kar" : "sulu kar") +
         ' (' + best.level + ' olasılık).' +
-        (best.cat === "snow" ? (best.sticks ? " Karın zeminde tutması bekleniyor." : " Yüzey 0°C üstünde; örtü tutması garanti değil.") : "") +
+        (best.cat === "snow" ? (best.sticks ? " Karın zeminde tutması bekleniyor." : " Yüzey 0°C veya üzerinde; örtü tutması garanti değil.") : "") +
         '</p>';
     }
 
