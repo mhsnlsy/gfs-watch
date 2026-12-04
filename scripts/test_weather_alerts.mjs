@@ -225,11 +225,11 @@ assert.equal(api.classifyAifsPoint({
   precipitation_6h_mm: 0.4
 }).summary, "Kar ihtimali");
 assert.equal(api.classifyAifsPoint({
-  temperature_2m_c: 0.5, humidity_2m_percent: 100,
+  temperature_2m_c: 1.5, humidity_2m_percent: 95,
   precipitation_6h_mm: 0.4
 }).sticks, true);
 assert.equal(api.classifyAifsPoint({
-  temperature_2m_c: 0.6, humidity_2m_percent: 100,
+  temperature_2m_c: 1.5001, humidity_2m_percent: 95,
   precipitation_6h_mm: 0.4
 }).sticks, false);
 

@@ -19,11 +19,12 @@ assert.equal(classify(0.1, 3.0, 2.0).category, "mixed");
 assert.equal(classify(0.1, 3.5, 3.5).category, "mixed");
 assert.equal(classify(0.1, 3.5, 3.51).category, "rain");
 
-// Ground settling is a separate 2 m temperature threshold: 0.5 °C inclusive.
-const atSettlingLimit = classify(0.5, 0.5, 0.4);
+// Ground settling is a separate 2 m temperature threshold: 1.5 °C inclusive, with a cooling allowance.
+assert.equal(sandbox.window.IstanbulHavasiPrecipitationRules.settlingSurfaceMaxC, 1.5);
+const atSettlingLimit = classify(0.5, 1.5, 0.4);
 assert.equal(atSettlingLimit.category, "snow");
 assert.equal(atSettlingLimit.sticks, true);
-const aboveSettlingLimit = classify(0.5, 0.5001, 0.4);
+const aboveSettlingLimit = classify(0.5, 1.5001, 0.4);
 assert.equal(aboveSettlingLimit.category, "snow");
 assert.equal(aboveSettlingLimit.sticks, false);
 const warmSurfaceSnow = classify(0.5, 3.0, 0.8);
@@ -36,4 +37,4 @@ assert.equal(classify(0.1, 0.5, null).category, "unknown");
 assert.equal(classify(0.1, null, 0.5).category, "snow");
 assert.equal(classify(0.1, null, 0.5).sticks, false);
 
-console.log("Shared precipitation rules: precipitation gate, 1.0–3.5 °C sleet band and 0.5 °C settling limit passed.");
+console.log("Shared precipitation rules: precipitation gate, 1.0–3.5 °C sleet band and 1.5 °C settling limit passed.");
