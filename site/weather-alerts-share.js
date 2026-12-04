@@ -29,7 +29,9 @@
       await ensureCaptureLibrary();
       const scale = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
       const canvas = await window.html2canvas(container, {
-        backgroundColor: null,
+        // The page uses translucent alert surfaces. An alpha PNG becomes pale
+        // and unreadable in share previews, so export against an opaque dark base.
+        backgroundColor: "#081827",
         scale,
         useCORS: true,
         logging: false,
@@ -38,6 +40,12 @@
         width: container.offsetWidth,
         height: container.offsetHeight,
         onclone: doc => {
+          const cloneContainer = doc.getElementById(container.id);
+          if (cloneContainer) {
+            cloneContainer.style.backgroundColor = "#081827";
+            cloneContainer.style.backgroundImage = "none";
+            cloneContainer.style.color = "#e8f1f6";
+          }
           const cloneButton = doc.getElementById(buttonId);
           if (cloneButton) cloneButton.style.display = "none";
         }
