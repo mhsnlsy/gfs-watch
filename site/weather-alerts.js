@@ -742,6 +742,24 @@
         panel.hidden = !open;
         if (open) loadForecast(false);
       });
+
+      // Deep links (including shared alert URLs) must open the accordion.
+      // The initial hash is already present on first load, so handle it here
+      // as well as listening for later in-page hash changes.
+      const expandForAlertsHash = () => {
+        if (window.location.hash !== "#weather-alerts") return;
+        button.setAttribute("aria-expanded", "true");
+        panel.hidden = false;
+        loadForecast(false);
+        window.requestAnimationFrame(() => {
+          window.requestAnimationFrame(() => {
+            const target = $("weather-alerts");
+            if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+          });
+        });
+      };
+      window.addEventListener("hashchange", expandForAlertsHash);
+      expandForAlertsHash();
     }
     loadForecast(true);
     window.setInterval(() => loadForecast(true), 5 * 60000);
