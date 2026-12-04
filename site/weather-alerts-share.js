@@ -17,7 +17,7 @@
     return captureLibraryPromise;
   }
 
-  async function buildShareImage(container, button, buttonId) {
+  async function buildShareImage(container, button, buttonId, filename) {
     const previousDisplay = button.style.display;
     button.style.display = "none";
     try {
@@ -25,8 +25,12 @@
       const canvas = await window.html2canvas(container, {
         backgroundColor: "#081827",
         scale: Math.min(2, Math.max(1, window.devicePixelRatio || 1)),
-        useCORS: true, logging: false, scrollX: 0, scrollY: -window.scrollY,
-        width: container.offsetWidth, height: container.offsetHeight,
+        useCORS: true,
+        logging: false,
+        scrollX: 0,
+        scrollY: -window.scrollY,
+        width: container.offsetWidth,
+        height: container.offsetHeight,
         onclone: doc => {
           const cloneContainer = doc.getElementById(container.id);
           if (cloneContainer) {
@@ -38,7 +42,9 @@
           if (cloneButton) cloneButton.style.display = "none";
         }
       });
-      return await new Promise(resolve => canvas.toBlob(resolve, "image/png", 0.95));
+      const png = await new Promise(resolve => canvas.toBlob(resolve, "image/png", 0.95));
+      if (!png) return null;
+      return new File([png], filename, { type: "image/png" });
     } catch (error) {
       console.warn("[WEATHER ALERTS SHARE IMAGE]", error);
       return null;
@@ -53,25 +59,12 @@
     return url.href;
   }
 
-  async function uploadShareImage(blob) {
-    const endpoint = new URL("/api/weather-share-images", window.location.origin);
-    if (/^\/koy(?:\.html)?\/?$/i.test(window.location.pathname || "")) endpoint.searchParams.set("page", "koy");
-    const response = await window.fetch(endpoint.href, {
-      method: "POST", headers: { "Content-Type": "image/png" },
-      body: blob, cache: "no-store", credentials: "same-origin"
-    });
-    const result = await response.json().catch(() => null);
-    if (!response.ok || !result?.ok || !result.share_url)
-      throw new Error(result?.error || "Paylaşım görseli yüklenemedi (HTTP " + response.status + ")");
-    return result.share_url;
-  }
-
-  async function copyFallback(button, text, label) {
+  async function copyFallback(button, text) {
     try {
       await navigator.clipboard.writeText(text);
       const old = button.textContent;
-      button.textContent = label || "✓";
-      setTimeout(() => { button.textContent = old; }, 2200);
+      button.textContent = "✓";
+      setTimeout(() => { button.textContent = old; }, 1800);
     } catch (_) {
       window.prompt("Paylaşım bağlantısı", text);
     }
@@ -81,31 +74,32 @@
     const button = $(options.buttonId);
     const container = $(options.containerId);
     if (!button || !container || shareInProgress) return;
+
     shareInProgress = true;
     const wasDisabled = !!button.disabled;
     button.disabled = true;
     try {
-      let text = alertPageUrl();
-      try {
-        const blob = await buildShareImage(container, button, options.buttonId);
-        if (!blob) throw new Error("Paylaşım görseli oluşturulamadı");
-        text = await uploadShareImage(blob);
-      } catch (error) {
-        console.error("[WEATHER ALERTS SHARE UPLOAD]", error);
-        await copyFallback(button, text, "Görsel yüklenemedi · link kopyalandı");
-        return;
-      }
-      // Share one HTTPS URL only. Its page produces a single social preview
-      // image via Open Graph; no File is passed to Web Share.
+      const imageFile = await buildShareImage(
+        container, button, options.buttonId, options.filename
+      );
+      const shareText = options.shareLabel + "\\n" + alertPageUrl();
+
       try {
         if (navigator.share) {
-          await navigator.share({ title: options.shareTitle, text });
+          // Match the working homepage share buttons: one File attachment and
+          // one text body containing the canonical alerts destination.
+          const data = { title: options.shareTitle, text: shareText };
+          if (imageFile && navigator.canShare && navigator.canShare({ files: [imageFile] })) {
+            data.files = [imageFile];
+          }
+          await navigator.share(data);
           return;
         }
       } catch (error) {
-        if (error?.name === "AbortError") return;
+        if (error && error.name === "AbortError") return;
       }
-      await copyFallback(button, text);
+
+      await copyFallback(button, shareText);
     } finally {
       button.disabled = wasDisabled;
       shareInProgress = false;
