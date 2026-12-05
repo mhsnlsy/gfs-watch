@@ -150,7 +150,6 @@ jobs:
           node --check istanbul-gfs-worker/src/publication.js
           node --check istanbul-gfs-worker/src/ai-models.js
           node --check site/model-score.js
-          node --check site/aifs-aigfs.js
           node --check site/forecast-model-table.js
           node --check site/koy-weather-alerts.js
           node --check site/home-app.js
