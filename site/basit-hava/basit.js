@@ -1,0 +1,319 @@
+(() => {
+  "use strict";
+  const LAT = 41.09068801924453, LON = 28.94343618192323;
+  const API = "https://api.open-meteo.com/v1/forecast";
+  const CACHE = "basit-hava-v1";
+  const HOURS_SHOWN = 48;
+  const $ = id => document.getElementById(id);
+  const num = v => (typeof v === "number" && Number.isFinite(v) ? v : null);
+  const deg = v => (v === null ? "–" : Math.round(v) + "°");
+  const mm = v => v.toLocaleString("tr-TR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const fmt = (ms, options) => new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", ...options }).format(new Date(ms));
+  const clock = ms => fmt(ms, { hour: "2-digit", minute: "2-digit" });
+  const dayKey = ms => fmt(ms, { year: "numeric", month: "2-digit", day: "2-digit" });
+  const weekday = ms => fmt(ms, { weekday: "long" });
+
+  // ---- Veri ---------------------------------------------------------------
+  async function request(model, hourly, daily) {
+    const params = new URLSearchParams({ latitude: LAT, longitude: LON, models: model, hourly, timezone: "Europe/Istanbul", timeformat: "unixtime", past_days: 1, forecast_days: 15, wind_speed_unit: "kmh" });
+    if (daily) params.set("daily", daily);
+    const response = await fetch(API + "?" + params);
+    if (!response.ok) throw new Error("Open-Meteo HTTP " + response.status);
+    const doc = await response.json();
+    if (!doc.hourly || !Array.isArray(doc.hourly.time)) throw new Error("Boş yanıt");
+    return doc;
+  }
+
+  async function download() {
+    const aifs = await request("ecmwf_aifs025_single", "temperature_2m,relative_humidity_2m,apparent_temperature,cloud_cover,wind_speed_10m,wind_direction_10m", "sunrise,sunset");
+    // Yüksek çözünürlüklü saatlik IFS; alınamazsa 0,25° açık veri.
+    const rainFields = "precipitation,snowfall,cloud_cover";
+    let ifs;
+    try { ifs = await request("ecmwf_ifs", rainFields); }
+    catch (error) { ifs = await request("ecmwf_ifs025", rainFields); }
+    return { aifs, ifs, at: Date.now() };
+  }
+
+  // Hissedilen: kaynak vermezse Steadman görünür sıcaklık formülü.
+  function apparent(t, rh, windKmh) {
+    if (t === null || rh === null || windKmh === null) return null;
+    const e = rh / 100 * 6.105 * Math.exp(17.27 * t / (237.7 + t));
+    return t + 0.33 * e - 0.7 * windKmh / 3.6 - 4;
+  }
+
+  function build(raw) {
+    const a = raw.aifs.hourly, r = raw.ifs.hourly;
+    const rainAt = new Map(r.time.map((t, i) => [t, i]));
+    const daily = raw.aifs.daily || {};
+    const sun = (daily.time || []).map((t, i) => ({ key: dayKey(t * 1000), rise: daily.sunrise[i] * 1000, set: daily.sunset[i] * 1000 }));
+    const sunByKey = new Map(sun.map(s => [s.key, s]));
+    const hours = [];
+    a.time.forEach((t, i) => {
+      const temp = num(a.temperature_2m?.[i]);
+      if (temp === null) return;
+      const ms = t * 1000;
+      // Open-Meteo yağışı "önceki saatin toplamı"dır: 21:00 sütunu 21–22 arasını gösterir.
+      const next = rainAt.get(t + 3600), here = rainAt.get(t);
+      const rain = next === undefined ? null : num(r.precipitation?.[next]);
+      const snow = next === undefined ? 0 : num(r.snowfall?.[next]) || 0;
+      const cloud = num(a.cloud_cover?.[i]) ?? (here === undefined ? null : num(r.cloud_cover?.[here]));
+      const rh = num(a.relative_humidity_2m?.[i]), wind = num(a.wind_speed_10m?.[i]);
+      const s = sunByKey.get(dayKey(ms));
+      const mid = ms + 1800000;
+      const isDay = s ? mid > s.rise && mid < s.set : true;
+      const twilight = s ? Math.min(Math.abs(mid - s.rise), Math.abs(mid - s.set)) < 2700000 : false;
+      hours.push({ ms, temp, rain, snow, cloud, rh, wind, dir: num(a.wind_direction_10m?.[i]), feels: num(a.apparent_temperature?.[i]) ?? apparent(temp, rh, wind), isDay, twilight });
+    });
+    const days = [];
+    hours.forEach(h => {
+      const key = dayKey(h.ms);
+      let day = days[days.length - 1];
+      if (!day || day.key !== key) days.push(day = { key, ms: h.ms, list: [] });
+      day.list.push(h);
+    });
+    days.forEach(day => {
+      const temps = day.list.map(h => h.temp);
+      day.max = Math.max(...temps); day.min = Math.min(...temps);
+      const rains = day.list.filter(h => h.rain !== null);
+      day.rain = rains.length ? rains.reduce((sum, h) => sum + h.rain, 0) : null;
+      day.sunrise = sunByKey.get(day.key)?.rise; day.sunset = sunByKey.get(day.key)?.set;
+    });
+    // Yarım kalan son gün en yüksek/en düşük için yanıltıcı olur.
+    if (days.length > 1 && days[days.length - 1].list.length < 18) days.pop();
+    return { hours, days };
+  }
+
+  // ---- Hava tipi ve simgeler ---------------------------------------------
+  const isWet = h => h.rain !== null && h.rain >= 0.05;
+  function kind(h) {
+    if (isWet(h)) return h.snow > 0 ? "snow" : "rain";
+    if (h.cloud === null) return "partly";
+    return h.cloud >= 70 ? "cloudy" : h.cloud >= 30 ? "partly" : "clear";
+  }
+  function label(h) {
+    const k = kind(h);
+    if (k === "rain") return h.rain < 0.5 ? "Hafif yağmurlu" : h.rain < 4 ? "Yağmurlu" : "Kuvvetli yağmur";
+    if (k === "snow") return h.snow < 0.5 ? "Hafif kar yağışlı" : "Kar yağışlı";
+    if (k === "cloudy") return h.cloud >= 90 ? "Kapalı" : "Çok bulutlu";
+    if (k === "partly") return "Parçalı bulutlu";
+    return h.isDay ? "Güneşli" : "Açık";
+  }
+  const CLOUD = '<path fill="#fff" d="M9 25a6 6 0 0 1 .6-12 8.5 8.5 0 0 1 16.2 1.8A5.2 5.2 0 0 1 25 25Z"/>';
+  const SUN = '<circle cx="17" cy="17" r="9" fill="#ffd04d"/>';
+  const MOON = '<path fill="#cfe0ee" d="M20 6a11 11 0 1 0 9 15A9.5 9.5 0 0 1 20 6Z"/>';
+  function icon(k, day, title) {
+    let body;
+    if (k === "clear") body = day ? SUN : MOON;
+    else if (k === "partly") body = '<g transform="translate(5 -4) scale(.85)">' + (day ? SUN : MOON) + "</g>" + '<g transform="translate(0 5) scale(.85)">' + CLOUD + "</g>";
+    else if (k === "cloudy") body = CLOUD;
+    else {
+      body = '<g transform="translate(0 -6)">' + CLOUD + "</g>" + (k === "rain"
+        ? '<path stroke="#8fd0ff" stroke-width="2.4" stroke-linecap="round" d="M12 23l-3 7M19 23l-3 7M26 23l-3 7"/>'
+        : '<g fill="#fff"><circle cx="10" cy="25" r="2"/><circle cx="18" cy="29" r="2"/><circle cx="25" cy="24" r="2"/></g>');
+    }
+    return '<svg viewBox="0 0 34 34" role="img" aria-label="' + title + '">' + body + "</svg>";
+  }
+
+  // ---- Sahne --------------------------------------------------------------
+  const canvas = $("fall"), ctx = canvas.getContext("2d");
+  const still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let drops = [], mode = "", frame = 0, windPush = 0;
+  function particles(k, amount, wind) {
+    mode = k === "rain" || k === "snow" ? k : "";
+    canvas.width = canvas.clientWidth; canvas.height = canvas.clientHeight;
+    windPush = Math.min(4, (wind || 0) / 12);
+    const count = mode ? Math.round(Math.min(220, 50 + Math.sqrt(amount) * 90)) : 0;
+    drops = Array.from({ length: count }, () => ({ x: Math.random() * canvas.width, y: Math.random() * canvas.height, s: 0.6 + Math.random() * 0.8 }));
+    cancelAnimationFrame(frame);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (mode) draw();
+  }
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.strokeStyle = "rgba(200,230,255,.55)"; ctx.fillStyle = "rgba(255,255,255,.85)"; ctx.lineWidth = 1.2;
+    drops.forEach(d => {
+      if (mode === "rain") {
+        ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(d.x - windPush * 2, d.y + 13 * d.s); ctx.stroke();
+        d.y += 9 * d.s; d.x -= windPush;
+      } else {
+        ctx.beginPath(); ctx.arc(d.x, d.y, 2.2 * d.s, 0, 7); ctx.fill();
+        d.y += 1.1 * d.s; d.x += Math.sin(d.y / 24) * 0.5 - windPush * 0.25;
+      }
+      if (d.y > canvas.height) { d.y = -14; d.x = Math.random() * (canvas.width + 80); }
+      if (d.x < -10) d.x += canvas.width + 20;
+    });
+    if (!still) frame = requestAnimationFrame(draw);
+  }
+
+  // ---- Ekran --------------------------------------------------------------
+  let data = null, shown = [], selected = 0;
+  function showHour(index) {
+    selected = index;
+    const h = shown[index], k = kind(h);
+    $("scene").className = "scene " + (h.twilight ? "twilight" : h.isDay ? "day" : "night") + " " + k +
+      (k === "cloudy" || k === "rain" || k === "snow" ? " dull" : "");
+    particles(k, h.rain || 0, h.wind);
+    $("when").textContent = index === 0 ? "Şimdi · " + clock(Date.now()) : weekday(h.ms) + " " + clock(h.ms);
+    $("back").hidden = index === 0;
+    $("temp").textContent = deg(h.temp);
+    $("cond").textContent = label(h);
+    const day = data.days.find(d => d.key === dayKey(h.ms));
+    $("range").textContent = day ? "↑ " + deg(day.max) + " / ↓ " + deg(day.min) : "";
+    $("feels").textContent = "Hissedilen " + deg(h.feels);
+    document.querySelectorAll(".hour,.bar").forEach(node => node.classList.toggle("on", Number(node.dataset.i) === index));
+  }
+
+  function renderHours() {
+    const step = 66;
+    const temps = shown.map(h => h.temp), lo = Math.min(...temps), hi = Math.max(...temps);
+    const y = t => 30 - (hi === lo ? 0.5 : (t - lo) / (hi - lo)) * 22;
+    const points = shown.map((h, i) => (i * step + step / 2) + "," + y(h.temp).toFixed(1));
+    const dots = shown.map((h, i) => '<circle cx="' + (i * step + 33) + '" cy="' + y(h.temp).toFixed(1) + '" r="4.5"/><text x="' + (i * step + 33) + '" y="' + (y(h.temp) + 22).toFixed(1) + '">' + deg(h.temp) + "</text>").join("");
+    const name = (h, i) => (i === 0 ? "Şimdi" : clock(h.ms) === "00:00" ? fmt(h.ms, { weekday: "short" }) : clock(h.ms));
+    $("hours").innerHTML = '<div class="strip">' + shown.map((h, i) =>
+      '<button type="button" class="hour" data-i="' + i + '">' + name(h, i) + icon(kind(h), h.isDay, label(h)) +
+      '<span class="mm">' + (isWet(h) ? mm(h.rain) + " mm" : "") + "</span></button>").join("") +
+      '<svg class="line" width="' + shown.length * step + '" height="56">' + '<polyline points="' + points.join(" ") + '"/>' + dots + "</svg></div>";
+    const top = Math.max(2, ...shown.map(h => h.rain || 0));
+    $("rain").innerHTML = '<div class="strip">' + shown.map((h, i) =>
+      '<button type="button" class="bar" data-i="' + i + '">' +
+      (h.rain > 0 ? '<i style="height:' + Math.max(3, Math.sqrt(h.rain / top) * 100).toFixed(0) + 'px"></i>' : '<i class="zero"></i>') +
+      "<b>" + (h.rain === null ? "–" : mm(h.rain)) + "</b><span>" + name(h, i) + "</span></button>").join("") + "</div>";
+  }
+
+  function rainSentence() {
+    const next = shown.slice(0, 24);
+    const first = next.findIndex(isWet);
+    if (first < 0) return "Önümüzdeki 24 saatte yağış beklenmiyor.";
+    const word = next[first].snow > 0 ? "Kar" : "Yağmur";
+    if (first > 0) return word + " " + (dayKey(next[first].ms) === dayKey(Date.now()) ? "bugün " : "yarın ") + clock(next[first].ms) + " civarında başlayabilir.";
+    const end = next.findIndex(h => !isWet(h));
+    return end < 0 ? word + " 24 saat boyunca aralıksız görünüyor." : word + " " + clock(next[end].ms) + " civarına kadar sürebilir.";
+  }
+
+  function renderSummary(todayIndex) {
+    const lowest = Math.min(...shown.slice(0, 24).map(h => h.temp));
+    $("lead").textContent = rainSentence() + " En düşük " + deg(lowest) + ".";
+    const total = shown.slice(0, 24).reduce((sum, h) => sum + (h.rain || 0), 0);
+    const ahead = data.days.slice(todayIndex + 1);
+    const sunny = ahead.find(d => {
+      const light = d.list.filter(h => h.isDay && h.cloud !== null);
+      return d.rain !== null && d.rain < 0.2 && light.length && light.reduce((s, h) => s + h.cloud, 0) / light.length < 50;
+    });
+    const today = data.days[todayIndex], tomorrow = data.days[todayIndex + 1];
+    const diff = tomorrow ? Math.round(tomorrow.max) - Math.round(today.max) : null;
+    const gust = shown.slice(0, 24).reduce((best, h) => ((h.wind || 0) > (best.wind || 0) ? h : best));
+    const slides = [
+      [total >= 0.2 ? "☔ Şemsiyeni al" : "🌂 Şemsiye gerekmeyebilir", "Önümüzdeki 24 saatte toplam " + mm(total) + " mm yağış."],
+      ["☀️ Sıradaki güneşli gün", sunny ? weekday(sunny.ms) + " günü güneş yüzünü gösterebilir." : "Tahmin süresinde belirgin güneşli gün görünmüyor."],
+      ["🌡️ Yarın", diff === null ? "Veri yok." : diff === 0 ? "En yüksek sıcaklık bugünküyle aynı." : "Bugünden " + Math.abs(diff) + "° daha " + (diff > 0 ? "sıcak." : "serin.")],
+      ["🌬️ Rüzgâr", "24 saatte en güçlü rüzgâr " + weekday(gust.ms) + " " + clock(gust.ms) + ": " + Math.round(gust.wind || 0) + " km/sa."],
+    ];
+    $("slides").innerHTML = slides.map(([title, text]) => '<div class="slide"><h3>' + title + "</h3><p>" + text + "</p></div>").join("");
+    $("dots").innerHTML = slides.map((_, i) => '<i class="' + (i ? "" : "on") + '"></i>').join("");
+    $("slides").scrollLeft = 0;
+  }
+
+  function dayKind(list) {
+    if (!list.length) return null;
+    const wet = list.filter(isWet);
+    if (wet.length >= 2 || wet.reduce((s, h) => s + h.rain, 0) >= 0.5) return wet.some(h => h.snow > 0) ? "snow" : "rain";
+    const clouds = list.filter(h => h.cloud !== null);
+    const mean = clouds.length ? clouds.reduce((s, h) => s + h.cloud, 0) / clouds.length : 50;
+    return mean >= 70 ? "cloudy" : mean >= 30 ? "partly" : "clear";
+  }
+  const KIND_NAMES = { clear: "Açık", partly: "Parçalı bulutlu", cloudy: "Bulutlu", rain: "Yağmurlu", snow: "Kar yağışlı" };
+
+  function renderDays(todayIndex) {
+    $("days").innerHTML = data.days.slice(Math.max(0, todayIndex - 1)).map(d => {
+      const offset = data.days.indexOf(d) - todayIndex;
+      const icons = [true, false].map(light => {
+        const k = dayKind(d.list.filter(h => h.isDay === light));
+        return k ? icon(k, light, (light ? "Gündüz: " : "Gece: ") + KIND_NAMES[k]) : "<svg></svg>";
+      }).join("");
+      const name = offset === -1 ? "Dün" : offset === 0 ? "Bugün" : offset === 1 ? "Yarın" : weekday(d.ms);
+      return '<div class="day' + (offset < 0 ? " past" : "") + '"><div class="name">' + name + "<small>" + fmt(d.ms, { day: "numeric", month: "long" }) + "</small></div>" +
+        '<div class="sum">' + (d.rain !== null && d.rain >= 0.1 ? mm(d.rain) + " mm" : "") + "</div>" + icons +
+        '<div class="t">' + deg(d.max) + "<span>" + deg(d.min) + "</span></div></div>";
+    }).join("");
+  }
+
+  function renderTiles(todayIndex) {
+    const h = shown[0], today = data.days[todayIndex];
+    const names = ["Yıldız", "Poyraz", "Gündoğusu", "Keşişleme", "Kıble", "Lodos", "Günbatısı", "Karayel"];
+    const wind = h.dir === null ? "" : names[Math.round(h.dir / 45) % 8];
+    const tiles = [
+      ["Rüzgâr", h.wind === null ? "–" : Math.round(h.wind) + " km/sa", wind],
+      ["Nem", h.rh === null ? "–" : "%" + Math.round(h.rh), ""],
+      ["Gün doğumu", today.sunrise ? clock(today.sunrise) : "–", ""],
+      ["Gün batımı", today.sunset ? clock(today.sunset) : "–", ""],
+    ];
+    $("tiles").innerHTML = tiles.map(t => '<div class="tile"><h3>' + t[0] + "</h3><p>" + t[1] + "</p><small>" + t[2] + "</small></div>").join("");
+  }
+
+  function render(raw) {
+    const next = build(raw);
+    const start = next.hours.findIndex(h => h.ms + 3600000 > Date.now());
+    if (start < 0) throw new Error("Güncel tahmin yok");
+    const keep = selected && shown[selected] ? shown[selected].ms : null;
+    data = next;
+    shown = data.hours.slice(start, start + HOURS_SHOWN);
+    const todayIndex = Math.max(0, data.days.findIndex(d => d.key === dayKey(Date.now())));
+    $("content").hidden = false;
+    $("error").hidden = true;
+    renderHours(); renderSummary(todayIndex); renderDays(todayIndex); renderTiles(todayIndex);
+    $("updated").textContent = "Son güncelleme: " + fmt(raw.at, { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+    showHour(Math.max(0, shown.findIndex(h => h.ms === keep)));
+  }
+
+  // Dokunma seçer; saat şeridini kaydırınca sahne soldaki saate göre değişir.
+  function bind() {
+    ["hours", "rain"].forEach(id => $(id).addEventListener("click", event => {
+      const button = event.target.closest("[data-i]");
+      if (button) showHour(Number(button.dataset.i));
+    }));
+    let timer = 0, touched = false;
+    const strip = $("hours");
+    ["touchstart", "pointerdown", "wheel"].forEach(type => strip.addEventListener(type, () => { touched = true; }, { passive: true }));
+    strip.addEventListener("scroll", () => {
+      if (!touched) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const max = strip.scrollWidth - strip.clientWidth;
+        const index = strip.scrollLeft >= max - 2 ? shown.length - 1 : Math.round(strip.scrollLeft / 66);
+        if (shown[index] && index !== selected) showHour(index);
+      }, 90);
+    }, { passive: true });
+    $("back").addEventListener("click", () => { touched = false; strip.scrollLeft = 0; $("rain").scrollLeft = 0; showHour(0); });
+    $("slides").addEventListener("scroll", () => {
+      const at = Math.round($("slides").scrollLeft / $("slides").clientWidth);
+      [...$("dots").children].forEach((dot, i) => dot.classList.toggle("on", i === at));
+    }, { passive: true });
+    window.addEventListener("resize", () => { if (shown[selected] && canvas.width !== canvas.clientWidth) showHour(selected); });
+  }
+
+  function cached() {
+    try { const raw = JSON.parse(localStorage.getItem(CACHE)); return raw && Date.now() - raw.at < 12 * 3600000 ? raw : null; }
+    catch (error) { return null; }
+  }
+  let lastLoad = 0;
+  async function load() {
+    lastLoad = Date.now();
+    try {
+      const raw = await download();
+      render(raw);
+      try { localStorage.setItem(CACHE, JSON.stringify(raw)); } catch (error) { /* depolama kapalı olabilir */ }
+    } catch (error) {
+      $("error").hidden = false;
+      $("error").textContent = data ? "Güncellenemedi; son alınan tahmin gösteriliyor." : "Tahmin alınamadı (" + error.message + "). Birazdan yeniden denenecek.";
+      if (!data) $("when").textContent = "Veri yok";
+    }
+  }
+
+  bind();
+  const saved = cached();
+  if (saved) { try { render(saved); } catch (error) { data = null; } }
+  load();
+  setInterval(load, 900000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - lastLoad > 600000) load(); });
+})();

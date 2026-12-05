@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1f4d">
+<meta name="description" content="Güzeltepe için basit hava durumu: ECMWF AIFS tahmini ve ECMWF saatlik yağış.">
+<title>Basit Hava Durumu — İstanbul Havası</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/basit-hava/basit.css?v=20261205-2">
+</head>
+<body>
+<div id="scene" class="scene night" aria-hidden="true">
+  <div class="stars"></div><div class="orb"></div>
+  <div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div>
+  <svg class="land" viewBox="0 0 400 220" preserveAspectRatio="none">
+    <path class="far" d="M0 92 Q40 70 82 84 T168 78 Q205 60 244 82 T330 74 Q370 66 400 80 V130 H0Z"/>
+    <rect class="water" y="108" width="400" height="70"/>
+    <g class="waves"><path d="M20 124h46M110 132h70M220 120h38M290 138h64M60 150h52M190 156h80"/></g>
+    <path class="near" d="M0 176 Q70 148 150 166 T300 164 Q360 150 400 160 V220 H0Z"/>
+  </svg>
+  <svg class="walker" viewBox="-30 -32 60 96">
+    <g class="person">
+      <g class="umbrella"><path d="M-27 -3 Q0 -34 27 -3 Q18 -9 9 -3 Q0 -9 -9 -3 Q-18 -9 -27 -3Z"/><path class="stick" d="M0 -6V26"/></g>
+      <circle cx="0" cy="8" r="6"/>
+      <path d="M-8 16 Q0 12 8 16 L10 40 L6 40 L5 62 L1 62 L0 44 L-2 62 L-6 62 L-6 40 L-10 40Z"/>
+    </g>
+  </svg>
+  <div class="shore"></div>
+  <canvas id="fall"></canvas>
+</div>
+
+<main>
+  <header class="top">
+    <span class="place"><svg viewBox="0 0 24 24"><path d="M12 22s7-7.2 7-12.5a7 7 0 1 0-14 0C5 14.800 12 22 12 22Z"/><circle cx="12" cy="9.500" r="2.600"/></svg>Güzeltepe</span>
+    <a class="home" href="/">İstanbul Havası</a>
+  </header>
+
+  <section class="hero" aria-live="polite">
+    <div class="when"><span id="when">Yükleniyor…</span><button id="back" type="button" hidden>Şimdiye dön</button></div>
+    <div class="temp" id="temp">–°</div>
+    <div class="cond" id="cond"></div>
+    <div class="range" id="range"></div>
+    <div class="feels" id="feels"></div>
+  </section>
+
+  <p class="error" id="error" hidden></p>
+
+  <div id="content" hidden>
+    <section class="card">
+      <p class="lead" id="lead"></p>
+      <div class="scroll" id="hours" aria-label="Saatlik tahmin, yana kaydırın"></div>
+    </section>
+
+    <section class="card">
+      <h2>Saatlik yağış <small>ECMWF · mm</small></h2>
+      <div class="scroll" id="rain"></div>
+    </section>
+
+    <section class="card insights">
+      <div class="slides" id="slides"></div>
+      <div class="dots" id="dots"></div>
+    </section>
+
+    <section class="card days" id="days"></section>
+
+    <section class="tiles" id="tiles"></section>
+
+    <footer>
+      Sıcaklık, gökyüzü ve rüzgâr: ECMWF AIFS (6 saatlik model, saatlik değerler ara hesaptır). Yağış: ECMWF IFS saatlik.<br>
+      Veri: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0). Gözlem değil, model tahminidir.
+      <span id="updated"></span>
+    </footer>
+  </div>
+</main>
+<script src="/basit-hava/basit.js?v=20261205-2" defer></script>
+</body>
+</html>
