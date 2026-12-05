@@ -35,7 +35,8 @@ export const AI_LOCATIONS = {
 };
 const SURFACE_HOURLY = "temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,precipitation,rain,showers,snowfall_water_equivalent,snowfall_height,freezing_level_height,temperature_1000hPa,relative_humidity_1000hPa,geopotential_height_1000hPa,temperature_925hPa,relative_humidity_925hPa,geopotential_height_925hPa,temperature_850hPa,relative_humidity_850hPa,geopotential_height_850hPa,temperature_700hPa,relative_humidity_700hPa,geopotential_height_700hPa,temperature_600hPa,relative_humidity_600hPa,geopotential_height_600hPa,temperature_500hPa,relative_humidity_500hPa,geopotential_height_500hPa";
 const UPPER_HOURLY = "geopotential_height_850hPa,temperature_850hPa,relative_humidity_850hPa,wind_speed_850hPa,wind_direction_850hPa,geopotential_height_700hPa,temperature_700hPa,relative_humidity_700hPa,geopotential_height_600hPa,temperature_600hPa,relative_humidity_600hPa,geopotential_height_500hPa,temperature_500hPa,relative_humidity_500hPa,geopotential_height_400hPa,temperature_400hPa,relative_humidity_400hPa";
-const MAX_HOUR = 240;
+// Same horizon as the GFS/ECMWF comparison. A cycle is still usable from F180.
+const MAX_HOUR = 360;
 const STEP = 6;
 const TABLE_STEP = 3;
 const TABLE_MAX_HOUR = 180;
@@ -508,6 +509,7 @@ export function upperPoints(doc, runMs) {
       geopotential_height_500hpa_m: height,
       temperature_500hpa_c: temperature500,
       temperature_850hpa_c: temperature850,
+      wind_speed_850hpa_kmh: row.wind_speed_850hPa ?? null,
     });
   }
   return points;
@@ -534,6 +536,11 @@ export function aiCycleReadyAtF180(run) {
   ];
   return required.every(field =>
     typeof endpoint?.[field] === "number" && Number.isFinite(endpoint[field]));
+}
+
+export function reachesMaxHour(run) {
+  return (run?.forecast_6_hourly || []).some(point =>
+    point.forecast_hour === MAX_HOUR && point.temperature_2m_c !== null);
 }
 
 class NotReady extends Error {}
@@ -638,7 +645,10 @@ export async function refreshAiRuns(env, nowMs = Date.now(), fetcher = fetch, op
       if (attempts >= MAX_ATTEMPTS) break;
       attempts += 1;
       try {
-        kept.set(iso(runMs), await fetchCycle(fetcher, model, runMs, location));
+        kept.set(iso(runMs), {
+          ...await fetchCycle(fetcher, model, runMs, location),
+          horizon_checked_at_utc: iso(nowMs), // just fetched: no tail retry yet
+        });
         added += 1;
         addedForModel += 1;
         if (addedForModel >= bootstrapCycleTarget) break;
@@ -672,6 +682,24 @@ export async function refreshAiRuns(env, nowMs = Date.now(), fetcher = fetch, op
         run.table_enrichment_checked_at_utc = iso(nowMs);
         lastError = String(error?.message || error).slice(0, 200);
       }
+    }
+    // Cycles stored with a shorter horizon (older F240 archives, or fetched
+    // while the provider was still publishing) get their tail filled in.
+    for (const run of orderedRuns.slice(0, 2)) {
+      if (reachesMaxHour(run)) continue;
+      const checkedAt = Date.parse(run.horizon_checked_at_utc || "");
+      if (Number.isFinite(checkedAt) && nowMs - checkedAt < 15 * 60 * 1000) continue;
+      run.horizon_checked_at_utc = iso(nowMs);
+      try { // one cycle per model per tick
+        const fresh = await fetchCycle(fetcher, model, Date.parse(run.run_id_utc), location);
+        // Never replace a series with a shorter one.
+        for (const key of ["forecast_6_hourly", "radiosonde_forecast_6_hourly"]) {
+          if (fresh[key].length >= (run[key]?.length || 0)) run[key] = fresh[key];
+        }
+      } catch (error) {
+        if (!(error instanceof NotReady)) lastError = String(error?.message || error).slice(0, 200);
+      }
+      break;
     }
     models[model] = {
       label: meta.label,
