@@ -55,7 +55,9 @@
     function schedule() {
       if (scheduled) return;
       scheduled = true;
-      window.requestAnimationFrame(balance);
+      // setTimeout, not requestAnimationFrame: rAF never fires in background tabs,
+      // which would leave `scheduled` stuck and the columns unbalanced.
+      window.setTimeout(balance, 60);
     }
 
     function apply() { placeCamera(); schedule(); }
