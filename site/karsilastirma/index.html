@@ -121,6 +121,8 @@
   .kars-table td:nth-child(2){white-space:nowrap}
   @media(max-width:480px){.kars-table{font-size:13px}.kars-table th{font-size:11.5px}.kars-table th,.kars-table td{padding-left:6px}}
   .kars-compare{padding-bottom:0}
+  .kars-ai-detail{max-width:560px}
+  .kars-ai-detail .kars-readout{max-width:none}
   /* Wide screens: comparison cards on the left, verification panel beside them. */
   @media(min-width:1200px){
     .kars-split{display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);column-gap:12px;align-items:start;max-width:max(70%,1160px)}
@@ -648,6 +650,29 @@ html.ipad-mobile-layout .footer{
   </section>
   </div>
 
+  <section class="section kars-compare kars-ai" id="aifs-aigfs-section">
+    <div class="section-head">
+      <div>
+        <div class="section-kicker">AIFS ↔ AIGFS · F240</div>
+        <h2>Yapay zekâ modelleri: nerede uyumlu, nerede ayrışıyor?</h2>
+        <p class="section-description">ECMWF AIFS ve NOAA AIGFS'in son döngüleri, ortak geçerlilik saatlerinde F240'a kadar karşılaştırılır. Renk eşikleri GFS ↔ ECMWF kıyasıyla aynıdır.</p>
+      </div>
+      <div class="section-note"><span id="kars-ai-aifs-run">AIFS döngüsü yükleniyor…</span><br><span id="kars-ai-aigfs-run">AIGFS döngüsü yükleniyor…</span><br><span id="kars-ai-common-status">AI verisi bekleniyor…</span></div>
+    </div>
+    <div class="kars-legend">
+      <span><i style="background:#F4F1EA"></i>AIFS</span>
+      <span><i style="background:#4FC3F7"></i>AIGFS</span>
+      <span><b style="background:#3FB58A"></b>Tutarlı</span>
+      <span><b style="background:#FFD43B"></b>Orta fark</span>
+      <span><b style="background:#FF5C5C"></b>Belirgin ayrışma</span>
+    </div>
+    <div class="kars-chart" id="kars-ai-chart"><div style="padding:40px 12px;color:#E7F2F6">Veriler yükleniyor…</div></div>
+    <div class="kars-ai-detail">
+      <div class="kars-readout" id="kars-ai-readout">Grafiğe dokunun veya üzerinde gezinin: o F adımındaki AIFS / AIGFS değerleri burada görünür.</div>
+      <div id="kars-ai-analysis"></div>
+    </div>
+  </section>
+
 </main>
 
 <footer class="shell footer">
@@ -655,7 +680,7 @@ html.ipad-mobile-layout .footer{
   <span>Veri kaynağı: MeteoPT GFS · MeteoPT ECMWF · Open-Meteo (AIFS, AIGFS) · İstanbul noktası</span>
 </footer>
 <script src="/gfs-api-config.js"></script>
-<script src="/karsilastirma.js?v=20261127-colors-1" defer></script>
+<script src="/karsilastirma.js?v=20261205-ai-pair-1" defer></script>
 <script src="/model-score.js?v=20261130-tablosuz" defer></script>
 </body>
 </html>
