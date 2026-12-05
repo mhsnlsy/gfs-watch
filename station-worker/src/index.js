@@ -633,7 +633,8 @@ function buildLocalDailyRainAccounting(samples, firstDate = "0000-01-01") {
   const totals = new Map();
   const series = [];
   let previous = null;
-  const maxGapMs = 15 * 60 * 1000;
+  const directGapMs = 15 * 60 * 1000;
+  const crossCheckedGapMs = 60 * 60 * 1000;
   const localOffsetMs = 3 * 60 * 60 * 1000;
   const numeric = value => {
     if (value === null || value === undefined || value === "") return null;
@@ -675,13 +676,25 @@ function buildLocalDailyRainAccounting(samples, firstDate = "0000-01-01") {
       invalidReason = "missing-baseline";
     } else {
       const gapMs = fetchedMs - previous.fetchedMs;
-      if (!Number.isFinite(gapMs) || gapMs <= 0 || gapMs > maxGapMs) {
-        invalidReason = "poll-gap-over-15-minutes";
+      const crossedLocalDate = localDate !== previous.localDate;
+      const overlapsCounterResetWindow = previous.localDate === localDate &&
+        previous.localMinutes < 210 && localMinutes > 150;
+
+      if (!Number.isFinite(gapMs) || gapMs <= 0 || gapMs > crossCheckedGapMs) {
+        invalidReason = "poll-gap-over-60-minutes";
+        markIncomplete(previous.localDate, invalidReason);
+      } else if (gapMs > directGapMs && crossedLocalDate) {
+        // A rolling counter delta cannot be divided reliably between two TSİ days.
+        invalidReason = "long-interval-crosses-local-midnight";
+        markIncomplete(previous.localDate, invalidReason);
+      } else if (gapMs > directGapMs && overlapsCounterResetWindow) {
+        // A long interval around MGM's ~03:00 reset can hide rainfall before the reset.
+        invalidReason = "long-gap-crosses-mgm-counter-reset";
         markIncomplete(previous.localDate, invalidReason);
       } else if (raw < previous.raw - 0.05) {
         // MGM's yagis00Now counter normally rolls over around 03:00 TSİ.
         // A decrease at another time is a correction/reset, not new rainfall.
-        if (localMinutes >= 150 && localMinutes <= 210) increment = raw;
+        if (localMinutes >= 150 && localMinutes <= 210 && gapMs <= directGapMs) increment = raw;
         else {
           invalidReason = "unexpected-counter-reset";
           markIncomplete(previous.localDate, invalidReason);
@@ -690,9 +703,20 @@ function buildLocalDailyRainAccounting(samples, firstDate = "0000-01-01") {
         increment = Math.max(0, raw - previous.raw);
       }
 
+      if (increment !== null && crossedLocalDate && increment > 0) {
+        // Even a short interval that contains rain across 00:00 cannot be split
+        // precisely with two cumulative-counter readings.
+        increment = null;
+        invalidReason = "counter-increment-crosses-local-midnight";
+        markIncomplete(previous.localDate, invalidReason);
+      }
+
       if (increment !== null) {
         const rain1h = numeric(sample.rain_1h_mm);
-        if (rain1h !== null && increment > rain1h + Math.max(0.5, rain1h * 0.15)) {
+        if (gapMs > directGapMs && rain1h === null) {
+          increment = null;
+          invalidReason = "long-interval-missing-mgm-1h-cross-check";
+        } else if (rain1h !== null && increment > rain1h + Math.max(0.5, rain1h * 0.15)) {
           increment = null;
           invalidReason = "counter-increment-exceeds-mgm-1h-rainfall";
         }
@@ -717,7 +741,7 @@ function buildLocalDailyRainAccounting(samples, firstDate = "0000-01-01") {
       }
     }
 
-    previous = { raw, fetchedMs, localDate };
+    previous = { raw, fetchedMs, localDate, localMinutes };
     series.push({
       observed_at_utc: observationTime,
       fetched_at_utc: fetchedTime,
@@ -955,7 +979,7 @@ async function getCurrentMonthClimate(env, stationKey, requestedYear = null, req
     ok: true,
     schema: "koy-station-month.v1",
     source: stationDef.source + " · station history in Cloudflare D1",
-    quality_control: stationDef.source + " raw observations; TSİ daily rainfall is rebuilt from yagis00Now increments, checked against yagis1Saat and bounded by yagis24Saat; unexpected resets and poll gaps over 15 minutes invalidate the daily total",
+    quality_control: stationDef.source + " raw observations; TSİ daily rainfall is rebuilt from yagis00Now increments, checked against yagis1Saat and bounded by yagis24Saat; gaps up to 15 minutes are checked directly, 15–60 minute same-day gaps are accepted only when yagis1Saat corroborates the increment, and longer gaps or ambiguous day/reset boundaries invalidate the affected day",
     station: {
       key: stationKey,
       station_id: String(current?.station_id || (stationKey === "eyupsultan" ? stationDef.station_id : "")) || null,
@@ -973,7 +997,9 @@ async function getCurrentMonthClimate(env, stationKey, requestedYear = null, req
       interval_cross_check: "MGM yagis1Saat; an increment may not exceed the rolling 1-hour measurement by more than max(0.5 mm, 15%)",
       daily_total_cross_check: "MGM yagis24Saat; local-day total may not exceed rolling 24-hour rainfall by more than max(0.5 mm, 10%)",
       unexpected_counter_reset: "daily total is invalidated; the suspicious decrease is not counted as rainfall",
-      max_poll_gap_minutes: 15
+      max_direct_poll_gap_minutes: 15,
+      max_cross_checked_poll_gap_minutes: 60,
+      extended_gap_cross_check: "15–60 minute gaps are accepted only when MGM yagis1Saat is present and confirms the counter increment; intervals crossing TSİ midnight or the counter-reset window are rejected"
     },
     month: {
       year,
