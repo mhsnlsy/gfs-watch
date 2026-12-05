@@ -1201,4 +1201,5 @@ $("station-home-button") && $("station-home-button").addEventListener("click",()
 setStationMode("home");
 refresh();
 setInterval(()=>{if(document.visibilityState!=="hidden")refresh()},60000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh()});
 })();

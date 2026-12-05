@@ -810,7 +810,10 @@
       expandForAlertsHash();
     }
     loadForecast(true);
-    window.setInterval(() => loadForecast(true), 5 * 60000);
+    let polledAt = Date.now();
+    const poll = () => { if (document.hidden) return; polledAt = Date.now(); loadForecast(true); };
+    window.setInterval(poll, 5 * 60000);
+    document.addEventListener("visibilitychange", () => { if (Date.now() - polledAt >= 5 * 60000) poll(); });
   }
 
   // Pure evaluator is exposed for offline contract tests; the page UI remains private.

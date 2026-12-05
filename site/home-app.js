@@ -140,7 +140,8 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         if(started) return;
         started=true;
         refresh();
-        setInterval(refresh,90000);
+        setInterval(()=>{if(!document.hidden)refresh();},90000);
+        document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh();});
       };
       if("IntersectionObserver" in window){
         const observer=new IntersectionObserver(entries=>{
@@ -3086,9 +3087,17 @@ if(typeof renderBriefing==="function")renderBriefing();
         loadVerification()
       ]);
       void registerAppWorker().catch(error=>console.warn("PWA kurulumu istasyon verisini engellemedi:",error));
-      window.setInterval(()=>{loadForecast();loadNotifications();loadVerification();refreshSelectedStation();},300000);
-      window.setInterval(refreshStationObservations,60000);
-      window.setInterval(refreshSelectedStation,60000);
+      // Gizli sekmede veri çekme; sayfaya dönülünce hemen tazele.
+      let slowLoadedAt=Date.now();
+      const refreshSlow=()=>{slowLoadedAt=Date.now();loadForecast();loadNotifications();loadVerification();};
+      const refreshStations=()=>{refreshStationObservations();refreshSelectedStation();};
+      window.setInterval(()=>{if(!document.hidden){refreshSlow();refreshSelectedStation();}},300000);
+      window.setInterval(()=>{if(!document.hidden)refreshStations();},60000);
+      document.addEventListener("visibilitychange",()=>{
+        if(document.hidden)return;
+        refreshStations();
+        if(Date.now()-slowLoadedAt>=300000)refreshSlow();
+      });
     }
 
     let ecmwfForecast=null,ecmwfLoading=false,ecmwfLastFetch=0;

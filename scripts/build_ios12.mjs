@@ -9,7 +9,9 @@ const postcss = require("postcss");
 const safeParse = require("postcss-safe-parser");
 const root = path.resolve(process.argv[2] || "web-worker/public");
 
-const lower = (code) => esbuild.transformSync(code, { target: "safari12", charset: "utf8", loader: "js" }).code;
+// Whitespace-only minification: smaller downloads without renaming or rewriting code.
+const lower = (code) => esbuild.transformSync(code, { target: "safari12", charset: "utf8", loader: "js", minifyWhitespace: true }).code;
+const shrinkCss = (css) => esbuild.transformSync(css, { target: "safari12", charset: "utf8", loader: "css", minifyWhitespace: true }).code;
 
 function splitArgs(s) {
   const out = []; let depth = 0, last = 0;
@@ -85,7 +87,7 @@ function walk(dir) {
     const file = path.join(dir, name);
     if (statSync(file).isDirectory()) { if (name !== "data") walk(file); continue; }
     if (/\.min\.js$/.test(name)) continue;
-    const fix = name.endsWith(".js") ? lower : name.endsWith(".css") ? fixCss : name.endsWith(".html") ? fixHtml : null;
+    const fix = name.endsWith(".js") ? lower : name.endsWith(".css") ? (css) => shrinkCss(fixCss(css)) : name.endsWith(".html") ? fixHtml : null;
     if (fix) writeFileSync(file, fix(readFileSync(file, "utf8")));
   }
 }
