@@ -6,7 +6,8 @@
   const HOURS_SHOWN = 48;
   const $ = id => document.getElementById(id);
   const num = v => (typeof v === "number" && Number.isFinite(v) ? v : null);
-  const deg = v => (v === null ? "–" : Math.round(v) + "°");
+  const dec = v => (Math.round(v * 10) / 10 + 0).toFixed(1).replace(".", ",");
+  const deg = v => (v === null ? "–" : dec(v) + "°");
   const mm = v => v.toLocaleString("tr-TR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const fmt = (ms, options) => new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", ...options }).format(new Date(ms));
   const clock = ms => fmt(ms, { hour: "2-digit", minute: "2-digit" });
@@ -264,12 +265,12 @@
       return d.rain !== null && d.rain < 0.2 && light.length && light.reduce((s, h) => s + h.cloud, 0) / light.length < 50;
     });
     const today = data.days[todayIndex], tomorrow = data.days[todayIndex + 1];
-    const diff = tomorrow ? Math.round(tomorrow.max) - Math.round(today.max) : null;
+    const diff = tomorrow ? Math.round((tomorrow.max - today.max) * 10) / 10 : null;
     const gust = shown.slice(0, 24).reduce((best, h) => ((h.wind || 0) > (best.wind || 0) ? h : best));
     const slides = [
       [total >= 0.2 ? "☔ Şemsiyeni al" : "🌂 Şemsiye gerekmeyebilir", "Önümüzdeki 24 saatte toplam " + mm(total) + " mm yağış."],
       ["☀️ Sıradaki güneşli gün", sunny ? weekday(sunny.ms) + " günü güneş yüzünü gösterebilir." : "Tahmin süresinde belirgin güneşli gün görünmüyor."],
-      ["🌡️ Yarın", diff === null ? "Veri yok." : diff === 0 ? "En yüksek sıcaklık bugünküyle aynı." : "Bugünden " + Math.abs(diff) + "° daha " + (diff > 0 ? "sıcak." : "serin.")],
+      ["🌡️ Yarın", diff === null ? "Veri yok." : diff === 0 ? "En yüksek sıcaklık bugünküyle aynı." : "Bugünden " + dec(Math.abs(diff)) + "° daha " + (diff > 0 ? "sıcak." : "serin.")],
       ["🌬️ Rüzgâr", "24 saatte en güçlü rüzgâr " + weekday(gust.ms) + " " + clock(gust.ms) + ": " + Math.round(gust.wind || 0) + " km/sa."],
     ];
     $("slides").innerHTML = slides.map(([title, text]) => '<div class="slide"><h3>' + title + "</h3><p>" + text + "</p></div>").join("");
