@@ -145,6 +145,69 @@
     if (!still) frame = requestAnimationFrame(draw);
   }
 
+  // ---- İstasyon (MGM Eyüpsultan) ------------------------------------------
+  const STATION_API = String(window.GFS_WATCH_API_BASE || window.location.origin).replace(/\/$/, "") + "/api";
+  const FRESH_MS = 90 * 60000; // anasayfadaki tazelik sınırıyla aynı
+  let station = null, history = [], historyAt = 0;
+  const value = v => (v === null || v === undefined || v === "" ? null : num(Number(v)));
+
+  async function getStation(path) {
+    const response = await fetch(STATION_API + path, { cache: "no-store" });
+    if (!response.ok) throw new Error("İstasyon HTTP " + response.status);
+    return response.json();
+  }
+
+  async function loadStation() {
+    try { station = (await getStation("/stations/eyupsultan")).station || station; }
+    catch (error) { /* son ölçüm korunur */ }
+    if (Date.now() - historyAt > 600000) {
+      try {
+        history = (await getStation("/history/eyupsultan?hours=24")).samples || history;
+        historyAt = Date.now();
+      } catch (error) { /* sonraki turda yeniden */ }
+    }
+    if (selected === 0) showNow();
+  }
+
+  function liveReading() {
+    const at = Date.parse(station?.observed_at_utc || "");
+    if (!Number.isFinite(at) || Date.now() - at > FRESH_MS || value(station.temperature_2m_c) === null) return null;
+    return { at, temp: value(station.temperature_2m_c), feels: value(station.feels_like_c) };
+  }
+
+  // Bugünün (İstanbul günü) ölçülen en yüksek ve en düşük sıcaklığı.
+  function observedRange(live) {
+    const today = dayKey(Date.now());
+    const temps = history.filter(s => Number.isFinite(Date.parse(s.observed_at_utc)) && dayKey(Date.parse(s.observed_at_utc)) === today)
+      .map(s => value(s.temperature_c)).filter(v => v !== null);
+    if (!temps.length) return null;
+    temps.push(live.temp);
+    return { max: Math.max(...temps), min: Math.min(...temps) };
+  }
+
+  // "Şimdi" seçiliyken sıcaklık, hissedilen ve gün aralığı ölçümden gelir.
+  function showNow() {
+    if (!shown.length) return;
+    const live = liveReading();
+    if (!live) { $("when").textContent = "Şimdi · model tahmini (istasyon verisi yok)"; paintModel(shown[0]); return; }
+    $("when").textContent = "MGM Eyüpsultan · " + clock(live.at) + " ölçümü";
+    $("temp").textContent = deg(live.temp);
+    $("feels").textContent = "Hissedilen " + deg(live.feels);
+    const range = observedRange(live);
+    if (range) $("range").textContent = "↑ " + deg(range.max) + " / ↓ " + deg(range.min);
+    else paintRange(shown[0]);
+  }
+
+  function paintRange(h) {
+    const day = data.days.find(d => d.key === dayKey(h.ms));
+    $("range").textContent = day ? "↑ " + deg(day.max) + " / ↓ " + deg(day.min) : "";
+  }
+  function paintModel(h) {
+    $("temp").textContent = deg(h.temp);
+    $("feels").textContent = "Hissedilen " + deg(h.feels);
+    paintRange(h);
+  }
+
   // ---- Ekran --------------------------------------------------------------
   let data = null, shown = [], selected = 0;
   function showHour(index) {
@@ -153,13 +216,13 @@
     $("scene").className = "scene " + (h.twilight ? "twilight" : h.isDay ? "day" : "night") + " " + k +
       (k === "cloudy" || k === "rain" || k === "snow" ? " dull" : "");
     particles(k, h.rain || 0, h.wind);
-    $("when").textContent = index === 0 ? "Şimdi · " + clock(Date.now()) : weekday(h.ms) + " " + clock(h.ms);
     $("back").hidden = index === 0;
-    $("temp").textContent = deg(h.temp);
     $("cond").textContent = label(h);
-    const day = data.days.find(d => d.key === dayKey(h.ms));
-    $("range").textContent = day ? "↑ " + deg(day.max) + " / ↓ " + deg(day.min) : "";
-    $("feels").textContent = "Hissedilen " + deg(h.feels);
+    if (index === 0) showNow();
+    else {
+      $("when").textContent = weekday(h.ms) + " " + clock(h.ms) + " · tahmin";
+      paintModel(h);
+    }
     document.querySelectorAll(".hour,.bar").forEach(node => node.classList.toggle("on", Number(node.dataset.i) === index));
   }
 
@@ -340,6 +403,8 @@
   const saved = cached();
   if (saved) { try { render(saved); } catch (error) { data = null; } }
   load();
+  loadStation();
   setInterval(load, 900000);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - lastLoad > 600000) load(); });
+  setInterval(loadStation, 120000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { loadStation(); if (Date.now() - lastLoad > 600000) load(); } });
 })();
