@@ -66,8 +66,8 @@ const midnightGap = build([
   {observed_at_utc:"2026-11-30T20:50:00Z",fetched_at_utc:"2026-11-30T20:50:00Z",rain_00_now_mm:13,rain_1h_mm:1,rain_24h_mm:20},
   {observed_at_utc:"2026-11-30T21:15:00Z",fetched_at_utc:"2026-11-30T21:15:00Z",rain_00_now_mm:13.2,rain_1h_mm:1,rain_24h_mm:20}
 ], "2026-12-01");
-assert.equal(midnightGap.totals.get("2026-12-02")?.complete, false);
-assert.equal(midnightGap.totals.get("2026-12-02")?.invalid_reason,
+assert.equal(midnightGap.totals.get("2026-12-01")?.complete, false);
+assert.equal(midnightGap.totals.get("2026-12-01")?.invalid_reason,
   "long-interval-crosses-local-midnight");
 
 // A gap longer than one hour is outside the independent cross-check window.
