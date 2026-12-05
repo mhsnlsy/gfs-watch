@@ -41,7 +41,7 @@ def main() -> None:
         'id="station-rain-trend"',
 
         'async function refreshStationObservations()',
-        'window.setInterval(refreshStationObservations,60000)',
+        'window.setInterval(()=>{if(!document.hidden)refreshStations();},60000)',
         'id="ecmwf-report-images"',
         'function renderEcmwfReportImages(document)',
         'function scheduleTouchChartTooltipDismiss(hideFn)',

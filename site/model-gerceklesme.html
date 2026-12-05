@@ -721,7 +721,11 @@ async function load(){
    status.textContent="Başlangıç: "+startText+" TSİ · Döngüler donduruldu: "+freezeText+" TSİ · Son puanlama: "+updateText+" TSİ · "+(scoreDoc.final?"Yarışma tamamlandı":"Puan sayfa açıkken 5 dakikada bir yeniden hesaplanır")+" · Model bazında gerçekleşen eşleşme: GFS "+scoreDoc.observations.matched_times_by_model.gfs+" · ECMWF "+scoreDoc.observations.matched_times_by_model.ecmwf+" · AIFS "+scoreDoc.observations.matched_times_by_model.aifs+" · AIGFS "+scoreDoc.observations.matched_times_by_model.aigfs+" saat.";
  }catch(e){status.textContent="Model çıktıları hazır; Eyüpsultan ölçüm servisi şu anda alınamıyor. Ölçümler geldiğinde puanlama otomatik hesaplanacak. ("+e.message+")";}
 }
-load();setInterval(load,5*60*1000);
+load();
+let polledAt=Date.now();
+const poll=()=>{if(document.hidden)return;polledAt=Date.now();load();};
+setInterval(poll,5*60*1000);
+document.addEventListener("visibilitychange",()=>{if(Date.now()-polledAt>=5*60*1000)poll();});
 </script>
 </body>
 </html>
