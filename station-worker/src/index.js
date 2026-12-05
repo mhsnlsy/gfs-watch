@@ -703,14 +703,6 @@ function buildLocalDailyRainAccounting(samples, firstDate = "0000-01-01") {
         increment = Math.max(0, raw - previous.raw);
       }
 
-      if (increment !== null && crossedLocalDate && increment > 0) {
-        // Even a short interval that contains rain across 00:00 cannot be split
-        // precisely with two cumulative-counter readings.
-        increment = null;
-        invalidReason = "counter-increment-crosses-local-midnight";
-        markIncomplete(previous.localDate, invalidReason);
-      }
-
       if (increment !== null) {
         const rain1h = numeric(sample.rain_1h_mm);
         if (gapMs > directGapMs && rain1h === null) {
