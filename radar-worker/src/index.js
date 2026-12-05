@@ -411,8 +411,8 @@ async function check(env){
   if(alert){ try{
     const dirName = DIR_NAMES[motionInfo.from_dir] || motionInfo.from_dir;
     const caption = motionInfo.reached
-      ? `${emoji} <b>YAĞIŞ ULAŞTI</b>\n${intensityLine}\n🧭 Geldiği yön: ${dirName}\n📡 RainViewer: ${new Date(ts*1000).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul"})}`
-      : `${emoji} <b>YAĞIŞ YAKLAŞIYOR</b>\n${intensityLine}\n📍 En yakın yağış: ${fmtKm(curr.min_dist_km)} km, ${dirName} tarafında\n💨 Yaklaşma hızı: ${fmtKm(motionInfo.closing_kmh)} km/sa\n⏱️ Tahmini varış: ~${motionInfo.eta_min} dakika\n⚠️ Varış süresi tahminidir.\n📡 RainViewer: ${new Date(ts*1000).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul"})}`;
+      ? `${emoji} <b>YAĞIŞ ULAŞTI</b>\n${escapeHtml(intensityLine)}\n🧭 Geldiği yön: ${escapeHtml(dirName)}\n📡 RainViewer: ${new Date(ts*1000).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul"})}`
+      : `${emoji} <b>YAĞIŞ YAKLAŞIYOR</b>\n${escapeHtml(intensityLine)}\n📍 En yakın yağış: ${fmtKm(curr.min_dist_km)} km, ${escapeHtml(dirName)} tarafında\n💨 Yaklaşma hızı: ${fmtKm(motionInfo.closing_kmh)} km/sa\n⏱️ Tahmini varış: ~${motionInfo.eta_min} dakika\n⚠️ Varış süresi tahminidir.\n📡 RainViewer: ${new Date(ts*1000).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul"})}`;
     let reportPhotoBytes=null;
     try{
     const baseTiles=await Promise.all(tiles.map(async t=>{const u=`https://tile.openstreetmap.org/${ZOOM}/${tx+t.ox}/${ty+t.oy}.png`;const r=await fetch(u,{cf:{cacheTtl:3600},headers:{"User-Agent":"gfs-watch-radar-monitor/1.0 (+https://github.com/mhsnlsy/gfs-watch)"}});if(!r.ok)throw new Error("base_map_tile_download_failed");return {...t,bytes:await r.arrayBuffer()};}));
