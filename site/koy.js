@@ -917,10 +917,19 @@ async function renderKoyAifsFourCycle(force=false){
   aifsComparisonBusy=false;
  }
 }
+// Model çıktıları 6 saatte bir değişir: başarılı yanıtı 5 dk sakla; istasyon her dakika yenilenir.
+const modelCache={};
+async function getModel(path){
+ const hit=modelCache[path];
+ if(hit&&Date.now()-hit.at<5*60000-5000)return hit.value;
+ const value=await get(path);
+ modelCache[path]={at:Date.now(),value};
+ return value;
+}
 async function refresh(){if(busy)return;busy=true;renderKoyAifsFourCycle();
  try {
  const results=await Promise.allSettled([
-  get("comparison"),get("meteopt-f180-live"),get("f72"),
+  getModel("comparison"),getModel("meteopt-f180-live"),getModel("f72"),
   getStation("/history/canakci?hours=72"),
   getStation("/stations/canakci")
  ]);
