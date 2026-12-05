@@ -704,6 +704,7 @@ function buildLocalDailyRainAccounting(samples, firstDate = "0000-01-01") {
       }
 
       if (increment !== null) {
+        // A missed poll is recoverable only when the entire same-day increment is bounded by MGM's rolling one-hour measurement.
         const rain1h = numeric(sample.rain_1h_mm);
         if (gapMs > directGapMs && rain1h === null) {
           increment = null;
