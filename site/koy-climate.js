@@ -343,9 +343,25 @@
       const record = asNumber(long.record_daily_precipitation_mm);
       const ratio = record !== null && record > 0 && todayRainVerified
         ? todayPrecip / record * 100 : null;
+      const rainInvalidReason = String(today?.precipitation_invalid_reason || "");
+      const rainInvalidLabels = {
+        "missing-baseline": "başlangıç sayaç ölçümü eksik",
+        "poll-gap-over-15-minutes": "15 dakikayı aşan kayıt boşluğu",
+        "poll-gap-over-60-minutes": "60 dakikayı aşan kayıt boşluğu",
+        "long-interval-crosses-local-midnight": "uzun kayıt aralığı TSİ gün sınırını geçiyor",
+        "long-gap-crosses-mgm-counter-reset": "uzun kayıt aralığı MGM sayaç sıfırlamasına denk geliyor",
+        "counter-increment-crosses-local-midnight": "sayaç artışı gece yarısını geçtiği için iki güne ayrılamıyor",
+        "long-interval-missing-mgm-1h-cross-check": "uzun aralık için MGM 1 saatlik doğrulama verisi yok",
+        "counter-increment-exceeds-mgm-1h-rainfall": "sayaç artışı MGM 1 saatlik yağış ölçümünü aşıyor",
+        "unexpected-counter-reset": "MGM yağış sayacı beklenmeyen saatte sıfırlandı",
+        "local-day-total-exceeds-mgm-24h-rainfall": "günlük toplam MGM 24 saatlik ölçümünden yüksek",
+        "rainfall-interval-unverified": "yağış ölçüm aralığı doğrulanamadı"
+      };
+      const rainInvalidLabel = rainInvalidLabels[rainInvalidReason] ||
+        "yağış ölçüm dizisi doğrulanamadı";
       setText("climate-precip-ratio",
         today?.precipitation_complete === false
-          ? STATION_LABEL + " yağış ölçümü kalite kontrolünü geçmedi"
+          ? STATION_LABEL + " · " + rainInvalidLabel
           : ratio === null ? "Günlük yağış doğrulaması bekleniyor" :
           fmt(ratio, 0) + "% · aynı takvim gününün rekoru");
     } else {
