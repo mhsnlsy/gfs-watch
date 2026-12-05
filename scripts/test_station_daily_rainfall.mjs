@@ -52,6 +52,15 @@ assert.equal(gapWithoutCrossCheck.totals.get("2026-12-01")?.complete, false);
 assert.equal(gapWithoutCrossCheck.totals.get("2026-12-01")?.invalid_reason,
   "long-interval-missing-mgm-1h-cross-check");
 
+const negativeCrossCheck = build([
+  {observed_at_utc:"2026-11-30T20:55:00Z",fetched_at_utc:"2026-11-30T20:55:00Z",rain_00_now_mm:13,rain_1h_mm:1,rain_24h_mm:20},
+  {observed_at_utc:"2026-11-30T21:05:00Z",fetched_at_utc:"2026-11-30T21:05:00Z",rain_00_now_mm:13.1,rain_1h_mm:1,rain_24h_mm:20},
+  {observed_at_utc:"2026-11-30T21:30:00Z",fetched_at_utc:"2026-11-30T21:30:00Z",rain_00_now_mm:13.6,rain_1h_mm:-1,rain_24h_mm:20}
+], "2026-12-01");
+assert.equal(negativeCrossCheck.totals.get("2026-12-01")?.complete, false);
+assert.equal(negativeCrossCheck.totals.get("2026-12-01")?.invalid_reason,
+  "long-interval-missing-mgm-1h-cross-check");
+
 // A long gap crossing local midnight cannot be assigned to one TSİ day safely.
 const midnightGap = build([
   {observed_at_utc:"2026-11-30T20:50:00Z",fetched_at_utc:"2026-11-30T20:50:00Z",rain_00_now_mm:13,rain_1h_mm:1,rain_24h_mm:20},
