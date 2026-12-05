@@ -15,6 +15,7 @@
   // Her değişken için eşikler: fark >= warn → orta, fark >= major → belirgin.
   const VARS = [
     { id: "t2m", label: "2 m sıcaklık", unit: "°C", field: "temperature_2m_c", warn: 1.5, major: 3, digits: 1 },
+    { id: "wb", label: "2 m wet-bulb", unit: "°C", field: "wet_bulb_c", warn: 1.5, major: 3, digits: 1 },
     { id: "t850", label: "850 hPa sıcaklık", unit: "°C", field: "temperature_850hpa_c", warn: 1.5, major: 3, digits: 1 },
     { id: "wind", label: "10 m rüzgâr", unit: "km/sa", field: "wind_speed_10m_kmh", warn: 8, major: 15, digits: 0 },
     { id: "wind850", label: "850 hPa rüzgâr", unit: "km/sa", field: "wind_speed_850hpa_kmh", warn: 12, major: 25, digits: 0 },
@@ -51,11 +52,20 @@
     return String(value == null ? "" : value).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
   }
 
+  // Stull yaklaşımı (AIFS/AIGFS tablosundaki hesapla aynı).
+  function wetBulb(tempC, rh) {
+    if (tempC === null || rh === null || tempC < -20 || tempC > 50 || rh < 5 || rh > 100) return null;
+    if (rh === 100) return tempC;
+    const r = Math.min(rh, 99);
+    return Math.min(tempC, tempC * Math.atan(0.151977 * Math.sqrt(r + 8.313659)) + Math.atan(tempC + r) -
+      Math.atan(r - 1.676331) + 0.00391838 * Math.pow(r, 1.5) * Math.atan(0.023101 * r) - 4.686035);
+  }
+
   // ---- Veri hazırlama -----------------------------------------------------
   function prepare(doc) {
     const initMs = Date.parse(doc.run_id_utc);
     const raw = (Array.isArray(doc.forecast_6_hourly) ? doc.forecast_6_hourly : [])
-      .map(point => ({ point, fh: num(point?.forecast_hour), ms: Date.parse(point?.valid_time_utc) }))
+      .map(point => ({ point: { ...point, wet_bulb_c: wetBulb(num(point?.temperature_2m_c), num(point?.humidity_2m_percent)) }, fh: num(point?.forecast_hour), ms: Date.parse(point?.valid_time_utc) }))
       .filter(item => item.fh !== null && item.fh > 0 && item.fh <= MAX_F && Number.isFinite(item.ms))
       .sort((a, b) => a.fh - b.fh);
     let previous = 0;
@@ -76,31 +86,14 @@
     return { initMs, run: doc.run_id_utc, byMs, rainWindow };
   }
 
-  function validateF360(doc, model) {
+  function validateRun(doc, model) {
     const points = Array.isArray(doc?.forecast_6_hourly) ? doc.forecast_6_hourly : [];
-    const maxHour = points.reduce((max, point) => Math.max(max, num(point?.forecast_hour) || 0), 0);
-    const declaredHorizon = num(doc?.forecast_horizon_hours) || maxHour;
-    const endPoint = points.find(point => num(point?.forecast_hour) === MAX_F);
-    if (!Number.isFinite(Date.parse(doc?.run_id_utc || "")) ||
-        declaredHorizon < MAX_F || maxHour < MAX_F || !endPoint) {
-      throw new Error(
-        model + " son çıktısı F360'a ulaşmadı (bildirilen F" +
-        Math.round(declaredHorizon) + ", bulunan son adım F" + Math.round(maxHour) +
-        "). Veri hazır olduğunda grafiğe otomatik eklenecek."
-      );
+    if (!Number.isFinite(Date.parse(doc?.run_id_utc || "")) || !points.length) {
+      throw new Error(model + " verisi boş");
     }
-    const required = [
-      "temperature_2m_c",
-      "temperature_850hpa_c",
-      "wind_speed_10m_kmh",
-      "wind_speed_850hpa_kmh",
-    ];
-    const missing = required.filter(field => num(endPoint[field]) === null);
-    if (missing.length) {
-      throw new Error(model + " F360 adımında eksik alan var: " + missing.join(", "));
-    }
-    return { maxHour, declaredHorizon };
   }
+
+  const horizonOf = doc => Math.max(0, ...(doc.forecast_6_hourly || []).map(point => num(point.forecast_hour) || 0));
 
   // a = en yüksek, b = en düşük model değeri; fark, modeller arasındaki yayılımdır.
   function statusOf(variable, a, b, scale = 1) {
@@ -413,8 +406,8 @@
     });
     statsCard.appendChild(table);
     statsCard.appendChild(el("p", "kars-note",
-      "Fark, o saatte en yüksek ve en düşük model değeri arasındaki aralıktır. Eşikler — 2 m ve 850 hPa sıcaklık: ≥1,5 °C orta, ≥3 °C belirgin · 10 m rüzgâr: ≥8 orta, ≥15 km/sa belirgin · 850 hPa rüzgâr: ≥12 orta, ≥25 km/sa belirgin · 6 saatlik yağış: ≥0,8 mm orta, ≥2 mm belirgin ya da biri ≥1 mm kuru/ıslak çelişkisi. " +
-      "Yağış, model adımlarının tam kapsadığı 6 saatlik toplamdır; uzun vadede adımlar seyrekleşince 12 saatlik toplam kullanılır ve eşikler 2 ile çarpılır. F, daha yeni başlatılan modelin döngü saatine göre sayılır."));
+      "Fark, o saatte en yüksek ve en düşük model değeri arasındaki aralıktır. Eşikler — 2 m, wet-bulb ve 850 hPa sıcaklık: ≥1,5 °C orta, ≥3 °C belirgin · 10 m rüzgâr: ≥8 orta, ≥15 km/sa belirgin · 850 hPa rüzgâr: ≥12 orta, ≥25 km/sa belirgin · 6 saatlik yağış: ≥0,8 mm orta, ≥2 mm belirgin ya da biri ≥1 mm kuru/ıslak çelişkisi. " +
+      "Yağış, model adımlarının tam kapsadığı 6 saatlik toplamdır; uzun vadede adımlar seyrekleşince 12 saatlik toplam kullanılır ve eşikler 2 ile çarpılır. Wet-bulb, 2 m sıcaklık ve nemden hesaplanır; AIGFS nemi basınç seviyesinden tahmindir. F, daha yeni başlatılan modelin döngü saatine göre sayılır."));
     host.appendChild(statsCard);
   }
 
@@ -451,6 +444,8 @@
         const u = upper.get(hour) || {};
         return {
           ...point,
+          // AIGFS'te 2 m nem yoksa tablodaki basınç seviyesi tahmini kullanılır.
+          humidity_2m_percent: num(point.humidity_2m_percent) ?? num(t.humidity_2m_percent),
           temperature_850hpa_c: num(t.temperature_850hpa_c) ?? num(u.temperature_850hpa_c),
           wind_speed_850hpa_kmh: num(t.wind_speed_850hpa_kmh) ?? num(u.wind_speed_850hpa_kmh),
         };
@@ -471,8 +466,8 @@
   const docs = {};
   async function load() {
     const sources = await Promise.allSettled([
-      getJson("/api/latest").then(doc => { validateF360(doc, "GFS"); docs.gfs = doc; }),
-      getJson("/api/ecmwf/latest").then(doc => { validateF360(doc, "ECMWF"); docs.ec = doc; }),
+      getJson("/api/latest").then(doc => { validateRun(doc, "GFS"); docs.gfs = doc; }),
+      getJson("/api/ecmwf/latest").then(doc => { validateRun(doc, "ECMWF"); docs.ec = doc; }),
       getJson("/ai/verification").then(doc => {
         for (const model of ["aifs", "aigfs"]) {
           const next = latestAiDoc(doc, model);
@@ -483,7 +478,7 @@
     const chartHost = $("kars-chart");
     const status = $("kars-common-status");
     MODELS.forEach(model => {
-      $("kars-" + model.id + "-run").textContent = model.name + ": " + (docs[model.id] ? runLabel(docs[model.id].run_id_utc) : "veri alınamadı");
+      $("kars-" + model.id + "-run").textContent = model.name + ": " + (docs[model.id] ? runLabel(docs[model.id].run_id_utc) + " · F" + Math.min(MAX_F, horizonOf(docs[model.id])) + (horizonOf(docs[model.id]) < MAX_F ? " (devamı bekleniyor)" : "") : "veri alınamadı");
     });
     try {
       const result = compare(docs);
@@ -503,7 +498,7 @@
     }
   }
 
-  window.__karsilastirma = { compare, statusOf, validateF360, VARS };
+  window.__karsilastirma = { compare, statusOf, validateRun, VARS };
   load();
   window.setInterval(load, 300000);
 })();
