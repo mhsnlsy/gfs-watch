@@ -204,7 +204,10 @@ export function surfacePoints(doc, runMs) {
       forecast_hour: lead,
       valid_time_utc: iso(runMs + lead * HOUR_MS),
       temperature_2m_c: temperature,
-      humidity_2m_percent: row.relative_humidity_2m ?? null,
+      // AIGFS has no direct 2 m humidity: same pressure-level estimate as the table.
+      humidity_2m_percent: row.relative_humidity_2m ??
+        nearSurfaceHumidityFrom1000hPa(temperature, row.temperature_1000hPa, row.relative_humidity_1000hPa) ??
+        nearSurfaceHumidityFrom1000hPa(temperature, row.temperature_925hPa, row.relative_humidity_925hPa),
       wind_speed_10m_kmh: wind,
       wind_direction_10m_deg: row.wind_direction_10m ?? null,
       precipitation_6h_mm: total,
