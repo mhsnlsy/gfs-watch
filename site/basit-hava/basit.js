@@ -406,6 +406,7 @@
   load();
   loadStation();
   setInterval(load, 900000);
-  setInterval(loadStation, 120000);
+  setInterval(() => { if (!document.hidden) loadStation(); }, 30000);
+  ["pageshow", "focus", "online"].forEach(name => window.addEventListener(name, loadStation));
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { loadStation(); if (Date.now() - lastLoad > 600000) load(); } });
 })();
