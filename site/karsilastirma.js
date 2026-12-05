@@ -22,7 +22,7 @@
 
   // Grafik ve analiz kodu iki çift için ortaktır; "gfs" birinci, "ec" ikinci model yuvasıdır.
   const MAIN = { a: "GFS", b: "ECMWF", bLong: "ECMWF IFS", prefix: "kars", maxF: MAX_F };
-  const AI = { a: "AIFS", b: "AIGFS", bLong: "AIGFS", prefix: "kars-ai", maxF: 240 };
+  const AI = { a: "AIFS", b: "AIGFS", bLong: "AIGFS", prefix: "kars-ai", maxF: MAX_F };
 
   const num = value => {
     if (value === null || value === undefined || value === "") return null;
@@ -409,8 +409,7 @@
     statsCard.appendChild(table);
     statsCard.appendChild(el("p", "kars-note",
       "Eşikler — 2 m ve 850 hPa sıcaklık: ≥1,5 °C orta, ≥3 °C belirgin · 10 m rüzgâr: ≥8 orta, ≥15 km/sa belirgin · 850 hPa rüzgâr: ≥12 orta, ≥25 km/sa belirgin · 6 saatlik yağış: ≥0,8 mm orta, ≥2 mm belirgin ya da biri ≥1 mm kuru/ıslak çelişkisi. " +
-      "Yağış, iki modelin de adımlarının tam kapsadığı 6 saatlik toplamdır; uzun vadede adımlar seyrekleşince 12 saatlik toplam kullanılır ve eşikler 2 ile çarpılır. F, daha yeni başlatılan modelin döngü saatine göre sayılır." +
-      (result.pair === AI ? " AIFS ve AIGFS F240'a kadar verilir; 850 hPa rüzgâr daha kısa vadede biter." : "")));
+      "Yağış, iki modelin de adımlarının tam kapsadığı 6 saatlik toplamdır; uzun vadede adımlar seyrekleşince 12 saatlik toplam kullanılır ve eşikler 2 ile çarpılır. F, daha yeni başlatılan modelin döngü saatine göre sayılır."));
     host.appendChild(statsCard);
   }
 
@@ -487,7 +486,8 @@
       .filter(run => Number.isFinite(Date.parse(run?.run_id_utc)) && run.forecast_6_hourly?.length)
       .sort((x, y) => Date.parse(y.run_id_utc) - Date.parse(x.run_id_utc));
     if (!runs.length) throw new Error(model.toUpperCase() + " döngüsü bulunamadı");
-    return runs[0];
+    // F360'a ulaşan en yeni döngü; henüz yoksa en yeni döngü gösterilir.
+    return runs.find(run => run.forecast_6_hourly.some(point => num(point.forecast_hour) === MAX_F && num(point.temperature_2m_c) !== null)) || runs[0];
   }
 
   let lastAiResult = null;
