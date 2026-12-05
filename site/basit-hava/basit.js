@@ -224,7 +224,34 @@
   }
   const KIND_NAMES = { clear: "Açık", partly: "Parçalı bulutlu", cloudy: "Bulutlu", rain: "Yağmurlu", snow: "Kar yağışlı" };
 
+  const WINDS = ["Yıldız", "Poyraz", "Gündoğusu", "Keşişleme", "Kıble", "Lodos", "Günbatısı", "Karayel"];
+  const windName = dir => (dir === null ? "" : WINDS[Math.round(dir / 45) % 8]);
+
+  // 00, 03, … 21 dilimleri: sıcaklık ve rüzgâr dilim başındaki değer, yağış 3 saatin toplamı.
+  function slots(day) {
+    const byMs = new Map(day.list.map(h => [h.ms, h]));
+    return day.list.filter(h => Number(clock(h.ms).slice(0, 2)) % 3 === 0).map(h => {
+      const parts = [0, 1, 2].map(i => byMs.get(h.ms + i * 3600000));
+      const full = parts.every(p => p && p.rain !== null);
+      const rain = full ? parts.reduce((sum, p) => sum + p.rain, 0) : null;
+      const snow = full ? parts.reduce((sum, p) => sum + p.snow, 0) : 0;
+      return { ...h, rain, snow };
+    });
+  }
+
+  function slotTable(day) {
+    const rows = slots(day).map(h => {
+      // Ok, rüzgârın gittiği yönü gösterir.
+      const arrow = h.dir === null ? "" : '<i style="transform:rotate(' + Math.round((h.dir + 180) % 360) + 'deg)">↑</i>';
+      return "<tr><th>" + clock(h.ms) + "</th><td>" + icon(kind(h), h.isDay, label(h)) + "</td><td><b>" + deg(h.temp) + "</b></td>" +
+        '<td class="wet">' + (h.rain === null ? "–" : mm(h.rain)) + "</td>" +
+        "<td>" + (h.wind === null ? "–" : arrow + Math.round(h.wind)) + "<small>" + windName(h.dir) + "</small></td></tr>";
+    }).join("");
+    return '<table><thead><tr><th>Saat</th><th></th><th>Sıcaklık</th><th>Yağış mm</th><th>Rüzgâr km/sa</th></tr></thead><tbody>' + rows + "</tbody></table>";
+  }
+
   function renderDays(todayIndex) {
+    const open = new Set([...document.querySelectorAll("#days details[open]")].map(node => node.dataset.key));
     $("days").innerHTML = data.days.slice(Math.max(0, todayIndex - 1)).map(d => {
       const offset = data.days.indexOf(d) - todayIndex;
       const icons = [true, false].map(light => {
@@ -232,16 +259,15 @@
         return k ? icon(k, light, (light ? "Gündüz: " : "Gece: ") + KIND_NAMES[k]) : "<svg></svg>";
       }).join("");
       const name = offset === -1 ? "Dün" : offset === 0 ? "Bugün" : offset === 1 ? "Yarın" : weekday(d.ms);
-      return '<div class="day' + (offset < 0 ? " past" : "") + '"><div class="name">' + name + "<small>" + fmt(d.ms, { day: "numeric", month: "long" }) + "</small></div>" +
+      return '<details data-key="' + d.key + '"' + (open.has(d.key) ? " open" : "") + '><summary class="day' + (offset < 0 ? " past" : "") + '"><div class="name">' + name + "<small>" + fmt(d.ms, { day: "numeric", month: "long" }) + "</small></div>" +
         '<div class="sum">' + (d.rain !== null && d.rain >= 0.1 ? mm(d.rain) + " mm" : "") + "</div>" + icons +
-        '<div class="t">' + deg(d.max) + "<span>" + deg(d.min) + "</span></div></div>";
+        '<div class="t">' + deg(d.max) + "<span>" + deg(d.min) + '</span></div><em aria-hidden="true"></em></summary>' + slotTable(d) + "</details>";
     }).join("");
   }
 
   function renderTiles(todayIndex) {
     const h = shown[0], today = data.days[todayIndex];
-    const names = ["Yıldız", "Poyraz", "Gündoğusu", "Keşişleme", "Kıble", "Lodos", "Günbatısı", "Karayel"];
-    const wind = h.dir === null ? "" : names[Math.round(h.dir / 45) % 8];
+    const wind = windName(h.dir);
     const tiles = [
       ["Rüzgâr", h.wind === null ? "–" : Math.round(h.wind) + " km/sa", wind],
       ["Nem", h.rh === null ? "–" : "%" + Math.round(h.rh), ""],
