@@ -84,6 +84,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       const timeoutMs=12000;
       let seq=0;
       let started=false;
+      let onScreen=true;
       let lastFrame="";
       let requestToken=0;
       const showFrame=(url)=>{
@@ -140,15 +141,17 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         if(started) return;
         started=true;
         refresh();
-        setInterval(()=>{if(!document.hidden)refresh();},90000);
-        document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh();});
+        setInterval(()=>{if(!document.hidden&&onScreen)refresh();},90000);
+        document.addEventListener("visibilitychange",()=>{if(!document.hidden&&onScreen)refresh();});
       };
       if("IntersectionObserver" in window){
         const observer=new IntersectionObserver(entries=>{
-          if(entries.some(entry=>entry.isIntersecting||entry.intersectionRatio>0)){
-            start();
-            observer.disconnect();
-          }
+          // Kamera ekran dışındayken kare indirme; geri gelince hemen yenile.
+          const wasOnScreen=onScreen;
+          onScreen=entries.some(entry=>entry.isIntersecting||entry.intersectionRatio>0);
+          if(!onScreen)return;
+          if(!started)start();
+          else if(!wasOnScreen)refresh();
         },{rootMargin:"160px 0px",threshold:0});
         observer.observe(panel);
       }else start();
@@ -3091,7 +3094,7 @@ if(typeof renderBriefing==="function")renderBriefing();
       let slowLoadedAt=Date.now();
       const refreshSlow=()=>{slowLoadedAt=Date.now();loadForecast();loadNotifications();loadVerification();};
       const refreshStations=()=>{refreshStationObservations();refreshSelectedStation();};
-      window.setInterval(()=>{if(!document.hidden){refreshSlow();refreshSelectedStation();}},300000);
+      window.setInterval(()=>{if(!document.hidden)refreshSlow();},300000);
       window.setInterval(()=>{if(!document.hidden)refreshStations();},60000);
       document.addEventListener("visibilitychange",()=>{
         if(document.hidden)return;

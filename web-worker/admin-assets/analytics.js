@@ -44,7 +44,9 @@
   }
 
   send("pageview");
-  window.setInterval(function () { send("heartbeat"); }, 30000);
+  window.setInterval(function () {
+    if (document.visibilityState !== "hidden") send("heartbeat");
+  }, 60000);
   document.addEventListener("visibilitychange", function () {
     if (document.visibilityState === "visible") send("heartbeat");
   });
