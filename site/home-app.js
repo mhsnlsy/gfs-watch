@@ -84,6 +84,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       const timeoutMs=12000;
       let seq=0;
       let started=false;
+      let onScreen=true;
       let lastFrame="";
       let requestToken=0;
       const showFrame=(url)=>{
@@ -140,15 +141,17 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         if(started) return;
         started=true;
         refresh();
-        setInterval(()=>{if(!document.hidden)refresh();},90000);
-        document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh();});
+        setInterval(()=>{if(!document.hidden&&onScreen)refresh();},90000);
+        document.addEventListener("visibilitychange",()=>{if(!document.hidden&&onScreen)refresh();});
       };
       if("IntersectionObserver" in window){
         const observer=new IntersectionObserver(entries=>{
-          if(entries.some(entry=>entry.isIntersecting||entry.intersectionRatio>0)){
-            start();
-            observer.disconnect();
-          }
+          // Kamera ekran dışındayken kare indirme; geri gelince hemen yenile.
+          const wasOnScreen=onScreen;
+          onScreen=entries.some(entry=>entry.isIntersecting||entry.intersectionRatio>0);
+          if(!onScreen)return;
+          if(!started)start();
+          else if(!wasOnScreen)refresh();
         },{rootMargin:"160px 0px",threshold:0});
         observer.observe(panel);
       }else start();
@@ -2844,9 +2847,12 @@ if(typeof renderBriefing==="function")renderBriefing();
       const cacheKey=Date.now();
       try{
         const historyKeys=stationKey==="enka"?["enka","sisli"]:[stationKey];
+        // 72 saatlik geçmiş büyük: istasyon başına 5 dakikada bir indir.
+        const historyLoadedAt=refreshSelectedStation.historyLoadedAt||(refreshSelectedStation.historyLoadedAt={});
+        const dueKeys=historyKeys.filter(key=>!historyLoadedAt[key]||cacheKey-historyLoadedAt[key]>=5*60000-5000);
         const [currentResponse,...historyResponses]=await Promise.all([
           fetchStationsApi("/stations/"+encodeURIComponent(stationKey)+"?t="+cacheKey),
-          ...historyKeys.map(key=>fetchStationsApi("/history/"+encodeURIComponent(key)+"?hours=72&t="+cacheKey))
+          ...dueKeys.map(key=>fetchStationsApi("/history/"+encodeURIComponent(key)+"?hours=72&t="+cacheKey))
         ]);
 
         if(!currentResponse.ok)throw new Error("Selected station API HTTP "+currentResponse.status);
@@ -2870,7 +2876,7 @@ if(typeof renderBriefing==="function")renderBriefing();
           if(!response.ok)continue;
           const document=await response.json();
           const samples=workerHistoryToPageSamples(document.samples == null ? document.history : document.samples);
-          const historyKey=historyKeys[i];
+          const historyKey=dueKeys[i];
           if(historyKey==="enka")enkaStationHistorySamples=samples;
           if(historyKey==="eyupsultan"){
             eyupsultanStationHistorySamples=samples;
@@ -2880,6 +2886,7 @@ if(typeof renderBriefing==="function")renderBriefing();
             sisliStationHistorySamples=samples;
             sisliStationRainHistorySamples=samples;
           }
+          if(samples.length)historyLoadedAt[historyKey]=cacheKey;
         }
 
 
@@ -3091,7 +3098,7 @@ if(typeof renderBriefing==="function")renderBriefing();
       let slowLoadedAt=Date.now();
       const refreshSlow=()=>{slowLoadedAt=Date.now();loadForecast();loadNotifications();loadVerification();};
       const refreshStations=()=>{refreshStationObservations();refreshSelectedStation();};
-      window.setInterval(()=>{if(!document.hidden){refreshSlow();refreshSelectedStation();}},300000);
+      window.setInterval(()=>{if(!document.hidden)refreshSlow();},300000);
       window.setInterval(()=>{if(!document.hidden)refreshStations();},60000);
       document.addEventListener("visibilitychange",()=>{
         if(document.hidden)return;

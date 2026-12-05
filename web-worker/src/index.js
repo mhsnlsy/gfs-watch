@@ -346,7 +346,7 @@ function stripStrayLiteralNewlineText(response, requestPath = "") {
   if (!requestPath.startsWith("/admin")) {
     rewriter = rewriter.on("body", {
       element(element) {
-        element.append('<script src="/analytics.js?v=1" defer></script>', { html: true });
+        element.append('<script src="/analytics.js?v=2" defer></script>', { html: true });
       }
     });
   }
