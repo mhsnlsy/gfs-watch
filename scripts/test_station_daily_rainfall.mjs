@@ -32,11 +32,41 @@ assert.equal(valid.totals.get("2026-12-01").total_mm, 1.2);
 assert.equal(valid.totals.get("2026-12-02").total_mm, 0.4);
 assert.equal(valid.series.at(-1).daily_total_mm, 0.4);
 
-const gap = build([
+// A 25-minute gap within one TSİ day is recoverable only when MGM's
+// rolling one-hour measurement corroborates the counter increment.
+const verifiedGap = build([
+  {observed_at_utc:"2026-12-01T17:55:00Z",fetched_at_utc:"2026-12-01T17:55:00Z",rain_00_now_mm:13,rain_1h_mm:1,rain_24h_mm:20},
+  {observed_at_utc:"2026-12-01T18:20:00Z",fetched_at_utc:"2026-12-01T18:20:00Z",rain_00_now_mm:13.5,rain_1h_mm:1,rain_24h_mm:20}
+], "2026-12-01");
+assert.equal(verifiedGap.totals.get("2026-12-01")?.complete, true);
+assert.equal(verifiedGap.totals.get("2026-12-01")?.total_mm, 0.5);
+
+// An extended gap without the one-hour cross-check remains invalid.
+const gapWithoutCrossCheck = build([
+  {observed_at_utc:"2026-12-01T17:55:00Z",fetched_at_utc:"2026-12-01T17:55:00Z",rain_00_now_mm:13,rain_1h_mm:null,rain_24h_mm:20},
+  {observed_at_utc:"2026-12-01T18:20:00Z",fetched_at_utc:"2026-12-01T18:20:00Z",rain_00_now_mm:13.5,rain_1h_mm:null,rain_24h_mm:20}
+], "2026-12-01");
+assert.equal(gapWithoutCrossCheck.totals.get("2026-12-01")?.complete, false);
+assert.equal(gapWithoutCrossCheck.totals.get("2026-12-01")?.invalid_reason,
+  "long-interval-missing-mgm-1h-cross-check");
+
+// A gap crossing local midnight cannot be assigned to either day safely.
+const midnightGap = build([
   {observed_at_utc:"2026-12-01T20:55:00Z",fetched_at_utc:"2026-12-01T20:55:00Z",rain_00_now_mm:13,rain_1h_mm:1,rain_24h_mm:20},
-  {observed_at_utc:"2026-12-01T21:20:00Z",fetched_at_utc:"2026-12-01T21:20:00Z",rain_00_now_mm:13.5,rain_1h_mm:1,rain_24h_mm:20}
-], "2026-12-02");
-assert.equal(gap.totals.get("2026-12-02")?.complete, false);
+  {observed_at_utc:"2026-12-01T21:05:00Z",fetched_at_utc:"2026-12-01T21:05:00Z",rain_00_now_mm:13.2,rain_1h_mm:1,rain_24h_mm:20}
+], "2026-12-01");
+assert.equal(midnightGap.totals.get("2026-12-01")?.complete, false);
+assert.equal(midnightGap.totals.get("2026-12-02")?.complete, false);
+assert.equal(midnightGap.totals.get("2026-12-02")?.invalid_reason,
+  "counter-increment-crosses-local-midnight");
+
+// A gap longer than one hour is outside the independent cross-check window.
+const longGap = build([
+  {observed_at_utc:"2026-12-01T16:55:00Z",fetched_at_utc:"2026-12-01T16:55:00Z",rain_00_now_mm:13,rain_1h_mm:1,rain_24h_mm:20},
+  {observed_at_utc:"2026-12-01T18:00:00Z",fetched_at_utc:"2026-12-01T18:00:00Z",rain_00_now_mm:13.5,rain_1h_mm:1,rain_24h_mm:20}
+], "2026-12-01");
+assert.equal(longGap.totals.get("2026-12-01")?.complete, false);
+assert.equal(longGap.totals.get("2026-12-01")?.invalid_reason, "poll-gap-over-60-minutes");
 
 const noBaseline = build([
   {observed_at_utc:"2026-12-01T21:05:00Z",fetched_at_utc:"2026-12-01T21:05:00Z",rain_00_now_mm:13.5,rain_1h_mm:1,rain_24h_mm:20}
