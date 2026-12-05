@@ -2847,9 +2847,12 @@ if(typeof renderBriefing==="function")renderBriefing();
       const cacheKey=Date.now();
       try{
         const historyKeys=stationKey==="enka"?["enka","sisli"]:[stationKey];
+        // 72 saatlik geçmiş büyük: istasyon başına 5 dakikada bir indir.
+        const historyLoadedAt=refreshSelectedStation.historyLoadedAt||(refreshSelectedStation.historyLoadedAt={});
+        const dueKeys=historyKeys.filter(key=>!historyLoadedAt[key]||cacheKey-historyLoadedAt[key]>=5*60000-5000);
         const [currentResponse,...historyResponses]=await Promise.all([
           fetchStationsApi("/stations/"+encodeURIComponent(stationKey)+"?t="+cacheKey),
-          ...historyKeys.map(key=>fetchStationsApi("/history/"+encodeURIComponent(key)+"?hours=72&t="+cacheKey))
+          ...dueKeys.map(key=>fetchStationsApi("/history/"+encodeURIComponent(key)+"?hours=72&t="+cacheKey))
         ]);
 
         if(!currentResponse.ok)throw new Error("Selected station API HTTP "+currentResponse.status);
@@ -2873,7 +2876,7 @@ if(typeof renderBriefing==="function")renderBriefing();
           if(!response.ok)continue;
           const document=await response.json();
           const samples=workerHistoryToPageSamples(document.samples == null ? document.history : document.samples);
-          const historyKey=historyKeys[i];
+          const historyKey=dueKeys[i];
           if(historyKey==="enka")enkaStationHistorySamples=samples;
           if(historyKey==="eyupsultan"){
             eyupsultanStationHistorySamples=samples;
@@ -2883,6 +2886,7 @@ if(typeof renderBriefing==="function")renderBriefing();
             sisliStationHistorySamples=samples;
             sisliStationRainHistorySamples=samples;
           }
+          if(samples.length)historyLoadedAt[historyKey]=cacheKey;
         }
 
 
