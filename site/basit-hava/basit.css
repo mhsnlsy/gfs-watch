@@ -65,12 +65,24 @@ main{max-width:520px;margin:0 auto;padding:0 12px calc(32px + env(safe-area-inse
 .slide{flex:0 0 100%;scroll-snap-align:start;padding:2px 24px;min-height:84px}
 .slide h3{font-size:14px;font-weight:400;opacity:.85;margin-bottom:16px}.slide p{font-size:16px;font-weight:600;line-height:1.4}
 .dots{display:flex;justify-content:center}.dots i{width:8px;height:8px;margin:6px 5px 0;border-radius:50%;background:rgba(255,255,255,.35)}.dots i.on{background:#fff}
-.days{padding:6px 20px}
+.days{padding:6px 14px}
+.days details+details{border-top:1px solid rgba(255,255,255,.08)}
+.days summary{list-style:none;cursor:pointer}.days summary::-webkit-details-marker{display:none}
+.day em{width:7px;height:7px;margin-left:10px;border:solid rgba(255,255,255,.7);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .2s}
+details[open] .day em{transform:rotate(225deg)}
+.days table{width:100%;margin:0 0 12px;border-collapse:collapse;border-radius:16px;background:rgba(255,255,255,.07);font-size:14px;text-align:center;font-variant-numeric:tabular-nums}
+.days thead th{padding:9px 2px 5px;font-size:11px;font-weight:400;opacity:.65}
+.days td,.days tbody th{padding:5px 2px;border-top:1px solid rgba(255,255,255,.07)}
+.days tbody th{font-weight:400}
+.days td svg{display:block;width:26px;height:26px;margin:0 auto}
+.days td.wet{color:#9fd4ff}
+.days td i{display:inline-block;margin-right:5px;font-style:normal;font-weight:700;color:#ffd93b}
+.days td small{display:block;font-size:10px;opacity:.65}
 .day{display:flex;align-items:center;min-height:56px;font-size:16px;font-weight:600}
 .day .name{flex:1;min-width:0}.day .name small{display:block;font-size:11px;font-weight:400;opacity:.6}
-.day .sum{width:62px;font-size:12px;font-weight:400;color:#9fd4ff;text-align:right;margin-right:8px}
+.day .sum{width:58px;font-size:12px;font-weight:400;color:#9fd4ff;text-align:right;margin-right:8px}
 .day svg{width:30px;height:30px;margin:0 6px}
-.day .t{width:76px;text-align:right}.day .t span{opacity:.7;margin-left:8px}
+.day .t{width:66px;text-align:right}.day .t span{opacity:.7;margin-left:8px}
 .day.past{opacity:.65}
 .tiles{display:grid;grid-template-columns:1fr 1fr;grid-gap:12px;gap:12px}
 .tile{padding:16px 18px;border-radius:24px;background:rgba(3,24,68,.72)}.tile h3{font-size:13px;font-weight:400;opacity:.75}.tile p{margin-top:8px;font-size:22px;font-weight:600}.tile small{font-size:12px;opacity:.7}
