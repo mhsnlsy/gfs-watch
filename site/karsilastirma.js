@@ -6,7 +6,8 @@
   const MAX_F = 360;
   const base = String(window.GFS_WATCH_API_BASE || window.location.origin).replace(/\/$/, "");
   // Model lines (white / cyan) never share a hue with the agreement colours (green / yellow / red).
-  const COLORS = { gfs: "#F4F1EA", ec: "#4FC3F7", ok: "#3FB58A", warn: "#FFD43B", major: "#FF5C5C" };
+  const COLORS = { gfs: "#F4F1EA", ec: "#4FC3F7", aifs: "#B794FF", aigfs: "#FF8AD8", ok: "#3FB58A", warn: "#FFD43B", major: "#FF5C5C" };
+  const MODELS = [{ id: "gfs", name: "GFS" }, { id: "ec", name: "ECMWF" }, { id: "aifs", name: "AIFS" }, { id: "aigfs", name: "AIGFS" }];
   const BAND_OPACITY = { ok: ".10", warn: ".32", major: ".40" };
   const STATUS_TEXT = { ok: "tutarlı", warn: "orta fark", major: "belirgin ayrışma" };
   const RANK = { ok: 0, warn: 1, major: 2 };
@@ -19,10 +20,6 @@
     { id: "wind850", label: "850 hPa rüzgâr", unit: "km/sa", field: "wind_speed_850hpa_kmh", warn: 12, major: 25, digits: 0 },
     { id: "rain", label: "Yağış (6–12 saatlik toplam)", unit: "mm", field: "precipitation_6h_mm", warn: 0.8, major: 2, digits: 1 },
   ];
-
-  // Grafik ve analiz kodu iki çift için ortaktır; "gfs" birinci, "ec" ikinci model yuvasıdır.
-  const MAIN = { a: "GFS", b: "ECMWF", bLong: "ECMWF IFS", prefix: "kars", maxF: MAX_F };
-  const AI = { a: "AIFS", b: "AIGFS", bLong: "AIGFS", prefix: "kars-ai", maxF: MAX_F };
 
   const num = value => {
     if (value === null || value === undefined || value === "") return null;
@@ -89,7 +86,7 @@
       throw new Error(
         model + " son çıktısı F360'a ulaşmadı (bildirilen F" +
         Math.round(declaredHorizon) + ", bulunan son adım F" + Math.round(maxHour) +
-        "). Her iki modelin F360 verisi hazır olduğunda kıyas otomatik oluşacak."
+        "). Veri hazır olduğunda grafiğe otomatik eklenecek."
       );
     }
     const required = [
@@ -105,6 +102,7 @@
     return { maxHour, declaredHorizon };
   }
 
+  // a = en yüksek, b = en düşük model değeri; fark, modeller arasındaki yayılımdır.
   function statusOf(variable, a, b, scale = 1) {
     if (a === null || b === null) return null;
     const diff = Math.abs(a - b);
@@ -117,39 +115,45 @@
     return diff >= variable.warn ? "warn" : "ok";
   }
 
-  function compare(gfsDoc, ecDoc, pair = MAIN) {
-    const gfs = prepare(gfsDoc);
-    const ec = prepare(ecDoc);
-    const refInit = Math.max(gfs.initMs, ec.initMs);
+  // docs: { gfs, ec, aifs, aigfs }; eksik model atlanır.
+  function compare(docs) {
+    const models = MODELS.filter(model => docs[model.id]).map(model => ({ ...model, data: prepare(docs[model.id]) }));
+    const refInit = Math.max(...models.map(model => model.data.initMs));
+    const times = [...new Set(models.flatMap(model => [...model.data.byMs.keys()]))].sort((a, b) => a - b);
     const rows = [];
-    for (const ms of [...gfs.byMs.keys()].sort((a, b) => a - b)) {
-      if (!ec.byMs.has(ms)) continue;
-      const date = new Date(ms);
-      if (date.getUTCHours() % 6 !== 0) continue;
+    for (const ms of times) {
+      if (new Date(ms).getUTCHours() % 6 !== 0) continue;
       const f = (ms - refInit) / HOUR;
-      if (!(f > 0 && f <= pair.maxF)) continue;
-      const g = gfs.byMs.get(ms).point;
-      const e = ec.byMs.get(ms).point;
+      if (!(f > 0 && f <= MAX_F)) continue;
       const values = {};
       const statuses = {};
       let overall = null;
       let rainHours = 6;
       for (const variable of VARS) {
-        let a, b, scale = 1;
+        const value = {};
+        let scale = 1;
         if (variable.id === "rain") {
-          a = gfs.rainWindow(ms, 6); b = ec.rainWindow(ms, 6);
-          if (a === null || b === null) { a = gfs.rainWindow(ms, 12); b = ec.rainWindow(ms, 12); rainHours = 12; scale = 2; }
+          const window = hours => models.map(model => model.data.rainWindow(ms, hours));
+          let list = window(6);
+          const long = window(12);
+          const count = items => items.filter(item => item !== null).length;
+          if (count(long) > count(list)) { list = long; rainHours = 12; scale = 2; }
+          models.forEach((model, i) => { value[model.id] = list[i]; });
         } else {
-          a = num(g[variable.field]); b = num(e[variable.field]);
+          models.forEach(model => { value[model.id] = num(model.data.byMs.get(ms)?.point[variable.field]); });
         }
-        values[variable.id] = { gfs: a, ec: b, diff: a === null || b === null ? null : a - b };
-        statuses[variable.id] = statusOf(variable, a, b, scale);
-        const s = statuses[variable.id];
+        const present = models.map(model => value[model.id]).filter(item => item !== null);
+        const hi = present.length > 1 ? Math.max(...present) : null;
+        const lo = present.length > 1 ? Math.min(...present) : null;
+        value.diff = hi === null ? null : hi - lo;
+        values[variable.id] = value;
+        const s = statusOf(variable, hi, lo, scale);
+        statuses[variable.id] = s;
         if (s && (overall === null || RANK[s] > RANK[overall])) overall = s;
       }
       rows.push({ f, ms, values, statuses, overall, rainHours });
     }
-    return { pair, gfs, ec, refInit, rows: rows.filter(row => row.overall !== null), gfsHorizon: Number(gfsDoc.forecast_horizon_hours) || null, ecHorizon: Number(ecDoc.forecast_horizon_hours) || null };
+    return { models, refInit, rows: rows.filter(row => row.overall !== null) };
   }
 
   // ---- Grafik -------------------------------------------------------------
@@ -190,7 +194,7 @@
     });
     const font = "system-ui,-apple-system,Segoe UI,sans-serif";
     const parts = [
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + result.pair.a + " ve " + result.pair.b + ' karşılaştırma grafiği">',
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + result.models.map(model => model.name).join(", ") + ' karşılaştırma grafiği">',
       '<rect width="' + W + '" height="' + H + '" fill="#0A1B29"/>',
     ];
     const tickFs = [];
@@ -226,9 +230,8 @@
 
     VARS.forEach((variable, index) => {
       const g = panelGeom(index);
-      const gValues = rows.map(row => row.values[variable.id].gfs);
-      const eValues = rows.map(row => row.values[variable.id].ec);
-      const all = gValues.concat(eValues).filter(value => value !== null);
+      const series = result.models.map(model => ({ id: model.id, values: rows.map(row => row.values[variable.id][model.id]) }));
+      const all = series.flatMap(item => item.values).filter(value => value !== null);
       let lo = all.length ? Math.min(...all) : 0;
       let hi = all.length ? Math.max(...all) : 1;
       if (variable.id === "rain" || variable.id === "wind" || variable.id === "wind850") lo = Math.min(0, lo);
@@ -261,16 +264,17 @@
       };
       if (variable.id === "rain") {
         rows.forEach((row, i) => {
-          const bw = Math.max(1.5, (xOf(span[i].to, g.col) - xOf(span[i].from, g.col)) * 0.36);
-          [["gfs", -bw], ["ec", 0]].forEach(([key, offset]) => {
-            const value = row.values.rain[key];
+          const count = result.models.length;
+          const bw = Math.max(1, (xOf(span[i].to, g.col) - xOf(span[i].from, g.col)) * 0.8 / count);
+          result.models.forEach((model, k) => {
+            const value = row.values.rain[model.id];
             if (value === null || value <= 0) return;
             const y = yOf(value), y0 = yOf(0);
-            parts.push('<rect x="' + (xOf(row.f, g.col) + offset).toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(1, y0 - y).toFixed(1) + '" fill="' + COLORS[key] + '" rx="1"/>');
+            parts.push('<rect x="' + (xOf(row.f, g.col) + (k - count / 2) * bw).toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(1, y0 - y).toFixed(1) + '" fill="' + COLORS[model.id] + '"/>');
           });
         });
       } else {
-        parts.push(path(gValues, COLORS.gfs, 2.2), path(eValues, COLORS.ec, 2.2));
+        series.forEach(item => parts.push(path(item.values, COLORS[item.id], 1.8)));
       }
     });
 
@@ -309,7 +313,7 @@
   function attachReadout(host, chart, result) {
     const svg = host.querySelector("svg");
     const lines = [...svg.querySelectorAll(".kars-xhair")];
-    const readout = $(result.pair.prefix + "-readout");
+    const readout = $("kars-readout");
     const show = event => {
       const box = svg.getBoundingClientRect();
       const x = (event.clientX - box.left) / box.width * chart.W;
@@ -327,8 +331,9 @@
       VARS.forEach(variable => {
         const v = best.values[variable.id];
         const status = best.statuses[variable.id];
-        const line2 = el("div", "", variable.label + ": " + result.pair.a + " " + fmt(v.gfs, variable.digits) + " / " + result.pair.b + " " + fmt(v.ec, variable.digits) + " " + variable.unit +
-          (v.diff === null ? "" : " (fark " + fmt(Math.abs(v.diff), variable.digits) + ")"));
+        const line2 = el("div", "", variable.label + ": " +
+          result.models.map(model => model.name + " " + fmt(v[model.id], variable.digits)).join(" / ") + " " + variable.unit +
+          (v.diff === null ? "" : " (en büyük fark " + fmt(v.diff, variable.digits) + ")"));
         if (status) line2.style.color = COLORS[status];
         readout.appendChild(line2);
       });
@@ -356,7 +361,7 @@
   };
 
   function buildAnalysis(result) {
-    const host = $(result.pair.prefix + "-analysis");
+    const host = $("kars-analysis");
     host.innerHTML = "";
     const rows = result.rows;
     const count = status => rows.filter(row => row.overall === status).length;
@@ -397,7 +402,7 @@
     VARS.forEach(variable => {
       const diffs = rows.filter(row => row.values[variable.id].diff !== null);
       if (!diffs.length) return;
-      const abs = diffs.map(row => Math.abs(row.values[variable.id].diff));
+      const abs = diffs.map(row => row.values[variable.id].diff);
       const maxIndex = abs.indexOf(Math.max(...abs));
       const okCount = diffs.filter(row => row.statuses[variable.id] === "ok").length;
       const tr = el("tr");
@@ -408,8 +413,8 @@
     });
     statsCard.appendChild(table);
     statsCard.appendChild(el("p", "kars-note",
-      "Eşikler — 2 m ve 850 hPa sıcaklık: ≥1,5 °C orta, ≥3 °C belirgin · 10 m rüzgâr: ≥8 orta, ≥15 km/sa belirgin · 850 hPa rüzgâr: ≥12 orta, ≥25 km/sa belirgin · 6 saatlik yağış: ≥0,8 mm orta, ≥2 mm belirgin ya da biri ≥1 mm kuru/ıslak çelişkisi. " +
-      "Yağış, iki modelin de adımlarının tam kapsadığı 6 saatlik toplamdır; uzun vadede adımlar seyrekleşince 12 saatlik toplam kullanılır ve eşikler 2 ile çarpılır. F, daha yeni başlatılan modelin döngü saatine göre sayılır."));
+      "Fark, o saatte en yüksek ve en düşük model değeri arasındaki aralıktır. Eşikler — 2 m ve 850 hPa sıcaklık: ≥1,5 °C orta, ≥3 °C belirgin · 10 m rüzgâr: ≥8 orta, ≥15 km/sa belirgin · 850 hPa rüzgâr: ≥12 orta, ≥25 km/sa belirgin · 6 saatlik yağış: ≥0,8 mm orta, ≥2 mm belirgin ya da biri ≥1 mm kuru/ıslak çelişkisi. " +
+      "Yağış, model adımlarının tam kapsadığı 6 saatlik toplamdır; uzun vadede adımlar seyrekleşince 12 saatlik toplam kullanılır ve eşikler 2 ile çarpılır. F, daha yeni başlatılan modelin döngü saatine göre sayılır."));
     host.appendChild(statsCard);
   }
 
@@ -421,46 +426,18 @@
   }
 
   let lastResult = null;
-  function drawInto(result) {
-    const chartHost = $(result.pair.prefix + "-chart");
-    const chart = buildChart(result, wideLayout() ? 2 : 1);
-    chartHost.innerHTML = chart.svg;
-    attachReadout(chartHost, chart, result);
-  }
   function drawChart() {
-    if (lastResult) drawInto(lastResult);
-    if (lastAiResult) drawInto(lastAiResult);
+    if (!lastResult) return;
+    const chartHost = $("kars-chart");
+    const chart = buildChart(lastResult, wideLayout() ? 2 : 1);
+    chartHost.innerHTML = chart.svg;
+    attachReadout(chartHost, chart, lastResult);
   }
   if (window.matchMedia) {
     const query = window.matchMedia("(min-width: 900px)");
     (query.addEventListener ? query.addEventListener.bind(query, "change") : query.addListener.bind(query))(drawChart);
   }
 
-  async function load() {
-    const chartHost = $("kars-chart");
-    try {
-      const [gfsDoc, ecDoc] = await Promise.all([getJson("/api/latest"), getJson("/api/ecmwf/latest")]);
-      $("kars-gfs-run").textContent = "GFS: " + runLabel(gfsDoc.run_id_utc) + " · veri F" + (gfsDoc.forecast_horizon_hours || "?");
-      $("kars-ec-run").textContent = "ECMWF: " + runLabel(ecDoc.run_id_utc) + " · veri F" + (ecDoc.forecast_horizon_hours || "?");
-      validateF360(gfsDoc, "GFS");
-      validateF360(ecDoc, "ECMWF");
-      const result = compare(gfsDoc, ecDoc);
-      if (result.rows.length < 4) throw new Error("F360 aralığında ortak geçerlilik saati sayısı çok az (" + result.rows.length + ")");
-      lastResult = result;
-      drawChart();
-      buildAnalysis(result);
-      const status = $("kars-common-status");
-      if (status) status.textContent = "İki modelde de F360 hazır · ortak grafik F" + Math.round(result.rows[result.rows.length - 1].f) + "'e kadar";
-    } catch (error) {
-      chartHost.innerHTML = "";
-      chartHost.appendChild(el("div", "", "Karşılaştırma oluşturulamadı: " + (error.message || "geçici bağlantı sorunu")));
-      chartHost.firstChild.style.cssText = "padding:30px 14px;color:#FFD43B";
-      const status = $("kars-common-status");
-      if (status) status.textContent = "F360 veri kapsamı bekleniyor";
-    }
-  }
-
-  // ---- AIFS ↔ AIGFS -------------------------------------------------------
   // 6 saatlik yüzey serisine 850 hPa alanları aynı döngünün diğer serilerinden eklenir.
   function aiDoc(run) {
     const byHour = list => new Map((Array.isArray(list) ? list : []).map(point => [num(point.forecast_hour), point]));
@@ -481,46 +458,52 @@
     };
   }
 
-  function latestAiRun(doc, model) {
+  // F360'a ulaşan en yeni döngü; henüz yoksa en yeni döngü. Veri yoksa null.
+  function latestAiDoc(doc, model) {
     const runs = (doc?.models?.[model]?.runs || [])
       .filter(run => Number.isFinite(Date.parse(run?.run_id_utc)) && run.forecast_6_hourly?.length)
       .sort((x, y) => Date.parse(y.run_id_utc) - Date.parse(x.run_id_utc));
-    if (!runs.length) throw new Error(model.toUpperCase() + " döngüsü bulunamadı");
-    // F360'a ulaşan en yeni döngü; henüz yoksa en yeni döngü gösterilir.
-    return runs.find(run => run.forecast_6_hourly.some(point => num(point.forecast_hour) === MAX_F && num(point.temperature_2m_c) !== null)) || runs[0];
+    const full = runs.find(run => run.forecast_6_hourly.some(point => num(point.forecast_hour) === MAX_F && num(point.temperature_2m_c) !== null));
+    return runs.length ? aiDoc(full || runs[0]) : null;
   }
 
-  let lastAiResult = null;
-  async function loadAi() {
-    const chartHost = $("kars-ai-chart");
-    if (!chartHost) return;
+  // Her kaynak ayrı alınır: biri hata verirse diğerleri çizilir, son iyi veri korunur.
+  const docs = {};
+  async function load() {
+    const sources = await Promise.allSettled([
+      getJson("/api/latest").then(doc => { validateF360(doc, "GFS"); docs.gfs = doc; }),
+      getJson("/api/ecmwf/latest").then(doc => { validateF360(doc, "ECMWF"); docs.ec = doc; }),
+      getJson("/ai/verification").then(doc => {
+        for (const model of ["aifs", "aigfs"]) {
+          const next = latestAiDoc(doc, model);
+          if (next) docs[model] = next;
+        }
+      }),
+    ]);
+    const chartHost = $("kars-chart");
+    const status = $("kars-common-status");
+    MODELS.forEach(model => {
+      $("kars-" + model.id + "-run").textContent = model.name + ": " + (docs[model.id] ? runLabel(docs[model.id].run_id_utc) : "veri alınamadı");
+    });
     try {
-      const response = await fetch(base + "/ai/verification?runs=4&t=" + Date.now(), { cache: "no-store" });
-      if (!response.ok) throw new Error("AI verisi HTTP " + response.status);
-      const doc = await response.json();
-      const aifs = latestAiRun(doc, "aifs");
-      const aigfs = latestAiRun(doc, "aigfs");
-      $("kars-ai-aifs-run").textContent = "AIFS: " + runLabel(aifs.run_id_utc);
-      $("kars-ai-aigfs-run").textContent = "AIGFS: " + runLabel(aigfs.run_id_utc);
-      const result = compare(aiDoc(aifs), aiDoc(aigfs), AI);
-      if (result.rows.length < 4) throw new Error("ortak geçerlilik saati sayısı çok az (" + result.rows.length + ")");
-      lastAiResult = result;
-      drawInto(result);
+      const result = compare(docs);
+      if (result.models.length < 2 || result.rows.length < 4) {
+        const failed = sources.find(source => source.status === "rejected");
+        throw new Error(failed?.reason?.message || "karşılaştırılacak veri yok");
+      }
+      lastResult = result;
+      drawChart();
       buildAnalysis(result);
-      $("kars-ai-common-status").textContent = "Ortak grafik F" + Math.round(result.rows[result.rows.length - 1].f) + "'e kadar";
+      status.textContent = result.models.length + " model · ortak grafik F" + Math.round(result.rows[result.rows.length - 1].f) + "'e kadar";
     } catch (error) {
-      // A failed refresh keeps the last good chart.
-      if (lastAiResult) return;
       chartHost.innerHTML = "";
       chartHost.appendChild(el("div", "", "Karşılaştırma oluşturulamadı: " + (error.message || "geçici bağlantı sorunu")));
       chartHost.firstChild.style.cssText = "padding:30px 14px;color:#FFD43B";
-      $("kars-ai-common-status").textContent = "AI verisi bekleniyor";
+      status.textContent = "Veri bekleniyor";
     }
   }
 
-  window.__karsilastirma = { aiDoc, AI, compare, statusOf, validateF360, VARS };
+  window.__karsilastirma = { compare, statusOf, validateF360, VARS };
   load();
-  loadAi();
   window.setInterval(load, 300000);
-  window.setInterval(loadAi, 300000);
 })();
