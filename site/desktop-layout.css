@@ -1,0 +1,73 @@
+/* 2026-12-05 DESKTOP LAYOUT — final layer, desktop only (≥1200px, mouse).
+   Mobile, tablet and the iPad mobile layout are untouched. Loaded last so it
+   wins over the older stacked "FINAL" overrides in home.css. */
+@media (min-width:1200px) and (pointer:fine){
+  /* Page gutters: one shared, centred column for header, content and footer. */
+  html:not(.ipad-mobile-layout) body > header.topbar,
+  html:not(.ipad-mobile-layout) body > main.shell,
+  html:not(.ipad-mobile-layout) body > footer.footer{
+    width:min(1600px, calc(100% - 64px))!important;
+    max-width:none!important;
+    margin-left:auto!important;
+    margin-right:auto!important;
+    box-sizing:border-box!important;
+  }
+
+  /* Row 1: live station column (fixed 600px) + GFS column, equal heights. */
+  html:not(.ipad-mobile-layout) body > main.shell > .dashboard-top{
+    display:grid!important;
+    grid-template-columns:600px minmax(0,1fr)!important;
+    column-gap:24px!important;
+    align-items:start!important;
+    padding:20px 0 8px!important;
+  }
+  html:not(.ipad-mobile-layout) body > main.shell .dashboard-left{
+    display:flex!important;
+    flex-direction:column!important;
+    gap:14px!important;
+  }
+  html:not(.ipad-mobile-layout) body > main.shell .dashboard-left > *{
+    margin-top:0!important;
+    margin-bottom:0!important;
+  }
+  /* Reading order in the left column: live data, alerts, summary, pressure, camera. */
+  html:not(.ipad-mobile-layout) .dashboard-left > #balmumcu{order:1!important}
+  html:not(.ipad-mobile-layout) .dashboard-left > .weather-alerts{order:2!important}
+  html:not(.ipad-mobile-layout) .dashboard-left > .station-briefing-inline{order:3!important}
+  html:not(.ipad-mobile-layout) .dashboard-left > #basinc{order:4!important}
+  html:not(.ipad-mobile-layout) .dashboard-left > #enka-kamera{order:5!important}
+  html:not(.ipad-mobile-layout) body > main.shell .dashboard-left > .gfs-pressure-panel{
+    padding:4px 0 0!important;
+  }
+
+  /* Camera joins the left column on desktop (moved by desktop-layout.js). */
+  html:not(.ipad-mobile-layout) .dashboard-left > #enka-kamera{
+    padding:0!important;
+    width:100%!important;
+  }
+  html:not(.ipad-mobile-layout) .dashboard-left > #enka-kamera > #enka-camera-panel{
+    width:100%!important;
+    max-width:100%!important;
+    margin:0!important;
+  }
+
+  /* 180-hour table: its scroll box is sized by desktop-layout.js so the right
+     column ends where the left one ends; the header row stays visible. */
+  html:not(.ipad-mobile-layout) .dashboard-right .meteopt-table-scroll.is-balanced{
+    overflow-y:auto!important;
+    overscroll-behavior:contain;
+    scrollbar-width:thin;
+  }
+
+  /* Lower rows: consistent spacing (observation history stays half-width by design). */
+  html:not(.ipad-mobile-layout) body > main.shell > .koy-climate-section{
+    padding-top:24px!important;
+  }
+  /* Climate: both panels share one height so their bottom edges line up. */
+  html:not(.ipad-mobile-layout) .koy-climate-layout{align-items:stretch!important}
+  html:not(.ipad-mobile-layout) .koy-climate-head > :first-child{flex:1 1 auto;min-width:0}
+  html:not(.ipad-mobile-layout) .koy-climate-share-stack{max-width:46%}
+  html:not(.ipad-mobile-layout) body > main.shell > .home-observation-history-section{
+    padding:16px 0 28px!important;
+  }
+}
