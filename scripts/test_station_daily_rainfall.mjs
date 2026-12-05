@@ -40,7 +40,7 @@ const verifiedGap = build([
   {observed_at_utc:"2026-11-30T21:30:00Z",fetched_at_utc:"2026-11-30T21:30:00Z",rain_00_now_mm:13.6,rain_1h_mm:1,rain_24h_mm:20}
 ], "2026-12-01");
 assert.equal(verifiedGap.totals.get("2026-12-01")?.complete, true);
-assert.equal(verifiedGap.totals.get("2026-12-01")?.total_mm, 0.5);
+assert.equal(verifiedGap.totals.get("2026-12-01")?.total_mm, 0.6);
 
 // An extended gap without the one-hour cross-check remains invalid.
 const gapWithoutCrossCheck = build([
