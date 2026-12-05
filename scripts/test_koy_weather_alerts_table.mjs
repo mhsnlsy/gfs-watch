@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import vm from "node:vm";
 import assert from "node:assert/strict";
+const plain = html => String(html).replace(/<span class="weather-alert-model">([^<]+)<\/span>/g, "$1: ").replace(/<\/span><\/span>/g, "\n").replace(/<[^>]+>/g, "");
 
 const rulesSource = fs.readFileSync("site/precipitation-type.js", "utf8");
 const alertsSource = fs.readFileSync("site/koy-weather-alerts.js", "utf8");
@@ -83,7 +84,7 @@ assert.equal(result.snowAlerts.length, 1);
 assert.equal(result.snowAlerts[0].type, "Kar ihtimali");
 assert.equal(result.snowAlerts[0].sticks, true, "1.5 °C inclusive surface-temperature limit allows settling with a precipitation-cooling allowance");
 assert.ok(result.days.length > 0);
-assert.ok(api.daySummary(result.days[0].steps).includes("AIFS:"), "AIFS summary remains alongside GFS");
+assert.ok(plain(api.daySummary(result.days[0].steps)).includes("AIFS:"), "AIFS summary remains alongside GFS");
 
 const wrongPoint = {
   ...snapshot,
@@ -107,12 +108,12 @@ assert.equal(api.evaluateTableSnapshot({ ...snapshot, locationName: "istanbul" }
       aifsCat: "snow", aifs: { sticks: true, window: { from: start + 6 * hour, to: start + 12 * hour } }
     }
   ];
-  const summary = api.daySummary(parentheticalSteps);
+  const summary = plain(api.daySummary(parentheticalSteps));
   assert.match(summary,
-    /GFS: 03–06 saatlerinde Düşük olasılıklı kar \(zeminde tutma ihtimali daha düşük\)\. 06–09 saatlerinde Düşük olasılıklı kar \(zeminde tutması bekleniyor\)\./,
+    /GFS: 03–06 kar \(Düşük; tutması zor\) · 06–09 kar \(Düşük; zeminde tutabilir\)/,
     "GFS parentheticals end their own sentences and separate settling states");
   assert.match(summary,
-    /AIFS: 03–09 saatlerinde kar ihtimali \(zeminde tutma ihtimali daha düşük\)\. 09–15 saatlerinde kar ihtimali \(zeminde tutması bekleniyor\)\./,
+    /AIFS: 03–09 kar \(tutması zor\) · 09–15 kar \(zeminde tutabilir\)/,
     "AIFS parentheticals end their own sentences and separate settling states");
   assert.doesNotMatch(summary, /03–09 \(zeminde|09–15 \(zeminde/,
     "settling notes must not interrupt a time-range phrase");
@@ -196,9 +197,9 @@ assert.equal(api.evaluateTableSnapshot({ ...snapshot, locationName: "istanbul" }
       sticks: true, gfs: { sticks: true, rain: 1 }, aifsCat: null, aifs: null
     }
   ];
-  const summary = api.daySummary(adjacentSnowSteps);
+  const summary = plain(api.daySummary(adjacentSnowSteps));
   assert.match(summary,
-    /GFS: 00–03 orta, 03–06 düşük olasılıklı kar \(zeminde tutması bekleniyor\)\./,
+    /GFS: 00–06 kar \(00–03 orta, 03–06 düşük; zeminde tutabilir\)/,
     "adjacent GFS snow periods with different chances stay in one sentence");
 }
 
@@ -224,17 +225,33 @@ assert.equal(api.evaluateTableSnapshot({ ...snapshot, locationName: "istanbul" }
   assert.equal(slice.window.to - slice.window.from, 6 * 3600000,
     "AIFS native six-hour rainfall is displayed as an exact six-hour window");
   assert.equal(nextSlice.window.to - nextSlice.window.from, 6 * 3600000);
-  const aifsSummary = api.daySummary([
+  const aifsSummary = plain(api.daySummary([
     { cat: "none", startStamp: stamp, endStamp: stamp + 3 * 3600000,
       gfs: { rain: 0 }, aifs: slice, aifsCat: "snow" },
     { cat: "none", startStamp: stamp + 6 * 3600000, endStamp: stamp + 9 * 3600000,
       gfs: { rain: 0 }, aifs: nextSlice, aifsCat: "snow" }
-  ]);
+  ]));
   assert.match(aifsSummary,
-    /AIFS: 03–09 saatlerinde kar ihtimali \(zeminde tutması bekleniyor\)\. 09–15 saatlerinde kar ihtimali \(zeminde tutması bekleniyor\)\./,
-    "AIFS keeps both consecutive native six-hour periods as explicit six-hour windows");
+    /AIFS: 03–15 kar \(zeminde tutabilir\)/,
+    "consecutive AIFS six-hour windows with the same verdict merge into one range");
   assert.doesNotMatch(aifsSummary, /03–03|09–09/,
     "AIFS must never render zero-duration clock ranges");
+  // A full day of identical AIFS windows reads "gün boyu", never 03–03.
+  const fullDay = plain(api.daySummary([0, 6, 12, 18].map(offset => ({
+    cat: "none", startStamp: stamp + offset * 3600000, endStamp: stamp + (offset + 3) * 3600000,
+    gfs: { rain: 0 }, aifsCat: "mixed",
+    aifs: { sticks: false, window: { from: stamp + offset * 3600000, to: stamp + (offset + 6) * 3600000 } }
+  }))));
+  assert.match(fullDay, /AIFS: gün boyu sulu kar/);
+  assert.doesNotMatch(fullDay, /03–03/);
+  // Mixed then snow stays in clock order instead of grouping by type.
+  const ordered = plain(api.daySummary([
+    { cat: "none", startStamp: stamp, endStamp: stamp + 3 * 3600000, gfs: { rain: 0 }, aifsCat: "mixed",
+      aifs: { window: { from: stamp, to: stamp + 6 * 3600000 } } },
+    { cat: "none", startStamp: stamp + 6 * 3600000, endStamp: stamp + 9 * 3600000, gfs: { rain: 0 }, aifsCat: "snow",
+      aifs: { sticks: false, window: { from: stamp + 6 * 3600000, to: stamp + 12 * 3600000 } } }
+  ]));
+  assert.match(ordered, /AIFS: 03–09 sulu kar · 09–15 kar \(tutması zor\)/);
 }
 
 console.log("Köy snow alerts: adjacent GFS probability ranges and exact AIFS six-hour windows passed.");
