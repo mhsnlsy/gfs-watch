@@ -40,7 +40,7 @@ const px = Math.floor((lon + 180) / 360 * n);
 const py = Math.floor((1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * n);
 const tx = Math.floor(px / 256), ty = Math.floor(py / 256);
 
-let frame, rainOffset, placeholder = false, telegramDown = false, sent = [], texts = [];
+let frame, rainOffset, placeholder = false, telegramDown = false, drizzle = false, sent = [], texts = [], captions = [];
 globalThis.fetch = async (url, init) => {
   url = String(url);
   if (url.includes("weather-maps.json")) {
@@ -52,12 +52,15 @@ globalThis.fetch = async (url, init) => {
     assert.equal(z, zoom);
     // A blue rain cell west of the point, closer in every later frame.
     const cx = px % 256 - rainOffset, cy = py % 256;
-    return new Response(png((ix, iy) => x === tx && y === ty && Math.hypot(ix - cx, iy - cy) <= 3 ? [0, 163, 224, 255] : null));
+    // drizzle: a weak (~5 dBZ) echo over the whole tile, the cell is a stronger band in it.
+    return new Response(png((ix, iy) => x === tx && y === ty && Math.hypot(ix - cx, iy - cy) <= 3 ? [0, 163, 224, 255]
+      : drizzle && x === tx && y === ty ? [146, 136, 113, 255] : null));
   }
   if (url.includes("tile.openstreetmap.org")) return new Response(png(() => [200, 200, 200, 255]));
   if (url.includes("api.telegram.org")) {
     const method = url.split("/").pop();
     if (telegramDown) return new Response("{\"ok\":false}", { status: 401 });
+    if (method === "sendPhoto") captions.push(init.body.get("caption"));
     sent.push(method); if (method === "sendMessage") texts.push(JSON.parse(init.body).text);
     return Response.json({ ok: true });
   }
@@ -191,4 +194,20 @@ m = approachMetrics(curr(0), hist(3, 1.8), 1200);
 assert.equal(m.reached, true); assert.equal(m.approaching, false);
 assert.equal(approachMetrics(curr(0), hist(1, 0), 1200).reached, false, "already over the point: no repeat");
 
-console.log("Radar monitor: zoom limit, alert, cooldown, stale reporting, watchdog, dBZ scale and 250 m rule passed.");
+// 2026-12-05: a weak echo covers the point; a stronger band behind it must still alert,
+// even inside the cooldown of the light-rain alert.
+row = null; placeholder = false; drizzle = true;
+const eve = (RealDate.parse("2026-12-05T17:00:00Z") - start) / 60000; // 20:00 Istanbul
+await scan(eve, 40);                 // first frame: history only
+await scan(eve + 10, 40);            // band far away, drizzle steady over the point
+const beforeBand = captions.length;
+await scan(eve + 20, 30); await scan(eve + 30, 22);
+assert.equal(captions.length, beforeBand + 1, "stronger band approaching behind drizzle alerts once");
+assert.match(captions.at(-1), /DAHA KUVVETLİ YAĞIŞ YAKLAŞIYOR/);
+assert.match(captions.at(-1), /Şu an noktada: Çok hafif/);
+assert.match(captions.at(-1), /Hafif yağmur \(≈20 dBZ/);
+await scan(eve + 40, 14);
+assert.equal(captions.length, beforeBand + 1, "same level inside cooldown: no repeat");
+drizzle = false;
+
+console.log("Radar monitor: zoom limit, alert, cooldown, stale reporting, watchdog, dBZ scale, 250 m rule and stronger-band-behind-drizzle passed.");
