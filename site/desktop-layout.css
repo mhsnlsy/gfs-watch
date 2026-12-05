@@ -6,7 +6,7 @@
   html:not(.ipad-mobile-layout) body > header.topbar,
   html:not(.ipad-mobile-layout) body > main.shell,
   html:not(.ipad-mobile-layout) body > footer.footer{
-    width:min(1600px, calc(100% - 64px))!important;
+    width:min(1600px, calc(100% - 48px))!important;
     max-width:none!important;
     margin-left:auto!important;
     margin-right:auto!important;
@@ -49,6 +49,18 @@
     width:100%!important;
     max-width:100%!important;
     margin:0!important;
+  }
+
+  /* GFS 4-cycle report: the chart iframe picks its 2×2 desktop layout only
+     above 700px of its own width, so the card uses the full column width. */
+  html:not(.ipad-mobile-layout) .dashboard-right #bildirimler .notification-card{
+    width:auto!important;
+    max-width:none!important;
+    margin-left:0!important;
+    margin-right:0!important;
+    padding-left:14px!important;
+    padding-right:14px!important;
+    box-sizing:border-box!important;
   }
 
   /* 180-hour table: its scroll box is sized by desktop-layout.js so the right
