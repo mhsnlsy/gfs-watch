@@ -500,5 +500,8 @@
 
   window.__karsilastirma = { compare, statusOf, validateRun, VARS };
   load();
-  window.setInterval(load, 300000);
+  let polledAt = Date.now();
+  const poll = () => { if (document.hidden) return; polledAt = Date.now(); load(); };
+  window.setInterval(poll, 300000);
+  document.addEventListener("visibilitychange", () => { if (Date.now() - polledAt >= 300000) poll(); });
 })();
