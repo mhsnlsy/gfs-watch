@@ -18,7 +18,7 @@ const MIN_CLOSING_KM = 1.5;
 // Minimum gap between two Telegram radar alerts (persisted in D1 radar_state.last_alert_ts).
 const ALERT_COOLDOWN_SEC = 60 * 60;
 const THRESHOLD_DBZ_STRONG = 30;
-const RADAR_BUILD = "paid-cron-2026-12-04-point250-1";
+const RADAR_BUILD = "paid-cron-2026-12-05-levels-1";
 // /health reports the radar as stale when the newest saved frame is older than this.
 const RADAR_STALE_SEC = 60 * 60;
 const RADAR_CRON = "*/6 * * * *";
@@ -27,7 +27,13 @@ const TOMORROW_CRON = "45 16 * * *"; // 19:45 Europe/Istanbul
 // so the next 19:45 cron is allowed through.
 const TOMORROW_COOLDOWN_MIN = 1438; // 23h 58m
 const TOMORROW_COOLDOWN_SEC = TOMORROW_COOLDOWN_MIN * 60;
-const HISTORY_LEN = 4;
+// ≈100 min of frames: the approach slope uses the last 45 min, the rest lets the
+// cooldown see which intensity level the last alert was for.
+const HISTORY_LEN = 10;
+// Rain is tracked separately per intensity level (dBZ, see DBZ_CLASSES). A weak echo
+// already over the point must not hide a stronger band behind it (2026-12-05: light
+// echoes covered the point from 20:00 and the 25–30 dBZ band at 21:30 sent nothing).
+export const TRACK_LEVELS = [1, 15, 25, 35, 45];
 // RainViewer serves radar tiles only up to zoom 7 (since 2026-01-01). Above that it
 // answers 200 with a placeholder image that cannot be analysed, so every scan fails.
 const ZOOM = 7;
@@ -195,25 +201,36 @@ function compassFromVector(dx,dy){
 }
 // Is the nearest rain edge closing in on the point, and when will it be within
 // ALERT_REACH_KM? Uses a least-squares slope over the last frames (same cfg only).
-export function approachMetrics(curr,history,currentTs){
-  const none={approaching:false,reached:false,closing_kmh:null,eta_min:null,from_dir:"—"};
-  if(curr.min_dist_km==null) return none;
-  const from_dir=compassFromVector(curr.near_dx,curr.near_dy);
-  const prev=history.filter(p=>p&&p.cfg===ANALYSIS_CFG&&p.ts!=null&&p.ts<currentTs&&currentTs-p.ts<=45*60);
+function levelDist(entry,level){
+  if(!entry) return null;
+  if(entry.lv&&level in entry.lv) return entry.lv[level];
+  return level===1?(entry.min_dist_km??null):undefined; // undefined: level not recorded
+}
+export function approachMetrics(curr,history,currentTs,level=1){
+  const none={level,approaching:false,reached:false,closing_kmh:null,eta_min:null,from_dir:"—"};
+  const c=level===1?curr:(curr.levels&&curr.levels[level])||{min_dist_km:null};
+  if(c.min_dist_km==null) return none;
+  const from_dir=compassFromVector(c.near_dx,c.near_dy);
+  const prev=history.filter(p=>p&&p.cfg===ANALYSIS_CFG&&p.ts!=null&&p.ts<currentTs&&currentTs-p.ts<=45*60&&levelDist(p,level)!==undefined);
   const last=prev[prev.length-1];
-  const reached=curr.min_dist_km<=ALERT_REACH_KM;
-  const newlyReached=reached&&(!last||last.min_dist_km==null||last.min_dist_km>ALERT_REACH_KM);
-  const pts=prev.filter(p=>p.min_dist_km!=null).slice(-3).map(p=>[p.ts/60,p.min_dist_km]);
-  pts.push([currentTs/60,curr.min_dist_km]);
-  if(pts.length<2) return {...none,reached:newlyReached,from_dir,eta_min:newlyReached?0:null};
+  const reached=c.min_dist_km<=ALERT_REACH_KM;
+  const lastD=levelDist(last,level);
+  const newlyReached=reached&&!!last&&(lastD==null||lastD>ALERT_REACH_KM);
+  const pts=prev.map(p=>[p.ts/60,levelDist(p,level)]).filter(p=>p[1]!=null).slice(-3);
+  pts.push([currentTs/60,c.min_dist_km]);
+  if(pts.length<2) return {...none,reached:newlyReached,from_dir,eta_min:newlyReached?0:null,lead_dbz:c.lead_dbz};
   const mx=pts.reduce((s,p)=>s+p[0],0)/pts.length, my=pts.reduce((s,p)=>s+p[1],0)/pts.length;
   const sxx=pts.reduce((s,p)=>s+(p[0]-mx)**2,0);
   const slope=sxx>0?pts.reduce((s,p)=>s+(p[0]-mx)*(p[1]-my),0)/sxx:0; // km per minute
-  const closedKm=Math.max(...pts.map(p=>p[1]))-curr.min_dist_km;
+  const closedKm=Math.max(...pts.map(p=>p[1]))-c.min_dist_km;
   const closing=slope<0&&closedKm>=MIN_CLOSING_KM;
   const rate=-slope;
-  const eta=reached?0:closing?Math.max(1,Math.round((curr.min_dist_km-ALERT_REACH_KM)/rate)):null;
+  const eta=reached?0:closing?Math.max(1,Math.round((c.min_dist_km-ALERT_REACH_KM)/rate)):null;
   return {
+    level,
+    min_dist_km:c.min_dist_km,
+    near_dx:c.near_dx,near_dy:c.near_dy,
+    lead_dbz:c.lead_dbz,
     approaching:closing&&!reached&&eta<=ALERT_ETA_MAX_MIN,
     reached:newlyReached,
     closing_kmh:closing?Math.round(rate*60*10)/10:null,
@@ -242,7 +259,7 @@ function analyzeImage(img){
       if(a>40 && (img.ct===6 || dbz>0)) high.push({dx,dy,dist_km:Math.hypot(dx,dy)*PIXEL_KM,dbz});
     }
   }
-  if(!high.length)return {max_dbz:0,lead_dbz:0,near_dx:null,near_dy:null,count:0,min_dist_km:null,centroid_dist:null,strong_count:0,strong_max:0,avg_dx:null,avg_dy:null,area_km2:0,width_km:0,height_km:0};
+  if(!high.length)return {levels:Object.fromEntries(TRACK_LEVELS.map(L=>[L,{min_dist_km:null,near_dx:null,near_dy:null,lead_dbz:0}])),max_dbz:0,lead_dbz:0,near_dx:null,near_dy:null,count:0,min_dist_km:null,centroid_dist:null,strong_count:0,strong_max:0,avg_dx:null,avg_dy:null,area_km2:0,width_km:0,height_km:0};
   const avg_dx=high.reduce((s,p)=>s+p.dx,0)/high.length;
   const avg_dy=high.reduce((s,p)=>s+p.dy,0)/high.length;
   const nearest=high.reduce((a,p)=>p.dist_km<a.dist_km?p:a);
@@ -253,7 +270,15 @@ function analyzeImage(img){
   const min_dx=Math.min(...high.map(p=>p.dx)), max_dx=Math.max(...high.map(p=>p.dx));
   const min_dy=Math.min(...high.map(p=>p.dy)), max_dy=Math.max(...high.map(p=>p.dy));
   const strong=high.filter(p=>p.dbz>=THRESHOLD_DBZ_STRONG);
-  return {max_dbz,lead_dbz,near_dx:nearest.dx,near_dy:nearest.dy,count:high.length,min_dist_km:Math.round(min_dist_km*100)/100,centroid_dist:Math.round(Math.hypot(avg_dx,avg_dy)*PIXEL_KM*10)/10,
+  const levels={};
+  for(const L of TRACK_LEVELS){
+    const set=high.filter(p=>p.dbz>=L);
+    if(!set.length){levels[L]={min_dist_km:null,near_dx:null,near_dy:null,lead_dbz:0};continue;}
+    const n=set.reduce((a,p)=>p.dist_km<a.dist_km?p:a);
+    levels[L]={min_dist_km:Math.round(n.dist_km*100)/100,near_dx:n.dx,near_dy:n.dy,
+      lead_dbz:Math.max(...set.filter(p=>p.dist_km<=n.dist_km+5).map(p=>p.dbz))};
+  }
+  return {levels,max_dbz,lead_dbz,near_dx:nearest.dx,near_dy:nearest.dy,count:high.length,min_dist_km:Math.round(min_dist_km*100)/100,centroid_dist:Math.round(Math.hypot(avg_dx,avg_dy)*PIXEL_KM*10)/10,
     strong_count:strong.length,strong_max:strong.length?Math.max(...strong.map(p=>p.dbz)):0,avg_dx,avg_dy,
     area_km2:Math.round(high.length*PIXEL_KM*PIXEL_KM),
     width_km:Math.round((max_dx-min_dx+1)*PIXEL_KM*10)/10,
@@ -372,8 +397,15 @@ async function check(env){
   const hBefore = history.slice(-HISTORY_LEN);
   const previous = hBefore.length ? hBefore[hBefore.length - 1] : null;
   const rainDetected = curr.count > 0 && curr.min_dist_km != null;
-  const motionInfo = approachMetrics(curr,hBefore,ts);
-  history.push({ts,cfg:ANALYSIS_CFG,avg_dx:curr.avg_dx,avg_dy:curr.avg_dy,min_dist_km:curr.min_dist_km,centroid_dist:curr.centroid_dist,max_dbz:curr.max_dbz,approaching:motionInfo.approaching});
+  // Strongest level whose rain is heading for (or has just reached) the point.
+  const byLevel = TRACK_LEVELS.map(L => approachMetrics(curr,hBefore,ts,L));
+  const triggered = byLevel.filter(m => m.approaching || m.reached);
+  const motionInfo = triggered.length ? triggered[triggered.length-1] : byLevel[0];
+  // Weaker rain already over the point while a stronger band approaches.
+  const alreadyAtPoint = byLevel.filter(m => m.min_dist_km!=null && m.min_dist_km<=ALERT_REACH_KM && m.level<motionInfo.level);
+  const entry = {ts,cfg:ANALYSIS_CFG,avg_dx:curr.avg_dx,avg_dy:curr.avg_dy,min_dist_km:curr.min_dist_km,centroid_dist:curr.centroid_dist,max_dbz:curr.max_dbz,approaching:motionInfo.approaching,
+    lv:Object.fromEntries(TRACK_LEVELS.map(L=>[L,curr.levels[L].min_dist_km]))};
+  history.push(entry);
   const h=history.slice(-HISTORY_LEN);
 
   // RainViewer detects precipitation approaching Istanbul -> send Telegram.
@@ -385,7 +417,10 @@ async function check(env){
   // Telegram alert per 45 minutes.
   const nowSec=Math.floor(Date.now()/1000);
   const lastAlert=Number(state.last_alert_ts||0);
-  const cooldownRemainingSec=lastAlert>0?Math.max(0,ALERT_COOLDOWN_SEC-(nowSec-lastAlert)):0;
+  let cooldownRemainingSec=lastAlert>0?Math.max(0,ALERT_COOLDOWN_SEC-(nowSec-lastAlert)):0;
+  // Stronger rain than the last alert announced is never held back by the cooldown.
+  const lastAlertLevel=Math.max(0,...hBefore.filter(p=>p.al&&p.ts>=lastAlert-15*60).map(p=>p.al));
+  if(motionInfo.level>lastAlertLevel) cooldownRemainingSec=0;
   const withinRadius = rainDetected && curr.min_dist_km<=ANALYSIS_RADIUS_KM;
   // Rain heading for the point (expected within 250 m in ≤60 min), or rain that has
   // just reached the point without an earlier warning.
@@ -401,18 +436,20 @@ async function check(env){
   const quietHours = localHour >= 1 && localHour < 7;
   const alert = wouldAlert && cooldownRemainingSec===0 && !quietHours;
 
-  const intensityClass = classifyDbz(curr.lead_dbz);
+  const shownDbz = (triggered.length ? motionInfo.lead_dbz : curr.lead_dbz) || curr.lead_dbz;
+  const intensityClass = classifyDbz(shownDbz);
   const intensity = intensityClass.label;
   const emoji = intensityClass.emoji || "🌦️";
-  const intensityLine = formatIntensityLine(curr.lead_dbz);
+  const intensityLine = formatIntensityLine(shownDbz);
+  const nowAtPoint = alreadyAtPoint.length ? classifyDbz(Math.max(...alreadyAtPoint.map(m=>m.lead_dbz||m.level))).label : "";
 
   const now=Math.floor(Date.now()/1000);
   let sent=false, telegramStatus=0, telegramError="";
   if(alert){ try{
     const dirName = DIR_NAMES[motionInfo.from_dir] || motionInfo.from_dir;
     const caption = motionInfo.reached
-      ? `${emoji} <b>YAĞIŞ ULAŞTI</b>\n${escapeHtml(intensityLine)}\n🧭 Geldiği yön: ${escapeHtml(dirName)}\n📡 RainViewer: ${new Date(ts*1000).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul"})}`
-      : `${emoji} <b>YAĞIŞ YAKLAŞIYOR</b>\n${escapeHtml(intensityLine)}\n📍 En yakın yağış: ${fmtKm(curr.min_dist_km)} km, ${escapeHtml(dirName)} tarafında\n💨 Yaklaşma hızı: ${fmtKm(motionInfo.closing_kmh)} km/sa\n⏱️ Tahmini varış: ~${motionInfo.eta_min} dakika\n⚠️ Varış süresi tahminidir.\n📡 RainViewer: ${new Date(ts*1000).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul"})}`;
+      ? `${emoji} <b>${nowAtPoint?"YAĞIŞ ŞİDDETLENDİ":"YAĞIŞ ULAŞTI"}</b>\n${escapeHtml(intensityLine)}\n🧭 Geldiği yön: ${escapeHtml(dirName)}\n📡 RainViewer: ${new Date(ts*1000).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul"})}`
+      : `${emoji} <b>${nowAtPoint?"DAHA KUVVETLİ YAĞIŞ YAKLAŞIYOR":"YAĞIŞ YAKLAŞIYOR"}</b>\n${escapeHtml(intensityLine)}\n${nowAtPoint?"🌂 Şu an noktada: "+escapeHtml(nowAtPoint)+"\n":""}📍 Uzaklık: ${fmtKm(motionInfo.min_dist_km)} km, ${escapeHtml(dirName)} tarafında\n💨 Yaklaşma hızı: ${fmtKm(motionInfo.closing_kmh)} km/sa\n⏱️ Tahmini varış: ~${motionInfo.eta_min} dakika\n⚠️ Varış süresi tahminidir.\n📡 RainViewer: ${new Date(ts*1000).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul"})}`;
     let reportPhotoBytes=null;
     try{
     const baseTiles=await Promise.all(tiles.map(async t=>{const u=`https://tile.openstreetmap.org/${ZOOM}/${tx+t.ox}/${ty+t.oy}.png`;const r=await fetch(u,{cf:{cacheTtl:3600},headers:{"User-Agent":"gfs-watch-radar-monitor/1.0 (+https://github.com/mhsnlsy/gfs-watch)"}});if(!r.ok)throw new Error("base_map_tile_download_failed");return {...t,bytes:await r.arrayBuffer()};}));
@@ -426,7 +463,7 @@ async function check(env){
         baseMosaic.data.set(t.img.data.subarray(src,src+TILE_SIZE*baseBpp),dst);
       }
     }
-    reportPhotoBytes=await makeRadarReportPng(baseMosaic,mosaic,curr);
+    reportPhotoBytes=await makeRadarReportPng(baseMosaic,mosaic,{...curr,near_dx:motionInfo.near_dx??curr.near_dx,near_dy:motionInfo.near_dy??curr.near_dy});
     }catch(e){
       console.error("radar_photo_failed: "+(e&&e.message||e));
       telegramError="photo_failed: "+(e&&e.message||e);
@@ -447,7 +484,7 @@ async function check(env){
     }
     state.last_telegram_status=telegramStatus;
     state.last_telegram_error=telegramError;
-    if(sent) {state.last_alert_ts=now;state.last_intensity=intensity;}
+    if(sent) {state.last_alert_ts=now;state.last_intensity=intensity;entry.al=motionInfo.level;}
   }catch(e){
     state.last_telegram_status=0;
     state.last_telegram_error="alert_failed: "+String(e&&e.message||e).slice(0,300);
@@ -455,7 +492,7 @@ async function check(env){
   } }
   state.history=h;state.last_frame_ts=ts;
   await saveState(env.RADAR_DB,state);
-  return {status:"ok",build:RADAR_BUILD,frame_ts:ts,alert,would_alert:wouldAlert,quiet_hours:quietHours,local_hour:localHour,cooldown_remaining_sec:cooldownRemainingSec,rain_detected:rainDetected,approaching:motionInfo.approaching,reached:motionInfo.reached,from_direction:motionInfo.from_dir,closing_kmh:motionInfo.closing_kmh,eta_min:motionInfo.eta_min,pixel_count:curr.count,max_dbz:curr.max_dbz,lead_dbz:curr.lead_dbz,intensity,intensity_line:intensityLine,area_km2:curr.area_km2,width_km:curr.width_km,height_km:curr.height_km,min_dist_km:curr.min_dist_km,previous_min_dist_km:previous?.min_dist_km??null,centroid_dist:curr.centroid_dist,telegram_sent:sent,telegram_status:telegramStatus,telegram_error:telegramError};
+  return {status:"ok",build:RADAR_BUILD,frame_ts:ts,alert,would_alert:wouldAlert,quiet_hours:quietHours,local_hour:localHour,cooldown_remaining_sec:cooldownRemainingSec,rain_detected:rainDetected,alert_level:motionInfo.level,already_at_point:nowAtPoint,levels:Object.fromEntries(byLevel.map(m=>[m.level,{d:m.min_dist_km,approaching:m.approaching,reached:m.reached,eta:m.eta_min}])),approaching:motionInfo.approaching,reached:motionInfo.reached,from_direction:motionInfo.from_dir,closing_kmh:motionInfo.closing_kmh,eta_min:motionInfo.eta_min,pixel_count:curr.count,max_dbz:curr.max_dbz,lead_dbz:curr.lead_dbz,intensity,intensity_line:intensityLine,area_km2:curr.area_km2,width_km:curr.width_km,height_km:curr.height_km,min_dist_km:curr.min_dist_km,previous_min_dist_km:previous?.min_dist_km??null,centroid_dist:curr.centroid_dist,telegram_sent:sent,telegram_status:telegramStatus,telegram_error:telegramError};
 }
 
 // ---------------------------------------------------------------------------
