@@ -651,6 +651,8 @@ async function snapshotAnalyticsDay(env, day) {
   await db.prepare("DELETE FROM analytics_sessions WHERE last_seen_utc < ?").bind(start).run();
 }
 
+const BASIT_HOST = "basit.istanbulunhavasi.com";
+
 export default {
   async scheduled(controller, env, ctx) {
     const now = new Date(controller.scheduledTime || Date.now());
@@ -678,6 +680,20 @@ export default {
           "Access-Control-Max-Age": "86400",
         },
       });
+    }
+
+    // Basit hava sayfası kendi alt alan adında yayınlanır: basit.istanbulunhavasi.com
+    if (request.method === "GET" || request.method === "HEAD") {
+      if (url.hostname === BASIT_HOST && path === "/") {
+        const asset = await env.ASSETS.fetch(new Request(new URL("/basit-hava/", url), request));
+        const headers = new Headers(asset.headers);
+        headers.set("Cache-Control", "no-store, max-age=0");
+        headers.set("CDN-Cache-Control", "no-store");
+        return new Response(asset.body, { status: asset.status, statusText: asset.statusText, headers });
+      }
+      if (url.hostname !== BASIT_HOST && path === "/basit-hava") {
+        return Response.redirect("https://" + BASIT_HOST + "/", 301);
+      }
     }
 
     if (path === "/api/weather-share-images" && request.method === "POST") {
