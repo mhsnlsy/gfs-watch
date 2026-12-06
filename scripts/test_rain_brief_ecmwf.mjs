@@ -52,12 +52,12 @@ set(27, 1.0);  // valid Mon 15:00, interval 12:00-15:00  -> resumes 12:00
 const out = run(points, "2026-12-06T19:10:00Z");
 assert.equal(
   out.forecast.textContent,
-  "MeteoPT ECMWF tahminine göre kuru aralık: Pazartesi · 00:00 TSİ–Pazartesi · 12:00 TSİ. Yağışın Pazartesi · 12:00 TSİ itibarıyla yeniden başlaması bekleniyor."
+  "MeteoPT ECMWF tahminine göre kuru aralık: Pazartesi · 03:00 TSİ–Pazartesi · 12:00 TSİ. Yağışın Pazartesi · 15:00 TSİ itibarıyla yeniden başlaması bekleniyor."
 );
 // Clock parity with the ECMWF table: same shift, same hour.
-const tableDate = new Date(Date.parse("2026-12-07T00:00:00Z") - 3 * 3600000);
+const tableDate = new Date(Date.parse("2026-12-07T03:00:00Z") - 3 * 3600000);
 const tableHour = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Istanbul", hour: "2-digit", hourCycle: "h23" }).format(tableDate);
-assert.equal(tableHour, "00");
+assert.equal(tableHour, "03");
 assert.ok(out.forecast.textContent.includes("Pazartesi · " + tableHour + ":00 TSİ"));
 
 // Sea-effect exception: a 0.1 mm slot is not "dry" when the sea-effect rule holds for it.
@@ -69,19 +69,19 @@ const tail = points.map(p => ({ ...p }));
 tail.find(p => p.forecast_hour === 15).precipitation_interval_mm = 0.1;  // Mon 03:00 slot
 tail.find(p => p.forecast_hour === 18).precipitation_interval_mm = 0.1;  // Mon 06:00 slot
 const noSea = withTrace(() => false);
-assert.match(run(tail, "2026-12-06T19:10:00Z", noSea.api).forecast.textContent, /kuru aralık: Pazartesi · 00:00 TSİ–Pazartesi · 12:00 TSİ\./, "0.1 mm stays dry without the sea-effect rule");
+assert.match(run(tail, "2026-12-06T19:10:00Z", noSea.api).forecast.textContent, /kuru aralık: Pazartesi · 03:00 TSİ–Pazartesi · 12:00 TSİ\./, "0.1 mm stays dry without the sea-effect rule");
 const sea = withTrace(() => true);
-assert.match(run(tail, "2026-12-06T19:10:00Z", sea.api).forecast.textContent, /kuru aralık: Pazartesi · 06:00 TSİ–Pazartesi · 12:00 TSİ\./, "0.1 mm slots covered by the sea-effect rule are not dry");
+assert.match(run(tail, "2026-12-06T19:10:00Z", sea.api).forecast.textContent, /kuru aralık: Pazartesi · 09:00 TSİ–Pazartesi · 12:00 TSİ\./, "0.1 mm slots covered by the sea-effect rule are not dry");
 assert.deepEqual(sea.calls.map(c => c[2]).sort(), [0.1, 0.1], "only 0.1-0.19 mm slots are checked");
 assert.equal(sea.calls[0][1], 4, "the slot's ECMWF 2 m temperature is passed to the rule");
 assert.ok(sea.calls.every(c => /^2026-12-07T0[36]:00:00/.test(c[0])), "the slot's valid time is passed to the rule");
 // Only the slot the rule accepts is kept: 03:00 yes, 06:00 no.
 const partial = withTrace(valid => valid.startsWith("2026-12-07T03"));
-assert.match(run(tail, "2026-12-06T19:10:00Z", partial.api).forecast.textContent, /kuru aralık: Pazartesi · 03:00 TSİ–Pazartesi · 12:00 TSİ\./);
+assert.match(run(tail, "2026-12-06T19:10:00Z", partial.api).forecast.textContent, /kuru aralık: Pazartesi · 06:00 TSİ–Pazartesi · 12:00 TSİ\./);
 // 0.2 mm and above never needs the rule.
 const strong = withTrace(() => false);
 const loud = points.map(p => ({ ...p })); loud.find(p => p.forecast_hour === 15).precipitation_interval_mm = 0.2;
-assert.match(run(loud, "2026-12-06T19:10:00Z", strong.api).forecast.textContent, /kuru aralık: Pazartesi · 03:00 TSİ/);
+assert.match(run(loud, "2026-12-06T19:10:00Z", strong.api).forecast.textContent, /kuru aralık: Pazartesi · 06:00 TSİ/);
 assert.equal(strong.calls.length, 0);
 
 // No rain active, next rain ahead.
@@ -100,12 +100,28 @@ assert.equal(run(none, "2026-12-06T19:10:00Z").forecast.textContent, "MeteoPT EC
 const ends = [];
 for (let h = 3; h <= 60; h += 3) ends.push(step(h, 0));
 ends.find(p => p.forecast_hour === 12).precipitation_interval_mm = 0.6;
-assert.match(run(ends, "2026-12-06T19:10:00Z").forecast.textContent, /^MeteoPT ECMWF tahminine göre Pazartesi · 00:00 TSİ itibarıyla yağış sona eriyor;/);
+assert.match(run(ends, "2026-12-06T19:10:00Z").forecast.textContent, /^MeteoPT ECMWF tahminine göre Pazartesi · 03:00 TSİ itibarıyla yağış sona eriyor;/);
 
 // 6 h steps (after F144) use their real interval length, and the heavy-rain badge reports it.
 const six = [step(150, 0, 6), step(156, 0, 6), step(162, 3.1, 6), step(168, 0, 6)];
 const sixOut = run(six, "2026-12-12T00:00:00Z");
 assert.match(sixOut.heavy.textContent, /mm \/ 6 saat/);
+
+// Table-row parity (screenshot case): every time in the sentence is a label of an ECMWF table row.
+// Rain through F048 (with 0.1 mm sea-effect slots), dry F051-F060, F063 0.1 mm (rule false, still dry), rain F066.
+const shot = [];
+for (let h = 3; h <= 75; h += 3) shot.push(step(h, 0));
+const put = (h, mm) => { shot.find(p => p.forecast_hour === h).precipitation_interval_mm = mm; };
+[[12, 1.0], [15, 1.0], [18, 1.0], [21, 0.6], [24, 0.2], [27, 0.2], [30, 0.2], [33, 0.1], [36, 0.1], [39, 0.4], [42, 0.4], [45, 0.8], [48, 0.2], [63, 0.1], [66, 0.3], [69, 0.3], [72, 0.1]].forEach(([h, mm]) => put(h, mm));
+const seaShot = { slotActive: (valid, temp, mm) => mm >= 0.1 && mm < 0.2 && /^2026-12-0(7T(21|00)|8T0)/.test(valid) ? Date.parse(valid) < run0 + 40 * 3600000 : false };
+const shotOut = run(shot, "2026-12-06T20:20:00Z", seaShot).forecast.textContent;
+const labelOf = h => new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", weekday: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const rowLabel = h => run(shot.map(p => ({ ...p, precipitation_interval_mm: p.forecast_hour === h ? 9 : 0 })), "2026-12-06T20:20:00Z").label(run0 + h * 3600000);
+assert.equal(
+  shotOut,
+  "MeteoPT ECMWF tahminine göre kuru aralık: " + rowLabel(51) + "–" + rowLabel(63) + ". Yağışın " + rowLabel(66) + " itibarıyla yeniden başlaması bekleniyor.",
+  "sentence uses ECMWF table row labels: first dry row, last dry row, first rainy row"
+);
 
 // Too little data.
 assert.equal(run([], "2026-12-06T19:10:00Z").forecast.textContent, "MeteoPT ECMWF verisi yeterli değil; yağış zamanı hesaplanamıyor.");
