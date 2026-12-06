@@ -1187,15 +1187,16 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         return;
       }
 
-      const width=560,height=160,left=42,right=12,top=14,bottom=27,pw=width-left-right,ph=height-top-bottom;
-      const max=Math.max(.5,...points.map(point=>point.mm))*1.15;
-      const x=t=>left+(t-start)/windowMs*pw,y=v=>top+ph-v/max*ph;
-      const grid=[0,max/2,max].map(v=>'<line x1="'+left+'" y1="'+y(v)+'" x2="'+(width-right)+'" y2="'+y(v)+'" stroke="rgba(190,215,225,.13)" stroke-dasharray="3 4"/><text x="'+(left-7)+'" y="'+(y(v)+3)+'" fill="#9fb5c1" font-size="10" text-anchor="end">'+v.toFixed(v<2?1:0).replace(".",",")+'</text>').join("");
+      // Görünüm Köy sayfasındaki yağış grafiğiyle aynı: alan dolgusu, kalın çizgi, 5 eşit çizgi, son noktada beyaz işaret.
+      const width=560,height=200,left=44,right=14,top=15,bottom=29,pw=width-left-right,ph=height-top-bottom;
+      const lo=0,hi=Math.max(1,Math.ceil(Math.max(...points.map(point=>point.mm))+1));
+      const x=t=>left+(t-start)/windowMs*pw,y=v=>top+(hi-v)*ph/(hi-lo);
+      const grid=[0,1,2,3,4].map(j=>{const v=lo+(hi-lo)*j/4,yy=y(v);return '<line x1="'+left+'" y1="'+yy+'" x2="'+(width-right)+'" y2="'+yy+'" stroke="rgba(190,218,228,.17)" stroke-dasharray="3 5"/><text x="'+(left-9)+'" y="'+(yy+3.5)+'" fill="#a8bfca" font-size="10" text-anchor="end">'+esc(fmt(v,1))+'</text>';}).join("");
       const labels=Array.from({length:13},(_,i)=>{
         const t=start+i*2*3600000;
         if(t>chartEnd)return "";
         const label=new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(t));
-        return '<text x="'+x(t)+'" y="'+(height-6)+'" fill="#9fb5c1" font-size="10" text-anchor="middle">'+label+'</text>';
+        return '<text x="'+x(t)+'" y="'+(height-8)+'" fill="#a8bfca" font-size="10" text-anchor="middle">'+label+'</text>';
       }).join("");
       const groups=[];
       points.forEach(point=>{
@@ -1203,21 +1204,21 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         if(!group||point.time-group[group.length-1].time>90*60000)groups.push([point]);
         else group.push(point);
       });
-      const line=groups.map(group=>group.map((point,index)=>(index?"L":"M")+x(point.time).toFixed(1)+" "+y(point.mm).toFixed(1)).join(" ")).join(" ");
-      const dots=points.map(point=>{
-        const provisional=((Math.floor(point.time/hourMs)+1)*hourMs>now);
-        const marker=point.mm>0?"#83c9eb":"rgba(131,201,235,.4)";
-        const detail=provisional?"Devam eden saat":"Tamamlanan saat";
-        return '<circle cx="'+x(point.time).toFixed(1)+'" cy="'+y(point.mm).toFixed(1)+'" r="3" fill="'+marker+'"><title>'+esc(timeTR(point.time))+' · '+fmt(point.mm,1)+' mm / 1 saat · '+detail+'</title></circle>';
-      }).join("");
-      holder.innerHTML='<svg viewBox="0 0 '+width+' '+height+'" role="img" aria-label="'+esc(stationName)+' son 24 saatteki saatlik kayan yağış toplamı; her saatten bir ölçüm">'+grid+'<path d="'+line+'" fill="none" stroke="#83c9eb" stroke-width="1.9" stroke-linejoin="round"/>'+dots+labels+'</svg>';
+      const path=g=>g.map((point,index)=>(index?"L":"M")+x(point.time).toFixed(1)+" "+y(point.mm).toFixed(1)).join(" ");
+      const line=groups.map(path).join(" ");
+      const area=groups.filter(g=>g.length>1).map(g=>path(g)+" L "+x(g[g.length-1].time).toFixed(1)+" "+(height-bottom)+" L "+x(g[0].time).toFixed(1)+" "+(height-bottom)+" Z").join(" ");
+      const gapLine=groups.slice(1).map((g,i)=>{const a=groups[i][groups[i].length-1],b=g[0];return "M"+x(a.time).toFixed(1)+" "+y(a.mm).toFixed(1)+" L"+x(b.time).toFixed(1)+" "+y(b.mm).toFixed(1);}).join(" ");
+      const gap=gapLine?'<path d="'+gapLine+'" fill="none" stroke="rgba(142,219,210,.38)" stroke-width="1.6" stroke-dasharray="2 6" stroke-linecap="round"><title>Bu aralıkta arşiv verisi yok</title></path>':"";
+      const singles=groups.filter(g=>g.length===1).map(g=>'<circle cx="'+x(g[0].time).toFixed(1)+'" cy="'+y(g[0].mm).toFixed(1)+'" r="3" fill="#8edbd2"/>').join("");
+      const last=points[points.length-1];
+      const lastDot='<circle cx="'+x(last.time).toFixed(1)+'" cy="'+y(last.mm).toFixed(1)+'" r="6" fill="#f1fff9" stroke="#a4e7d5" stroke-width="1.5"/>';
+      holder.innerHTML='<svg viewBox="0 0 '+width+' '+height+'" role="img" aria-label="'+esc(stationName)+' son 24 saatteki saatlik kayan yağış toplamı; her saatten bir ölçüm">'+grid+gap+'<path d="'+area+'" fill="rgba(125,211,215,.10)" stroke="none"/><path d="'+line+'" fill="none" stroke="#8edbd2" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>'+singles+lastDot+labels+'</svg>';
 
       const completedPoints=points.filter(point=>((Math.floor(point.time/hourMs)+1)*hourMs<=now));
       const latest=completedPoints.length?completedPoints[completedPoints.length-1]:points[points.length-1];
       if(rainRangeBadge){
-        const minPoint=points.reduce((best,p)=>!best||p.mm<best.mm?p:best,null);
         const peak=points.reduce((best,p)=>!best||p.mm>best.mm?p:best,null);
-        if(minPoint&&peak){rainRangeBadge.hidden=false;rainRangeBadge.textContent="24 saatte min "+fmt(minPoint.mm,1)+" mm · max "+fmt(peak.mm,1)+" mm / 1 sa";}
+        if(peak){rainRangeBadge.hidden=false;rainRangeBadge.textContent="24 saatte max "+fmt(peak.mm,1)+" mm / 1 sa";}
         else{rainRangeBadge.hidden=true;rainRangeBadge.textContent="";}
       }
       const latestIsProvisional=((Math.floor(latest.time/hourMs)+1)*hourMs>now);
@@ -1231,14 +1232,14 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
           valueLabel:fmt(point.mm,1)+" mm / 1 saat",
           detail:(provisional?"Devam eden saat · ":"Tamamlanan saat · ")+timeTR(point.time)
         };
-      }),width,height,top,bottom,"#83c9eb");
+      }),width,height,top,bottom,"#8edbd2");
     }
     function renderStationRainTrend(samples,stationName){
       const holder=$("station-rain-trend"),meta=$("station-rain-meta");if(!holder)return;
       const caption=$("station-rain-caption"),title=$("station-rain-title");
       if(title)title.textContent="Yağış";
       if(activeStation==="eyupsultan"||activeStation==="sisli"||activeStation==="enka"){
-        if(caption)caption.textContent="mm · kayan 1 saatlik toplam · saatlik adım";
+        if(caption)caption.textContent="mm · kayan 1 saatlik toplam";
         const observation=activeStation==="sisli"?sisliStationObservation:eyupsultanStationObservation;
         return renderEyupsultanHourlyRain(samples,stationName,holder,meta,observation);
       }
