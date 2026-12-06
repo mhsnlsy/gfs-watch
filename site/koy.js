@@ -53,9 +53,31 @@ const fmt=(v,d=1)=>v==null?"—":Number(v).toLocaleString("tr-TR",{minimumFracti
 const esc=s=>String(s == null ? "" : s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const ts=v=>{if(!v)return "—";const d=new Date(v);return Number.isFinite(d.getTime())?new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}).format(d)+" TSİ":"—"};
 const tsGfsValid=v=>{if(!v)return "—";const d=new Date(v);if(!Number.isFinite(d.getTime()))return "—";const weekday=new Intl.DateTimeFormat("en-US",{timeZone:"Europe/Istanbul",weekday:"short"}).format(d);const month=new Intl.DateTimeFormat("en-US",{timeZone:"Europe/Istanbul",month:"short"}).format(d);const day=new Intl.DateTimeFormat("en-US",{timeZone:"Europe/Istanbul",day:"numeric"}).format(d);const hour=new Intl.DateTimeFormat("en-US",{timeZone:"Europe/Istanbul",hour:"2-digit",hourCycle:"h23"}).format(d);return weekday+" "+day+" "+month+" "+hour+" TSİ"};
+// Köy forecast sentence source: MeteoPT ECMWF at the Köy point. Labels follow the Köy ECMWF
+// table clock (the published UTC valid time shown as TSİ, like forecast-model-table.js).
+const tsEcmwfValid=v=>{const d=new Date(v||"");if(!v||!Number.isFinite(d.getTime()))return "—";const datePart=new Intl.DateTimeFormat("en-GB",{timeZone:"UTC",weekday:"short",day:"numeric",month:"short"}).format(d);const hour=new Intl.DateTimeFormat("en-GB",{timeZone:"UTC",hour:"2-digit",hourCycle:"h23"}).format(d);return datePart+" "+hour+" TSİ"};
+function koyEcmwfRainBrief(run,precipitationPhase,nowMs=Date.now()){
+ if(!run||!Array.isArray(run.forecast_6_hourly))return "MeteoPT ECMWF tahmini bekleniyor.";
+ // Same clock as the table: valid timestamps are compared on the TSİ-labelled UTC clock.
+ const clockNow=nowMs+3*3600000;
+ const pts=run.forecast_6_hourly
+  .map(p=>({p,stamp:Date.parse(p&&p.valid_time_utc||""),mm:num(p&&(p.precipitation_6h_mm!=null?p.precipitation_6h_mm:p.precipitation_interval_mm))}))
+  .filter(x=>Number.isFinite(x.stamp)&&x.mm!=null&&Number(x.p.forecast_hour)>0&&x.stamp>clockNow&&x.stamp<=clockNow+120*3600000)
+  .sort((a,b)=>a.stamp-b.stamp);
+ if(!pts.length)return "MeteoPT ECMWF verisi yeterli değil; yağış zamanı hesaplanamıyor.";
+ const firstRainIndex=pts.findIndex(x=>x.mm>0.1);
+ if(firstRainIndex<0)return "MeteoPT ECMWF tahmininde önümüzdeki 120 saatte anlamlı yağış görünmüyor.";
+ const firstRain=pts[firstRainIndex];
+ const firstDry=pts.slice(firstRainIndex+1).find(x=>Number(x.mm.toFixed(1))===0);
+ return precipitationPhase==="none"
+  ?"MeteoPT ECMWF tahminine göre ilk yağışlı zaman: "+tsEcmwfValid(firstRain.p.valid_time_utc)+"."
+  :firstDry
+   ?"MeteoPT ECMWF tahminine göre ilk kuru zaman: "+tsEcmwfValid(firstDry.p.valid_time_utc)+"."
+   :"MeteoPT ECMWF tahminine göre yağış tahmin süresinin sonuna kadar devam ediyor.";
+}
 const dayKey=v=>{const d=new Date(v);return Number.isFinite(d.getTime())?new Intl.DateTimeFormat("en-CA",{timeZone:"UTC",year:"numeric",month:"2-digit",day:"2-digit"}).format(d):"—"};
 const dayLabel=k=>{const p=k.split("-");return p[2]+"."+p[1]};
-let busy=false, f180=null, comparison=null, stationHistory=null, rainHistory=null, evObservation=null, evHistory=null, stationMode="home";
+let busy=false, f180=null, ecmwfKoy=null, ecmwfKoyAt=0, comparison=null, stationHistory=null, rainHistory=null, evObservation=null, evHistory=null, stationMode="home";
 let aifsComparisonBusy=false,aifsComparisonLastAt=0;
 // Köy Ev is the only initial state. Do not derive the initial station from DOM, cache, or prior UI state.
 window.__KOY_DEFAULT_STATION="home";
@@ -77,6 +99,20 @@ async function get(path){
   }catch(error){lastError=error;}
  }
  throw lastError||Error("Köy GFS API unavailable");
+}
+async function getEcmwfKoy(){
+ if(ecmwfKoy&&Date.now()-ecmwfKoyAt<180000)return ecmwfKoy;
+ const urls=[(window.GFS_WATCH_API_BASE||window.location.origin)+"/api/ecmwf/comparison?location=koy","https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev/ecmwf/comparison?location=koy"];
+ for(const url of urls){
+  try{
+   const r=await fetch(url+(url.includes("?")?"&":"?")+"v="+Date.now(),{cache:"no-store"});
+   if(!r.ok)continue;
+   const doc=await r.json();
+   const run=doc&&Array.isArray(doc.runs)?doc.runs.filter(x=>x&&Array.isArray(x.forecast_6_hourly)&&x.forecast_6_hourly.length).sort((a,b)=>Date.parse(b.run_id_utc)-Date.parse(a.run_id_utc))[0]:null;
+   if(run){ecmwfKoy=run;ecmwfKoyAt=Date.now();return run;}
+  }catch(_){}
+ }
+ return ecmwfKoy;
 }
 async function getStation(path){
  const bases=[STATIONS_API,"https://gfs-watch-stations.muhsin-ulusoy.workers.dev/api"];
@@ -304,19 +340,7 @@ function renderMgmObservation(o,history,f180){
  if(precipitationPhase==="snow")$("rain-brief-current").textContent="Kar yağışı tespit edildi · Çanakçı MGM ("+fmt(mgmRain)+" mm/son 1 saat).";
  else if(precipitationPhase==="rain")$("rain-brief-current").textContent="Yağışlı.";
  else $("rain-brief-current").textContent="Çanakçı MGM ölçümünde son 1 saatte yağış yok.";
- const pts=pointsOf(f180||{},120),future=pts.filter(p=>num(p.precipitation_6h_mm)>0.1);
- if(future.length){
-  const firstRain=pts.find(p=>num(p.precipitation_6h_mm)>0.1);
-  const firstRainIndex=pts.findIndex(p=>num(p.precipitation_6h_mm)>0.1);
-  const firstDry=pts.slice(firstRainIndex+1).find(p=>{const rain=num(p.precipitation_6h_mm);return rain!=null&&Number(rain.toFixed(1))===0;});
-  $("rain-brief-forecast").textContent=precipitationPhase==="none"
-   ?"MeteoPT GFS tahminine göre ilk yağışlı zaman: "+tsGfsValid(firstRain.valid_time_utc)+"."
-   :firstDry
-    ?"MeteoPT GFS tahminine göre ilk kuru zaman: "+tsGfsValid(firstDry.valid_time_utc)+"."
-    :"MeteoPT GFS tahminine göre yağış tahmin süresinin sonuna kadar devam ediyor.";
- }else{
-  $("rain-brief-forecast").textContent="MeteoPT GFS tahmininde önümüzdeki 120 saatte anlamlı yağış görünmüyor.";
- }
+ $("rain-brief-forecast").textContent=koyEcmwfRainBrief(ecmwfKoy,precipitationPhase);
  $("history-station-source").textContent=isHome?"KÖY EV · 363 M · RAKIM DÜZELTMELİ":"ÇANAKÇI · GERÇEK ÖLÇÜMLER";
  $("station-trend-meta").textContent=isHome?"Köy Ev · 363 m · rakım düzeltilmiş arşiv":"Çanakçı MGM ölçüm geçmişi";
  $("history-source-note").textContent=isHome?"Köy Ev değerleri Çanakçı MGM ölçümlerinden +217 m rakım düzeltmesiyle türetilir.":"Sıcaklık ve yağış: MGM Çanakçı gerçek istasyon ölçümleri.";
@@ -931,7 +955,8 @@ async function refresh(){if(busy)return;busy=true;renderKoyAifsFourCycle();
  const results=await Promise.allSettled([
   getModel("comparison"),getModel("meteopt-f180-live"),getModel("f72"),
   getStation("/history/canakci?hours=72"),
-  getStation("/stations/canakci")
+  getStation("/stations/canakci"),
+  getEcmwfKoy()
  ]);
  if(results[0].status==="fulfilled")comparison=results[0].value;
  if(results[1].status==="fulfilled")f180=results[1].value;
