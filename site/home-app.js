@@ -442,7 +442,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       const validDayLabel=(step)=>{
         if(!step||!step.valid_time_utc)return "—";
         const d=new Date(step.valid_time_utc);
-        const parts=new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",day:"2-digit",month:"long",weekday:"long"}).formatToParts(d);
+        const parts=new Intl.DateTimeFormat("tr-TR",{timeZone:"UTC",day:"2-digit",month:"long",weekday:"long"}).formatToParts(d);
         const day=parts.find(p=>p.type==="day")?.value||"";
         const month=parts.find(p=>p.type==="month")?.value||"";
         const weekday=parts.find(p=>p.type==="weekday")?.value||"";
@@ -544,7 +544,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         currentStep,
         ...futureSteps.filter(step=>!currentStep||Number(step.forecast_hour)!==currentHour)
       ].filter(Boolean).sort((a,b)=>Date.parse(a.valid_time_utc)-Date.parse(b.valid_time_utc));
-      const validClockLabel=step=>new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(step.valid_time_utc))+" TSİ";
+      const validClockLabel=step=>new Intl.DateTimeFormat("tr-TR",{timeZone:"UTC",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(step.valid_time_utc))+" TSİ";
       const retainBestPerSystem=(map,selection,kind,isCurrent,dateLabel)=>{
         const basin=pressureForecastBasin(selection.center);
         // A basin can contain multiple independent cyclones. Use the detector's
@@ -1659,10 +1659,10 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       const istHour=ms=>Number(new Intl.DateTimeFormat("en-GB",{timeZone:"UTC",hour:"2-digit",hourCycle:"h23"}).format(new Date(ms)));
       const istClock=ms=>forecastClockUTC(ms);
       const istDay=ms=>{
-        const name=new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",weekday:"long"}).format(new Date(ms));
+        const name=new Intl.DateTimeFormat("tr-TR",{timeZone:"UTC",weekday:"long"}).format(new Date(ms));
         return name.charAt(0).toLocaleUpperCase("tr-TR")+name.slice(1);
       };
-      const istKey=ms=>new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Istanbul",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(ms));
+      const istKey=ms=>new Intl.DateTimeFormat("en-CA",{timeZone:"UTC",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(ms));
       const packHours=items=>{
         const spells=[];
         let current=null;
