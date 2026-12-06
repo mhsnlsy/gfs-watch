@@ -387,6 +387,28 @@
     }).join("");
   }
 
+
+  // Gezi uygunluğu: gündüz saatlerinin skoru; en iyi 3 saatlik pencere.
+  function renderTrip(todayIndex) {
+    const host = $("trip");
+    const scorer = window.IstanbulHavasiTripScore;
+    if (!host || !scorer) return;
+    const hourOf = h => Number(clock(h.ms).slice(0, 2));
+    const best = scorer.bestWindow(shown);
+    const rows = data.days.slice(todayIndex, todayIndex + 4).map(d => {
+      const r = scorer.daySummary(d.list, hourOf);
+      if (!r) return "";
+      const name = d.key === dayKey(Date.now()) ? "Bugün" : d.key === dayKey(Date.now() + 86400000) ? "Yarın" : weekday(d.ms);
+      return '<div class="trip-row"><span>' + name + '</span><i class="trip-bar"><b style="width:' + r.value + '%"></b></i><strong>' + r.value +
+        '</strong><small>' + r.label + (r.reason ? " · " + r.reason : "") + "</small></div>";
+    }).join("");
+    const head = best && best.value >= 40
+      ? "En iyi zaman: " + (dayKey(best.startMs) === dayKey(Date.now()) ? "bugün" : weekday(best.startMs)) + " " + clock(best.startMs) + "–" + clock(best.endMs) + " · " + best.value + "/100 " + best.label
+      : best ? "Önümüzdeki 48 saatte gezi için uygun bir gündüz penceresi görünmüyor." : "Önümüzdeki 48 saatte tam gündüz penceresi yok.";
+    host.innerHTML = "<h3>Gezi uygunluğu</h3><p class=\"trip-head\">" + head + "</p>" + rows +
+      '<p class="trip-note">Yağış, hissedilen sıcaklık, rüzgâr ve bulutla hesaplanır (08–20 arası). Görüş mesafesi dahil değil.</p>';
+  }
+
   // Gün doğumu ve batımı.
   function renderTiles() {
     if (!data || !shown.length) return;
@@ -424,7 +446,7 @@
     const todayIndex = Math.max(0, data.days.findIndex(d => d.key === dayKey(Date.now())));
     $("content").hidden = false;
     $("error").hidden = true;
-    renderHours(); renderSummary(todayIndex); renderDays(todayIndex); renderTiles();
+    renderHours(); renderSummary(todayIndex); renderDays(todayIndex); renderTiles(); renderTrip(todayIndex);
     $("updated").textContent = "Son güncelleme: " + fmt(raw.at, { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
     showHour(Math.max(0, shown.findIndex(h => h.ms === keep)));
   }
