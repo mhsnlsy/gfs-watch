@@ -95,7 +95,6 @@
 <link rel="stylesheet" href="./snow-window.css?v=20261206-kar-1&app=1.6.1">
 <link rel="stylesheet" href="./air-quality.css?v=20261206-hava-2">
 <link rel="stylesheet" href="./sea-card.css?v=20261206-deniz-1">
-<link rel="stylesheet" href="./radar-card.css?v=20261206-radar-1">
 <link rel="stylesheet" href="./push-subscribe.css?v=20261206-push-1">
 <link rel="stylesheet" href="./mobile-share.css?v=20261204-touch-1&app=1.6.1">
 <style id="station-card-share-style">
@@ -848,13 +847,6 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
       <article class="sea-card"><div id="sea-card-body"><p class="sea-head">Yükleniyor…</p></div><p class="sea-note">Risk göstergesi model eşiklerine dayanır (hamle 50/70/90 km/sa, dalga 1,5/2,5/3,5 m, görüş 2/1/0,5 km). Vapur seferlerinin resmî durumu için <a href="https://www.sehirhatlari.istanbul" target="_blank" rel="noopener">Şehir Hatları</a>'na bakın.</p></article>
     </section>
     </div>
-    <section class="section" id="radar" aria-label="Yağış radarı">
-      <div class="section-head"><div><div class="section-kicker">RAINVIEWER · CANLI RADAR</div><h2>Yağış radarı</h2></div><div class="section-note">Son 2 saat ve kısa vadeli tahmin<br>10 dakikalık kareler</div></div>
-      <article class="radar-card" id="radar-body" hidden><div id="radar-map" role="img" aria-label="İstanbul çevresi yağış radarı haritası"></div>
-        <div class="radar-controls"><button type="button" id="radar-play">▶ Oynat</button><input type="range" id="radar-slider" min="0" max="0" value="0" aria-label="Radar karesi"><span id="radar-time" aria-live="off"></span></div>
-        <p class="radar-note">Radar yansıması yağışın nerede olduğunu gösterir; yağış türünü (yağmur/kar) ayırmaz. Tahmin kareleri kısa vadeli ekstrapolasyondur.</p></article>
-      <p class="radar-status" id="radar-status" role="status">Yükleniyor…</p>
-    </section>
     <section class="section" id="bildirim-ayarlari" aria-label="Bildirimler" hidden>
       <div class="section-head"><div><div class="section-kicker">WEB PUSH</div><h2>Akşam bildirimi</h2></div><div class="section-note">Yarın hava nasıl?<br>İstediğin zaman kapatabilirsin</div></div>
       <article class="push-card"><p id="push-text" role="status">Yükleniyor…</p><button type="button" id="push-toggle" hidden></button></article>
@@ -892,7 +884,6 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
     <script src="./snow-window.js?v=20261206-kar-1" defer></script>
     <script src="./air-quality.js?v=20261206-hava-1" defer></script>
     <script src="./sea-card.js?v=20261206-deniz-1" defer></script>
-    <script src="./radar-card.js?v=20261206-radar-1" defer></script>
     <script src="./push-subscribe.js?v=20261206-push-1" defer></script>
     <script src="./koy-climate.js?v=20261204-prev-day-1&app=1.6.1" defer></script>
     <script src="./home-observation-history.js?v=20261204-feels-1&app=1.6.1" defer></script>
