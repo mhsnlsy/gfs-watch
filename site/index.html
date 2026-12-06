@@ -93,7 +93,7 @@
 
   <link rel="stylesheet" href="./home.css?v=20261206-rozet-1&app=1.6.1">
 <link rel="stylesheet" href="./snow-window.css?v=20261206-kar-1&app=1.6.1">
-<link rel="stylesheet" href="./air-quality.css?v=20261206-hava-1">
+<link rel="stylesheet" href="./air-quality.css?v=20261206-hava-2">
 <link rel="stylesheet" href="./sea-card.css?v=20261206-deniz-1">
 <link rel="stylesheet" href="./radar-card.css?v=20261206-radar-1">
 <link rel="stylesheet" href="./push-subscribe.css?v=20261206-push-1">
@@ -725,32 +725,6 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
 
           </div>
     </div>
-    <section class="section" id="kar-penceresi" aria-label="10 günlük kar penceresi">
-      <div class="section-head">
-        <div><div class="section-kicker">ECMWF · AIFS · GFS · 10 GÜN</div><h2>Kar penceresi</h2><p class="section-description">Üç modelin saatlik tahmininde kar veya karla karışık yağmur görünen saatler. Çok model aynı saatte uyuşuyorsa güven yüksektir.</p></div>
-        <div class="section-note">Ortak ıslak termometre kuralı<br>Saatlik · Open-Meteo</div>
-      </div>
-      <article class="snow-window-card"><div id="snow-window-body"><p class="sw-summary">Yükleniyor…</p></div><p class="sw-note">Faz kararı ıslak termometreyle verilir: 1°'nin altı kar, 3,5°'ye kadar karla karışık yağmur, üstü yağmur. Model tahmini kesin değildir; gün yaklaştıkça güncellenir.</p></article>
-    </section>
-    <section class="section" id="hava-kalitesi" aria-label="Hava kalitesi ve UV">
-      <div class="section-head"><div><div class="section-kicker">CAMS · OPEN-METEO</div><h2>Hava kalitesi ve UV</h2></div><div class="section-note">Avrupa hava kalitesi endeksi<br>Saatlik · İstanbul noktası</div></div>
-      <article class="air-quality-card"><div id="air-quality-body"><p class="aq-line">Yükleniyor…</p></div><p class="aq-note">Model tahminidir; ölçüm istasyonu verisi değildir. Kaynak: Copernicus CAMS ensemble, Open-Meteo.</p></article>
-    </section>
-    <section class="section" id="deniz" aria-label="Boğaz ve deniz">
-      <div class="section-head"><div><div class="section-kicker">OPEN-METEO MARINE · BOĞAZ</div><h2>Boğaz ve deniz</h2></div><div class="section-note">Dalga, rüzgâr hamlesi, görüş<br>Saatlik · 48 saat</div></div>
-      <article class="sea-card"><div id="sea-card-body"><p class="sea-head">Yükleniyor…</p></div><p class="sea-note">Risk göstergesi model eşiklerine dayanır (hamle 50/70/90 km/sa, dalga 1,5/2,5/3,5 m, görüş 2/1/0,5 km). Vapur seferlerinin resmî durumu için <a href="https://www.sehirhatlari.istanbul" target="_blank" rel="noopener">Şehir Hatları</a>'na bakın.</p></article>
-    </section>
-    <section class="section" id="radar" aria-label="Yağış radarı">
-      <div class="section-head"><div><div class="section-kicker">RAINVIEWER · CANLI RADAR</div><h2>Yağış radarı</h2></div><div class="section-note">Son 2 saat ve kısa vadeli tahmin<br>10 dakikalık kareler</div></div>
-      <article class="radar-card" id="radar-body" hidden><div id="radar-map" role="img" aria-label="İstanbul çevresi yağış radarı haritası"></div>
-        <div class="radar-controls"><button type="button" id="radar-play">▶ Oynat</button><input type="range" id="radar-slider" min="0" max="0" value="0" aria-label="Radar karesi"><span id="radar-time" aria-live="off"></span></div>
-        <p class="radar-note">Radar yansıması yağışın nerede olduğunu gösterir; yağış türünü (yağmur/kar) ayırmaz. Tahmin kareleri kısa vadeli ekstrapolasyondur.</p></article>
-      <p class="radar-status" id="radar-status" role="status">Yükleniyor…</p>
-    </section>
-    <section class="section" id="bildirim-ayarlari" aria-label="Bildirimler" hidden>
-      <div class="section-head"><div><div class="section-kicker">WEB PUSH</div><h2>Akşam bildirimi</h2></div><div class="section-note">Yarın hava nasıl?<br>İstediğin zaman kapatabilirsin</div></div>
-      <article class="push-card"><p id="push-text" role="status">Yükleniyor…</p><button type="button" id="push-toggle" hidden></button></article>
-    </section>
     <div id="ecmwf-model-view" hidden aria-label="ECMWF tahmin görünümü">
           <div class="section-head" style="padding-top:30px"><div><div class="section-kicker">ECMWF IFS · HRES + ENS</div><h2>ECMWF IFS · İstanbul</h2></div><div class="section-note"><span id="ecmwf-run-meta">ECMWF döngüsü bekleniyor</span><br><span id="ecmwf-updated-chip">Yayın zamanı</span><br>Günlük en düşük / en yüksek sıcaklık</div></div>
     <section class="section" id="ecmwf-seyir">
@@ -769,6 +743,13 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
         </div>
   </div>
 </section>
+    <section class="section" id="kar-penceresi" aria-label="10 günlük kar penceresi">
+      <div class="section-head">
+        <div><div class="section-kicker">ECMWF · AIFS · GFS · 10 GÜN</div><h2>Kar penceresi</h2><p class="section-description">Üç modelin saatlik tahmininde kar veya karla karışık yağmur görünen saatler. Çok model aynı saatte uyuşuyorsa güven yüksektir.</p></div>
+        <div class="section-note">Ortak ıslak termometre kuralı<br>Saatlik · Open-Meteo</div>
+      </div>
+      <article class="snow-window-card"><div id="snow-window-body"><p class="sw-summary">Yükleniyor…</p></div><p class="sw-note">Faz kararı ıslak termometreyle verilir: 1°'nin altı kar, 3,5°'ye kadar karla karışık yağmur, üstü yağmur. Model tahmini kesin değildir; gün yaklaştıkça güncellenir.</p></article>
+    </section>
     <section class="section koy-climate-section" id="istanbul-climate" data-climate-panel data-location-key="istanbul" data-station-key="eyupsultan" data-station-id="18101" data-station-label="MGM Eyüpsultan 18101" data-coordinates="41.090884°N, 28.943407°E" data-latitude="41.090884" data-longitude="28.943407" aria-label="İstanbul için bu ay ve uzun dönem klimatoloji">
   <div class="koy-climate-layout">
   <div class="koy-climate-panel">
@@ -857,6 +838,27 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
   </div>
   </div>
 </section>
+    <div class="extras-pair">
+    <section class="section" id="hava-kalitesi" aria-label="Hava kalitesi ve UV">
+      <div class="section-head"><div><div class="section-kicker">CAMS · OPEN-METEO</div><h2>Hava kalitesi ve UV</h2></div><div class="section-note">Avrupa hava kalitesi endeksi<br>Saatlik · İstanbul noktası</div></div>
+      <article class="air-quality-card"><div id="air-quality-body"><p class="aq-line">Yükleniyor…</p></div><p class="aq-note">Model tahminidir; ölçüm istasyonu verisi değildir. Kaynak: Copernicus CAMS ensemble, Open-Meteo.</p></article>
+    </section>
+    <section class="section" id="deniz" aria-label="Boğaz ve deniz">
+      <div class="section-head"><div><div class="section-kicker">OPEN-METEO MARINE · BOĞAZ</div><h2>Boğaz ve deniz</h2></div><div class="section-note">Dalga, rüzgâr hamlesi, görüş<br>Saatlik · 48 saat</div></div>
+      <article class="sea-card"><div id="sea-card-body"><p class="sea-head">Yükleniyor…</p></div><p class="sea-note">Risk göstergesi model eşiklerine dayanır (hamle 50/70/90 km/sa, dalga 1,5/2,5/3,5 m, görüş 2/1/0,5 km). Vapur seferlerinin resmî durumu için <a href="https://www.sehirhatlari.istanbul" target="_blank" rel="noopener">Şehir Hatları</a>'na bakın.</p></article>
+    </section>
+    </div>
+    <section class="section" id="radar" aria-label="Yağış radarı">
+      <div class="section-head"><div><div class="section-kicker">RAINVIEWER · CANLI RADAR</div><h2>Yağış radarı</h2></div><div class="section-note">Son 2 saat ve kısa vadeli tahmin<br>10 dakikalık kareler</div></div>
+      <article class="radar-card" id="radar-body" hidden><div id="radar-map" role="img" aria-label="İstanbul çevresi yağış radarı haritası"></div>
+        <div class="radar-controls"><button type="button" id="radar-play">▶ Oynat</button><input type="range" id="radar-slider" min="0" max="0" value="0" aria-label="Radar karesi"><span id="radar-time" aria-live="off"></span></div>
+        <p class="radar-note">Radar yansıması yağışın nerede olduğunu gösterir; yağış türünü (yağmur/kar) ayırmaz. Tahmin kareleri kısa vadeli ekstrapolasyondur.</p></article>
+      <p class="radar-status" id="radar-status" role="status">Yükleniyor…</p>
+    </section>
+    <section class="section" id="bildirim-ayarlari" aria-label="Bildirimler" hidden>
+      <div class="section-head"><div><div class="section-kicker">WEB PUSH</div><h2>Akşam bildirimi</h2></div><div class="section-note">Yarın hava nasıl?<br>İstediğin zaman kapatabilirsin</div></div>
+      <article class="push-card"><p id="push-text" role="status">Yükleniyor…</p><button type="button" id="push-toggle" hidden></button></article>
+    </section>
     <section class="section home-observation-history-section" id="home-observation-history-section" aria-label="İstasyon gözlem geçmişi">
       <div id="home-observation-history-mount"></div>
     </section>
