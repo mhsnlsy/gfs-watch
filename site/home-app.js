@@ -975,7 +975,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         if(!Number.isFinite(hours)||hours<=0)hours=Number.isFinite(hour)&&hour>previousHour?hour-previousHour:3;
         if(Number.isFinite(hour))previousHour=hour;
         if(!Number.isFinite(stamp)||!Number.isFinite(mm)||!(hour>0))continue;
-        points.push({stamp,mm,hours});
+        points.push({stamp,mm,hours,validIso:item.valid_time_utc,tempC:Number(item.temperature_2m_c)});
       }
       return points.sort((a,b)=>a.stamp-b.stamp);
     }
@@ -1000,8 +1000,12 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       // (without adding +03:00). Compare forecast timestamps against the same
       // wall-clock scale; otherwise the countdown is exactly three hours too long.
       const tableClockNow=now+3*3600000;
-      const intervals=points.map(p=>({start:p.stamp-p.hours*3600000,end:p.stamp,mm:p.mm,hours:p.hours}))
-        .filter(x=>x.mm>=0.2&&x.end>tableClockNow);
+      // 0.1-0.19 mm slots count as dry, except when the sea-effect precipitation rule holds for
+      // that slot (same rule as the station-card badge): then the slot stays in the rain window.
+      const seaEffect=window.GFSWatchSeaEffect;
+      const rainySlot=p=>p.mm>=0.2||(p.mm>=0.1&&!!seaEffect&&seaEffect.slotActive(p.validIso,p.tempC,p.mm));
+      const intervals=points.map(p=>({start:p.stamp-p.hours*3600000,end:p.stamp,mm:p.mm,hours:p.hours,rainy:rainySlot(p)}))
+        .filter(x=>x.rainy&&x.end>tableClockNow);
       const active=intervals.filter(x=>x.start<=tableClockNow&&x.end>tableClockNow);
       const upcoming=intervals.filter(x=>x.start>tableClockNow);
       if(active.length){
@@ -2655,6 +2659,9 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
     const briefingShareButton=$("briefing-share-button");
     if(briefingShareButton)briefingShareButton.addEventListener("click",()=>{void shareBriefingSummary();});
 
+    window.addEventListener("sea-effect-data-updated",()=>{
+      if(latestRainForecastPoints.length)renderRainWindow(latestRainForecastPoints);
+    });
     window.addEventListener("meteopt-gfs-f72-updated",()=>{
       // The F180 table is the canonical rain timing source; refresh the
       // briefing immediately when that payload arrives or is refreshed.
