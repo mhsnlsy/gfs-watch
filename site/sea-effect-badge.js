@@ -15,6 +15,11 @@
   let sst = null, sstReadAt = 0, forecast = null, forecastReadAt = 0, forecastPromise = null;
   let ecmwf = null, ecmwfReadAt = 0, ecmwfPromise = null;
 
+  // Tell other widgets (the homepage rain sentence) when sea or GFS wind data actually changed.
+  function notifyDataUpdated() {
+    try { window.dispatchEvent(new CustomEvent("sea-effect-data-updated")); } catch (_) {}
+  }
+
   function ensureBadge() {
     let el = document.getElementById(BADGE_ID);
     if (!el) {
@@ -59,6 +64,7 @@
       if (!response.ok) return usableSea(sst, now);
       sst = await response.json();
       sstReadAt = Date.now();
+      setTimeout(notifyDataUpdated, 0);
       return usableSea(sst, Date.now());
     } catch (_) { return usableSea(sst, Date.now()); }
   }
@@ -85,7 +91,7 @@
           });
           if (!response.ok) continue;
           const data = usableForecast(await response.json(), Date.now());
-          if (data) { forecast = data; forecastReadAt = Date.now(); return data; }
+          if (data) { forecast = data; forecastReadAt = Date.now(); setTimeout(notifyDataUpdated, 0); return data; }
         } catch (_) {}
       }
       return null;
@@ -146,16 +152,20 @@
     return null;
   }
 
-  function currentForecastPoint(data, now) {
+  function nearestForecastPoint(data, target) {
     const points = Array.isArray(data && data.forecast_6_hourly) ? data.forecast_6_hourly : [];
     let best = null, bestDiff = Infinity;
     for (const point of points) {
       const stamp = Date.parse(point && point.valid_time_utc || "");
       if (!Number.isFinite(stamp)) continue;
-      const diff = Math.abs(stamp - now);
+      const diff = Math.abs(stamp - target);
       if (diff < bestDiff) { best = point; bestDiff = diff; }
     }
     return best && bestDiff <= MAX_CURRENT_STEP_DISTANCE_MS ? best : null;
+  }
+
+  function currentForecastPoint(data, now) {
+    return nearestForecastPoint(data, now);
   }
 
   function normaliseDirection(value) {
@@ -178,6 +188,33 @@
     ].map(normaliseDirection)).has(normaliseDirection(direction));
   }
 
+  // Wind half of the rule: 10 m and 850 hPa winds both northerly and > 20 km/h.
+  function windSupport(point) {
+    const wind10 = point && Number(point.wind_speed_10m_kmh);
+    const wind850 = point && Number(point.wind_speed_850hpa_kmh);
+    const ok = Number.isFinite(wind10) && wind10 > WIND_MIN_KMH && isNortherly(point.wind_direction_10m_deg) &&
+      Number.isFinite(wind850) && wind850 > WIND_MIN_KMH && isNortherly(point.wind_direction_850hpa_deg);
+    return ok ? { wind10, wind850 } : null;
+  }
+
+  // Same rule as the badge, for any forecast slot: ECMWF rain >= 0.1 mm, forecast land
+  // temperature below the sea, and northerly two-layer GFS wind at that slot's valid time.
+  // Uses only data already loaded; returns false until sea and GFS data are available.
+  window.GFSWatchSeaEffect = {
+    minRainMm: ECMWF_MIN_RAIN_MM,
+    slotActive(validTimeUtc, landTempC, rainMm) {
+      const now = Date.now();
+      const stamp = Date.parse(validTimeUtc || "");
+      if (!Number.isFinite(stamp) || !(Number(rainMm) >= ECMWF_MIN_RAIN_MM)) return false;
+      const temp = Number(landTempC);
+      if (!Number.isFinite(temp)) return false;
+      const sea = usableSea(sst, now);
+      const data = usableForecast(window.__METEOPT_F180_DOCUMENT, now) || usableForecast(forecast, now);
+      if (!sea || !data || !(temp < sea.average_c)) return false;
+      return !!windSupport(nearestForecastPoint(data, stamp));
+    }
+  };
+
   function reading(element) {
     return parseFloat(String(element && element.textContent || "")
       .replace(",", ".").replace(/[^\d.-]/g, ""));
@@ -194,22 +231,16 @@
       const now = Date.now();
       const ecmwfRain = currentEcmwfRain(ecmwfData, now);
       const hasEcmwfRain = ecmwfRain !== null && ecmwfRain >= ECMWF_MIN_RAIN_MM;
-      const point = currentForecastPoint(data, now);
-      const wind10 = point && Number(point.wind_speed_10m_kmh);
-      const direction10 = point && point.wind_direction_10m_deg;
-      const wind850 = point && Number(point.wind_speed_850hpa_kmh);
-      const direction850 = point && point.wind_direction_850hpa_deg;
-      const wind10Ok = Number.isFinite(wind10) && wind10 > WIND_MIN_KMH && isNortherly(direction10);
-      const wind850Ok = Number.isFinite(wind850) && wind850 > WIND_MIN_KMH && isNortherly(direction850);
-      const visible = hasEcmwfRain && !!sea && landTemp < sea.average_c && wind10Ok && wind850Ok;
+      const support = windSupport(currentForecastPoint(data, now));
+      const visible = hasEcmwfRain && !!sea && landTemp < sea.average_c && !!support;
       setVisible(badge, visible);
       badge.title = visible
         ? "ECMWF anlık dilim yağışı " +
           ecmwfRain.toLocaleString("tr-TR", { maximumFractionDigits: 2 }) +
           " mm · 10 m kuzeyli rüzgâr " +
-          wind10.toLocaleString("tr-TR", { maximumFractionDigits: 1 }) +
+          support.wind10.toLocaleString("tr-TR", { maximumFractionDigits: 1 }) +
           " km/sa · 850 hPa kuzeyli rüzgâr " +
-          wind850.toLocaleString("tr-TR", { maximumFractionDigits: 1 }) +
+          support.wind850.toLocaleString("tr-TR", { maximumFractionDigits: 1 }) +
           " km/sa · deniz suyu " +
           sea.average_c.toLocaleString("tr-TR", { minimumFractionDigits: 1 }) + " °C"
         : "";
@@ -226,7 +257,7 @@
   if (typeof window.addEventListener === "function") {
     window.addEventListener("meteopt-gfs-f72-updated", event => {
       const updated = usableForecast(event && event.detail && event.detail.document, Date.now());
-      if (updated) { forecast = updated; forecastReadAt = Date.now(); checkAndShow(); }
+      if (updated) { forecast = updated; forecastReadAt = Date.now(); checkAndShow(); setTimeout(notifyDataUpdated, 0); }
     });
   }
 })();
