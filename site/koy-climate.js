@@ -413,6 +413,23 @@
       setText("climate-anomaly-detail", "Bu tarih aralığı için yağış normali hesaplanamadı.");
       setText("climate-anomaly-source", meta.label + " · normal hesaplanamadı");
     }
+    renderInsights(data, view, supported, !view.past && !selectedDay);
+  }
+
+  function renderInsights(data, view, supported, isLive) {
+    const api = window.IstanbulHavasiClimateInsights;
+    if (!api || !document.getElementById("climate-years")) return;
+    try {
+      const periodYear = Number(String(data.period_date || "").slice(0, 4));
+      const history = (data.same_day_history || []).filter(r => !Number.isFinite(periodYear) || r[0] < periodYear);
+      api.render({
+        history,
+        todayMean: isLive ? asNumber(view.today?.mean_temp_c) : null,
+        precipSupported: Boolean(supported.precipitation)
+      });
+    } catch (error) {
+      console.warn("Klimatoloji ek kartları çizilemedi", error);
+    }
   }
 
   function monthlyEndpoint(period = null) {

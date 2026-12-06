@@ -99,6 +99,9 @@ jobs:
       - name: Test air quality and UV card
         run: node scripts/test_air_quality.mjs
 
+      - name: Test climate insights
+        run: node scripts/test_climate_insights.mjs
+
       - name: Test sea and Bosphorus card
         run: node scripts/test_sea_card.mjs
 
