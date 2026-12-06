@@ -95,3 +95,4 @@ footer{margin:18px 8px 0;font-size:11px;line-height:1.6;opacity:.65}footer a{col
 .trip-row small{grid-column:2/4;font-size:11px;opacity:.7}.trip-row strong{text-align:right;font-variant-numeric:tabular-nums}
 .trip-bar{display:block;height:8px;border-radius:4px;background:rgba(255,255,255,.14);overflow:hidden}.trip-bar b{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#ffd93b,#6fe3a2)}
 .trip-note{margin-top:12px;font-size:11px;opacity:.6;line-height:1.5}
+.topright{display:inline-flex;align-items:center;gap:10px}.lang{padding:2px 9px;border:1px solid rgba(255,255,255,.4);border-radius:999px;font-size:12px;font-weight:700;color:#fff;text-decoration:none;opacity:.9}
