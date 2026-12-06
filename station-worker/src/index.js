@@ -1,6 +1,7 @@
 import { heatIndexC } from "./heat-index.js";
 import {
   ENKA_CAMERA_URL,
+  cameraConsistencyProblem,
   observationFromCameraReading,
   recognizeCameraOverlay,
   recognizeCameraOverlayWithAI,
@@ -293,7 +294,10 @@ async function fetchEnka(env) {
 
   try {
     const camera = await fetchEnkaCamera(env);
-    if (camera) {
+    const problem = cameraConsistencyProblem(camera, weatherlink);
+    if (camera && problem) {
+      console.warn("[ENKA CAMERA OCR REJECTED] " + problem + " · WeatherLink kaydı korunuyor");
+    } else if (camera) {
       console.log(
         "[ENKA] WeatherLink unavailable/stale -> camera OCR fallback active · " +
         (camera.is_stale ? "OCR ölçümü de gecikmeli" : "OCR canlı")

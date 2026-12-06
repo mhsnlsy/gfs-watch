@@ -23,6 +23,41 @@ export function shouldUseCameraFallback(observation, staleAfterMinutes = 20) {
   return false;
 }
 
+/**
+ * The camera overlay is read with OCR, which can misread digits or hand back a
+ * different field (e.g. the wind speed as the temperature). Before it may
+ * replace a WeatherLink observation, it has to be newer and physically
+ * consistent with it. Tolerances grow with the time gap between the two.
+ */
+export function cameraConsistencyProblem(camera, reference) {
+  if (!camera) return "kamera ölçümü yok";
+  const t = Number(camera.temperature_2m_c);
+  const h = Number(camera.humidity_percent);
+  const p = Number(camera.station_pressure_hpa);
+  if (!Number.isFinite(t) || t < -40 || t > 50) return "sıcaklık aralık dışı: " + camera.temperature_2m_c;
+  if (!Number.isFinite(h) || h < 5 || h > 100) return "nem aralık dışı: " + camera.humidity_percent;
+  if (!Number.isFinite(p) || p < 900 || p > 1080) return "basınç aralık dışı: " + camera.station_pressure_hpa;
+  if (!reference) return null;
+  const camMs = Date.parse(camera.observed_at_utc);
+  const refMs = Date.parse(reference.observed_at_utc);
+  if (!Number.isFinite(camMs)) return "kamera zaman damgası geçersiz";
+  if (Number.isFinite(refMs)) {
+    if (camMs <= refMs) return "kamera ölçümü WeatherLink'ten daha yeni değil";
+    const gapHours = Math.min((camMs - refMs) / 3600000, 6);
+    const checks = [
+      ["sıcaklık", t, Number(reference.temperature_2m_c), 1.5 + 1.0 * gapHours],
+      ["nem", h, Number(reference.humidity_percent), 10 + 5 * gapHours],
+      ["basınç", p, Number(reference.station_pressure_hpa), 2 + 1.0 * gapHours]
+    ];
+    for (const [name, a, b, tolerance] of checks) {
+      if (Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) > tolerance) {
+        return name + " WeatherLink ile tutarsız: kamera " + a + " / WeatherLink " + b;
+      }
+    }
+  }
+  return null;
+}
+
 function holes(bits) {
   const height = bits.length;
   const width = height ? bits[0].length : 0;
