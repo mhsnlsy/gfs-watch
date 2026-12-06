@@ -93,6 +93,9 @@ jobs:
       - name: Test trip score
         run: node scripts/test_trip_score.mjs
 
+      - name: Test air quality and UV card
+        run: node scripts/test_air_quality.mjs
+
       - name: Observation history precipitation and retry contracts
         run: |
           node scripts/test_observation_history_precipitation.mjs

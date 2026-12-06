@@ -1,0 +1,17 @@
+/* Hava kalitesi ve UV kartı */
+.air-quality-card{border:1px solid rgba(204,225,239,.13);border-radius:18px;padding:16px 18px 14px;background:linear-gradient(145deg,rgba(16,37,56,.78),rgba(8,22,36,.82))}
+.aq-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.aq-tile{padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid rgba(204,225,239,.1);border-left:4px solid #8ea8b5}
+.aq-title{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:#a8bfca}
+.aq-main{display:flex;align-items:baseline;gap:10px;margin:6px 0 4px}
+.aq-value{font-size:30px;font-weight:700;color:#fff;font-variant-numeric:tabular-nums}
+.aq-band{font-size:14px;font-weight:600;color:#e8f4fb}
+.aq-line{margin:4px 0 0;font-size:12px;line-height:1.45;color:#b9ced9}
+.aq-good,.aq-low{border-left-color:#4cc38a}.aq-fair{border-left-color:#a6d96a}.aq-moderate{border-left-color:#f2c94c}
+.aq-poor,.aq-high{border-left-color:#f2994a}.aq-vpoor,.aq-vhigh{border-left-color:#eb5757}.aq-xpoor,.aq-extreme{border-left-color:#9b51e0}
+.aq-strip-label{margin:14px 0 6px;font-size:11px;color:#a8bfca}
+.aq-strip{display:grid;grid-template-columns:repeat(48,1fr);height:14px;border-radius:4px;overflow:hidden;background:rgba(255,255,255,.04)}
+.aq-cell{display:block;min-width:0;height:100%}
+.aq-c-good{background:#4cc38a}.aq-c-fair{background:#a6d96a}.aq-c-moderate{background:#f2c94c}.aq-c-poor{background:#f2994a}.aq-c-vpoor{background:#eb5757}.aq-c-xpoor{background:#9b51e0}.aq-c-none{background:transparent}
+.aq-note{margin:10px 0 0;font-size:10px;line-height:1.5;color:#8ea8b5}
+@media(max-width:560px){.air-quality-card{padding:13px 12px 12px}.aq-grid{grid-template-columns:1fr}}
