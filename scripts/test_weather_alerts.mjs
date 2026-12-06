@@ -76,7 +76,7 @@ const mixed = api.evaluateForecast(doc([point(48, {
 assert.equal(mixed.snowAlerts.length, 1);
 assert.match(mixed.snowAlerts[0].type, /Deniz etkili sulu kar/);
 assert.equal(mixed.snowAlerts[0].level, "Düşük");
-assert.ok(mixed.snowAlerts[0].reasons.some(reason => reason.includes("Wet-bulb 1,0–3,5°C aralığında")));
+assert.ok(mixed.snowAlerts[0].reasons.some(reason => reason.includes("Wet-bulb 0,9°C'nin üzerinde ve 3,5°C'ye kadar")));
 assert.ok(mixed.snowAlerts[0].reasons.some(reason => reason.includes("Deniz etkisi")));
 
 // Marine support requires both wind layers >20 km/h and both directions northerly.
@@ -246,13 +246,17 @@ assert.equal(api.classifyAifsPoint({
   precipitation_6h_mm: 0.4
 }).summary, "Kar ihtimali");
 assert.equal(api.classifyAifsPoint({
-  temperature_2m_c: 1.5, humidity_2m_percent: 95,
+  temperature_2m_c: 0.9, humidity_2m_percent: 95,
   precipitation_6h_mm: 0.4
 }).sticks, true);
 assert.equal(api.classifyAifsPoint({
-  temperature_2m_c: 1.5001, humidity_2m_percent: 95,
+  temperature_2m_c: 1.0, humidity_2m_percent: 95,
   precipitation_6h_mm: 0.4
 }).sticks, false);
+assert.equal(api.classifyAifsPoint({
+  temperature_2m_c: 0.4, humidity_2m_percent: 95,
+  precipitation_6h_mm: 0.4
+}).sticks, true);
 
 
 assert.equal(api.shortSnowLabel({ category: "mixed", marineSupport: true, type: "Deniz etkili sulu kar ihtimali" }), "Deniz etkili sulu kar");
