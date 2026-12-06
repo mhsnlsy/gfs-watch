@@ -111,7 +111,7 @@ assert.deepEqual(sent, ["sendPhoto"], "the 60 minute cooldown holds");
 let status = await health();
 assert.equal(status.radar_stale, false);
 assert.equal(status.state_saved_at, row.updated_at);
-assert.match(status.alert_rule, /25 km/);
+assert.match(status.alert_rule, /40 km/);
 
 // If the provider answers with an unreadable placeholder, health must show it.
 placeholder = true;
@@ -181,14 +181,18 @@ assert.equal(classifyDbz(58).label, "Çok şiddetli, dolu olabilir");
 assert.match(formatIntensityLine(30), /≈30 dBZ, ~2,7 mm\/sa/);
 
 // Approach rule (point + 250 m).
-const cfg = `${lat},${lon},25,${zoom}`;
+const radiusKm = Number(source.match(/^const ANALYSIS_RADIUS_KM = (\d+);/m)[1]);
+const cfg = `${lat},${lon},${radiusKm},${zoom}`;
 const hist = (...d) => d.map((km, i) => ({ ts: 600 * i, cfg, min_dist_km: km }));
 const curr = (km) => ({ min_dist_km: km, near_dx: -5, near_dy: 0 });
 let m = approachMetrics(curr(5), hist(9, 7), 1200);
 assert.equal(m.approaching, true); assert.equal(m.from_dir, "B");
 assert.equal(m.eta_min, 24, "4.75 km at 0.2 km/min");
 assert.equal(approachMetrics(curr(4.1), hist(5, 4.1), 1200).approaching, false, "one-pixel jitter is not movement");
-assert.equal(approachMetrics(curr(20), hist(24, 22), 1200).approaching, false, "arrival beyond 60 min does not alert");
+assert.equal(approachMetrics(curr(20), hist(24, 22), 1200).approaching, false, "arrival beyond 90 min does not alert");
+m = approachMetrics(curr(12), hist(15, 13.5), 1200);
+assert.equal(m.approaching, true, "78-min arrival now alerts"); assert.equal(m.eta_min, 78);
+assert.equal(approachMetrics(curr(3), hist(4.1, 3.5), 1200).approaching, true, "1.1 km closure counts");
 assert.equal(approachMetrics(curr(9), hist(5, 7), 1200).approaching, false, "receding rain does not alert");
 m = approachMetrics(curr(0), hist(3, 1.8), 1200);
 assert.equal(m.reached, true); assert.equal(m.approaching, false);
