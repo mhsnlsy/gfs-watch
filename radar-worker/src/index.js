@@ -5,20 +5,20 @@ import { tomorrowLocalWind } from "../../shared/tomorrow-local-wind.js";
 const LAT = 41.090595;
 const LON = 28.943603;
 // Precipitation inside this circle is tracked; only rain heading for the point alerts.
-const ANALYSIS_RADIUS_KM = 25;
+const ANALYSIS_RADIUS_KM = 40;   // 2026-12-06: was 25; wider so a 90-min arrival is visible
 // Alert when the nearest rain is expected to come within this distance of the point.
 // RainViewer's finest grid (z7) is ≈0.92 km per pixel here, so 250 m in practice means
 // "rain over the pixel that contains the point".
 const ALERT_REACH_KM = 0.25;
 // Only warn about arrivals expected within this many minutes.
-const ALERT_ETA_MAX_MIN = 60;
+const ALERT_ETA_MAX_MIN = 90;   // 2026-12-06: was 60; alerts came too late (RainViewer frames lag 10–20 min)
 // The nearest rain edge must have closed in by at least this much over the tracked
 // frames, so single-pixel radar jitter is not taken for movement (≈2 pixels).
-const MIN_CLOSING_KM = 1.5;
+const MIN_CLOSING_KM = 1.0;     // 2026-12-06: was 1.5; still above one 0.92 km pixel step
 // Minimum gap between two Telegram radar alerts (persisted in D1 radar_state.last_alert_ts).
 const ALERT_COOLDOWN_SEC = 60 * 60;
 const THRESHOLD_DBZ_STRONG = 30;
-const RADAR_BUILD = "paid-cron-2026-12-05-levels-1";
+const RADAR_BUILD = "paid-cron-2026-12-06-earlier-1";
 // /health reports the radar as stale when the newest saved frame is older than this.
 const RADAR_STALE_SEC = 60 * 60;
 const RADAR_CRON = "*/6 * * * *";
@@ -730,7 +730,7 @@ export default {
         service: "radar-monitor",
         interval: "6m",
         build: RADAR_BUILD,
-        alert_rule: "En yakın yağış 60 dk içinde noktanın 250 m yakınına ulaşacaksa (veya ulaştıysa), 25 km içinde izlenir, 60 dk cooldown, 01:00–06:59 sessiz",
+        alert_rule: "En yakın yağış 90 dk içinde noktanın 250 m yakınına ulaşacaksa (veya ulaştıysa), 40 km içinde izlenir, 60 dk cooldown, 01:00–06:59 sessiz",
         info: DBZ_CLASSES.map(cls => (cls.min + "–" + (cls.max === null ? "∞" : cls.max) + " dBZ: " + cls.label)).join("; "),
         intensity_classes: DBZ_CLASSES.map(cls => ({
           min_dbz: cls.min,
