@@ -15,12 +15,11 @@ async function shown({
   sea = seaDoc(), wind10 = 25, direction10 = 315,
   wind850 = 25, direction850 = 45, validOffsetMinutes = 0, runAgeHours = 3
 } = {}) {
-  const badge = { hidden: true, title: "" }, row = { hidden: true };
+  const badge = { hidden: true, title: "" };
   const elements = {
     temperature: { textContent: temp },
     "rain-brief-current": { textContent: rain },
-    "sea-effect-precip-badge": badge,
-    "weather-alerts-sea-effect": row
+    "sea-effect-precip-badge": badge
   };
   const now = Date.now();
   const forecastDoc = {
@@ -48,7 +47,7 @@ async function shown({
   });
   timers.forEach(fn => fn());
   await new Promise(resolve => setImmediate(resolve));
-  return !badge.hidden && !row.hidden;
+  return !badge.hidden;
 }
 
 for (const [label, direction] of [
@@ -74,3 +73,10 @@ assert.equal(await shown({ runAgeHours: 19 }), false, "stale GFS runs are reject
 assert.ok(fs.readFileSync(".github/workflows/sea-temperature.yml", "utf8").includes('cron: "17 4,16 * * *"'));
 assert.ok(fs.readFileSync(".github/workflows/deploy-cloudflare-platform.yml", "utf8").includes('"Sea Surface Temperature"'));
 console.log("Sea-effect badge: live rain, two-level wind and freshness rules passed.");
+
+// The badge lives with the live station rain badges, not in the collapsed Uyarılar panel.
+const html = fs.readFileSync("site/index.html", "utf8");
+const brief = html.match(/<div class="rain-brief" id="rain-brief"[\s\S]*?<\/div>\s*<\/div>|<div class="rain-brief" id="rain-brief"[\s\S]*?id="rain-brief-heavy"[^>]*><\/div>\s*<\/div>/);
+assert.ok(brief && brief[0].includes('id="sea-effect-precip-badge"'), "badge sits inside #rain-brief on the station card");
+assert.ok(!/weather-alerts-sea-effect/.test(html), "the old Uyarılar sea row is gone");
+console.log("Sea-effect badge: station-card placement passed.");
