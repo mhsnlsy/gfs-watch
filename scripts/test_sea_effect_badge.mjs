@@ -1,4 +1,4 @@
-// Tests the live sea-effect badge against station rain and current GFS wind layers.
+// Tests the live sea-effect badge against ECMWF current-step rain, sea temperature and GFS wind layers.
 import fs from "node:fs";
 import vm from "node:vm";
 import assert from "node:assert/strict";
@@ -11,14 +11,14 @@ const seaDoc = (extra = {}) => ({
 });
 
 async function shown({
-  temp = "10,4°", rain = "Yağışlı · 0,4 mm / son 1 saat",
-  sea = seaDoc(), wind10 = 25, direction10 = 315,
-  wind850 = 25, direction850 = 45, validOffsetMinutes = 0, runAgeHours = 3
+  temp = "10,4°", ecmwfRain = 0.1, sea = seaDoc(), wind10 = 25, direction10 = 315,
+  wind850 = 25, direction850 = 45, validOffsetMinutes = 0, runAgeHours = 3,
+  ecmwfRunAgeHours = 6, ecmwfStatus = "ready", ecmwfIntervalHours = 3, ecmwfStepOffsetMinutes = 60,
+  ecmwfDoc = undefined
 } = {}) {
   const badge = { hidden: true, title: "" };
   const elements = {
     temperature: { textContent: temp },
-    "rain-brief-current": { textContent: rain },
     "sea-effect-precip-badge": badge
   };
   const now = Date.now();
@@ -31,6 +31,16 @@ async function shown({
       wind_speed_850hpa_kmh: wind850, wind_direction_850hpa_deg: direction850
     }]
   };
+  // ECMWF step valid `ecmwfStepOffsetMinutes` from now; its interval ends then.
+  const ecmwfPayload = ecmwfDoc || {
+    schema: "gfs-watch.ecmwf-eps.v1", status: ecmwfStatus,
+    run_id_utc: new Date(now - ecmwfRunAgeHours * 3600000).toISOString(),
+    forecasts: [
+      { forecast_hour: 3, valid_time_utc: new Date(now + ecmwfStepOffsetMinutes * 60000 - 3 * 3600000).toISOString(), precipitation_interval_mm: 9, precipitation_interval_hours: 3 },
+      { forecast_hour: 6, valid_time_utc: new Date(now + ecmwfStepOffsetMinutes * 60000).toISOString(), precipitation_interval_mm: ecmwfRain, precipitation_interval_hours: ecmwfIntervalHours },
+      { forecast_hour: 9, valid_time_utc: new Date(now + ecmwfStepOffsetMinutes * 60000 + 3 * 3600000).toISOString(), precipitation_interval_mm: 9, precipitation_interval_hours: 3 }
+    ]
+  };
   const timers = [];
   vm.runInNewContext(source, {
     window: { addEventListener() {} },
@@ -41,9 +51,12 @@ async function shown({
     },
     MutationObserver: class { observe() {} },
     setTimeout: fn => timers.push(fn), setInterval: () => {},
-    fetch: async url => String(url).startsWith("/data/")
-      ? { ok: true, json: async () => sea }
-      : { ok: true, json: async () => forecastDoc }
+    fetch: async url => {
+      const u = String(url);
+      if (u.startsWith("/data/")) return { ok: true, json: async () => sea };
+      if (u.includes("ecmwf")) return { ok: true, json: async () => ecmwfPayload };
+      return { ok: true, json: async () => forecastDoc };
+    }
   });
   timers.forEach(fn => fn());
   await new Promise(resolve => setImmediate(resolve));
@@ -55,8 +68,24 @@ for (const [label, direction] of [
   ["WNW sınırı", 292.5], ["ENE sınırı", 67.5]
 ]) assert.equal(await shown({ direction10: direction, direction850: direction }), true, label);
 
-assert.equal(await shown({ rain: "Yağış yok" }), false, "0.0 mm live rain suppresses the warning");
-assert.equal(await shown({ rain: "— mm" }), false, "missing live rain suppresses the warning");
+assert.equal(await shown({ ecmwfRain: 0 }), false, "0.0 mm ECMWF rain suppresses the warning");
+assert.equal(await shown({ ecmwfRain: 0.09 }), false, "ECMWF rain below 0.1 mm suppresses the warning");
+assert.equal(await shown({ ecmwfRain: 0.1 }), true, "0.1 mm ECMWF rain is enough");
+assert.equal(await shown({ ecmwfRain: 2.4 }), true, "more ECMWF rain is accepted");
+assert.equal(await shown({ ecmwfRain: null }), false, "missing ECMWF rain suppresses the warning");
+assert.equal(await shown({ ecmwfStatus: "waiting" }), false, "an ECMWF payload that is not ready is rejected");
+assert.equal(await shown({ ecmwfRunAgeHours: 40 }), false, "stale ECMWF runs are rejected");
+assert.equal(await shown({ ecmwfDoc: { schema: "other", status: "ready", forecasts: [] } }), false, "wrong ECMWF schema is rejected");
+assert.equal(await shown({ ecmwfStepOffsetMinutes: 60, ecmwfIntervalHours: 3, ecmwfRain: 0.1 }), true, "the interval containing now is used");
+assert.equal(await shown({ ecmwfStepOffsetMinutes: 200 }), true, "a step ending later still covers now when its 3 h interval started before now");
+const stepDoc = (offsetMinutes, hours, rain) => ({
+  schema: "gfs-watch.ecmwf-eps.v1", status: "ready",
+  run_id_utc: new Date(Date.now() - 6 * 3600000).toISOString(),
+  forecasts: [{ forecast_hour: 6, valid_time_utc: new Date(Date.now() + offsetMinutes * 60000).toISOString(), precipitation_interval_mm: rain, precipitation_interval_hours: hours }]
+});
+assert.equal(await shown({ ecmwfDoc: stepDoc(200, 1, 5) }), false, "a step whose interval has not started yet is not current");
+assert.equal(await shown({ ecmwfDoc: stepDoc(200, 6, 0.2) }), true, "a 6 h interval ending in 200 min covers now");
+assert.equal(await shown({ ecmwfDoc: stepDoc(-30, 3, 5) }), false, "a past ECMWF step does not count");
 assert.equal(await shown({ wind10: 20 }), false, "10 m wind must be strictly above 20 km/h");
 assert.equal(await shown({ wind850: 20 }), false, "850 hPa wind must be strictly above 20 km/h");
 assert.equal(await shown({ wind10: 20.1, wind850: 20.1 }), true, "both levels above 20 km/h are accepted");
@@ -72,7 +101,7 @@ assert.equal(await shown({ runAgeHours: 19 }), false, "stale GFS runs are reject
 
 assert.ok(fs.readFileSync(".github/workflows/sea-temperature.yml", "utf8").includes('cron: "17 4,16 * * *"'));
 assert.ok(fs.readFileSync(".github/workflows/deploy-cloudflare-platform.yml", "utf8").includes('"Sea Surface Temperature"'));
-console.log("Sea-effect badge: live rain, two-level wind and freshness rules passed.");
+console.log("Sea-effect badge: ECMWF current-step rain, two-level wind and freshness rules passed.");
 
 // The badge lives with the live station rain badges, not in the collapsed Uyarılar panel.
 const html = fs.readFileSync("site/index.html", "utf8");
