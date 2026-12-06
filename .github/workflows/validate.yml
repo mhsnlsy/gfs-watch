@@ -139,6 +139,9 @@ jobs:
       - name: Homepage rain sentence uses ECMWF and the ECMWF table clock
         run: node scripts/test_rain_brief_ecmwf.mjs
 
+      - name: Köy rain sentence uses ECMWF and the ECMWF table clock
+        run: node scripts/test_koy_rain_brief_ecmwf.mjs
+
       - name: Test shared precipitation type rules
         run: node scripts/test_precipitation_type_rules.mjs
       - name: Test live-card weather alerts

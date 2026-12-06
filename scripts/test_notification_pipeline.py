@@ -342,7 +342,7 @@ def main() -> None:
     assert "pressure-cyclone-count" in index and "pressure-high-count" in index
     assert ".pressure-forecast-item" in home_css
     assert "20261204 — GFS pressure panel" in home_css
-    assert "home-app.js?v=20261206-yagis-2" in index
+    assert "home-app.js?v=20261206-yagis-3" in index
     assert "const trackId=selection.track&&selection.track.id;" in home_app
     assert "const displaySteps=[" in home_app
     assert "const lowByBasin" not in home_app
@@ -353,7 +353,7 @@ def main() -> None:
     assert "const chronologicalOrder=(a,b)=>" in home_app
     assert "containsCurrent" in home_app
     assert "sort(chronologicalOrder)" in home_app
-    assert "home-app.js?v=20261206-yagis-2" in index
+    assert "home-app.js?v=20261206-yagis-3" in index
     # The expandable warning accordion must follow the complete station board,
     # including its 24-hour charts, rather than occupying one half of the card grid.
     station_card_start = index.index('<article class="weather-card station-card"')
@@ -465,7 +465,7 @@ def main() -> None:
     # Required cycle-clock contract: 12Z F003=15:00 TSİ; F006=18:00 TSİ.
     assert "12Z F003 = 15:00 TSİ" in forecast_table
     assert "20261203-tsi-cycle-clock-4" in index
-    assert "koy.js?v=20261205-veri-2" in koy_html
+    assert "koy.js?v=20261206-ecmwf-yagis-1" in koy_html
     live_monitor = read("scripts/live-site-visual-monitor.js")
     assert "assertF003Clock" in live_monitor
     assert 'assertF003Clock(report.viewports[view.name], "homepage " + view.name)' in live_monitor
