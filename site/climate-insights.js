@@ -95,9 +95,16 @@
     renderChart(chart, a);
     const first = a.years[0].year, last = a.years[a.years.length - 1].year;
     document.getElementById("climate-years-title").textContent = a.n + " yılın aynı günü · ortalama sıcaklık";
-    const f = document.getElementById("climate-years-first"), l = document.getElementById("climate-years-last");
-    if (f) f.textContent = first;
-    if (l) l.textContent = last;
+    const axis = document.getElementById("climate-years-axis");
+    if (axis) {
+      axis.textContent = "";
+      a.years.forEach((r, i) => {
+        if (r.year % 5 !== 0) return;
+        const tick = el("span", "climate-year-tick", String(r.year));
+        tick.style.left = ((i + 0.5) / a.n * 100).toFixed(2) + "%";
+        axis.appendChild(tick);
+      });
+    }
     const parts = [first + "–" + last, "ort. " + dec(a.avg, 1) + " °C"];
     document.getElementById("climate-years-note").textContent = parts.join(" · ") + (a.todayMean !== null ? " · çizgi: bugün (şimdiye dek) " + dec(a.todayMean, 1) + " °C" : "");
     const list = document.getElementById("climate-rank-list");
