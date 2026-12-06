@@ -1211,8 +1211,13 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       const gap=gapLine?'<path d="'+gapLine+'" fill="none" stroke="rgba(142,219,210,.38)" stroke-width="1.6" stroke-dasharray="2 6" stroke-linecap="round"><title>Bu aralıkta arşiv verisi yok</title></path>':"";
       const singles=groups.filter(g=>g.length===1).map(g=>'<circle cx="'+x(g[0].time).toFixed(1)+'" cy="'+y(g[0].mm).toFixed(1)+'" r="3" fill="#8edbd2"/>').join("");
       const last=points[points.length-1];
+      // Görünmez dokunma/üzerine gelme hedefleri: her saatin değeri tarayıcı ipucu ve erişilebilirlik için başlıkta kalır.
+      const targets=points.map(point=>{
+        const provisional=((Math.floor(point.time/hourMs)+1)*hourMs>now);
+        return '<circle cx="'+x(point.time).toFixed(1)+'" cy="'+y(point.mm).toFixed(1)+'" r="6" fill="transparent"><title>'+esc(timeTR(point.time))+' · '+fmt(point.mm,1)+' mm / 1 saat · '+(provisional?"Devam eden saat":"Tamamlanan saat")+'</title></circle>';
+      }).join("");
       const lastDot='<circle cx="'+x(last.time).toFixed(1)+'" cy="'+y(last.mm).toFixed(1)+'" r="6" fill="#f1fff9" stroke="#a4e7d5" stroke-width="1.5"/>';
-      holder.innerHTML='<svg viewBox="0 0 '+width+' '+height+'" role="img" aria-label="'+esc(stationName)+' son 24 saatteki saatlik kayan yağış toplamı; her saatten bir ölçüm">'+grid+gap+'<path d="'+area+'" fill="rgba(125,211,215,.10)" stroke="none"/><path d="'+line+'" fill="none" stroke="#8edbd2" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>'+singles+lastDot+labels+'</svg>';
+      holder.innerHTML='<svg viewBox="0 0 '+width+' '+height+'" role="img" aria-label="'+esc(stationName)+' son 24 saatteki saatlik kayan yağış toplamı; her saatten bir ölçüm">'+grid+gap+'<path d="'+area+'" fill="rgba(125,211,215,.10)" stroke="none"/><path d="'+line+'" fill="none" stroke="#8edbd2" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>'+singles+lastDot+targets+labels+'</svg>';
 
       const completedPoints=points.filter(point=>((Math.floor(point.time/hourMs)+1)*hourMs<=now));
       const latest=completedPoints.length?completedPoints[completedPoints.length-1]:points[points.length-1];
