@@ -37,7 +37,12 @@ export function cameraConsistencyProblem(camera, reference) {
   if (!Number.isFinite(t) || t < -40 || t > 50) return "sıcaklık aralık dışı: " + camera.temperature_2m_c;
   if (!Number.isFinite(h) || h < 5 || h > 100) return "nem aralık dışı: " + camera.humidity_percent;
   if (!Number.isFinite(p) || p < 900 || p > 1080) return "basınç aralık dışı: " + camera.station_pressure_hpa;
-  if (!reference) return null;
+  if (camera.ocr_engine === "ai" && !reference) return "AI-OCR okuması doğrulanabilecek bir referans olmadan kullanılmaz";
+  if (camera.ocr_agreement != null && Number(camera.ocr_runner_up) >= Number(camera.ocr_agreement)) return "OCR oyları belirsiz (" + camera.ocr_agreement + " / " + camera.ocr_runner_up + ")";
+  if (!reference) {
+    if (camera.ocr_engine === "pixel" && Number(camera.ocr_agreement || 0) < 2) return "tek bir OCR denemesi referanssız kabul edilmez";
+    return null;
+  }
   const camMs = Date.parse(camera.observed_at_utc);
   const refMs = Date.parse(reference.observed_at_utc);
   if (!Number.isFinite(camMs)) return "kamera zaman damgası geçersiz";
@@ -307,7 +312,7 @@ export async function recognizeCameraOverlayWithAI(jpegBytes, ai) {
     const parsed = parseCameraOverlayText([temp[1], rh[1] + "%", press[1], wind[1] + " " + wind[2]], time[1]);
     if (!parsed) return null;
     console.log("[ENKA CAMERA AI OCR SUCCESS] " + text.slice(0, 300));
-    return parsed;
+    return { ...parsed, ocr_agreement: 1, ocr_runner_up: 0, ocr_engine: "ai" };
   } catch (error) {
     console.warn("[ENKA CAMERA AI OCR] " + (error?.message || error));
     return null;
@@ -338,35 +343,53 @@ export function recognizeCameraOverlay(jpegBytes) {
   ];
   let lastMetrics = [];
   let lastTimeText = "";
+  // Consensus voting: the first parseable reading is not trusted on its own.
+  // Every threshold x region combination votes for the (temp, rh, pressure,
+  // wind) tuple it reads; the most frequent tuple wins. Scanning stops early
+  // once a tuple has enough agreeing votes, so the common case stays cheap.
+  const EARLY_EXIT_VOTES = 3;
+  const votes = new Map();
+  const region = (r, threshold) => readRegion(
+    luma, width, height,
+    Math.floor(width * r[0]), Math.floor(height * r[1]),
+    Math.floor(width * r[2]), Math.floor(height * r[3]),
+    threshold
+  );
 
+  scan:
   for (const threshold of thresholds) {
+    const timeTexts = timeRegions.map(tr => region(tr, threshold).join(" "));
     for (const mr of metricRegions) {
-      const metrics = readRegion(
-        luma, width, height,
-        Math.floor(width * mr[0]),
-        Math.floor(height * mr[1]),
-        Math.floor(width * mr[2]),
-        Math.floor(height * mr[3]),
-        threshold
-      );
+      const metrics = region(mr, threshold);
       lastMetrics = metrics;
-      for (const tr of timeRegions) {
-        const timeLines = readRegion(
-          luma, width, height,
-          Math.floor(width * tr[0]),
-          Math.floor(height * tr[1]),
-          Math.floor(width * tr[2]),
-          Math.floor(height * tr[3]),
-          threshold
-        );
-        const timeText = timeLines.join(" ");
+      for (const timeText of timeTexts) {
         lastTimeText = timeText;
         const reading = parseCameraOverlayText(metrics, timeText);
-        if (reading) {
-          return { ...reading, metric_lines: metrics, time_text: timeText, ocr_threshold: threshold };
-        }
+        if (!reading) continue;
+        const key = [
+          reading.temperature_c, reading.humidity_percent, reading.pressure_hpa,
+          reading.wind_knots, reading.wind_direction_cardinal
+        ].join("|");
+        const entry = votes.get(key) || {
+          reading: { ...reading, metric_lines: metrics, time_text: timeText, ocr_threshold: threshold },
+          count: 0
+        };
+        entry.count += 1;
+        votes.set(key, entry);
+        if (entry.count >= EARLY_EXIT_VOTES) break scan;
+        break; // one vote per metric region and threshold
       }
     }
+  }
+
+  if (votes.size) {
+    const ranked = [...votes.values()].sort((a, b) => b.count - a.count);
+    return {
+      ...ranked[0].reading,
+      ocr_agreement: ranked[0].count,
+      ocr_runner_up: ranked[1] ? ranked[1].count : 0,
+      ocr_engine: "pixel"
+    };
   }
 
   const error = new Error(
@@ -431,7 +454,10 @@ export function observationFromCameraReading(reading, staleAfterMinutes = 20, no
     precipitation_24h_mm: null,
     precipitation_daily_mm: null,
     precipitation_source: null,
-    observation_method: "enka-camera-overlay"
+    observation_method: "enka-camera-overlay",
+    ocr_engine: reading.ocr_engine || null,
+    ocr_agreement: reading.ocr_agreement ?? null,
+    ocr_runner_up: reading.ocr_runner_up ?? null
   };
 }
 
