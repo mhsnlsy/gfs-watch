@@ -1,0 +1,88 @@
+// The homepage "kuru aralık / yağış bekleniyor" sentence must come from the ECMWF package and
+// use the same TSİ clock as the ECMWF table (published valid time minus 3 h, shown as TSİ).
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import vm from "node:vm";
+
+const app = fs.readFileSync(new URL("../site/home-app.js", import.meta.url), "utf8");
+const clock = app.slice(app.indexOf("const meteoptCanonicalDateLabel"), app.indexOf("const symbolFor"));
+const fmtDef = app.match(/const fmt=\(value,digits=1\)=>[^\n]+/)[0];
+const start = app.indexOf("let latestRainForecastPoints=[]");
+const end = app.indexOf("function attachStationHistoryTooltip");
+assert.ok(start > 0 && end > start, "rain brief code must be present");
+const ecmwfTableLabelSrc = fs.readFileSync(new URL("../site/ecmwf-app.js", import.meta.url), "utf8");
+assert.ok(ecmwfTableLabelSrc.includes("rawDate.getTime()-3*3600000"), "ECMWF table still shifts valid time by -3 h");
+
+function run(points, nowIso) {
+  const nodes = {};
+  const el = id => nodes[id] || (nodes[id] = { textContent: "", innerHTML: "", hidden: true, dataset: {} });
+  const RealDate = Date, fixed = RealDate.parse(nowIso);
+  class FakeDate extends RealDate {
+    constructor(...a) { a.length ? super(...a) : super(fixed); }
+    static now() { return fixed; }
+  }
+  const sandbox = { window: {}, $: el, Date: FakeDate, Intl, Number, Math, Array, Promise, document: {} };
+  sandbox.window.addEventListener = () => {};
+  vm.createContext(sandbox);
+  vm.runInContext(
+    "const numeric=v=>typeof v==='number'&&Number.isFinite(v);\n" + fmtDef + "\n" + clock + "\n" +
+    app.slice(start, end) + "\nthis.__api={ecmwfRainPoints,renderRainWindow,setLoaded(){ecmwfRainLoaded=true}};",
+    sandbox
+  );
+  sandbox.__api.setLoaded();
+  sandbox.__api.renderRainWindow(sandbox.__api.ecmwfRainPoints({ forecasts: points }));
+  return { forecast: el("rain-brief-forecast"), heavy: el("rain-brief-heavy"), label: sandbox.window.__METEOPT_CANONICAL_DATE_LABEL };
+}
+
+const run0 = Date.parse("2026-12-06T12:00:00Z");
+const step = (hour, mm, hours = 3) => ({
+  forecast_hour: hour, valid_time_utc: new Date(run0 + hour * 3600000).toISOString(),
+  precipitation_interval_mm: mm, precipitation_interval_hours: hours
+});
+// 06 Dec 22:10 on the TSİ wall clock. Rain through the interval ending Mon 00:00, dry until a
+// 12:00-15:00 interval, then rain again.
+const points = [];
+for (let h = 3; h <= 60; h += 3) points.push(step(h, 0));
+const set = (h, mm) => { points.find(p => p.forecast_hour === h).precipitation_interval_mm = mm; };
+set(9, 0.5);   // valid 21:00 Sun... interval 18:00-21:00
+set(12, 0.6);  // valid Mon 00:00, interval 21:00-00:00  -> active at 22:10
+set(27, 1.0);  // valid Mon 15:00, interval 12:00-15:00  -> resumes 12:00
+
+const out = run(points, "2026-12-06T19:10:00Z");
+assert.equal(
+  out.forecast.textContent,
+  "MeteoPT ECMWF tahminine göre kuru aralık: Pazartesi · 00:00 TSİ–Pazartesi · 12:00 TSİ. Yağışın Pazartesi · 12:00 TSİ itibarıyla yeniden başlaması bekleniyor."
+);
+// Clock parity with the ECMWF table: same shift, same hour.
+const tableDate = new Date(Date.parse("2026-12-07T00:00:00Z") - 3 * 3600000);
+const tableHour = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Istanbul", hour: "2-digit", hourCycle: "h23" }).format(tableDate);
+assert.equal(tableHour, "00");
+assert.ok(out.forecast.textContent.includes("Pazartesi · " + tableHour + ":00 TSİ"));
+
+// No rain active, next rain ahead.
+const dry = [];
+for (let h = 3; h <= 60; h += 3) dry.push(step(h, 0));
+dry.find(p => p.forecast_hour === 27).precipitation_interval_mm = 1.0;
+const ahead = run(dry, "2026-12-06T19:10:00Z");
+assert.match(ahead.forecast.innerHTML, /^MeteoPT ECMWF tahminine göre yaklaşık \d+ saat içinde<br>\(Pazartesi · 15:00 TSİ\) yağış bekleniyor\.$/);
+
+// Nothing coming.
+const none = [];
+for (let h = 3; h <= 60; h += 3) none.push(step(h, 0));
+assert.equal(run(none, "2026-12-06T19:10:00Z").forecast.textContent, "MeteoPT ECMWF tahmininde mevcut zamandan sonra belirgin yağış görünmüyor.");
+
+// Rain that never resumes.
+const ends = [];
+for (let h = 3; h <= 60; h += 3) ends.push(step(h, 0));
+ends.find(p => p.forecast_hour === 12).precipitation_interval_mm = 0.6;
+assert.match(run(ends, "2026-12-06T19:10:00Z").forecast.textContent, /^MeteoPT ECMWF tahminine göre Pazartesi · 00:00 TSİ itibarıyla yağış sona eriyor;/);
+
+// 6 h steps (after F144) use their real interval length, and the heavy-rain badge reports it.
+const six = [step(150, 0, 6), step(156, 0, 6), step(162, 3.1, 6), step(168, 0, 6)];
+const sixOut = run(six, "2026-12-12T00:00:00Z");
+assert.match(sixOut.heavy.textContent, /mm \/ 6 saat/);
+
+// Too little data.
+assert.equal(run([], "2026-12-06T19:10:00Z").forecast.textContent, "MeteoPT ECMWF verisi yeterli değil; yağış zamanı hesaplanamıyor.");
+assert.ok(!app.includes("MeteoPT GFS tahminine göre kuru aralık"), "GFS wording is gone from the homepage sentence");
+console.log("Homepage rain sentence: ECMWF source and ECMWF-table TSİ clock passed.");
