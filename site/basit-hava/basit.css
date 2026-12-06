@@ -89,3 +89,9 @@ details[open] .dayrow em{transform:rotate(225deg)}
 .tile{padding:16px 18px;border-radius:24px;background:rgba(3,24,68,.72)}.tile h3{font-size:13px;font-weight:400;opacity:.75}.tile p{margin-top:8px;font-size:22px;font-weight:600}.tile small{font-size:12px;opacity:.7}
 footer{margin:18px 8px 0;font-size:11px;line-height:1.6;opacity:.65}footer a{color:#fff}footer span{display:block}
 @media(prefers-reduced-motion:reduce){.cloud,.waves path{animation:none}.cloud{left:20%}}
+.trip{padding:14px 16px}.trip h3{font-size:13px;font-weight:400;opacity:.75}
+.trip-head{margin:8px 0 12px;font-size:16px;font-weight:600;line-height:1.35}
+.trip-row{display:grid;grid-template-columns:64px 1fr 34px;grid-template-rows:auto auto;align-items:center;column-gap:10px;margin-top:10px;font-size:14px}
+.trip-row small{grid-column:2/4;font-size:11px;opacity:.7}.trip-row strong{text-align:right;font-variant-numeric:tabular-nums}
+.trip-bar{display:block;height:8px;border-radius:4px;background:rgba(255,255,255,.14);overflow:hidden}.trip-bar b{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#ffd93b,#6fe3a2)}
+.trip-note{margin-top:12px;font-size:11px;opacity:.6;line-height:1.5}

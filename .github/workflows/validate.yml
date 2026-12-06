@@ -90,6 +90,9 @@ jobs:
       - name: Test snow window analysis
         run: node scripts/test_snow_window.mjs
 
+      - name: Test trip score
+        run: node scripts/test_trip_score.mjs
+
       - name: Observation history precipitation and retry contracts
         run: |
           node scripts/test_observation_history_precipitation.mjs
