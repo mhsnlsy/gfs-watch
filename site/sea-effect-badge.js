@@ -1,4 +1,4 @@
-// Live sea-effect precipitation indicator: measured rain plus two-layer GFS wind support.
+// Live sea-effect precipitation badge on the live station card: measured rain plus two-layer GFS wind support.
 (function () {
   "use strict";
   const BADGE_ID = "sea-effect-precip-badge";
@@ -19,7 +19,7 @@
       el.hidden = true;
       el.style.cssText = "background:#1e3a5f;color:#7dd3fc;border-color:#38bdf8;display:inline-flex;width:fit-content;max-width:100%;align-self:flex-start;margin:6px 0;";
       el.textContent = "Deniz etkili yağış olabilir";
-      const host = document.getElementById("weather-alerts-sea-effect") || document.getElementById("rain-brief");
+      const host = document.getElementById("rain-brief");
       if (host) host.appendChild(el);
       else {
         const alert = document.getElementById("station-alert");
@@ -32,8 +32,6 @@
 
   function setVisible(badge, visible) {
     badge.hidden = !visible;
-    const row = document.getElementById("weather-alerts-sea-effect");
-    if (row) row.hidden = !visible;
   }
 
   function usableSea(data, now) {
