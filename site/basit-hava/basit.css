@@ -44,6 +44,7 @@ main{max-width:520px;margin:0 auto;padding:0 12px calc(32px + env(safe-area-inse
 .temp{font-size:104px;line-height:1.05;font-weight:300;letter-spacing:-3px}
 .cond{font-size:26px;font-weight:600}
 .range{margin-top:30px;font-size:18px;font-weight:600}.feels{margin-top:4px;font-size:17px}
+.obs{display:flex;flex-wrap:wrap;gap:3px 18px;margin-top:10px;font-size:15px}.obs b{font-weight:600}
 .error{margin:0 0 14px;padding:14px;border-radius:18px;background:rgba(3,20,62,.8)}
 .card{margin-bottom:12px;padding:16px 0;border-radius:26px;background:rgba(3,24,68,.72);overflow:hidden}
 .card h2{padding:0 20px 10px;font-size:15px}.card h2 small{float:right;font-weight:400;opacity:.65}
@@ -84,7 +85,7 @@ details[open] .day em{transform:rotate(225deg)}
 .day svg{width:30px;height:30px;margin:0 6px}
 .day .t{width:96px;white-space:nowrap;text-align:right}.day .t span{opacity:.7;margin-left:8px}
 .day.past{opacity:.65}
-.tiles{margin-bottom:12px;display:grid;grid-template-columns:1fr 1fr;grid-gap:12px;gap:12px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;grid-gap:12px;gap:12px}
 .tile{padding:16px 18px;border-radius:24px;background:rgba(3,24,68,.72)}.tile h3{font-size:13px;font-weight:400;opacity:.75}.tile p{margin-top:8px;font-size:22px;font-weight:600}.tile small{font-size:12px;opacity:.7}
 footer{margin:18px 8px 0;font-size:11px;line-height:1.6;opacity:.65}footer a{color:#fff}footer span{display:block}
 @media(prefers-reduced-motion:reduce){.cloud,.waves path{animation:none}.cloud{left:20%}}

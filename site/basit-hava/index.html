@@ -7,7 +7,7 @@
 <meta name="description" content="Güzeltepe için basit hava durumu: ECMWF AIFS tahmini ve ECMWF saatlik yağış.">
 <title>Basit Hava Durumu — İstanbul Havası</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/basit-hava/basit.css?v=20261206-2">
+<link rel="stylesheet" href="/basit-hava/basit.css?v=20261206-3">
 </head>
 <body>
 <div id="scene" class="scene night" aria-hidden="true">
@@ -42,6 +42,7 @@
     <div class="cond" id="cond"></div>
     <div class="range" id="range"></div>
     <div class="feels" id="feels"></div>
+    <div class="obs" id="obs"></div>
   </section>
 
   <p class="error" id="error" hidden></p>
@@ -51,8 +52,6 @@
       <p class="lead" id="lead"></p>
       <div class="scroll" id="hours" aria-label="Saatlik tahmin, yana kaydırın"></div>
     </section>
-
-    <section class="tiles" id="tiles"></section>
 
     <section class="card">
       <h2>Saatlik yağış <small>ECMWF · mm</small></h2>
@@ -66,6 +65,8 @@
 
     <section class="card days" id="days"></section>
 
+    <section class="tiles" id="tiles"></section>
+
     <footer>
       Anlık sıcaklık, hissedilen, günün en yüksek/en düşüğü, rüzgâr, nem, basınç, ıslak termometre ve son 1 saat yağışı: MGM Eyüpsultan istasyonu ölçümü. Yağış türü (kar / karla karışık / yağmur) ıslak termometre kuralıyla belirlenir.<br>
       Tahmin sıcaklığı, gökyüzü ve rüzgâr: ECMWF AIFS (6 saatlik model, saatlik değerler ara hesaptır). Yağış: ECMWF IFS saatlik.<br>
@@ -75,6 +76,6 @@
   </div>
 </main>
 <script src="/precipitation-type.js?v=20261204-alert-parentheses-end-1" defer></script>
-<script src="/basit-hava/basit.js?v=20261206-2" defer></script>
+<script src="/basit-hava/basit.js?v=20261206-3" defer></script>
 </body>
 </html>
