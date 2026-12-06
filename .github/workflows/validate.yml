@@ -93,6 +93,9 @@ jobs:
       - name: Test trip score
         run: node scripts/test_trip_score.mjs
 
+      - name: Test Basit Hava English/Turkish strings
+        run: node scripts/test_basit_i18n.mjs
+
       - name: Test air quality and UV card
         run: node scripts/test_air_quality.mjs
 

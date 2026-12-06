@@ -7,7 +7,7 @@
 <meta name="description" content="Güzeltepe için basit hava durumu: ECMWF AIFS tahmini ve ECMWF saatlik yağış.">
 <title>Basit Hava Durumu — İstanbul Havası</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/basit-hava/basit.css?v=20261206-gezi-1">
+<link rel="stylesheet" href="/basit-hava/basit.css?v=20261206-en-1">
 </head>
 <body>
 <div id="scene" class="scene night" aria-hidden="true">
@@ -33,11 +33,11 @@
 <main>
   <header class="top">
     <span class="place"><svg viewBox="0 0 24 24"><path d="M12 22s7-7.2 7-12.5a7 7 0 1 0-14 0C5 14.800 12 22 12 22Z"/><circle cx="12" cy="9.500" r="2.600"/></svg>Güzeltepe</span>
-    <a class="home" href="https://istanbulunhavasi.com/">İstanbul Havası</a>
+    <span class="topright"><a class="lang" id="lang" href="?lang=en" hreflang="en" title="English">EN</a><a class="home" href="https://istanbulunhavasi.com/" data-i18n="home">İstanbul Havası</a></span>
   </header>
 
   <section class="hero" aria-live="polite">
-    <div class="when"><span id="when">Yükleniyor…</span><button id="back" type="button" hidden>Şimdiye dön</button></div>
+    <div class="when"><span id="when" data-i18n="loading">Yükleniyor…</span><button id="back" type="button" hidden data-i18n="backNow">Şimdiye dön</button></div>
     <div class="temp" id="temp">–°</div>
     <div class="cond" id="cond"></div>
     <div class="range" id="range"></div>
@@ -50,11 +50,11 @@
   <div id="content" hidden>
     <section class="card">
       <p class="lead" id="lead"></p>
-      <div class="scroll" id="hours" aria-label="Saatlik tahmin, yana kaydırın"></div>
+      <div class="scroll" id="hours" aria-label="Saatlik tahmin, yana kaydırın" data-i18n-aria="hoursAria"></div>
     </section>
 
     <section class="card">
-      <h2>Saatlik yağış <small>ECMWF · mm</small></h2>
+      <h2><span data-i18n="hourlyRain">Saatlik yağış</span> <small>ECMWF · mm</small></h2>
       <div class="scroll" id="rain"></div>
     </section>
 
@@ -64,20 +64,21 @@
     </section>
 
     <section class="card days" id="days"></section>
-    <section class="card trip" id="trip" aria-label="Gezi uygunluğu"></section>
+    <section class="card trip" id="trip" aria-label="Gezi uygunluğu" data-i18n-aria="tripAria"></section>
 
     <section class="tiles" id="tiles"></section>
 
     <footer>
-      Anlık sıcaklık, hissedilen, günün en yüksek/en düşüğü, rüzgâr, nem, basınç, ıslak termometre ve son 1 saat yağışı: MGM Eyüpsultan istasyonu ölçümü. Yağış türü (kar / karla karışık / yağmur) ıslak termometre kuralıyla belirlenir.<br>
+      <span id="footer-text">Anlık sıcaklık, hissedilen, günün en yüksek/en düşüğü, rüzgâr, nem, basınç, ıslak termometre ve son 1 saat yağışı: MGM Eyüpsultan istasyonu ölçümü. Yağış türü (kar / karla karışık / yağmur) ıslak termometre kuralıyla belirlenir.<br>
       Tahmin sıcaklığı, gökyüzü ve rüzgâr: ECMWF AIFS (6 saatlik model, saatlik değerler ara hesaptır). Yağış: ECMWF IFS saatlik.<br>
-      Veri: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0). Anlık değerler dışındakiler model tahminidir.
+      Veri: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0). Anlık değerler dışındakiler model tahminidir.</span>
       <span id="updated"></span>
     </footer>
   </div>
 </main>
 <script src="/precipitation-type.js?v=20261204-alert-parentheses-end-1" defer></script>
-<script src="/basit-hava/trip-score.js?v=20261206-gezi-1" defer></script>
-<script src="/basit-hava/basit.js?v=20261206-gezi-1" defer></script>
+<script src="/basit-hava/i18n.js?v=20261206-en-1" defer></script>
+<script src="/basit-hava/trip-score.js?v=20261206-en-1" defer></script>
+<script src="/basit-hava/basit.js?v=20261206-en-1" defer></script>
 </body>
 </html>
