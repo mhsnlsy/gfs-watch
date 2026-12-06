@@ -102,6 +102,9 @@ jobs:
       - name: Test radar card
         run: node scripts/test_radar_card.mjs
 
+      - name: Test push subscribe card and origin allow-list
+        run: node scripts/test_push_subscribe.mjs
+
       - name: Observation history precipitation and retry contracts
         run: |
           node scripts/test_observation_history_precipitation.mjs
