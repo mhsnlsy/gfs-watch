@@ -259,27 +259,24 @@
     return null; // Missing precipitation or thermal diagnostics are never counted as a verdict.
   }
 
-  // AIFS precipitation is published as native six-hour totals at F006, F012, ... Each total
-  // is the sum of the six hours that END at the row's valid time (the worker sums hours
-  // lead-5..lead), so the row at 00 covers 18–00. A slice that starts at `stamp` therefore
-  // takes the verdict of the first native row after it, and the window is the six hours
-  // before that row. The 3-hour rows between native endpoints carry no rain of their own.
+  // AIFS precipitation is published as native six-hour totals at F006, F012, ...
+  // Table convention (canonical for the whole site): the row label is the START of the
+  // period, so a total shown on the 00 row falls after 00 and covers 00–06. The window is
+  // always six hours even when legacy interval metadata is missing or incorrect. The
+  // 3-hour rows between native endpoints do not carry their own rain.
   function aifsSliceAt(doc, stamp) {
     const run = latestAifsRun(doc);
-    if (!run || !Number.isFinite(stamp)) return null;
-    let point = null, pointStamp = Infinity, own = null;
-    for (const candidate of run.forecast_3_hourly) {
-      const end = Date.parse(candidate?.valid_time_utc || "");
-      const amount = num(candidate?.precipitation_6h_mm ?? candidate?.precipitation_interval_mm);
-      if (!Number.isFinite(end) || amount === null) continue;
-      if (end - 6 * HOUR_MS <= stamp && stamp < end && end < pointStamp) {
-        point = candidate; pointStamp = end; own = amount;
-      }
-    }
+    const point = aifsPointAtTime(run, stamp);
     if (!point) return null;
+    const own = num(point.precipitation_6h_mm ?? point.precipitation_interval_mm);
     const verdict = classifyAifsPoint(point, own);
     if (!verdict) return null;
-    return { ...verdict, window: { from: pointStamp - 6 * HOUR_MS, to: pointStamp, mm: own } };
+    const pointStamp = Date.parse(point.valid_time_utc || "");
+    const startStamp = Number.isFinite(pointStamp) ? pointStamp : stamp;
+    const window = own !== null
+      ? { from: startStamp, to: startStamp + 6 * HOUR_MS, mm: own }
+      : null;
+    return { ...verdict, window };
   }
 
   function buildStep(item, scored, aifs, key) {
