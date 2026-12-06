@@ -44,6 +44,7 @@ main{max-width:520px;margin:0 auto;padding:0 12px calc(32px + env(safe-area-inse
 .temp{font-size:104px;line-height:1.05;font-weight:300;letter-spacing:-3px}
 .cond{font-size:26px;font-weight:600}
 .range{margin-top:30px;font-size:18px;font-weight:600}.feels{margin-top:4px;font-size:17px}
+.obs{display:flex;flex-wrap:wrap;gap:3px 18px;margin-top:10px;font-size:15px}.obs b{font-weight:600}
 .error{margin:0 0 14px;padding:14px;border-radius:18px;background:rgba(3,20,62,.8)}
 .card{margin-bottom:12px;padding:16px 0;border-radius:26px;background:rgba(3,24,68,.72);overflow:hidden}
 .card h2{padding:0 20px 10px;font-size:15px}.card h2 small{float:right;font-weight:400;opacity:.65}

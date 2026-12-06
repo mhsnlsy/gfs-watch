@@ -197,7 +197,7 @@
     if (selected === 0) {
       // Sahne her 30 sn'de yeniden kurulmasın: yalnızca hava tipi değiştiyse.
       const h = nowHour();
-      if (kind(h) + label(h) !== nowSig) showHour(0); else showNow();
+      if (kind(h) + label(h) !== nowSig) showHour(0); else { showNow(); paintObs(); }
     }
   }
 
@@ -282,6 +282,7 @@
       paintModel(h);
     }
     document.querySelectorAll(".hour,.bar").forEach(node => node.classList.toggle("on", Number(node.dataset.i) === index));
+    paintObs();
   }
 
   function renderHours() {
@@ -386,26 +387,31 @@
     }).join("");
   }
 
-  // Rüzgâr, nem, basınç, ıslak termometre ve son 1 saat yağışı istasyon ölçümünden gelir (anasayfa kartıyla aynı alanlar).
+  // Gün doğumu ve batımı.
   function renderTiles() {
     if (!data || !shown.length) return;
-    const h = shown[0], live = liveReading();
     const today = data.days.find(d => d.key === dayKey(Date.now())) || data.days[0];
-    const source = live ? "MGM Eyüpsultan" : "Model tahmini";
-    const useWind = live && live.wind !== null;
-    const wind = useWind ? live.wind : h.wind, dir = useWind ? live.dir : h.dir;
-    const rh = live && live.rh !== null ? live.rh : h.rh;
-    const wb = live && live.wb !== null ? live.wb : h.wb;
-    const none = "İstasyon verisi yok";
     const tiles = [
-      ["Rüzgâr", wind === null ? "–" : Math.round(wind) + " km/sa", [windName(dir), useWind ? "MGM" : "Model"].filter(Boolean).join(" · ")],
-      ["Nem", rh === null ? "–" : "%" + Math.round(rh), source],
-      ["Basınç", live && live.pressure !== null ? dec(live.pressure) + " hPa" : "–", live && live.pressure !== null ? source : none],
-      ["Islak termometre", wb === null ? "–" : deg(wb), source],
-      ["Son 1 saat yağış", live && live.rain1h !== null ? mm(live.rain1h) + " mm" : "–", live && live.rain1h !== null ? source : none],
-      ["Gün doğumu · batımı", today && today.sunrise && today.sunset ? clock(today.sunrise) + " · " + clock(today.sunset) : "–", ""],
+      ["Gün doğumu", today && today.sunrise ? clock(today.sunrise) : "–"],
+      ["Gün batımı", today && today.sunset ? clock(today.sunset) : "–"],
     ];
-    $("tiles").innerHTML = tiles.map(t => '<div class="tile"><h3>' + t[0] + "</h3><p>" + t[1] + "</p><small>" + t[2] + "</small></div>").join("");
+    $("tiles").innerHTML = tiles.map(t => '<div class="tile"><h3>' + t[0] + "</h3><p>" + t[1] + "</p></div>").join("");
+  }
+
+  // Hissedilen satırının altı: ıslak termometre, nem, rüzgâr; "Şimdi"de istasyondan basınç ve son 1 saat yağış.
+  function paintObs() {
+    if (!shown.length) return;
+    const live = selected === 0 ? liveReading() : null;
+    const h = selected === 0 ? nowHour() : shown[selected];
+    const items = [
+      ["Islak termometre", h.wb === null ? "–" : deg(h.wb)],
+      ["Nem", h.rh === null ? "–" : "%" + Math.round(h.rh)],
+      ["Rüzgâr", h.wind === null ? "–" : [windName(h.dir), Math.round(h.wind) + " km/sa"].filter(Boolean).join(" ")],
+    ];
+    if (live && live.pressure !== null) items.push(["Basınç", dec(live.pressure) + " hPa"]);
+    if (live && live.rain1h !== null) items.push(["Son 1 saat yağış", mm(live.rain1h) + " mm"]);
+    else if (!live && h.rain !== null) items.push(["Yağış", mm(h.rain) + " mm"]);
+    $("obs").innerHTML = items.map(t => "<span>" + t[0] + " <b>" + t[1] + "</b></span>").join("");
   }
 
   function render(raw) {
