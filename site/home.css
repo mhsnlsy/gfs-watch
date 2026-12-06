@@ -5118,6 +5118,8 @@ main.shell { padding-bottom:max(12px,env(safe-area-inset-bottom)); }
     font-weight:600!important;
     white-space:normal!important;
     overflow-wrap:normal!important;
+    justify-content:center!important;
+    text-align:center!important;
   }
   .dashboard-left .station-card .station-inline-badges .station-temp-compare{
     background:rgba(125,211,215,.10)!important;
