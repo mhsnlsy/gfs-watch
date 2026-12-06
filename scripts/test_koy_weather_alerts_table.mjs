@@ -208,7 +208,7 @@ assert.equal(api.evaluateTableSnapshot({ ...snapshot, locationName: "istanbul" }
   const aifsDoc = {
     models: { aifs: { runs: [{
       run_id_utc: "2026-12-04T00:00:00Z",
-      forecast_3_hourly: [6, 12].map(offset => ({
+      forecast_3_hourly: [0, 6].map(offset => ({
         valid_time_utc: new Date(stamp + offset * 3600000).toISOString(),
         temperature_2m_c: 0.4,
         humidity_2m_percent: 100,
@@ -224,7 +224,7 @@ assert.equal(api.evaluateTableSnapshot({ ...snapshot, locationName: "istanbul" }
   assert.equal(slice.category, "snow");
   assert.equal(slice.window.to - slice.window.from, 6 * 3600000,
     "AIFS native six-hour rainfall is displayed as an exact six-hour window");
-  assert.equal(slice.window.from, stamp, "the total at the 06 row covers 00–06, i.e. the six hours before it");
+  assert.equal(slice.window.from, stamp, "the total on the 00 row falls after 00 and covers 00–06 (row label = period start)");
   assert.equal(nextSlice.window.to - nextSlice.window.from, 6 * 3600000);
   const aifsSummary = plain(api.daySummary([
     { cat: "none", startStamp: stamp, endStamp: stamp + 3 * 3600000,
@@ -256,7 +256,7 @@ assert.equal(api.evaluateTableSnapshot({ ...snapshot, locationName: "istanbul" }
 }
 
 {
-  // Rows copied from the Köy AIFS table: the label is the valid time, Prec(6h) ends at it.
+  // Rows copied from the Köy AIFS table: the label is the valid time and the period STARTS at it.
   const run = Date.parse("2026-12-06T12:00:00Z");
   const row = (lead, t2, rh, p, t850) => ({
     valid_time_utc: new Date(run + lead * 3600000).toISOString(), forecast_hour: lead,
@@ -274,11 +274,11 @@ assert.equal(api.evaluateTableSnapshot({ ...snapshot, locationName: "istanbul" }
     return { cat: "none", startStamp: stamp, endStamp: stamp + 3 * 3600000, gfs: { rain: 0 },
       aifs, aifsCat: aifs ? aifs.category : null };
   };
-  const wed = plain(api.daySummary([step("09", "12"), step("09", "15"), step("09", "18"), step("09", "21")]));
-  assert.match(wed, /AIFS: 12–18 kar \(tutması zor\) · 18–24 kar \(zeminde tutabilir\)/);
-  const thu = plain(api.daySummary([step("10", "00"), step("10", "03"), step("10", "06"), step("10", "09")]));
-  assert.match(thu, /AIFS: 00–06 kar \(zeminde tutabilir\)/);
-  assert.doesNotMatch(thu, /AIFS:[^\n]*(03|15)–/, "no +3 h clock shift against the table");
+  const wed = plain(api.daySummary([step("09", "12"), step("09", "18")]));
+  assert.match(wed, /AIFS: 18–24 kar \(tutması zor\)/, "1,1 mm on the Wed 18 row falls after 18");
+  const thu = plain(api.daySummary([step("10", "00"), step("10", "06"), step("10", "12")]));
+  assert.match(thu, /AIFS: 00–12 kar \(zeminde tutabilir\)/,
+    "1,3 mm on the Thu 00 row falls after 00; the 06 row continues it");
 }
 
 console.log("Köy snow alerts: adjacent GFS probability ranges and exact AIFS six-hour windows passed.");

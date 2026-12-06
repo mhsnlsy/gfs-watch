@@ -1069,9 +1069,11 @@ async function refresh(){if(busy)return;busy=true;renderKoyAifsFourCycle();
   busy=false;
  }
 }
+// Forecast rows are keyed and labelled on the model-table clock (UTC clock of the valid
+// time, labelled TSİ by product convention) so every sentence matches the table rows.
 function briefingDayKey(ms){
  const d=new Date(ms);
- return Number.isFinite(d.getTime())?new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Istanbul",year:"numeric",month:"2-digit",day:"2-digit"}).format(d):"";
+ return Number.isFinite(d.getTime())?new Intl.DateTimeFormat("en-CA",{timeZone:"UTC",year:"numeric",month:"2-digit",day:"2-digit"}).format(d):"";
 }
 function briefingDayTitle(key){
  const d=new Date(key+"T12:00:00Z");
@@ -1079,11 +1081,12 @@ function briefingDayTitle(key){
  return name.charAt(0).toLocaleUpperCase("tr-TR")+name.slice(1);
 }
 function briefingClock(ms){
- return new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(ms));
+ return new Intl.DateTimeFormat("tr-TR",{timeZone:"UTC",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(ms));
 }
 function briefingDayKeys(nowMs,count){
- const today=briefingDayKey(nowMs),out=[];
- const base=Date.parse(today+"T00:00:00+03:00");
+ // "Today" is the Istanbul civil date; the keys that follow are table-clock days.
+ const today=briefingDayKey(nowMs+3*3600000),out=[];
+ const base=Date.parse(today+"T00:00:00Z");
  for(let i=0;i<count;i++)out.push(briefingDayKey(base+i*86400000+12*3600000));
  return out;
 }
@@ -1113,8 +1116,8 @@ function briefingRainLines(points,nowMs){
   if(!visible.length){lines.push(briefingDayTitle(key)+" · yağış yok");continue;}
   for(const s of visible){
    const end=s.end+stepH*3600000;
-   const a=Number(new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Istanbul",hour:"2-digit",hourCycle:"h23"}).format(new Date(s.start)));
-   const b=Number(new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Istanbul",hour:"2-digit",hourCycle:"h23"}).format(new Date(s.end)));
+   const a=Number(new Intl.DateTimeFormat("en-GB",{timeZone:"UTC",hour:"2-digit",hourCycle:"h23"}).format(new Date(s.start)));
+   const b=Number(new Intl.DateTimeFormat("en-GB",{timeZone:"UTC",hour:"2-digit",hourCycle:"h23"}).format(new Date(s.end)));
    const p=period(a,b);
    lines.push(briefingDayTitle(key)+" · "+briefingClock(s.start)+"–"+briefingClock(end)+(p?" · "+p:"")+" · "+s.sum.toLocaleString("tr-TR",{minimumFractionDigits:1,maximumFractionDigits:1})+" mm");
   }

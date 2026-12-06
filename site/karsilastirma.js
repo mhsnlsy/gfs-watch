@@ -34,8 +34,9 @@
 
   function trLabel(ms) {
     const date = new Date(ms);
-    const day = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", weekday: "short", day: "2-digit", month: "2-digit" }).format(date);
-    const clock = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(date);
+    // Model-table clock: the UTC clock of the valid time, labelled TSİ by product convention.
+    const day = new Intl.DateTimeFormat("tr-TR", { timeZone: "UTC", weekday: "short", day: "2-digit", month: "2-digit" }).format(date);
+    const clock = new Intl.DateTimeFormat("tr-TR", { timeZone: "UTC", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(date);
     return day + " " + clock;
   }
   function runLabel(iso) {
@@ -202,7 +203,7 @@
         tickFs.push(fMax);
       }
     }
-    const dayLabel = f => new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", weekday: "short", day: "2-digit" }).format(new Date(result.refInit + f * HOUR));
+    const dayLabel = f => new Intl.DateTimeFormat("tr-TR", { timeZone: "UTC", weekday: "short", day: "2-digit" }).format(new Date(result.refInit + f * HOUR));
     const panelGeom = index => {
       const col = index % cols, row = Math.floor(index / cols);
       return { col, row, left: colLeft(col), top: 24 + row * (panelH + gap) };

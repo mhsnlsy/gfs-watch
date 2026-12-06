@@ -310,8 +310,8 @@ assert.ok(source.includes("Sınırlayıcı etken yok"), "every alert card keeps 
   assert.ok(html.includes("GFS:") && html.includes("AIFS:"), "both models are presented under clear labels");
   assert.ok(/(sulu kar|kar) \((düşük|orta|yüksek)/.test(html), "GFS likelihood is written in plain language: " + html);
   const firstSnowy = day.steps.find(step => step.cat === "mixed" || step.cat === "snow");
-  const localStart = String((new Date(firstSnowy.stamp).getUTCHours() + 3) % 24).padStart(2, "0");
-  assert.ok(html.includes(localStart + "–"), "the table row at 06:00 TSİ is the 06–09 slice, so a run starts at the row hour");
+  const localStart = String(new Date(firstSnowy.stamp).getUTCHours()).padStart(2, "0");
+  assert.ok(html.includes(localStart + "–"), "the table row labelled 06 is the 06–09 slice, so a run starts at the row label (table clock, no +3 h)");
   assert.ok(api.leadSentence(res.days).includes("En belirgin ihtimal (GFS)"), "lead sentence identifies GFS plainly");
   assert.equal(day.steps.length <= 8, true);
 
@@ -376,18 +376,18 @@ assert.ok(!source.includes("Kar beklenmeyen günler:"), "the card never lists da
   ];
   const summary = plain(api.daySummary(parentheticalSteps));
   assert.match(summary,
-    /GFS: 03–06 kar \(Düşük; tutması zor\) · 06–09 kar \(Düşük; zeminde tutabilir\)/,
+    /GFS: 00–03 kar \(Düşük; tutması zor\) · 03–06 kar \(Düşük; zeminde tutabilir\)/,
     "GFS parentheticals end their own sentences and separate settling states");
   assert.match(summary,
-    /AIFS: 03–09 kar \(tutması zor\) · 09–15 kar \(zeminde tutabilir\)/,
+    /AIFS: 00–06 kar \(tutması zor\) · 06–12 kar \(zeminde tutabilir\)/,
     "AIFS parentheticals end their own sentences and separate settling states");
-  assert.doesNotMatch(summary, /03–09 \(zeminde|09–15 \(zeminde/,
+  assert.doesNotMatch(summary, /00–06 \(zeminde|06–12 \(zeminde/,
     "settling notes must not interrupt a time-range phrase");
 }
 
 
 {
-  const start = Date.parse("2026-12-03T21:00:00Z"); // 00:00 TSİ
+  const start = Date.parse("2026-12-04T00:00:00Z"); // 00 on the model-table clock
   const hour = 3600000;
   const adjacentSnowSteps = [
     {
@@ -434,18 +434,18 @@ assert.ok(!source.includes("Kar beklenmeyen günler:"), "the card never lists da
       gfs: { rain: 0 }, aifs: nextSlice, aifsCat: "snow" }
   ]));
   assert.match(aifsSummary,
-    /AIFS: 03–15 kar \(zeminde tutabilir\)/,
+    /AIFS: 00–12 kar \(zeminde tutabilir\)/,
     "consecutive AIFS six-hour windows with the same verdict merge into one range");
-  assert.doesNotMatch(aifsSummary, /03–03|09–09/,
+  assert.doesNotMatch(aifsSummary, /00–00|06–06/,
     "AIFS must never render zero-duration clock ranges");
-  // A full day of identical AIFS windows reads "gün boyu", never 03–03.
+  // A full day of identical AIFS windows reads "gün boyu", never 00–00.
   const fullDay = plain(api.daySummary([0, 6, 12, 18].map(offset => ({
     cat: "none", startStamp: stamp + offset * 3600000, endStamp: stamp + (offset + 3) * 3600000,
     gfs: { rain: 0 }, aifsCat: "mixed",
     aifs: { sticks: false, window: { from: stamp + offset * 3600000, to: stamp + (offset + 6) * 3600000 } }
   }))));
   assert.match(fullDay, /AIFS: gün boyu sulu kar/);
-  assert.doesNotMatch(fullDay, /03–03/);
+  assert.doesNotMatch(fullDay, /00–00/);
   // Mixed then snow stays in clock order instead of grouping by type.
   const ordered = plain(api.daySummary([
     { cat: "none", startStamp: stamp, endStamp: stamp + 3 * 3600000, gfs: { rain: 0 }, aifsCat: "mixed",
@@ -453,7 +453,7 @@ assert.ok(!source.includes("Kar beklenmeyen günler:"), "the card never lists da
     { cat: "none", startStamp: stamp + 6 * 3600000, endStamp: stamp + 9 * 3600000, gfs: { rain: 0 }, aifsCat: "snow",
       aifs: { sticks: false, window: { from: stamp + 6 * 3600000, to: stamp + 12 * 3600000 } } }
   ]));
-  assert.match(ordered, /AIFS: 03–09 sulu kar · 09–15 kar \(tutması zor\)/);
+  assert.match(ordered, /AIFS: 00–06 sulu kar · 06–12 kar \(tutması zor\)/);
 }
 
 console.log("Weather alerts: adjacent GFS probability ranges and exact AIFS six-hour windows passed.");

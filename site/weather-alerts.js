@@ -25,24 +25,27 @@
     minimumFractionDigits: 1, maximumFractionDigits: 1
   });
 
+  // Alert hours are written exactly as the model tables print them: the table shows the
+  // UTC clock of each valid time (labelled TSİ by product convention), so the day keys and
+  // hour labels here use the same clock. Do not convert to real Istanbul time.
   function localDateKey(ms) {
     const parts = new Intl.DateTimeFormat("en-CA", {
-      timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit"
+      timeZone: "UTC", year: "numeric", month: "2-digit", day: "2-digit"
     }).formatToParts(new Date(ms));
     const part = type => parts.find(item => item.type === type)?.value || "";
     return part("year") + "-" + part("month") + "-" + part("day");
   }
 
   function localDayLabel(key) {
-    const date = new Date(key + "T12:00:00+03:00");
+    const date = new Date(key + "T12:00:00Z");
     return new Intl.DateTimeFormat("tr-TR", {
-      timeZone: "Europe/Istanbul", weekday: "short", day: "numeric", month: "short"
+      timeZone: "UTC", weekday: "short", day: "numeric", month: "short"
     }).format(date);
   }
 
   function localTimeLabel(ms) {
     return new Intl.DateTimeFormat("tr-TR", {
-      timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+      timeZone: "UTC", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
     }).format(new Date(ms));
   }
 
@@ -264,8 +267,10 @@
   }
 
   // AIFS precipitation is published as native six-hour totals at F006, F012, ...
-  // Keep the alert window at six hours even when legacy interval metadata is missing
-  // or incorrect. The 3-hour rows between native endpoints do not carry their own rain.
+  // Table convention (canonical for the whole site): the row label is the START of the
+  // period, so a total shown on the 00 row falls after 00 and covers 00–06. The window is
+  // always six hours even when legacy interval metadata is missing or incorrect. The
+  // 3-hour rows between native endpoints do not carry their own rain.
   function aifsSliceAt(doc, stamp) {
     const run = latestAifsRun(doc);
     const point = aifsPointAtTime(run, stamp);

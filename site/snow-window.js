@@ -113,8 +113,9 @@
     return { startMs, models, wintry, windows: result };
   }
 
-  const dayFmt = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", weekday: "short", day: "numeric", month: "short" });
-  const clockFmt = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  // Model-table clock: the UTC clock of the valid time, labelled TSİ by product convention.
+  const dayFmt = new Intl.DateTimeFormat("tr-TR", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" });
+  const clockFmt = new Intl.DateTimeFormat("tr-TR", { timeZone: "UTC", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   const dayName = ms => dayFmt.format(new Date(ms));
   const clock = ms => clockFmt.format(new Date(ms));
   const dec = (v, d) => v.toFixed(d).replace(".", ",");
