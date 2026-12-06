@@ -23,6 +23,7 @@
     if (out.todayMean !== null) {
       const colder = list.filter(r => r.mean < out.todayMean).length;
       out.colderYears = colder;
+      out.sameYears = list.filter(r => r.mean === out.todayMean).length;
       out.percentile = Math.round(colder / list.length * 100);
       out.verdict = out.percentile >= 85 ? "warm" : out.percentile <= 15 ? "cold" : "normal";
     }
@@ -44,7 +45,13 @@
   function describe(a) {
     const lines = [];
     if (a.todayMean !== null) {
-      lines.push({ label: "Sıcaklık", value: VERDICT[a.verdict], detail: a.n + " yılın " + a.colderYears + "’i bugünün ortalamasından daha soğuktu (%" + a.percentile + ")." });
+      const warmer = a.n - a.colderYears - a.sameYears;
+      const detail = a.verdict === "cold"
+        ? a.n + " yıldan " + warmer + " tanesinde bu tarih bugünden daha sıcaktı."
+        : a.verdict === "warm"
+          ? a.n + " yıldan " + a.colderYears + " tanesinde bu tarih bugünden daha soğuktu."
+          : a.n + " yıldan " + a.colderYears + " tanesi bugünden daha soğuktu, " + warmer + " tanesi daha sıcaktı.";
+      lines.push({ label: "Sıcaklık", value: VERDICT[a.verdict], detail: detail + " Gün bitmediği için değişebilir." });
     }
     if (a.wetYears !== undefined) {
       lines.push({ label: "Yağış olasılığı", value: "%" + a.wetPercent, detail: a.precipYears + " yılın " + a.wetYears + "’inde bu tarihte en az " + WET_MM + " mm yağış düştü." });
