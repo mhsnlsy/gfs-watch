@@ -499,7 +499,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         return y+"-"+m+"-"+d;
       };
       const istanbulDateKey=value=>{
-        const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Istanbul",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date(value));
+        const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"UTC",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date(value));
         const y=parts.find(p=>p.type==="year")?.value||"";
         const m=parts.find(p=>p.type==="month")?.value||"";
         const d=parts.find(p=>p.type==="day")?.value||"";
@@ -532,7 +532,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       if(forecastDateRange && steps.length){
         const firstDate=new Date(steps[0].valid_time_utc);
         const lastDate=new Date(steps[steps.length-1].valid_time_utc);
-        const fmt=new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",day:"2-digit",month:"2-digit"});
+        const fmt=new Intl.DateTimeFormat("tr-TR",{timeZone:"UTC",day:"2-digit",month:"2-digit"});
         forecastDateRange.textContent=fmt.format(firstDate)+"–"+fmt.format(lastDate);
       }
       const futureSteps=steps.filter(step=>step&&step.valid_time_utc&&istanbulDateKey(step.valid_time_utc)>=todayKey);
@@ -631,7 +631,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       if(note){
         const first=futureSteps.length?new Date(futureSteps[0].valid_time_utc):null;
         const last=futureSteps.length?new Date(futureSteps[futureSteps.length-1].valid_time_utc):null;
-        const fmtDate=d=>d?new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",day:"2-digit",month:"2-digit"}).format(d):"—";
+        const fmtDate=d=>d?new Intl.DateTimeFormat("tr-TR",{timeZone:"UTC",day:"2-digit",month:"2-digit"}).format(d):"—";
         note.innerHTML="Güncel GFS adımı + 120 saat tahmin<br>"+fmtDate(first)+"–"+fmtDate(last);
       }
       return currentStep;
@@ -649,12 +649,12 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         renderPressureText(centers);
         const currentHour=Number(currentStep&&currentStep.forecast_hour||0);
         const currentValid=currentStep&&currentStep.valid_time_utc?new Date(currentStep.valid_time_utc):null;
-        const currentClock=currentValid?new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",day:"2-digit",month:"long",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(currentValid)+" TSİ":"—";
+        const currentClock=currentValid?new Intl.DateTimeFormat("tr-TR",{timeZone:"UTC",day:"2-digit",month:"long",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(currentValid)+" TSİ":"—";
         const currentHeading=document.querySelector(".pressure-current .pressure-summary-title");
         if(currentHeading)currentHeading.textContent="📍 Güncel GFS merkezleri · f"+String(currentHour).padStart(3,"0")+" · "+currentClock;
         if(centers.length){
           const cycle=payload.cycle_utc?new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(payload.cycle_utc)):"—";
-          const validLabel=currentValid?new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(currentValid)+" TSİ":"—";
+          const validLabel=currentValid?new Intl.DateTimeFormat("tr-TR",{timeZone:"UTC",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(currentValid)+" TSİ":"—";
           const diameter=Number(analysis&&analysis.diameter_km)||3000;
           const detector=String(payload.detector_version||"—");
           list.innerHTML += '<li class="pressure-source-note">NOAA GFS 0.25° GRIB2 · '+esc(cycle)+' döngüsü · f'+String(currentHour).padStart(3,"0")+' · geçerlilik '+esc(validLabel)+' · '+diameter.toLocaleString("tr-TR")+' km ana çap + 500 km merkez tamponu · dedektör '+esc(detector)+'</li>';
@@ -1862,14 +1862,14 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       }
 
       const dayLabel=stamp=>{
-        const name=new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",weekday:"long"}).format(new Date(stamp));
+        const name=new Intl.DateTimeFormat("tr-TR",{timeZone:"UTC",weekday:"long"}).format(new Date(stamp));
         return name.charAt(0).toLocaleUpperCase("tr-TR")+name.slice(1);
       };
       const magnitude=value=>fmt(Math.abs(value),1)+"°C";
       const shownDelta=value=>Math.round(value*10)/10;
       const points=briefingWindowPoints(briefingForecastPoints(),now);
-      const istanbulHour=stamp=>Number(new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Istanbul",hour:"2-digit",hourCycle:"h23"}).format(new Date(stamp)));
-      const istanbulDay=stamp=>new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Istanbul",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(stamp));
+      const istanbulHour=stamp=>Number(new Intl.DateTimeFormat("en-GB",{timeZone:"UTC",hour:"2-digit",hourCycle:"h23"}).format(new Date(stamp)));
+      const istanbulDay=stamp=>new Intl.DateTimeFormat("en-CA",{timeZone:"UTC",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(stamp));
       const holdingClimb=key=>{
         const rows=points.filter(point=>istanbulDay(point.stamp)===key&&Number.isFinite(point.temp));
         const morning=rows.filter(point=>istanbulHour(point.stamp)<=9).map(point=>point.temp);
@@ -1996,7 +1996,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       }else{
         add(0,"Önümüzdeki beş gün boyunca sıcaklık belirgin değişim göstermeden stabil seyrediyor.");
       }
-      const dayIndex=stamp=>Math.round((Date.parse(istanbulDay(stamp)+"T00:00:00Z")-Date.parse(istanbulDay(now)+"T00:00:00Z"))/86400000);
+      const dayIndex=stamp=>Math.round((Date.parse(istanbulDay(stamp)+"T00:00:00Z")-Date.parse(istanbulCivilDayKeys(now,1)[0]+"T00:00:00Z"))/86400000);
       const winds=windDays(briefingWindowPoints(briefingForecastPoints(),now));
       const periods=[];
       for(const item of winds){
