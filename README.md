@@ -233,3 +233,19 @@ node scripts/test_koy_climate_nightly.mjs
 node scripts/test_koy_climate_contract.mjs
 node scripts/test_istanbul_climate_ui.mjs
 ```
+
+## Ev istasyonu (Tuya / Smart Life sıcaklık-nem sensörü)
+
+Novato Wi-Fi sensörü (SHT40) Tuya bulutundan okunur ve anasayfada istasyon kartının altında
+"Ev istasyonu · bilgi amaçlı" kartı olarak gösterilir. MGM/ENKA istasyon toplamasından ve
+model puanlamasından bağımsızdır; yapılandırılmamışsa kart hiç görünmez.
+
+Kurulum:
+1. Sensörü Smart Life uygulamasına ekle (cihaz ekranında °C seçili olsun).
+2. iot.tuya.com'da bulut projesi oluştur, Smart Life hesabını projeye bağla; cihaz görünsün.
+3. GitHub → Settings → Secrets → Actions: `TUYA_CLIENT_ID`, `TUYA_CLIENT_SECRET`, `TUYA_DEVICE_ID`
+   (ve veri merkezi Orta Avrupa değilse `TUYA_ENDPOINT`, ör. `https://openapi.tuyaeu.com`).
+4. "Deploy Cloudflare Station Service" iş akışını çalıştır; sırlar Worker'a yazılır.
+
+Uç noktalar: `/api/home`, `/api/home/history?hours=24`, `/api/home/collect` (elle tetikleme, 60 sn sınırlı).
+Sensör 10 dakikada bir sorgulanır (normal turda tek Tuya API çağrısı).

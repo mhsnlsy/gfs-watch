@@ -84,6 +84,11 @@ jobs:
       - name: Test station history switching
         run: node scripts/test_station_history_switch.mjs
 
+      - name: Test home sensor (Tuya) parsing, signing and polling
+        run: |
+          node scripts/test_home_sensor.mjs
+          node --check site/home-station.js
+
       - name: Test ENKA camera overlay fallback
         run: node scripts/test_enka_camera_fallback.mjs
 

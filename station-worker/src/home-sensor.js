@@ -1,0 +1,267 @@
+// Ev istasyonu: Tuya/Smart Life Wi-Fi sıcaklık-nem sensörü (Novato, SHT40).
+//
+// Bu modül bilerek MGM/ENKA istasyonlarından (STATION_DEFS, collectAll) AYRI tutulur:
+//  - Tuya yapılandırılmamışsa ya da bulut hata verirse mevcut istasyon toplama,
+//    /collect yanıtı ve deploy doğrulamaları hiç etkilenmez.
+//  - Ev sensörü model gerçekleşme puanlamasına katılmaz; yalnızca bilgi amaçlıdır.
+//
+// Tuya bulut API kotasını korumak için sensör 10 dakikada bir sorgulanır, erişim
+// jetonu ve ölçek bilgisi D1'de önbelleğe alınır (normal turda tek API çağrısı).
+
+const TUYA_DEFAULT_ENDPOINT = "https://openapi.tuyaeu.com";
+const POLL_EVERY_MINUTES = 10;
+const MIN_MANUAL_INTERVAL_MS = 60 * 1000;
+// Sensör değişim yoksa en geç saatte bir bildirir; buna pay bırakıp bayatlık eşiği.
+const LIVE_MAX_AGE_MINUTES = 75;
+
+const TEMPERATURE_CODES = ["va_temperature", "temp_current", "temperature"];
+const HUMIDITY_CODES = ["va_humidity", "humidity_value", "humidity_current", "humidity"];
+const BATTERY_CODES = ["battery_percentage", "battery_state_value"];
+
+export function homeSensorConfigured(env) {
+  return Boolean(env && env.TUYA_CLIENT_ID && env.TUYA_CLIENT_SECRET && env.TUYA_DEVICE_ID);
+}
+
+function hex(buffer) {
+  return [...new Uint8Array(buffer)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+async function sha256Hex(text) {
+  return hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+}
+async function hmacHexUpper(message, secret) {
+  const key = await crypto.subtle.importKey(
+    "raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+  );
+  return hex(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(message))).toUpperCase();
+}
+
+// Tuya "yeni" imza şeması: client_id + [access_token] + t + nonce + stringToSign
+export async function tuyaSignature({ clientId, secret, accessToken = "", t, nonce, method, pathWithQuery, body = "" }) {
+  const stringToSign = [method.toUpperCase(), await sha256Hex(body), "", pathWithQuery].join("\n");
+  return hmacHexUpper(clientId + accessToken + t + nonce + stringToSign, secret);
+}
+
+async function tuyaRequest(env, pathWithQuery, accessToken = "") {
+  const clientId = env.TUYA_CLIENT_ID;
+  const secret = env.TUYA_CLIENT_SECRET;
+  const endpoint = (env.TUYA_ENDPOINT || TUYA_DEFAULT_ENDPOINT).replace(/\/+$/, "");
+  const t = String(Date.now());
+  const nonce = crypto.randomUUID();
+  const sign = await tuyaSignature({ clientId, secret, accessToken, t, nonce, method: "GET", pathWithQuery });
+  const headers = { client_id: clientId, sign, t, nonce, sign_method: "HMAC-SHA256" };
+  if (accessToken) headers.access_token = accessToken;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
+  let response;
+  try {
+    response = await fetch(endpoint + pathWithQuery, { method: "GET", headers, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+  if (!response.ok) throw new Error("Tuya HTTP " + response.status);
+  const doc = await response.json();
+  if (!doc || doc.success !== true) {
+    const error = new Error("Tuya hata " + (doc && doc.code) + ": " + (doc && doc.msg));
+    error.tuyaCode = doc && doc.code;
+    throw error;
+  }
+  return doc.result;
+}
+
+async function getState(env, key) {
+  const row = await env.STATIONS_DB.prepare("SELECT value FROM home_sensor_state WHERE key = ?").bind(key).first();
+  return row ? row.value : null;
+}
+async function setState(env, key, value) {
+  await env.STATIONS_DB.prepare(
+    "INSERT INTO home_sensor_state (key, value, updated_at_utc) VALUES (?, ?, ?) " +
+    "ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at_utc=excluded.updated_at_utc"
+  ).bind(key, value, new Date().toISOString()).run();
+}
+
+async function getAccessToken(env, forceRefresh = false) {
+  if (!forceRefresh) {
+    const cached = await getState(env, "token");
+    if (cached) {
+      try {
+        const token = JSON.parse(cached);
+        if (token.access_token && Date.now() < token.expires_at_ms - 5 * 60 * 1000) return token.access_token;
+      } catch (_) { /* bozuk önbellek: yeniden al */ }
+    }
+  }
+  const result = await tuyaRequest(env, "/v1.0/token?grant_type=1");
+  await setState(env, "token", JSON.stringify({
+    access_token: result.access_token,
+    expires_at_ms: Date.now() + Number(result.expire_time || 7200) * 1000
+  }));
+  return result.access_token;
+}
+
+async function withToken(env, run) {
+  let token = await getAccessToken(env);
+  try {
+    return await run(token);
+  } catch (error) {
+    // 1010 = token geçersiz/süresi dolmuş: bir kez yenileyip tekrar dene.
+    if (String(error && error.tuyaCode) === "1010") {
+      token = await getAccessToken(env, true);
+      return run(token);
+    }
+    throw error;
+  }
+}
+
+// Cihazın status değerlerinin ölçeklerini (ör. va_temperature scale=1 → değer/10) öğrenir.
+async function getScales(env) {
+  const cached = await getState(env, "scales");
+  if (cached) {
+    try { return JSON.parse(cached); } catch (_) { /* yeniden al */ }
+  }
+  const spec = await withToken(env, token =>
+    tuyaRequest(env, "/v1.0/devices/" + encodeURIComponent(env.TUYA_DEVICE_ID) + "/specifications", token));
+  const scales = {};
+  for (const item of (spec && spec.status) || []) {
+    try {
+      const values = typeof item.values === "string" ? JSON.parse(item.values) : item.values;
+      if (values && Number.isFinite(Number(values.scale))) scales[item.code] = Number(values.scale);
+    } catch (_) { /* ölçeksiz kod */ }
+  }
+  await setState(env, "scales", JSON.stringify(scales));
+  return scales;
+}
+
+function pick(statusMap, codes) {
+  for (const code of codes) {
+    if (Object.prototype.hasOwnProperty.call(statusMap, code)) return { code, value: statusMap[code] };
+  }
+  return null;
+}
+
+// Saf fonksiyon: Tuya status listesi → ölçülmüş değerler. Test edilebilir olsun diye export.
+export function parseHomeStatus(statusList, scales = {}) {
+  const map = {};
+  for (const item of statusList || []) if (item && item.code) map[item.code] = item.value;
+
+  if (String(map.temp_unit_convert || "c").toLowerCase() === "f") {
+    throw new Error("Sensör °F gösteriyor; cihaz ayarından °C seçin (temp_unit_convert=f)");
+  }
+  const t = pick(map, TEMPERATURE_CODES);
+  const h = pick(map, HUMIDITY_CODES);
+  if (!t || !h) throw new Error("Tuya yanıtında sıcaklık/nem kodu bulunamadı: " + Object.keys(map).join(","));
+
+  const scaled = (entry, fallbackScale) => {
+    const raw = Number(entry.value);
+    if (!Number.isFinite(raw)) return null;
+    const scale = Number.isFinite(scales[entry.code]) ? scales[entry.code] : fallbackScale;
+    return raw / Math.pow(10, scale);
+  };
+  const temperature = scaled(t, 1);
+  let humidity = scaled(h, 0);
+  if (Number.isFinite(humidity) && humidity > 100 && humidity <= 1000 && !Number.isFinite(scales[h.code])) humidity /= 10;
+
+  if (!Number.isFinite(temperature) || temperature < -40 || temperature > 70) {
+    throw new Error("Ev sensörü sıcaklığı geçersiz: " + t.value + " (" + t.code + ")");
+  }
+  if (!Number.isFinite(humidity) || humidity < 0 || humidity > 100) {
+    throw new Error("Ev sensörü nemi geçersiz: " + h.value + " (" + h.code + ")");
+  }
+  const b = pick(map, BATTERY_CODES);
+  let battery = b ? Number(b.value) : null;
+  // battery_state_value bazı cihazlarda low/middle/high metnidir; yüzde değilse yok say.
+  if (!Number.isFinite(battery) || battery < 0 || battery > 100) battery = null;
+  return {
+    temperature_c: Math.round(temperature * 10) / 10,
+    humidity_percent: Math.round(humidity * 10) / 10,
+    battery_percent: battery
+  };
+}
+
+export function homeStatusFromAge(ageMinutes, online) {
+  if (ageMinutes === null || !Number.isFinite(ageMinutes)) return "unknown";
+  if (ageMinutes <= LIVE_MAX_AGE_MINUTES && online !== false) return "live";
+  return "stale";
+}
+
+export function shouldPollNow(scheduledTimeMs) {
+  return new Date(scheduledTimeMs).getUTCMinutes() % POLL_EVERY_MINUTES === 0;
+}
+
+export async function collectHomeSensor(env, triggerSource = "cron", { force = false } = {}) {
+  if (!homeSensorConfigured(env)) return { ok: false, configured: false, error: "Tuya yapılandırılmadı" };
+  const startedAt = Date.now();
+  const nowIso = new Date(startedAt).toISOString();
+  try {
+    if (force) {
+      const last = Date.parse((await getState(env, "last_attempt_utc")) || "");
+      if (Number.isFinite(last) && startedAt - last < MIN_MANUAL_INTERVAL_MS) {
+        return { ok: false, configured: true, error: "Çok sık deneme; en az 60 sn bekleyin", throttled: true };
+      }
+    }
+    await setState(env, "last_attempt_utc", nowIso);
+    const scales = await getScales(env);
+    const device = await withToken(env, token =>
+      tuyaRequest(env, "/v1.0/devices/" + encodeURIComponent(env.TUYA_DEVICE_ID), token));
+    const reading = parseHomeStatus(device && device.status, scales);
+    const updateSec = Number(device && device.update_time);
+    const observedAt = Number.isFinite(updateSec) && updateSec > 0
+      ? new Date(updateSec * 1000).toISOString() : nowIso;
+    await env.STATIONS_DB.prepare(
+      "INSERT OR IGNORE INTO home_sensor_history (observed_at_utc, fetched_at_utc, temperature_c, humidity_percent, battery_percent) " +
+      "VALUES (?, ?, ?, ?, ?)"
+    ).bind(observedAt, nowIso, reading.temperature_c, reading.humidity_percent, reading.battery_percent).run();
+    await setState(env, "online", device && device.online === false ? "0" : "1");
+    await setState(env, "last_success_utc", nowIso);
+    await setState(env, "last_error", "");
+    return { ok: true, configured: true, observed_at_utc: observedAt, duration_ms: Date.now() - startedAt };
+  } catch (error) {
+    const message = String(error && error.message || error);
+    console.error("[HOME SENSOR " + triggerSource + "]", message);
+    try { await setState(env, "last_error", message.slice(0, 300)); } catch (_) { /* sessiz */ }
+    return { ok: false, configured: true, error: message, duration_ms: Date.now() - startedAt };
+  }
+}
+
+export async function getHomeCurrent(env, wetBulbC) {
+  if (!homeSensorConfigured(env)) return { configured: false };
+  const row = await env.STATIONS_DB.prepare(
+    "SELECT observed_at_utc, fetched_at_utc, temperature_c, humidity_percent, battery_percent " +
+    "FROM home_sensor_history ORDER BY observed_at_utc DESC LIMIT 1"
+  ).first();
+  const [online, lastSuccess, lastError] = await Promise.all([
+    getState(env, "online"), getState(env, "last_success_utc"), getState(env, "last_error")
+  ]);
+  if (!row) {
+    return { configured: true, has_data: false, last_error: lastError || null };
+  }
+  const age = (Date.now() - Date.parse(row.observed_at_utc)) / 60000;
+  const ageMinutes = Number.isFinite(age) ? Math.max(0, Math.round(age * 10) / 10) : null;
+  const isOnline = online === "0" ? false : true;
+  return {
+    configured: true,
+    has_data: true,
+    station_id: "HOME-NOVATO-SHT40",
+    station_name: "Ev istasyonu",
+    source: "Novato Wi-Fi sıcaklık/nem sensörü (Tuya bulut)",
+    informational_only: true,
+    observed_at_utc: row.observed_at_utc,
+    fetched_at_utc: row.fetched_at_utc,
+    age_minutes: ageMinutes,
+    status: homeStatusFromAge(ageMinutes, isOnline),
+    online: isOnline,
+    temperature_c: row.temperature_c,
+    humidity_percent: row.humidity_percent,
+    wet_bulb_c: typeof wetBulbC === "function" ? wetBulbC(row.temperature_c, row.humidity_percent) : null,
+    battery_percent: row.battery_percent,
+    last_success_utc: lastSuccess || null,
+    last_error: lastError || null
+  };
+}
+
+export async function getHomeHistory(env, hours) {
+  const since = new Date(Date.now() - hours * 3600000).toISOString();
+  const rows = await env.STATIONS_DB.prepare(
+    "SELECT observed_at_utc, temperature_c, humidity_percent, battery_percent FROM home_sensor_history " +
+    "WHERE observed_at_utc >= ? ORDER BY observed_at_utc ASC LIMIT 20000"
+  ).bind(since).all();
+  return (rows && rows.results) || [];
+}

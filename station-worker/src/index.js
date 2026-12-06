@@ -8,6 +8,12 @@ import {
   shouldUseCameraFallback
 } from "./enka-camera.js";
 import { feelsLike } from "./feels-like.js";
+import {
+  collectHomeSensor,
+  getHomeCurrent,
+  getHomeHistory,
+  shouldPollNow
+} from "./home-sensor.js";
 
 const STATION_DEFS = {
   enka: {
@@ -1276,6 +1282,32 @@ export default {
       });
     }
 
+    // Ev istasyonu (Tuya sensörü): STATION_DEFS/collectAll'dan bağımsız, hata yalıtımlı.
+    if (path === "/api/home" || path === "/home") {
+      try {
+        const home = await getHomeCurrent(env, wetBulbC);
+        if (!home.configured) return json({ ok: false, configured: false, error: "Ev istasyonu yapılandırılmadı" }, 404);
+        if (!home.has_data) return json({ ok: false, ...home, error: "Henüz ev sensörü verisi yok" }, 404);
+        return json({ ok: true, station: home, updated_at_utc: new Date().toISOString() });
+      } catch (error) {
+        return json({ ok: false, error: String(error && error.message || error) }, 503);
+      }
+    }
+    if (path === "/api/home/history") {
+      const requested = Number(url.searchParams.get("hours") || 24);
+      const hours = Math.max(1, Math.min(MAX_HISTORY_HOURS, Number.isFinite(requested) ? requested : 24));
+      try {
+        const samples = await getHomeHistory(env, hours);
+        return json({ ok: true, hours, count: samples.length, samples, updated_at_utc: new Date().toISOString() });
+      } catch (error) {
+        return json({ ok: false, error: String(error && error.message || error) }, 503);
+      }
+    }
+    if (path === "/api/home/collect") {
+      const result = await collectHomeSensor(env, "manual", { force: true });
+      return json({ ok: result.ok, result, collected_at_utc: new Date().toISOString() }, result.ok ? 200 : (result.configured === false ? 404 : 502));
+    }
+
     if (path === "/api/health" || path === "/health") {
       const rows = [];
       for (const key of Object.keys(STATION_DEFS)) {
@@ -1344,6 +1376,13 @@ export default {
       await collectAll(env, "cron").catch(error => {
         console.error("[SCHEDULED COLLECTION]", error && error.message || error);
       });
+
+      // Ev sensörü 10 dakikada bir; hatası yukarıdaki istasyon toplamayı asla etkilemez.
+      if (shouldPollNow(event.scheduledTime)) {
+        await collectHomeSensor(env, "cron").catch(error => {
+          console.error("[HOME SENSOR SCHEDULED]", error && error.message || error);
+        });
+      }
 
       if (event.cron !== MONTH_END_SNAPSHOT_CRON) return;
       const target = getLocalMonthSnapshotTarget(event.scheduledTime);
