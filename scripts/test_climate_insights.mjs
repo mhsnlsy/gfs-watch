@@ -20,3 +20,11 @@ assert.equal(api.analyze([["x", 1]], 5, true), null);
 assert.equal(api.describe(api.analyze(hist, null, false)).length, 0);
 assert.equal(api.describe(a).length, 3);
 console.log("climate insights ok");
+// Gün batımı: 6 Aralık İstanbul ≈ 17:35 TSİ (UTC+3) = 14:35 UTC
+const sun = api.sunsetUtcMinutes(new Date(Date.UTC(2026, 11, 6, 12)));
+assert.ok(sun > 14 * 60 + 25 && sun < 14 * 60 + 50, "kış gün batımı: " + sun);
+const june = api.sunsetUtcMinutes(new Date(Date.UTC(2026, 5, 21, 12)));
+assert.ok(june > 17 * 60 + 20 && june < 17 * 60 + 40, "yaz gün batımı: " + june);
+assert.equal(api.dayIsOpen(new Date(Date.UTC(2026, 11, 6, 12, 0))), true);
+assert.equal(api.dayIsOpen(new Date(Date.UTC(2026, 11, 6, 15, 0))), false);
+console.log("sunset ok");
