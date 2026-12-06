@@ -1026,10 +1026,16 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         const resumesAt=orderedRain
           .filter(period=>period.start>dryAt)
           .sort((a,b)=>a.start-b.start)[0];
+        // Sentence times are ECMWF table row labels: the dry range runs from the first row after
+        // the last rainy row to the last dry row before the next rainy row; the resume time is
+        // that next rainy row's own label.
+        const dryRows=points.filter(p=>p.stamp>dryAt&&(!resumesAt||p.stamp<resumesAt.end));
+        const dryFrom=dryRows.length?dryRows[0].stamp:dryAt;
         if(resumesAt){
-          forecast.textContent="MeteoPT ECMWF tahminine göre kuru aralık: "+dateTime(dryAt)+"–"+dateTime(resumesAt.start)+". Yağışın "+dateTime(resumesAt.start)+" itibarıyla yeniden başlaması bekleniyor.";
+          const dryTo=dryRows.length?dryRows[dryRows.length-1].stamp:dryFrom;
+          forecast.textContent="MeteoPT ECMWF tahminine göre kuru aralık: "+dateTime(dryFrom)+"–"+dateTime(dryTo)+". Yağışın "+dateTime(resumesAt.end)+" itibarıyla yeniden başlaması bekleniyor.";
         }else{
-          forecast.textContent="MeteoPT ECMWF tahminine göre "+dateTime(dryAt)+" itibarıyla yağış sona eriyor; tahmin süresinin kalanında yeniden yağış görünmüyor.";
+          forecast.textContent="MeteoPT ECMWF tahminine göre "+dateTime(dryFrom)+" itibarıyla yağış sona eriyor; tahmin süresinin kalanında yeniden yağış görünmüyor.";
         }
       }else if(upcoming.length){
         const next=upcoming[0],forecastAt=next.end,hours=Math.max(0,(forecastAt-tableClockNow)/3600000);
