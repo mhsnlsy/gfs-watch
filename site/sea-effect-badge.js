@@ -1,14 +1,19 @@
-// Live sea-effect precipitation badge on the live station card: measured rain plus two-layer GFS wind support.
+// Live sea-effect precipitation badge on the live station card: ECMWF precipitation for the current
+// time step (>= 0.1 mm), land colder than the sea, and two-layer northerly GFS wind support.
 (function () {
   "use strict";
   const BADGE_ID = "sea-effect-precip-badge";
   const SST_URL = "/data/istanbul-north-sst.json";
   const GFS_URLS = ["/gfs/latest", "https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev/gfs/latest"];
+  const ECMWF_URLS = ["/api/ecmwf/latest", "https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev/ecmwf/latest"];
+  const ECMWF_MIN_RAIN_MM = 0.1;
+  const MAX_ECMWF_RUN_AGE_MS = 36 * 3600000;
   const WIND_MIN_KMH = 20;
   const MAX_CURRENT_STEP_DISTANCE_MS = 90 * 60000;
   const MAX_GFS_RUN_AGE_MS = 18 * 3600000;
   const SST_MAX_AGE_MS = 48 * 3600000;
   let sst = null, sstReadAt = 0, forecast = null, forecastReadAt = 0, forecastPromise = null;
+  let ecmwf = null, ecmwfReadAt = 0, ecmwfPromise = null;
 
   function ensureBadge() {
     let el = document.getElementById(BADGE_ID);
@@ -90,6 +95,57 @@
     finally { if (forecastPromise === pending) forecastPromise = null; }
   }
 
+  function usableEcmwf(data, now) {
+    if (!data || data.schema !== "gfs-watch.ecmwf-eps.v1" || data.status !== "ready" ||
+        !Array.isArray(data.forecasts) || !data.forecasts.length) return null;
+    const run = Date.parse(data.run_id_utc || "");
+    if (!Number.isFinite(run) || now - run < -3600000 || now - run > MAX_ECMWF_RUN_AGE_MS) return null;
+    return data;
+  }
+
+  async function loadEcmwf() {
+    const now = Date.now();
+    if (ecmwf && now - ecmwfReadAt < 5 * 60000) return usableEcmwf(ecmwf, now);
+    if (ecmwfPromise) return ecmwfPromise;
+    const pending = (async () => {
+      for (const url of ECMWF_URLS) {
+        try {
+          const response = await fetch(url + (url.includes("?") ? "&" : "?") + "sea-effect=" + Date.now(), {
+            cache: "no-store", mode: url.startsWith("/") ? "same-origin" : "cors"
+          });
+          if (!response.ok) continue;
+          const data = usableEcmwf(await response.json(), Date.now());
+          if (data) { ecmwf = data; ecmwfReadAt = Date.now(); return data; }
+        } catch (_) {}
+      }
+      return usableEcmwf(ecmwf, Date.now());
+    })();
+    ecmwfPromise = pending;
+    try { return await pending; }
+    finally { if (ecmwfPromise === pending) ecmwfPromise = null; }
+  }
+
+  // The ECMWF step whose precipitation interval (valid - interval hours, valid]
+  // contains "now". precipitation_interval_mm is the amount for that interval.
+  function currentEcmwfRain(data, now) {
+    const points = (Array.isArray(data && data.forecasts) ? data.forecasts : [])
+      .map(point => ({ point, stamp: Date.parse(point && point.valid_time_utc || "") }))
+      .filter(item => Number.isFinite(item.stamp))
+      .sort((a, b) => a.stamp - b.stamp);
+    for (let i = 0; i < points.length; i++) {
+      const { point, stamp } = points[i];
+      if (stamp < now) continue;
+      let hours = Number(point.precipitation_interval_hours);
+      if (!Number.isFinite(hours) || hours <= 0) {
+        hours = i > 0 ? (stamp - points[i - 1].stamp) / 3600000 : NaN;
+      }
+      if (!Number.isFinite(hours) || hours <= 0 || stamp - hours * 3600000 >= now) return null;
+      const rain = Number(point.precipitation_interval_mm);
+      return Number.isFinite(rain) ? rain : null;
+    }
+    return null;
+  }
+
   function currentForecastPoint(data, now) {
     const points = Array.isArray(data && data.forecast_6_hourly) ? data.forecast_6_hourly : [];
     let best = null, bestDiff = Infinity;
@@ -130,27 +186,27 @@
   function checkAndShow() {
     const badge = ensureBadge();
     const tempEl = document.getElementById("temperature");
-    const rainEl = document.getElementById("rain-brief-current");
-    if (!tempEl || !rainEl) { setVisible(badge, false); return; }
-
-    // renderStationCard writes "Yağışlı" only when observed 1-hour rain is >0.
-    const rainLabel = String(rainEl.textContent || "").trim();
-    const hasObservedRain = /^Yağışlı(?:\s|·|$)/u.test(rainLabel);
+    if (!tempEl) { setVisible(badge, false); return; }
     const landTemp = reading(tempEl);
-    if (!hasObservedRain || !Number.isFinite(landTemp)) { setVisible(badge, false); return; }
+    if (!Number.isFinite(landTemp)) { setVisible(badge, false); return; }
 
-    Promise.all([loadSst(), loadForecast()]).then(([sea, data]) => {
-      const point = currentForecastPoint(data, Date.now());
+    Promise.all([loadSst(), loadForecast(), loadEcmwf()]).then(([sea, data, ecmwfData]) => {
+      const now = Date.now();
+      const ecmwfRain = currentEcmwfRain(ecmwfData, now);
+      const hasEcmwfRain = ecmwfRain !== null && ecmwfRain >= ECMWF_MIN_RAIN_MM;
+      const point = currentForecastPoint(data, now);
       const wind10 = point && Number(point.wind_speed_10m_kmh);
       const direction10 = point && point.wind_direction_10m_deg;
       const wind850 = point && Number(point.wind_speed_850hpa_kmh);
       const direction850 = point && point.wind_direction_850hpa_deg;
       const wind10Ok = Number.isFinite(wind10) && wind10 > WIND_MIN_KMH && isNortherly(direction10);
       const wind850Ok = Number.isFinite(wind850) && wind850 > WIND_MIN_KMH && isNortherly(direction850);
-      const visible = !!sea && landTemp < sea.average_c && wind10Ok && wind850Ok;
+      const visible = hasEcmwfRain && !!sea && landTemp < sea.average_c && wind10Ok && wind850Ok;
       setVisible(badge, visible);
       badge.title = visible
-        ? "Anlık istasyon yağışı mevcut · 10 m kuzeyli rüzgâr " +
+        ? "ECMWF anlık dilim yağışı " +
+          ecmwfRain.toLocaleString("tr-TR", { maximumFractionDigits: 2 }) +
+          " mm · 10 m kuzeyli rüzgâr " +
           wind10.toLocaleString("tr-TR", { maximumFractionDigits: 1 }) +
           " km/sa · 850 hPa kuzeyli rüzgâr " +
           wind850.toLocaleString("tr-TR", { maximumFractionDigits: 1 }) +
