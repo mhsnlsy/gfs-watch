@@ -32,28 +32,27 @@
   root.IstanbulHavasiPushSubscribe = { urlBase64ToBytes, apiBase, uiState };
 
   if (typeof document === "undefined" || !document.getElementById) return;
-  const section = document.getElementById("bildirim-ayarlari");
-  if (!section) return;
+  if (!document.getElementById("push-toggle")) return;
   const $ = id => document.getElementById(id);
+  // Üst çubuktaki küçük düğme: durum → [düğme metni, ipucu]. Boş metin = düğme gizli.
   const TEXT = {
-    off: ["Her akşam yarının hava özeti telefonuna gelsin.", "Bildirimleri aç"],
-    on: ["Bildirimler açık: her akşam yarının hava özeti gelir.", "Bildirimleri kapat"],
-    denied: ["Bildirim izni tarayıcıda engellenmiş. Site ayarlarından izin verirsen açabilirsin.", ""],
-    "ios-install": ["iPhone'da bildirim için siteyi önce Paylaş → Ana Ekrana Ekle ile ekle, sonra ana ekrandaki simgeden aç.", ""],
-    unsupported: ["Bu tarayıcı web bildirimlerini desteklemiyor.", ""],
+    off: ["🔔 Bildirimleri aç", "Her akşam yarının hava özeti telefonuna gelsin."],
+    on: ["🔔 Bildirimler açık", "Her akşam yarının hava özeti gelir. Kapatmak için dokun."],
+    denied: ["", ""],
+    "ios-install": ["🔔 Bildirim için", "iPhone'da önce Paylaş → Ana Ekrana Ekle ile ekle, sonra ana ekrandaki simgeden aç."],
+    unsupported: ["", ""],
   };
 
   let api = null, registration = null, busy = false;
 
   function paint(state, extra) {
-    if (state === "hidden") { section.hidden = true; return; }
-    section.hidden = false;
-    const text = TEXT[state];
-    $("push-text").textContent = extra || text[0];
+    const text = TEXT[state] || ["", ""];
     const button = $("push-toggle");
-    button.hidden = !text[1];
-    button.textContent = text[1];
-    button.disabled = busy;
+    button.hidden = !text[0];
+    button.textContent = text[0];
+    button.title = extra || text[1];
+    button.setAttribute("aria-label", extra || text[1] || text[0]);
+    button.disabled = busy || state === "ios-install";
     button.dataset.state = state;
   }
 
@@ -80,6 +79,7 @@
     const keyResponse = await fetch(api + "/vapid-public-key");
     if (!keyResponse.ok) throw new Error("Anahtar alınamadı");
     const key = (await keyResponse.json()).publicKey;
+    await Promise.race([navigator.serviceWorker.ready, new Promise(resolve => setTimeout(resolve, 8000))]);
     const subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToBytes(key) });
     await post("/subscribe", subscription.toJSON());
     await refresh();
@@ -114,7 +114,7 @@
     } catch (_) { api = null; }
     if (!api) { paint("hidden"); return; }
     if ("serviceWorker" in navigator) {
-      try { registration = await navigator.serviceWorker.register("./service-worker.js"); await Promise.race([navigator.serviceWorker.ready, new Promise(resolve => setTimeout(resolve, 5000))]); }
+      try { registration = await navigator.serviceWorker.register("./service-worker.js"); }
       catch (_) { registration = null; }
     }
     $("push-toggle").addEventListener("click", onClick);
