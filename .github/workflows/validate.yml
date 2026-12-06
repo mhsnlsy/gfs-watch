@@ -87,6 +87,9 @@ jobs:
       - name: Test ENKA camera overlay fallback
         run: node scripts/test_enka_camera_fallback.mjs
 
+      - name: Test snow window analysis
+        run: node scripts/test_snow_window.mjs
+
       - name: Observation history precipitation and retry contracts
         run: |
           node scripts/test_observation_history_precipitation.mjs
