@@ -381,7 +381,7 @@
         return k ? icon(k, light, (light ? "Gündüz: " : "Gece: ") + KIND_NAMES[k]) : "<svg></svg>";
       }).join("");
       const name = offset === -1 ? "Dün" : offset === 0 ? "Bugün" : offset === 1 ? "Yarın" : weekday(d.ms);
-      return '<details data-key="' + d.key + '"' + (open.has(d.key) ? " open" : "") + '><summary class="day' + (offset < 0 ? " past" : "") + '"><div class="name">' + name + "<small>" + fmt(d.ms, { day: "numeric", month: "long" }) + "</small></div>" +
+      return '<details data-key="' + d.key + '"' + (open.has(d.key) ? " open" : "") + '><summary class="dayrow' + (offset < 0 ? " past" : "") + '"><div class="name">' + name + "<small>" + fmt(d.ms, { day: "numeric", month: "long" }) + "</small></div>" +
         '<div class="sum">' + (d.rain !== null && d.rain >= 0.1 ? mm(d.rain) + " mm" : "") + "</div>" + icons +
         '<div class="t">' + deg(d.max) + "<span>" + deg(d.min) + '</span></div><em aria-hidden="true"></em></summary>' + slotTable(d) + "</details>";
     }).join("");
