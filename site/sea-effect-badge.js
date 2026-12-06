@@ -8,7 +8,9 @@
   const ECMWF_URLS = ["/api/ecmwf/latest", "https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev/ecmwf/latest"];
   const ECMWF_MIN_RAIN_MM = 0.1;
   const MAX_ECMWF_RUN_AGE_MS = 36 * 3600000;
-  const WIND_MIN_KMH = 20;
+  // Both wind speeds come from the GFS forecast (never from the ECMWF package).
+  const WIND10_MIN_KMH = 11;
+  const WIND850_MIN_KMH = 20;
   const MAX_CURRENT_STEP_DISTANCE_MS = 90 * 60000;
   const MAX_GFS_RUN_AGE_MS = 18 * 3600000;
   const SST_MAX_AGE_MS = 48 * 3600000;
@@ -188,12 +190,12 @@
     ].map(normaliseDirection)).has(normaliseDirection(direction));
   }
 
-  // Wind half of the rule: 10 m and 850 hPa winds both northerly and > 20 km/h.
+  // Wind half of the rule, from GFS: 10 m wind > 11 km/h and 850 hPa wind > 20 km/h, both northerly.
   function windSupport(point) {
     const wind10 = point && Number(point.wind_speed_10m_kmh);
     const wind850 = point && Number(point.wind_speed_850hpa_kmh);
-    const ok = Number.isFinite(wind10) && wind10 > WIND_MIN_KMH && isNortherly(point.wind_direction_10m_deg) &&
-      Number.isFinite(wind850) && wind850 > WIND_MIN_KMH && isNortherly(point.wind_direction_850hpa_deg);
+    const ok = Number.isFinite(wind10) && wind10 > WIND10_MIN_KMH && isNortherly(point.wind_direction_10m_deg) &&
+      Number.isFinite(wind850) && wind850 > WIND850_MIN_KMH && isNortherly(point.wind_direction_850hpa_deg);
     return ok ? { wind10, wind850 } : null;
   }
 
