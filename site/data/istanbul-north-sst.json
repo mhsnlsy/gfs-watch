@@ -1,27 +1,27 @@
 {
   "schema": "istanbul-north-sst.v1",
-  "updated_at_utc": "2026-12-05T22:43:17Z",
-  "valid_at_utc": "2026-12-05T22:30:00Z",
-  "average_c": 12.7,
+  "updated_at_utc": "2026-12-06T13:37:01Z",
+  "valid_at_utc": "2026-12-06T13:30:00Z",
+  "average_c": 12.5,
   "location": "İstanbul'un kuzeyi, Karadeniz kıyısı açıkları",
   "points": [
     {
       "name": "Karaburun açıkları",
       "latitude": 41.4,
       "longitude": 28.68,
-      "sst_c": 12.4
+      "sst_c": 12.1
     },
     {
       "name": "Kilyos açıkları",
       "latitude": 41.31,
       "longitude": 29.03,
-      "sst_c": 12.5
+      "sst_c": 12.4
     },
     {
       "name": "Rumeli Feneri açıkları",
       "latitude": 41.29,
       "longitude": 29.14,
-      "sst_c": 12.7
+      "sst_c": 12.4
     },
     {
       "name": "Şile açıkları",
