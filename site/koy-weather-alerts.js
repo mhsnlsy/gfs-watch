@@ -22,24 +22,27 @@
     minimumFractionDigits: 1, maximumFractionDigits: 1
   });
 
+  // Alert hours are written exactly as the model tables print them: the table shows the
+  // UTC clock of each valid time (labelled TSİ by product convention), so the day keys and
+  // hour labels here use the same clock. Do not convert to real Istanbul time.
   function localDateKey(ms) {
     const parts = new Intl.DateTimeFormat("en-CA", {
-      timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit"
+      timeZone: "UTC", year: "numeric", month: "2-digit", day: "2-digit"
     }).formatToParts(new Date(ms));
     const part = type => parts.find(item => item.type === type)?.value || "";
     return part("year") + "-" + part("month") + "-" + part("day");
   }
 
   function localDayLabel(key) {
-    const date = new Date(key + "T12:00:00+03:00");
+    const date = new Date(key + "T12:00:00Z");
     return new Intl.DateTimeFormat("tr-TR", {
-      timeZone: "Europe/Istanbul", weekday: "short", day: "numeric", month: "short"
+      timeZone: "UTC", weekday: "short", day: "numeric", month: "short"
     }).format(date);
   }
 
   function localTimeLabel(ms) {
     return new Intl.DateTimeFormat("tr-TR", {
-      timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+      timeZone: "UTC", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
     }).format(new Date(ms));
   }
 
@@ -256,22 +259,27 @@
     return null; // Missing precipitation or thermal diagnostics are never counted as a verdict.
   }
 
-  // AIFS precipitation is published as native six-hour totals at F006, F012, ...
-  // Keep the alert window at six hours even when legacy interval metadata is missing
-  // or incorrect. The 3-hour rows between native endpoints do not carry their own rain.
+  // AIFS precipitation is published as native six-hour totals at F006, F012, ... Each total
+  // is the sum of the six hours that END at the row's valid time (the worker sums hours
+  // lead-5..lead), so the row at 00 covers 18–00. A slice that starts at `stamp` therefore
+  // takes the verdict of the first native row after it, and the window is the six hours
+  // before that row. The 3-hour rows between native endpoints carry no rain of their own.
   function aifsSliceAt(doc, stamp) {
     const run = latestAifsRun(doc);
-    const point = aifsPointAtTime(run, stamp);
+    if (!run || !Number.isFinite(stamp)) return null;
+    let point = null, pointStamp = Infinity, own = null;
+    for (const candidate of run.forecast_3_hourly) {
+      const end = Date.parse(candidate?.valid_time_utc || "");
+      const amount = num(candidate?.precipitation_6h_mm ?? candidate?.precipitation_interval_mm);
+      if (!Number.isFinite(end) || amount === null) continue;
+      if (end - 6 * HOUR_MS <= stamp && stamp < end && end < pointStamp) {
+        point = candidate; pointStamp = end; own = amount;
+      }
+    }
     if (!point) return null;
-    const own = num(point.precipitation_6h_mm ?? point.precipitation_interval_mm);
     const verdict = classifyAifsPoint(point, own);
     if (!verdict) return null;
-    const pointStamp = Date.parse(point.valid_time_utc || "");
-    const startStamp = Number.isFinite(pointStamp) ? pointStamp : stamp;
-    const window = own !== null
-      ? { from: startStamp, to: startStamp + 6 * HOUR_MS, mm: own }
-      : null;
-    return { ...verdict, window };
+    return { ...verdict, window: { from: pointStamp - 6 * HOUR_MS, to: pointStamp, mm: own } };
   }
 
   function buildStep(item, scored, aifs, key) {

@@ -110,12 +110,12 @@ assert.equal(api.evaluateTableSnapshot({ ...snapshot, locationName: "istanbul" }
   ];
   const summary = plain(api.daySummary(parentheticalSteps));
   assert.match(summary,
-    /GFS: 03–06 kar \(Düşük; tutması zor\) · 06–09 kar \(Düşük; zeminde tutabilir\)/,
+    /GFS: 00–03 kar \(Düşük; tutması zor\) · 03–06 kar \(Düşük; zeminde tutabilir\)/,
     "GFS parentheticals end their own sentences and separate settling states");
   assert.match(summary,
-    /AIFS: 03–09 kar \(tutması zor\) · 09–15 kar \(zeminde tutabilir\)/,
+    /AIFS: 00–06 kar \(tutması zor\) · 06–12 kar \(zeminde tutabilir\)/,
     "AIFS parentheticals end their own sentences and separate settling states");
-  assert.doesNotMatch(summary, /03–09 \(zeminde|09–15 \(zeminde/,
+  assert.doesNotMatch(summary, /00–06 \(zeminde|06–12 \(zeminde/,
     "settling notes must not interrupt a time-range phrase");
 }
 
@@ -185,7 +185,7 @@ assert.equal(api.evaluateTableSnapshot({ ...snapshot, locationName: "istanbul" }
 
 
 {
-  const start = Date.parse("2026-12-03T21:00:00Z"); // 00:00 TSİ
+  const start = Date.parse("2026-12-04T00:00:00Z"); // 00 on the model-table clock
   const hour = 3600000;
   const adjacentSnowSteps = [
     {
@@ -208,7 +208,7 @@ assert.equal(api.evaluateTableSnapshot({ ...snapshot, locationName: "istanbul" }
   const aifsDoc = {
     models: { aifs: { runs: [{
       run_id_utc: "2026-12-04T00:00:00Z",
-      forecast_3_hourly: [0, 6].map(offset => ({
+      forecast_3_hourly: [6, 12].map(offset => ({
         valid_time_utc: new Date(stamp + offset * 3600000).toISOString(),
         temperature_2m_c: 0.4,
         humidity_2m_percent: 100,
@@ -224,6 +224,7 @@ assert.equal(api.evaluateTableSnapshot({ ...snapshot, locationName: "istanbul" }
   assert.equal(slice.category, "snow");
   assert.equal(slice.window.to - slice.window.from, 6 * 3600000,
     "AIFS native six-hour rainfall is displayed as an exact six-hour window");
+  assert.equal(slice.window.from, stamp, "the total at the 06 row covers 00–06, i.e. the six hours before it");
   assert.equal(nextSlice.window.to - nextSlice.window.from, 6 * 3600000);
   const aifsSummary = plain(api.daySummary([
     { cat: "none", startStamp: stamp, endStamp: stamp + 3 * 3600000,
@@ -232,18 +233,18 @@ assert.equal(api.evaluateTableSnapshot({ ...snapshot, locationName: "istanbul" }
       gfs: { rain: 0 }, aifs: nextSlice, aifsCat: "snow" }
   ]));
   assert.match(aifsSummary,
-    /AIFS: 03–15 kar \(zeminde tutabilir\)/,
+    /AIFS: 00–12 kar \(zeminde tutabilir\)/,
     "consecutive AIFS six-hour windows with the same verdict merge into one range");
-  assert.doesNotMatch(aifsSummary, /03–03|09–09/,
+  assert.doesNotMatch(aifsSummary, /00–00|06–06/,
     "AIFS must never render zero-duration clock ranges");
-  // A full day of identical AIFS windows reads "gün boyu", never 03–03.
+  // A full day of identical AIFS windows reads "gün boyu", never 00–00.
   const fullDay = plain(api.daySummary([0, 6, 12, 18].map(offset => ({
     cat: "none", startStamp: stamp + offset * 3600000, endStamp: stamp + (offset + 3) * 3600000,
     gfs: { rain: 0 }, aifsCat: "mixed",
     aifs: { sticks: false, window: { from: stamp + offset * 3600000, to: stamp + (offset + 6) * 3600000 } }
   }))));
   assert.match(fullDay, /AIFS: gün boyu sulu kar/);
-  assert.doesNotMatch(fullDay, /03–03/);
+  assert.doesNotMatch(fullDay, /00–00/);
   // Mixed then snow stays in clock order instead of grouping by type.
   const ordered = plain(api.daySummary([
     { cat: "none", startStamp: stamp, endStamp: stamp + 3 * 3600000, gfs: { rain: 0 }, aifsCat: "mixed",
@@ -251,7 +252,33 @@ assert.equal(api.evaluateTableSnapshot({ ...snapshot, locationName: "istanbul" }
     { cat: "none", startStamp: stamp + 6 * 3600000, endStamp: stamp + 9 * 3600000, gfs: { rain: 0 }, aifsCat: "snow",
       aifs: { sticks: false, window: { from: stamp + 6 * 3600000, to: stamp + 12 * 3600000 } } }
   ]));
-  assert.match(ordered, /AIFS: 03–09 sulu kar · 09–15 kar \(tutması zor\)/);
+  assert.match(ordered, /AIFS: 00–06 sulu kar · 06–12 kar \(tutması zor\)/);
+}
+
+{
+  // Rows copied from the Köy AIFS table: the label is the valid time, Prec(6h) ends at it.
+  const run = Date.parse("2026-12-06T12:00:00Z");
+  const row = (lead, t2, rh, p, t850) => ({
+    valid_time_utc: new Date(run + lead * 3600000).toISOString(), forecast_hour: lead,
+    temperature_2m_c: t2, humidity_2m_percent: rh, temperature_850hpa_c: t850,
+    precipitation_6h_mm: p, wind_speed_10m_kmh: 15
+  });
+  const doc = { models: { aifs: { runs: [{ run_id_utc: "2026-12-06T12:00:00Z", forecast_3_hourly: [
+    row(72, 3.4, 51, 0.0, -3.6), row(78, 1.5, 66, 1.1, -5.2), row(84, 0.0, 64, 1.3, -6.0),
+    row(90, -0.4, 54, 0.1, -5.3), row(96, 3.7, 44, 0.0, -3.9)
+  ] } ] } } };
+  const at = (day, hour) => Date.parse("2026-12-" + day + "T" + hour + ":00:00Z");
+  const step = (day, hour) => {
+    const stamp = at(day, hour);
+    const aifs = api.aifsSliceAt(doc, stamp);
+    return { cat: "none", startStamp: stamp, endStamp: stamp + 3 * 3600000, gfs: { rain: 0 },
+      aifs, aifsCat: aifs ? aifs.category : null };
+  };
+  const wed = plain(api.daySummary([step("09", "12"), step("09", "15"), step("09", "18"), step("09", "21")]));
+  assert.match(wed, /AIFS: 12–18 kar \(tutması zor\) · 18–24 kar \(zeminde tutabilir\)/);
+  const thu = plain(api.daySummary([step("10", "00"), step("10", "03"), step("10", "06"), step("10", "09")]));
+  assert.match(thu, /AIFS: 00–06 kar \(zeminde tutabilir\)/);
+  assert.doesNotMatch(thu, /AIFS:[^\n]*(03|15)–/, "no +3 h clock shift against the table");
 }
 
 console.log("Köy snow alerts: adjacent GFS probability ranges and exact AIFS six-hour windows passed.");
