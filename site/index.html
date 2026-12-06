@@ -91,7 +91,7 @@
 
 
 
-  <link rel="stylesheet" href="./home.css?v=20261206-rozet-1&app=1.6.1">
+  <link rel="stylesheet" href="./home.css?v=20261206-rozet-2&app=1.6.1">
 <link rel="stylesheet" href="./snow-window.css?v=20261206-kar-1&app=1.6.1">
 <link rel="stylesheet" href="./air-quality.css?v=20261206-hava-2">
 <link rel="stylesheet" href="./sea-card.css?v=20261206-deniz-1">
@@ -602,6 +602,7 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
     <div class="temp-caption" id="station-sun-times">Gün doğumu — · Gün batımı —</div>
     <div class="rain-brief" id="rain-brief" aria-live="polite">
       <div class="delta-badge" id="rain-brief-current" data-source="live-station">Yağış yok</div>
+      <div class="delta-badge sea-effect-badge" id="sea-effect-precip-badge" hidden>Deniz etkili yağış olabilir</div>
       <div class="delta-badge" id="rain-brief-forecast">MeteoPT GFS tahmini bekleniyor.</div>
       <div class="delta-badge" id="rain-brief-heavy" hidden></div>
     </div>
@@ -634,14 +635,11 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
         aria-expanded="false" aria-controls="weather-alerts-panel">
         <span class="weather-alerts-toggle-copy">
           <strong>UYARILAR</strong>
-          <span>Deniz etkisi · kar senaryosu</span>
+          <span>Kar senaryosu</span>
         </span>
         <span class="weather-alerts-chevron" aria-hidden="true">⌄</span>
       </button>
       <div class="weather-alerts-panel" id="weather-alerts-panel" hidden>
-        <section class="weather-alert-item weather-alert-sea" id="weather-alerts-sea-effect" hidden>
-          <span class="delta-badge" id="sea-effect-precip-badge" hidden>Deniz etkili yağış olabilir</span>
-        </section>
         <section class="weather-alert-item weather-alert-snow" id="weather-alerts-snow" hidden>
           <div class="weather-alert-item-head">
             <div class="weather-alert-heading-copy"><strong>7 gün · kar / karla karışık yağmur ihtimali</strong><span class="weather-alert-caption">GFS ve AIFS tahminleri ayrı ayrı gösterilir · saatler TSİ</span></div>
@@ -999,7 +997,7 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
   
 
 <script id="remove-stray-literal-newline">(()=>{const w=document.createTreeWalker(document,NodeFilter.SHOW_TEXT);const n=[];while(w.nextNode())if(w.currentNode.nodeValue.trim()==="\\n")n.push(w.currentNode);n.forEach(x=>x.remove())})();</script>
-<script src="./sea-effect-badge.js?v=20261204-sea-effect-winds20-rain-1" defer></script>
+<script src="./sea-effect-badge.js?v=20261206-sea-effect-station-badge-1" defer></script>
 <script src="./precipitation-type.js?v=20261206-snow-rule-1" defer></script>
 <script src="./weather-alerts-share.js?v=20261204-alert-share-8-direct-og-preview" defer></script>
 <script src="./weather-alerts.js?v=20261206-snow-rule-1&app=1.6.1" defer></script>

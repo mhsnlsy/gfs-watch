@@ -5706,6 +5706,9 @@ nav a:hover{color:#eef7f8}
 html body main .dashboard-top .dashboard-left #balmumcu #rain-brief > .delta-badge[hidden],
 html body main .dashboard-top .dashboard-left #balmumcu #sea-effect-precip-badge[hidden]{display:none!important}
 
+/* Sea-effect precipitation badge, shown with the live station rain badges. */
+html body main .dashboard-top .dashboard-left #balmumcu #rain-brief > #sea-effect-precip-badge:not([hidden]){display:inline-flex;width:fit-content;background:rgba(30,58,95,.8);color:#a8e3ff;border-color:rgba(56,189,248,.5)}
+
 /* Two-column forecast summary: label above text, so the text gets the full column
    and the share button sits on the label line instead of covering the text. */
 @media(min-width:561px){
