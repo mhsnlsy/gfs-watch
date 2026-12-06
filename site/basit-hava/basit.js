@@ -35,6 +35,27 @@
     return { aifs, ifs, at: Date.now() };
   }
 
+  // Islak termometre: istasyon kartındaki formülün aynısı.
+  function wetBulb(t, rh) {
+    if (t === null || rh === null || t < -20 || t > 50 || rh < 5 || rh > 100) return null;
+    if (rh === 100) return t;
+    const r = Math.min(rh, 99);
+    const v = t * Math.atan(0.151977 * Math.sqrt(r + 8.313659)) + Math.atan(t + r) - Math.atan(r - 1.676331) +
+      0.00391838 * Math.pow(r, 1.5) * Math.atan(0.023101 * r) - 4.686035;
+    return Number.isFinite(v) ? Math.min(t, v) : null;
+  }
+
+  // Kar / karla karışık / yağmur: sitedeki ortak kural (ıslak termometre < 1° kar, ≤ 3,5° karla karışık).
+  function phase(mmValue, temp, wb) {
+    const w = wb === null ? temp : wb;
+    const rules = window.IstanbulHavasiPrecipitationRules;
+    if (rules) {
+      const c = rules.classify(mmValue, temp, w).category;
+      return c === "snow" || c === "mixed" ? c : "rain";
+    }
+    return w < 1 ? "snow" : w <= 3.5 ? "mixed" : "rain";
+  }
+
   // Hissedilen: kaynak vermezse Steadman görünür sıcaklık formülü.
   function apparent(t, rh, windKmh) {
     if (t === null || rh === null || windKmh === null) return null;
@@ -63,7 +84,7 @@
       const mid = ms + 1800000;
       const isDay = s ? mid > s.rise && mid < s.set : true;
       const twilight = s ? Math.min(Math.abs(mid - s.rise), Math.abs(mid - s.set)) < 2700000 : false;
-      hours.push({ ms, temp, rain, snow, cloud, rh, wind, dir: num(a.wind_direction_10m?.[i]), feels: num(a.apparent_temperature?.[i]) ?? apparent(temp, rh, wind), isDay, twilight });
+      hours.push({ ms, temp, rain, snow, cloud, rh, wb: wetBulb(temp, rh), wind, dir: num(a.wind_direction_10m?.[i]), feels: num(a.apparent_temperature?.[i]) ?? apparent(temp, rh, wind), isDay, twilight });
     });
     const days = [];
     hours.forEach(h => {
@@ -87,14 +108,15 @@
   // ---- Hava tipi ve simgeler ---------------------------------------------
   const isWet = h => h.rain !== null && h.rain >= 0.05;
   function kind(h) {
-    if (isWet(h)) return h.snow > 0 ? "snow" : "rain";
+    if (isWet(h)) return phase(h.rain, h.temp, h.wb);
     if (h.cloud === null) return "partly";
     return h.cloud >= 70 ? "cloudy" : h.cloud >= 30 ? "partly" : "clear";
   }
   function label(h) {
     const k = kind(h);
     if (k === "rain") return h.rain < 0.5 ? "Hafif yağmurlu" : h.rain < 4 ? "Yağmurlu" : "Kuvvetli yağmur";
-    if (k === "snow") return h.snow < 0.5 ? "Hafif kar yağışlı" : "Kar yağışlı";
+    if (k === "mixed") return h.rain < 0.5 ? "Hafif karla karışık yağmur" : "Karla karışık yağmur";
+    if (k === "snow") return h.rain < 0.5 ? "Hafif kar yağışlı" : "Kar yağışlı";
     if (k === "cloudy") return h.cloud >= 90 ? "Kapalı" : "Çok bulutlu";
     if (k === "partly") return "Parçalı bulutlu";
     return h.isDay ? "Güneşli" : "Açık";
@@ -110,7 +132,9 @@
     else {
       body = '<g transform="translate(0 -6)">' + CLOUD + "</g>" + (k === "rain"
         ? '<path stroke="#8fd0ff" stroke-width="2.4" stroke-linecap="round" d="M12 23l-3 7M19 23l-3 7M26 23l-3 7"/>'
-        : '<g fill="#fff"><circle cx="10" cy="25" r="2"/><circle cx="18" cy="29" r="2"/><circle cx="25" cy="24" r="2"/></g>');
+        : k === "mixed"
+          ? '<path stroke="#8fd0ff" stroke-width="2.4" stroke-linecap="round" d="M12 23l-3 7M26 23l-3 7"/><g fill="#fff"><circle cx="18" cy="28" r="2"/></g>'
+          : '<g fill="#fff"><circle cx="10" cy="25" r="2"/><circle cx="18" cy="29" r="2"/><circle cx="25" cy="24" r="2"/></g>');
     }
     return '<svg viewBox="0 0 34 34" role="img" aria-label="' + title + '">' + body + "</svg>";
   }
@@ -120,11 +144,11 @@
   const still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let drops = [], mode = "", frame = 0, windPush = 0;
   function particles(k, amount, wind) {
-    mode = k === "rain" || k === "snow" ? k : "";
+    mode = k === "rain" || k === "snow" || k === "mixed" ? k : "";
     canvas.width = canvas.clientWidth; canvas.height = canvas.clientHeight;
     windPush = Math.min(4, (wind || 0) / 12);
     const count = mode ? Math.round(Math.min(220, 50 + Math.sqrt(amount) * 90)) : 0;
-    drops = Array.from({ length: count }, () => ({ x: Math.random() * canvas.width, y: Math.random() * canvas.height, s: 0.6 + Math.random() * 0.8 }));
+    drops = Array.from({ length: count }, () => ({ x: Math.random() * canvas.width, y: Math.random() * canvas.height, s: 0.6 + Math.random() * 0.8, flake: Math.random() < 0.5 }));
     cancelAnimationFrame(frame);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (mode) draw();
@@ -133,7 +157,7 @@
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.strokeStyle = "rgba(200,230,255,.55)"; ctx.fillStyle = "rgba(255,255,255,.85)"; ctx.lineWidth = 1.2;
     drops.forEach(d => {
-      if (mode === "rain") {
+      if (mode === "rain" || (mode === "mixed" && !d.flake)) {
         ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(d.x - windPush * 2, d.y + 13 * d.s); ctx.stroke();
         d.y += 9 * d.s; d.x -= windPush;
       } else {
@@ -167,13 +191,45 @@
         historyAt = Date.now();
       } catch (error) { /* sonraki turda yeniden */ }
     }
-    if (selected === 0) showNow();
+    if (!shown.length) return;
+    renderTiles();
+    paintNowIcon();
+    if (selected === 0) {
+      // Sahne her 30 sn'de yeniden kurulmasın: yalnızca hava tipi değiştiyse.
+      const h = nowHour();
+      if (kind(h) + label(h) !== nowSig) showHour(0); else showNow();
+    }
   }
 
   function liveReading() {
     const at = Date.parse(station?.observed_at_utc || "");
     if (!Number.isFinite(at) || Date.now() - at > FRESH_MS || value(station.temperature_2m_c) === null) return null;
-    return { at, temp: value(station.temperature_2m_c), feels: value(station.feels_like_c) };
+    const temp = value(station.temperature_2m_c), rh = value(station.humidity_percent), wb = value(station.wet_bulb_c);
+    const pressure = [station.actual_station_pressure_hpa, station.station_pressure_hpa, station.pressure_hpa].map(value).find(v => v !== null);
+    return {
+      at, temp, rh, feels: value(station.feels_like_c),
+      wb: wb !== null ? wb : wetBulb(temp, rh),
+      pressure: pressure === undefined ? null : pressure,
+      wind: value(station.wind_speed_10m_kmh), dir: value(station.wind_direction_degrees),
+      rain1h: value(station.precipitation_1h_mm),
+    };
+  }
+
+  // "Şimdi" saati: istasyon taze ise sıcaklık, nem, rüzgâr ve son 1 saat yağışı ölçümden gelir;
+  // gökyüzü (bulut) modelden kalır. Yağış türü ölçülen ıslak termometreyle belirlenir.
+  function nowHour() {
+    const base = shown[0], live = liveReading();
+    if (!live) return base;
+    const pick = (a, b) => (a !== null ? a : b);
+    return { ...base, temp: live.temp, rh: pick(live.rh, base.rh), wb: pick(live.wb, base.wb), rain: pick(live.rain1h, base.rain),
+      wind: pick(live.wind, base.wind), dir: live.wind !== null ? live.dir : base.dir };
+  }
+
+  function paintNowIcon() {
+    const svg = document.querySelector('#hours .hour[data-i="0"] svg');
+    if (!svg || !shown.length) return;
+    const h = nowHour();
+    svg.outerHTML = icon(kind(h), h.isDay, label(h));
   }
 
   // Bugünün (İstanbul günü) ölçülen en yüksek ve en düşük sıcaklığı.
@@ -210,12 +266,13 @@
   }
 
   // ---- Ekran --------------------------------------------------------------
-  let data = null, shown = [], selected = 0;
+  let data = null, shown = [], selected = 0, nowSig = "";
   function showHour(index) {
     selected = index;
-    const h = shown[index], k = kind(h);
+    const h = index === 0 ? nowHour() : shown[index], k = kind(h);
+    if (index === 0) nowSig = k + label(h);
     $("scene").className = "scene " + (h.twilight ? "twilight" : h.isDay ? "day" : "night") + " " + k +
-      (k === "cloudy" || k === "rain" || k === "snow" ? " dull" : "");
+      (k === "cloudy" || k === "rain" || k === "snow" || k === "mixed" ? " dull" : "");
     particles(k, h.rain || 0, h.wind);
     $("back").hidden = index === 0;
     $("cond").textContent = label(h);
@@ -235,7 +292,7 @@
     const dots = shown.map((h, i) => '<circle cx="' + (i * step + 33) + '" cy="' + y(h.temp).toFixed(1) + '" r="4.5"/><text x="' + (i * step + 33) + '" y="' + (y(h.temp) + 22).toFixed(1) + '">' + deg(h.temp) + "</text>").join("");
     const name = (h, i) => (i === 0 ? "Şimdi" : clock(h.ms) === "00:00" ? fmt(h.ms, { weekday: "short" }) : clock(h.ms));
     $("hours").innerHTML = '<div class="strip">' + shown.map((h, i) =>
-      '<button type="button" class="hour" data-i="' + i + '">' + name(h, i) + icon(kind(h), h.isDay, label(h)) +
+      '<button type="button" class="hour" data-i="' + i + '">' + name(h, i) + icon(kind(i === 0 ? nowHour() : h), h.isDay, label(i === 0 ? nowHour() : h)) +
       '<span class="mm">' + (isWet(h) ? mm(h.rain) + " mm" : "") + "</span></button>").join("") +
       '<svg class="line" width="' + shown.length * step + '" height="56">' + '<polyline points="' + points.join(" ") + '"/>' + dots + "</svg></div>";
     const top = Math.max(2, ...shown.map(h => h.rain || 0));
@@ -249,7 +306,7 @@
     const next = shown.slice(0, 24);
     const first = next.findIndex(isWet);
     if (first < 0) return "Önümüzdeki 24 saatte yağış beklenmiyor.";
-    const word = next[first].snow > 0 ? "Kar" : "Yağmur";
+    const word = { snow: "Kar", mixed: "Karla karışık yağmur", rain: "Yağmur" }[kind(next[first])];
     if (first > 0) return word + " " + (dayKey(next[first].ms) === dayKey(Date.now()) ? "bugün " : "yarın ") + clock(next[first].ms) + " civarında başlayabilir.";
     const end = next.findIndex(h => !isWet(h));
     return end < 0 ? word + " 24 saat boyunca aralıksız görünüyor." : word + " " + clock(next[end].ms) + " civarına kadar sürebilir.";
@@ -281,12 +338,12 @@
   function dayKind(list) {
     if (!list.length) return null;
     const wet = list.filter(isWet);
-    if (wet.length >= 2 || wet.reduce((s, h) => s + h.rain, 0) >= 0.5) return wet.some(h => h.snow > 0) ? "snow" : "rain";
+    if (wet.length >= 2 || wet.reduce((s, h) => s + h.rain, 0) >= 0.5) { const ks = wet.map(kind); return ks.includes("snow") ? "snow" : ks.includes("mixed") ? "mixed" : "rain"; }
     const clouds = list.filter(h => h.cloud !== null);
     const mean = clouds.length ? clouds.reduce((s, h) => s + h.cloud, 0) / clouds.length : 50;
     return mean >= 70 ? "cloudy" : mean >= 30 ? "partly" : "clear";
   }
-  const KIND_NAMES = { clear: "Açık", partly: "Parçalı bulutlu", cloudy: "Bulutlu", rain: "Yağmurlu", snow: "Kar yağışlı" };
+  const KIND_NAMES = { clear: "Açık", partly: "Parçalı bulutlu", cloudy: "Bulutlu", rain: "Yağmurlu", mixed: "Karla karışık yağmur", snow: "Kar yağışlı" };
 
   const WINDS = ["Yıldız", "Poyraz", "Gündoğusu", "Keşişleme", "Kıble", "Lodos", "Günbatısı", "Karayel"];
   const windName = dir => (dir === null ? "" : WINDS[Math.round(dir / 45) % 8]);
@@ -329,14 +386,24 @@
     }).join("");
   }
 
-  function renderTiles(todayIndex) {
-    const h = shown[0], today = data.days[todayIndex];
-    const wind = windName(h.dir);
+  // Rüzgâr, nem, basınç, ıslak termometre ve son 1 saat yağışı istasyon ölçümünden gelir (anasayfa kartıyla aynı alanlar).
+  function renderTiles() {
+    if (!data || !shown.length) return;
+    const h = shown[0], live = liveReading();
+    const today = data.days.find(d => d.key === dayKey(Date.now())) || data.days[0];
+    const source = live ? "MGM Eyüpsultan" : "Model tahmini";
+    const useWind = live && live.wind !== null;
+    const wind = useWind ? live.wind : h.wind, dir = useWind ? live.dir : h.dir;
+    const rh = live && live.rh !== null ? live.rh : h.rh;
+    const wb = live && live.wb !== null ? live.wb : h.wb;
+    const none = "İstasyon verisi yok";
     const tiles = [
-      ["Rüzgâr", h.wind === null ? "–" : Math.round(h.wind) + " km/sa", wind],
-      ["Nem", h.rh === null ? "–" : "%" + Math.round(h.rh), ""],
-      ["Gün doğumu", today.sunrise ? clock(today.sunrise) : "–", ""],
-      ["Gün batımı", today.sunset ? clock(today.sunset) : "–", ""],
+      ["Rüzgâr", wind === null ? "–" : Math.round(wind) + " km/sa", [windName(dir), useWind ? "MGM" : "Model"].filter(Boolean).join(" · ")],
+      ["Nem", rh === null ? "–" : "%" + Math.round(rh), source],
+      ["Basınç", live && live.pressure !== null ? dec(live.pressure) + " hPa" : "–", live && live.pressure !== null ? source : none],
+      ["Islak termometre", wb === null ? "–" : deg(wb), source],
+      ["Son 1 saat yağış", live && live.rain1h !== null ? mm(live.rain1h) + " mm" : "–", live && live.rain1h !== null ? source : none],
+      ["Gün doğumu · batımı", today && today.sunrise && today.sunset ? clock(today.sunrise) + " · " + clock(today.sunset) : "–", ""],
     ];
     $("tiles").innerHTML = tiles.map(t => '<div class="tile"><h3>' + t[0] + "</h3><p>" + t[1] + "</p><small>" + t[2] + "</small></div>").join("");
   }
@@ -351,7 +418,7 @@
     const todayIndex = Math.max(0, data.days.findIndex(d => d.key === dayKey(Date.now())));
     $("content").hidden = false;
     $("error").hidden = true;
-    renderHours(); renderSummary(todayIndex); renderDays(todayIndex); renderTiles(todayIndex);
+    renderHours(); renderSummary(todayIndex); renderDays(todayIndex); renderTiles();
     $("updated").textContent = "Son güncelleme: " + fmt(raw.at, { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
     showHour(Math.max(0, shown.findIndex(h => h.ms === keep)));
   }

@@ -21,7 +21,7 @@ body{font-family:Roboto,"Segoe UI",system-ui,-apple-system,sans-serif;color:#fff
 .cloud{position:absolute;z-index:2;width:230px;height:62px;border-radius:60px;background:#dfe8f7;filter:blur(9px);opacity:0;transition:opacity .8s,background .8s;animation:drift 70s linear infinite}
 .cloud::before{content:"";position:absolute;left:46px;top:-34px;width:110px;height:90px;border-radius:50%;background:inherit}
 .c1{top:110px;left:-260px}.c2{top:210px;left:-260px;animation-duration:100s;animation-delay:-45s;transform-origin:left}.c3{top:56px;left:-260px;animation-duration:85s;animation-delay:-62s}
-.partly .c1,.partly .c2{opacity:.4}.dull .cloud{opacity:.6}.night .cloud{background:#7e93bd}.rain .cloud,.snow .cloud{background:#8697b5;opacity:.7}
+.partly .c1,.partly .c2{opacity:.4}.dull .cloud{opacity:.6}.night .cloud{background:#7e93bd}.rain .cloud,.snow .cloud,.mixed .cloud{background:#8697b5;opacity:.7}
 @keyframes drift{to{transform:translateX(calc(100vw + 520px))}}
 .land{position:absolute;z-index:3;left:0;top:240px;width:100%;height:260px}
 .walker{position:absolute;z-index:3;top:298px;right:max(8%,calc(50% - 250px));width:70px;height:112px}
@@ -31,7 +31,7 @@ body{font-family:Roboto,"Segoe UI",system-ui,-apple-system,sans-serif;color:#fff
 .twilight .far{fill:#4a3b6e}.twilight .water{fill:#7a6392}.twilight .near{fill:#2d3d48}
 .snow .near{fill:#c9d8ea}.snow .far{fill:#7d91b8}
 @keyframes shimmer{to{transform:translateX(14px)}}
-.person{fill:#08132e}.umbrella{display:none;fill:#ffcc3d}.umbrella .stick{stroke:#ffcc3d;stroke-width:1.8;fill:none}.rain .umbrella,.snow .umbrella{display:block}
+.person{fill:#08132e}.umbrella{display:none;fill:#ffcc3d}.umbrella .stick{stroke:#ffcc3d;stroke-width:1.8;fill:none}.rain .umbrella,.snow .umbrella,.mixed .umbrella{display:block}
 #fall{position:absolute;z-index:4;top:0;left:0;width:100%;height:500px}
 main{max-width:520px;margin:0 auto;padding:0 12px calc(32px + env(safe-area-inset-bottom))}
 .top{display:flex;justify-content:space-between;align-items:center;padding:calc(18px + env(safe-area-inset-top)) 10px 0}
