@@ -2659,14 +2659,14 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
     const briefingShareButton=$("briefing-share-button");
     if(briefingShareButton)briefingShareButton.addEventListener("click",()=>{void shareBriefingSummary();});
 
-    window.addEventListener("sea-effect-data-updated",()=>{
-      if(latestRainForecastPoints.length)renderRainWindow(latestRainForecastPoints);
-    });
     window.addEventListener("meteopt-gfs-f72-updated",()=>{
       // The F180 table is the canonical rain timing source; refresh the
       // briefing immediately when that payload arrives or is refreshed.
       try{renderRainDays();}catch(error){console.warn("Rain briefing refresh skipped:",error);}
       try{renderTemperatureTrend();}catch(error){console.warn("Temperature swing refresh skipped:",error);}
+    });
+    window.addEventListener("sea-effect-data-updated",()=>{
+      if(latestRainForecastPoints.length)renderRainWindow(latestRainForecastPoints);
     });
     function renderRainDays(){
       const holder=$("brief-rain-lines");
