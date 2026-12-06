@@ -418,7 +418,8 @@ jobs:
               !String(doc.rainfall_accounting?.interval_cross_check || "").includes("MGM yagis1Saat") ||
               !String(doc.rainfall_accounting?.daily_total_cross_check || "").includes("MGM yagis24Saat") ||
               doc.rainfall_accounting?.expected_counter_reset_window_local !== "02:30–03:30" ||
-              Number(doc.rainfall_accounting?.max_poll_gap_minutes) !== 15) {
+              Number(doc.rainfall_accounting?.max_direct_poll_gap_minutes) !== 15 ||
+              Number(doc.rainfall_accounting?.max_cross_checked_poll_gap_minutes) !== 60) {
             throw new Error("Eyüpsultan verified local-midnight rainfall accounting contract is missing: " +
               JSON.stringify(doc.rainfall_accounting));
           }
