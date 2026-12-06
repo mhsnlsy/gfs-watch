@@ -136,6 +136,9 @@ jobs:
       - name: Test 5-day temperature swings and rain hours
         run: node scripts/test_briefing_swings.mjs
 
+      - name: Homepage rain sentence uses ECMWF and the ECMWF table clock
+        run: node scripts/test_rain_brief_ecmwf.mjs
+
       - name: Test shared precipitation type rules
         run: node scripts/test_precipitation_type_rules.mjs
       - name: Test live-card weather alerts
