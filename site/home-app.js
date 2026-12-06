@@ -959,41 +959,49 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       const svg=container.querySelector("svg");
       attachForecastChartTooltip(container,svg,coords,temperature,width,height,top,bottom,isEcmwf);
     }
-    let latestRainForecastPoints=[];
-    // The station rain badges consume the same F72 payload as the visible MeteoPT table.
-    // This keeps the badge and table on one source/cycle instead of maintaining two forecast paths.
-    window.addEventListener("meteopt-gfs-f72-updated",event=>{
-      const points=event&&event.detail&&Array.isArray(event.detail.points)?event.detail.points:[];
-      if(points.length) renderRainWindow(points);
-    });
+    let latestRainForecastPoints=[],ecmwfRainLoaded=false;
+    // The station rain badges consume the live ECMWF package (the same payload as the visible
+    // ECMWF table). Every step carries the precipitation of its own interval, ending at the step's
+    // valid time, so the badge reads exact interval edges instead of guessing a step length.
+    function ecmwfRainPoints(doc){
+      const list=doc&&Array.isArray(doc.forecasts)?doc.forecasts:[];
+      const points=[];
+      let previousHour=0;
+      for(const item of list){
+        const stamp=Date.parse(item&&item.valid_time_utc||"");
+        const hour=Number(item&&item.forecast_hour);
+        const mm=Number(item&&(item.precipitation_interval_mm!=null?item.precipitation_interval_mm:item.precipitation_6h_mm));
+        let hours=Number(item&&item.precipitation_interval_hours);
+        if(!Number.isFinite(hours)||hours<=0)hours=Number.isFinite(hour)&&hour>previousHour?hour-previousHour:3;
+        if(Number.isFinite(hour))previousHour=hour;
+        if(!Number.isFinite(stamp)||!Number.isFinite(mm)||!(hour>0))continue;
+        points.push({stamp,mm,hours});
+      }
+      return points.sort((a,b)=>a.stamp-b.stamp);
+    }
     function renderRainWindow(parsed){
       latestRainForecastPoints=Array.isArray(parsed)?parsed:[];
       const current=$("rain-brief-current"),forecast=$("rain-brief-forecast"),heavy=$("rain-brief-heavy");
       if(!forecast)return;
-      // Hard guard: the GFS renderer is forbidden from writing the current-station badge.
+      // Hard guard: the forecast renderer is forbidden from writing the current-station badge.
       // That badge is exclusively controlled by renderStationCard().
       if(current) current.dataset.source="live-station";
-      // The current-rain badge is owned exclusively by the live station observation.
-      // The MeteoPT F72 payload is used only for the forecast badge below.
-      // Match the MeteoPT 180h table clock exactly: the table labels the
-      // published UTC forecast hour as TSİ without adding Istanbul +03 again.
-      // Example: a 00Z valid time is shown as 00:00 TSİ in the table.
+      // Same clock as the ECMWF table: the table labels the published valid time minus 3 h
+      // as TSİ (window.__METEOPT_CANONICAL_DATE_LABEL), so the sentence uses that exact label.
       const dateTime=ms=>window.__METEOPT_CANONICAL_DATE_LABEL(ms);
-      const points=latestRainForecastPoints.filter(p=>p.modelLead>0&&numeric(p.precipitation_6h_mm)&&Number.isFinite(p.stamp)).sort((a,b)=>a.stamp-b.stamp);
+      const points=latestRainForecastPoints.filter(p=>Number.isFinite(p.stamp)&&Number.isFinite(p.mm)&&p.hours>0).sort((a,b)=>a.stamp-b.stamp);
       if(points.length<2){
-        forecast.textContent="MeteoPT GFS verisi yeterli değil; yağış zamanı hesaplanamıyor.";
+        forecast.textContent=ecmwfRainLoaded?"MeteoPT ECMWF verisi yeterli değil; yağış zamanı hesaplanamıyor.":"MeteoPT ECMWF tahmini bekleniyor.";
         if(heavy){heavy.textContent="";heavy.hidden=true;}
         return;
       }
-      const gaps=points.slice(1).map((p,i)=>(p.stamp-points[i].stamp)/3600000).filter(v=>v>0&&v<=12).sort((a,b)=>a-b);
-      const stepH=gaps.length?gaps[Math.floor(gaps.length/2)]:3;
       const now=Date.now();
       // The MeteoPT table deliberately displays UTC forecast clock values as TSİ
       // (without adding +03:00). Compare forecast timestamps against the same
       // wall-clock scale; otherwise the countdown is exactly three hours too long.
       const tableClockNow=now+3*3600000;
-      const intervals=points.map(p=>({start:p.stamp-stepH*3600000,end:p.stamp,mm:p.precipitation_6h_mm}))
-        .filter(x=>x.mm>=0.2&&x.end>tableClockNow-stepH*3600000);
+      const intervals=points.map(p=>({start:p.stamp-p.hours*3600000,end:p.stamp,mm:p.mm,hours:p.hours}))
+        .filter(x=>x.mm>=0.2&&x.end>tableClockNow);
       const active=intervals.filter(x=>x.start<=tableClockNow&&x.end>tableClockNow);
       const upcoming=intervals.filter(x=>x.start>tableClockNow);
       if(active.length){
@@ -1015,16 +1023,16 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
           .filter(period=>period.start>dryAt)
           .sort((a,b)=>a.start-b.start)[0];
         if(resumesAt){
-          forecast.textContent="MeteoPT GFS tahminine göre kuru aralık: "+dateTime(dryAt)+"–"+dateTime(resumesAt.start)+". Yağışın "+dateTime(resumesAt.start)+" itibarıyla yeniden başlaması bekleniyor.";
+          forecast.textContent="MeteoPT ECMWF tahminine göre kuru aralık: "+dateTime(dryAt)+"–"+dateTime(resumesAt.start)+". Yağışın "+dateTime(resumesAt.start)+" itibarıyla yeniden başlaması bekleniyor.";
         }else{
-          forecast.textContent="MeteoPT GFS tahminine göre "+dateTime(dryAt)+" itibarıyla yağış sona eriyor; tahmin süresinin kalanında yeniden yağış görünmüyor.";
+          forecast.textContent="MeteoPT ECMWF tahminine göre "+dateTime(dryAt)+" itibarıyla yağış sona eriyor; tahmin süresinin kalanında yeniden yağış görünmüyor.";
         }
       }else if(upcoming.length){
         const next=upcoming[0],forecastAt=next.end,hours=Math.max(0,(forecastAt-tableClockNow)/3600000);
         const lead=hours<1?"1 saatten az":Math.round(hours)+" saat";
-        forecast.innerHTML="MeteoPT GFS tahminine göre yaklaşık "+lead+" içinde<br>("+dateTime(forecastAt)+") yağış bekleniyor.";
+        forecast.innerHTML="MeteoPT ECMWF tahminine göre yaklaşık "+lead+" içinde<br>("+dateTime(forecastAt)+") yağış bekleniyor.";
       }else{
-        forecast.textContent="MeteoPT GFS tahmininde mevcut zamandan sonra belirgin yağış görünmüyor.";
+        forecast.textContent="MeteoPT ECMWF tahmininde mevcut zamandan sonra belirgin yağış görünmüyor.";
       }
       if(heavy){
         const significant=intervals.filter(x=>x.mm>2.00);
@@ -1034,7 +1042,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         if(target){
           const when=target.start<=tableClockNow?"Şu anda":" "+dateTime(target.end)+" itibarıyla";
           heavy.hidden=false;
-          heavy.textContent="Kuvvetli yağış uyarısı: "+when+" "+fmt(target.mm,2)+" mm / 3 saat (2,00 mm üzeri) tahmin ediliyor.";
+          heavy.textContent="Kuvvetli yağış uyarısı: "+when+" "+fmt(target.mm,2)+" mm / "+target.hours+" saat (2,00 mm üzeri) tahmin ediliyor.";
         }else{
           heavy.textContent="";
           heavy.hidden=true;
@@ -3162,6 +3170,8 @@ if(typeof renderBriefing==="function")renderBriefing();
         renderEcmwfForecast(document);
         ecmwfForecast=document;
         ecmwfLastFetch=Date.now();
+        ecmwfRainLoaded=true;
+        renderRainWindow(ecmwfRainPoints(document));
         if(typeof renderBriefing==="function")renderBriefing();
       }catch(error){
       }finally{
