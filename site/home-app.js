@@ -1216,7 +1216,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       // Görünmez dokunma/üzerine gelme hedefleri: her saatin değeri tarayıcı ipucu ve erişilebilirlik için başlıkta kalır.
       const targets=points.map(point=>{
         const provisional=((Math.floor(point.time/hourMs)+1)*hourMs>now);
-        return '<circle cx="'+x(point.time).toFixed(1)+'" cy="'+y(point.mm).toFixed(1)+'" r="6" fill="transparent"><title>'+esc(timeTR(point.time))+' · '+fmt(point.mm,1)+' mm / 1 saat · '+(provisional?"Devam eden saat":"Tamamlanan saat")+'</title></circle>';
+        return '<circle cx="'+x(point.time).toFixed(1)+'" cy="'+y(point.mm).toFixed(1)+'" r="6" fill="transparent"><title>'+esc(timeTR(point.time))+' · '+fmt(point.mm,1)+' · son 1 saatte '+fmt(point.mm,1)+' mm'+(provisional?' (saat dolmadı, artabilir)':'')+'</title></circle>';
       }).join("");
       const lastDot='<circle cx="'+x(last.time).toFixed(1)+'" cy="'+y(last.mm).toFixed(1)+'" r="6" fill="#f1fff9" stroke="#a4e7d5" stroke-width="1.5"/>';
       holder.innerHTML='<svg viewBox="0 0 '+width+' '+height+'" role="img" aria-label="'+esc(stationName)+' son 24 saatteki saatlik kayan yağış toplamı; her saatten bir ölçüm">'+grid+gap+'<path d="'+area+'" fill="rgba(125,211,215,.10)" stroke="none"/><path d="'+line+'" fill="none" stroke="#8edbd2" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>'+singles+lastDot+targets+labels+'</svg>';
@@ -1231,13 +1231,13 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       const latestIsProvisional=((Math.floor(latest.time/hourMs)+1)*hourMs>now);
       const coverageHours=Math.max(0,(latest.time-points[0].time)/3600000);
       const coverageNote=coverageHours<22.9?" · arşiv "+fmt(coverageHours,1)+" saattir birikiyor":" · 24 saatlik arşiv";
-      if(meta)meta.textContent=stationName+" · MGM · "+(latestIsProvisional?"devam eden saat":"son tamamlanan saat")+": "+fmt(latest.mm,1)+" mm / 1 saat"+coverageNote;
+      if(meta)meta.textContent=stationName+" · MGM · "+"son 1 saatte "+fmt(latest.mm,1)+" mm"+(latestIsProvisional?" (saat dolmadı, artabilir)":"")+coverageNote;
       attachStationHistoryTooltip(holder,holder.querySelector("svg"),points.map(point=>{
         const provisional=((Math.floor(point.time/hourMs)+1)*hourMs>now);
         return {
           x:x(point.time),y:y(point.mm),time:point.time,
-          valueLabel:fmt(point.mm,1)+" mm / 1 saat",
-          detail:(provisional?"Devam eden saat · ":"Tamamlanan saat · ")+timeTR(point.time)
+          valueLabel:"Son 1 saatte "+fmt(point.mm,1)+" mm",
+          detail:provisional?"Saat dolmadı, değer artabilir":timeTR(point.time)
         };
       }),width,height,top,bottom,"#8edbd2");
     }
