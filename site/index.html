@@ -94,6 +94,7 @@
   <link rel="stylesheet" href="./home.css?v=20261206-rozet-1&app=1.6.1">
 <link rel="stylesheet" href="./snow-window.css?v=20261206-kar-1&app=1.6.1">
 <link rel="stylesheet" href="./air-quality.css?v=20261206-hava-1">
+<link rel="stylesheet" href="./sea-card.css?v=20261206-deniz-1">
 <link rel="stylesheet" href="./mobile-share.css?v=20261204-touch-1&app=1.6.1">
 <style id="station-card-share-style">
 #station-card-share-button{position:static!important;font:700 10px/1 "DM Sans",system-ui,sans-serif!important;padding:6px 10px!important;min-height:24px!important;height:auto!important;min-width:0!important}
@@ -733,6 +734,10 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
       <div class="section-head"><div><div class="section-kicker">CAMS · OPEN-METEO</div><h2>Hava kalitesi ve UV</h2></div><div class="section-note">Avrupa hava kalitesi endeksi<br>Saatlik · İstanbul noktası</div></div>
       <article class="air-quality-card"><div id="air-quality-body"><p class="aq-line">Yükleniyor…</p></div><p class="aq-note">Model tahminidir; ölçüm istasyonu verisi değildir. Kaynak: Copernicus CAMS ensemble, Open-Meteo.</p></article>
     </section>
+    <section class="section" id="deniz" aria-label="Boğaz ve deniz">
+      <div class="section-head"><div><div class="section-kicker">OPEN-METEO MARINE · BOĞAZ</div><h2>Boğaz ve deniz</h2></div><div class="section-note">Dalga, rüzgâr hamlesi, görüş<br>Saatlik · 48 saat</div></div>
+      <article class="sea-card"><div id="sea-card-body"><p class="sea-head">Yükleniyor…</p></div><p class="sea-note">Risk göstergesi model eşiklerine dayanır (hamle 50/70/90 km/sa, dalga 1,5/2,5/3,5 m, görüş 2/1/0,5 km). Vapur seferlerinin resmî durumu için <a href="https://www.sehirhatlari.istanbul" target="_blank" rel="noopener">Şehir Hatları</a>'na bakın.</p></article>
+    </section>
     <div id="ecmwf-model-view" hidden aria-label="ECMWF tahmin görünümü">
           <div class="section-head" style="padding-top:30px"><div><div class="section-kicker">ECMWF IFS · HRES + ENS</div><h2>ECMWF IFS · İstanbul</h2></div><div class="section-note"><span id="ecmwf-run-meta">ECMWF döngüsü bekleniyor</span><br><span id="ecmwf-updated-chip">Yayın zamanı</span><br>Günlük en düşük / en yüksek sıcaklık</div></div>
     <section class="section" id="ecmwf-seyir">
@@ -871,6 +876,7 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
     <script src="./home-app.js?v=20261206-yagis-1&app=1.6.1" defer></script>
     <script src="./snow-window.js?v=20261206-kar-1" defer></script>
     <script src="./air-quality.js?v=20261206-hava-1" defer></script>
+    <script src="./sea-card.js?v=20261206-deniz-1" defer></script>
     <script src="./koy-climate.js?v=20261204-prev-day-1&app=1.6.1" defer></script>
     <script src="./home-observation-history.js?v=20261204-feels-1&app=1.6.1" defer></script>
   
