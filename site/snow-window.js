@@ -237,11 +237,71 @@
     }
   }
 
+
+  // Paylaş: diğer kartlarla (klimatoloji, özet) aynı kural — kartın görseli + "başlık\nbağlantı" metni;
+  // paylaşım desteklenmezse metin panoya kopyalanır (✓), o da olmazsa prompt.
+  let captureLibrary = null;
+  function ensureCapture() {
+    if (typeof root.html2canvas === "function") return Promise.resolve();
+    if (captureLibrary) return captureLibrary;
+    captureLibrary = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "./html2canvas.min.js?v=1.4.1";
+      script.onload = () => (typeof root.html2canvas === "function" ? resolve() : reject(new Error("html2canvas başlatılamadı")));
+      script.onerror = () => reject(new Error("html2canvas yüklenemedi"));
+      document.head.appendChild(script);
+    }).catch(error => { captureLibrary = null; throw error; });
+    return captureLibrary;
+  }
+  async function buildShareImage(section, button) {
+    const previous = button.style.display;
+    button.style.display = "none";
+    try {
+      await ensureCapture();
+      const canvas = await root.html2canvas(section, {
+        backgroundColor: "#081827", scale: Math.min(2, Math.max(1, root.devicePixelRatio || 1)), useCORS: true, logging: false,
+        scrollX: 0, scrollY: -root.scrollY, width: section.offsetWidth, height: section.offsetHeight,
+        onclone: doc => { const b = doc.getElementById("snow-window-share-button"); if (b) b.style.display = "none"; },
+      });
+      const png = await new Promise(resolve => canvas.toBlob(resolve, "image/png", 0.95));
+      return png ? new File([png], "istanbul-havasi-kar-penceresi.png", { type: "image/png" }) : null;
+    } catch (error) {
+      console.warn("[SNOW WINDOW SHARE IMAGE]", error);
+      return null;
+    } finally { button.style.display = previous; }
+  }
+  async function share() {
+    const section = document.getElementById("kar-penceresi"), button = document.getElementById("snow-window-share-button");
+    if (!section || !button || button.disabled) return;
+    button.disabled = true;
+    try {
+      const imageFile = await buildShareImage(section, button);
+      const url = new URL("#kar-penceresi", root.location.origin).href;
+      const text = "İstanbul · Kar penceresi\n" + url;
+      try {
+        if (navigator.share) {
+          const data = { title: "İstanbul Havası · Kar penceresi", text };
+          if (imageFile && navigator.canShare && navigator.canShare({ files: [imageFile] })) data.files = [imageFile];
+          await navigator.share(data);
+          return;
+        }
+      } catch (error) { if (error && error.name === "AbortError") return; }
+      try {
+        await navigator.clipboard.writeText(text);
+        const old = button.textContent;
+        button.textContent = "✓";
+        setTimeout(() => { button.textContent = old; }, 1800);
+      } catch (_) { root.prompt("Paylaşım linki", text); }
+    } finally { button.disabled = false; }
+  }
+
   root.IstanbulHavasiSnowWindow = { analyze, wetBulb, phaseOf, summarize, windowLabel };
 
   if (typeof document !== "undefined" && document.getElementById) {
     // Kartı yalnızca görünür olmaya yaklaşınca yükle: ilk sayfa yüklemesine ek ağ isteği eklemez.
     const section = document.getElementById("kar-penceresi");
+    const shareButton = document.getElementById("snow-window-share-button");
+    if (shareButton) shareButton.addEventListener("click", () => { void share(); });
     if (section && "IntersectionObserver" in root) {
       const observer = new IntersectionObserver(entries => {
         if (entries.some(e => e.isIntersecting)) { observer.disconnect(); start(); }
