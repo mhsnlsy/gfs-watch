@@ -107,3 +107,16 @@ assert.match(cameraConsistencyProblem(cam({ temperature_2m_c: 99 }), null), /ara
 // A long WeatherLink outage widens the tolerance so a genuine camera reading is still accepted.
 assert.equal(cameraConsistencyProblem(cam({ observed_at_utc: "2026-12-06T22:50:00.000Z", temperature_2m_c: 7.0, humidity_percent: 75 }), weatherlinkRef), null);
 console.log("ENKA camera consistency checks passed");
+
+// OCR consensus voting.
+assert.equal(recognized.ocr_engine, "pixel");
+assert.ok(recognized.ocr_agreement >= 2, "fixture should be read consistently by several threshold/region votes");
+assert.equal(recognized.ocr_runner_up, 0);
+const voted = (over) => cam({ ocr_engine: "pixel", ocr_agreement: 3, ocr_runner_up: 0, ...over });
+assert.equal(cameraConsistencyProblem(voted({}), null), null);
+assert.match(cameraConsistencyProblem(voted({ ocr_agreement: 1 }), null), /tek bir OCR/);
+assert.equal(cameraConsistencyProblem(voted({ ocr_agreement: 1 }), weatherlinkRef), null);
+assert.match(cameraConsistencyProblem(voted({ ocr_agreement: 2, ocr_runner_up: 2 }), weatherlinkRef), /belirsiz/);
+assert.match(cameraConsistencyProblem(voted({ ocr_engine: "ai", ocr_agreement: 1 }), null), /AI-OCR/);
+assert.equal(cameraConsistencyProblem(voted({ ocr_engine: "ai", ocr_agreement: 1 }), weatherlinkRef), null);
+console.log("ENKA OCR consensus checks passed");
