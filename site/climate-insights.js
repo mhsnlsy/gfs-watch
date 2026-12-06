@@ -51,13 +51,29 @@
         : a.verdict === "warm"
           ? a.n + " yıldan " + a.colderYears + " tanesinde bu tarih bugünden daha soğuktu."
           : a.n + " yıldan " + a.colderYears + " tanesi bugünden daha soğuktu, " + warmer + " tanesi daha sıcaktı.";
-      lines.push({ label: "Sıcaklık", value: VERDICT[a.verdict], detail: detail + " Gün bitmediği için değişebilir." });
+      lines.push({ label: "Sıcaklık", value: VERDICT[a.verdict], detail: detail + (dayIsOpen() ? " Gün bitmediği için değişebilir." : "") });
     }
     if (a.wetYears !== undefined) {
       lines.push({ label: "Yağış olasılığı", value: "%" + a.wetPercent, detail: a.precipYears + " yılın " + a.wetYears + "’inde bu tarihte en az " + WET_MM + " mm yağış düştü." });
       lines.push({ label: "Kuvvetli yağış", value: a.heavyYears + " yıl", detail: "En az " + HEAVY_MM + " mm yağan yıl sayısı (" + a.precipYears + " yıl içinde)." });
     }
     return lines;
+  }
+
+  // İstanbul için yaklaşık gün batımı (UTC dakika). Basit güneş denklemi; ±5 dk yeterli.
+  function sunsetUtcMinutes(date) {
+    const lat = 41.09 * Math.PI / 180, lon = 28.94;
+    const start = Date.UTC(date.getUTCFullYear(), 0, 0);
+    const n = Math.floor((Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()) - start) / 864e5);
+    const g = 2 * Math.PI / 365 * (n - 1);
+    const decl = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g);
+    const eqt = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
+    const ha = Math.acos(Math.cos(90.833 * Math.PI / 180) / (Math.cos(lat) * Math.cos(decl)) - Math.tan(lat) * Math.tan(decl)) * 180 / Math.PI;
+    return 720 - 4 * (lon - ha) - eqt;
+  }
+  function dayIsOpen(now) {
+    const d = now || new Date();
+    return d.getUTCHours() * 60 + d.getUTCMinutes() < sunsetUtcMinutes(d);
   }
 
   function el(tag, className, text) {
@@ -128,5 +144,5 @@
     }
   }
 
-  root.IstanbulHavasiClimateInsights = { analyze, describe, render, rows };
+  root.IstanbulHavasiClimateInsights = { analyze, describe, render, rows, sunsetUtcMinutes, dayIsOpen };
 })(typeof window !== "undefined" ? window : globalThis);
