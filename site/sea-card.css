@@ -1,0 +1,15 @@
+/* Boğaz ve deniz kartı */
+.sea-card{border:1px solid rgba(204,225,239,.13);border-radius:18px;padding:16px 18px 14px;background:linear-gradient(145deg,rgba(16,37,56,.78),rgba(8,22,36,.82))}
+.sea-head{margin:0 0 12px;font-size:14px;line-height:1.5;font-weight:600;color:#e8f4fb}
+.sea-head.sea-level-watch{color:#f2d48c}.sea-head.sea-level-high{color:#f5a45a}.sea-head.sea-level-severe{color:#ff8c8c}
+.sea-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.sea-stat{padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(204,225,239,.1);display:flex;flex-direction:column;gap:3px;min-width:0}
+.sea-label{font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:#a8bfca}
+.sea-value{font-size:20px;font-weight:700;color:#fff;font-variant-numeric:tabular-nums}
+.sea-sub{font-size:11px;color:#9fb6c2}
+.sea-strip-label{margin:14px 0 6px;font-size:11px;color:#a8bfca}
+.sea-strip{display:grid;grid-template-columns:repeat(48,1fr);height:14px;border-radius:4px;overflow:hidden;background:rgba(255,255,255,.04)}
+.sea-cell{display:block;min-width:0;height:100%}
+.sea-c-calm{background:#2f7f78}.sea-c-watch{background:#f2c94c}.sea-c-high{background:#f2994a}.sea-c-severe{background:#eb5757}
+.sea-note{margin:10px 0 0;font-size:10px;line-height:1.5;color:#8ea8b5}.sea-note a{color:#a8d5e6}
+@media(max-width:700px){.sea-grid{grid-template-columns:1fr 1fr}.sea-card{padding:13px 12px 12px}}
