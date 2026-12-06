@@ -37,7 +37,7 @@
       const c = rules.classify(mm, t, w).category;
       return c === "snow" || c === "mixed" ? c : "rain";
     }
-    return w < 1 ? "snow" : w <= 3.5 ? "mixed" : "rain";
+    return Math.round(w * 10) / 10 <= 0.9 ? "snow" : w <= 3.5 ? "mixed" : "rain";
   }
 
   function startOfToday(nowMs) {
