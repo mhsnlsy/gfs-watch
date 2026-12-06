@@ -163,15 +163,17 @@
     if (phase.category === "snow") {
       reasons.push(
         "Yağış var; wet-bulb " + fmt(wet) + "°C ve 2 m sıcaklığı " + fmt(temp2) +
-        "°C. Wet-bulb 1,0°C'nin altında olduğu için kar bekleniyor."
+        "°C. Wet-bulb 0,9°C veya altında olduğu için kar bekleniyor."
       );
-      reasons.push(phase.sticks
-        ? "2 m sıcaklığı 1,5°C veya altında; yağış sırasında oluşabilecek yüzey soğuması da hesaba katıldığında kar zeminde tutabilir."
-        : "2 m sıcaklığı 1,5°C üzerinde; modele göre birikim olasılığı daha düşük, ancak yağışla gelişebilecek yerel soğuma nedeniyle tamamen dışlanamaz.");
+      reasons.push(phase.settling === "sticks"
+        ? "2 m sıcaklığı 0,5°C'nin altında; kar zeminde tutmaya başlar."
+        : phase.settling === "light"
+          ? "2 m sıcaklığı 1°C'nin altında; kar zeminde az tutar."
+          : "2 m sıcaklığı 1°C veya üzerinde; modele göre birikim olasılığı düşük, ancak yağışla gelişebilecek yerel soğuma nedeniyle tamamen dışlanamaz.");
     } else {
       reasons.push(
         "Yağış var; wet-bulb " + fmt(wet) + "°C ve 2 m sıcaklığı " + fmt(temp2) +
-        "°C. Wet-bulb 1,0–3,5°C aralığında olduğu için sulu kar bekleniyor."
+        "°C. Wet-bulb 0,9°C'nin üzerinde ve 3,5°C'ye kadar olduğu için sulu kar bekleniyor."
       );
     }
     if (temp850 !== null && temp850 > -7) {
