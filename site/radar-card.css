@@ -1,0 +1,14 @@
+/* Radar kartı */
+.radar-card{border:1px solid rgba(204,225,239,.13);border-radius:18px;padding:12px;background:linear-gradient(145deg,rgba(16,37,56,.78),rgba(8,22,36,.82))}
+#radar-map{height:380px;border-radius:12px;overflow:hidden;background:#0b1c29}
+#radar-map.leaflet-container{font-family:inherit}
+#radar-map .leaflet-control-attribution{font-size:9px;background:rgba(8,22,36,.7);color:#a8bfca}
+#radar-map .leaflet-control-attribution a{color:#a8d5e6}
+#radar-map .leaflet-control-zoom a{background:#102535;color:#edf5f8;border-color:rgba(204,225,239,.2)}
+.radar-controls{display:flex;align-items:center;gap:12px;margin-top:10px;padding:0 2px}
+.radar-controls button{flex:0 0 auto;min-width:92px;padding:7px 12px;border-radius:999px;border:1px solid rgba(204,225,239,.25);background:rgba(255,255,255,.06);color:#e8f4fb;font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+.radar-controls input[type=range]{flex:1;min-width:0;accent-color:#4f9fd8}
+#radar-time{flex:0 0 auto;min-width:150px;text-align:right;font-size:12px;color:#d8e8f2;font-variant-numeric:tabular-nums}
+.radar-status{margin:8px 2px 0;font-size:11px;line-height:1.5;color:#f2d48c;min-height:1px}
+.radar-note{margin:8px 2px 0;font-size:10px;line-height:1.5;color:#8ea8b5}
+@media(max-width:560px){#radar-map{height:300px}.radar-controls{flex-wrap:wrap}#radar-time{min-width:0;flex:1 1 100%;text-align:left}}
