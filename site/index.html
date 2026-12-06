@@ -205,7 +205,9 @@ document.addEventListener("DOMContentLoaded", () => {
 .climate-year-bar.is-max{background:#f07942}.climate-year-bar.is-min{background:#52c5e0}
 .climate-year-line{position:absolute;left:0;right:0;height:0;border-top:1px dashed rgba(237,245,248,.45);pointer-events:none}
 .climate-year-now{border-top:2px solid #8fd7ba}
-.climate-years-axis{display:flex;justify-content:space-between;font-size:9px;color:#718697;margin-top:5px}
+.climate-years-axis{position:relative;height:14px;font-size:9px;color:#718697;margin-top:5px}
+.climate-year-tick{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}
+.climate-year-tick::before{content:"";position:absolute;left:50%;top:-5px;height:4px;border-left:1px solid rgba(113,134,151,.7)}
 .climate-years .small{font-size:10px;color:#8299a7;margin-top:8px;line-height:1.5}
 .climate-rank-row{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:9px 0;border-top:1px solid rgba(170,207,220,.07)}
 .climate-rank-row:first-child{border-top:0;padding-top:4px}
@@ -796,7 +798,7 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
     <div class="climate-years" id="climate-years" hidden>
       <div class="label" id="climate-years-title">Aynı günün yıllara göre sıcaklığı</div>
       <div class="climate-years-chart" id="climate-years-chart" role="img" aria-label="Yıllara göre aynı günün ortalama sıcaklığı"></div>
-      <div class="climate-years-axis"><span id="climate-years-first"></span><span id="climate-years-last"></span></div>
+      <div class="climate-years-axis" id="climate-years-axis" aria-hidden="true"></div>
       <div class="small" id="climate-years-note"></div>
     </div>
 
@@ -909,7 +911,7 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
     <script src="./air-quality.js?v=20261206-hava-1" defer></script>
     <script src="./sea-card.js?v=20261206-deniz-1" defer></script>
     <script src="./push-subscribe.js?v=20261206-push-2" defer></script>
-    <script src="./climate-insights.js?v=20261206-ins-1" defer></script>
+    <script src="./climate-insights.js?v=20261206-ins-2" defer></script>
     <script src="./koy-climate.js?v=20261206-ins-1&app=1.6.1" defer></script>
     <script src="./home-observation-history.js?v=20261204-feels-1&app=1.6.1" defer></script>
   
