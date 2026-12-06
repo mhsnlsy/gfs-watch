@@ -565,9 +565,21 @@ async function recordCollectionFailure(env, stationKey, error, triggerSource, du
     "UPDATE station_current SET last_error = ?, last_attempt_utc = ? WHERE station_key = ?"
   ).bind(message, nowIso, stationKey);
   await env.STATIONS_DB.batch([diagnostic, current]);
+  try {
+    await env.STATIONS_DB.prepare(
+      "INSERT INTO station_collection_failures (station_key, attempted_at_utc, trigger_source, error, duration_ms) VALUES (?, ?, ?, ?, ?)"
+    ).bind(stationKey, nowIso, triggerSource || "unknown", message, Math.max(0, Math.round(durationMs || 0))).run();
+  } catch (logError) {
+    console.error("[COLLECT FAILURE LOG " + stationKey + "]", logError && logError.message || logError);
+  }
 }
 
 async function pruneHistory(env) {
+  try {
+    await env.STATIONS_DB.prepare(
+      "DELETE FROM station_collection_failures WHERE attempted_at_utc < ?"
+    ).bind(new Date(Date.now() - 14 * 86400000).toISOString()).run();
+  } catch (_) { /* tablo henüz yoksa sessiz geç */ }
   // Station history is intentionally retained indefinitely. The API still limits
   // the requested window/response size, but the underlying D1 archive is not pruned.
   if (RETENTION_HOURS !== null) {
@@ -583,8 +595,16 @@ async function collectOne(env, stationKey, triggerSource, options = {}) {
     if (stationKey === "enka") {
       observation = await fetchEnka(env);
     } else {
-      const { row, url } = await fetchMgmStation(stationKey);
-      observation = observationFromMgm(stationKey, row, url);
+      // Tüm MGM uç noktaları aynı anda hata verirse (kısa süreli ret/yavaşlama) bir kez daha dene.
+      let fetched;
+      try {
+        fetched = await fetchMgmStation(stationKey);
+      } catch (firstError) {
+        console.warn("[MGM RETRY " + stationKey + "]", String(firstError && firstError.message || firstError));
+        await new Promise(resolve => setTimeout(resolve, 4000));
+        fetched = await fetchMgmStation(stationKey);
+      }
+      observation = observationFromMgm(stationKey, fetched.row, fetched.url);
     }
     const durationMs = Date.now() - startedAt;
     await storeObservation(env, stationKey, observation, triggerSource, durationMs, options);
@@ -1263,6 +1283,15 @@ export default {
             "SELECT last_attempt_utc, last_success_utc, last_error, last_trigger_source, collection_duration_ms FROM station_collection_diagnostics WHERE station_key = ?"
           ).bind(key).first()
         ]);
+        let failures = { failures_24h: null, last_failures: [] };
+        try {
+          const since = new Date(Date.now() - 86400000).toISOString();
+          const [count, recent] = await Promise.all([
+            env.STATIONS_DB.prepare("SELECT COUNT(*) AS n FROM station_collection_failures WHERE station_key = ? AND attempted_at_utc >= ?").bind(key, since).first(),
+            env.STATIONS_DB.prepare("SELECT attempted_at_utc, trigger_source, error, duration_ms FROM station_collection_failures WHERE station_key = ? ORDER BY id DESC LIMIT 5").bind(key).all()
+          ]);
+          failures = { failures_24h: count ? count.n : 0, last_failures: (recent && recent.results) || [] };
+        } catch (_) { /* tablo henüz yok */ }
         const lastError = diagnostic && diagnostic.last_error || row && row.last_error || null;
         rows.push({
           key,
@@ -1273,6 +1302,8 @@ export default {
           last_error: lastError,
           last_trigger_source: diagnostic && diagnostic.last_trigger_source || null,
           collection_duration_ms: diagnostic && diagnostic.collection_duration_ms != null ? diagnostic.collection_duration_ms : null,
+          failures_24h: failures.failures_24h,
+          last_failures: failures.last_failures,
           observed_at_utc: row && row.observed_at_utc || null
         });
       }
