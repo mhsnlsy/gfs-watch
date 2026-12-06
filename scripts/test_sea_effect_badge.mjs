@@ -103,6 +103,44 @@ assert.ok(fs.readFileSync(".github/workflows/sea-temperature.yml", "utf8").inclu
 assert.ok(fs.readFileSync(".github/workflows/deploy-cloudflare-platform.yml", "utf8").includes('"Sea Surface Temperature"'));
 console.log("Sea-effect badge: ECMWF current-step rain, two-level wind and freshness rules passed.");
 
+// Slot API used by the homepage rain sentence: same rule, any forecast slot.
+async function slotApi({ sea = seaDoc(), wind10 = 25, direction10 = 315, wind850 = 25, direction850 = 45 } = {}) {
+  const now = Date.now();
+  const target = new Date(now + 6 * 3600000).toISOString();
+  const forecastDoc = {
+    schema: "gfs-watch.forecast.v1", run_id_utc: new Date(now - 3 * 3600000).toISOString(),
+    forecast_6_hourly: [{
+      valid_time_utc: target, wind_speed_10m_kmh: wind10, wind_direction_10m_deg: direction10,
+      wind_speed_850hpa_kmh: wind850, wind_direction_850hpa_deg: direction850
+    }]
+  };
+  const timers = [], events = [];
+  const win = { addEventListener() {}, dispatchEvent: e => events.push(e) };
+  vm.runInNewContext(source, {
+    window: win, CustomEvent: class { constructor(type) { this.type = type; } },
+    document: { readyState: "complete", getElementById: id => id === "temperature" ? { textContent: "3,0°" } : id === "sea-effect-precip-badge" ? { hidden: true } : null,
+      createElement: () => ({ style: {}, hidden: true }), body: { appendChild() {} }, querySelector: () => null },
+    MutationObserver: class { observe() {} }, setTimeout: fn => timers.push(fn), setInterval: () => {},
+    fetch: async url => String(url).startsWith("/data/") ? { ok: true, json: async () => sea } : String(url).includes("ecmwf") ? { ok: false } : { ok: true, json: async () => forecastDoc }
+  });
+  assert.equal(typeof win.GFSWatchSeaEffect.slotActive, "function");
+  const before = win.GFSWatchSeaEffect.slotActive(target, 3, 0.1); // nothing loaded yet
+  for (let i = 0; i < 3; i++) { timers.splice(0).forEach(fn => fn()); await new Promise(resolve => setImmediate(resolve)); }
+  return { api: win.GFSWatchSeaEffect, target, before, events };
+}
+{
+  const ok = await slotApi();
+  assert.equal(ok.before, false, "no data yet means not active");
+  assert.equal(ok.api.slotActive(ok.target, 3, 0.1), true, "0.1 mm with cold land and northerly winds is active");
+  assert.equal(ok.api.slotActive(ok.target, 3, 0.09), false, "below 0.1 mm is never active");
+  assert.equal(ok.api.slotActive(ok.target, 15, 0.1), false, "land warmer than the sea is not active");
+  assert.equal(ok.api.slotActive(ok.target, NaN, 0.1), false, "unknown land temperature is not active");
+  assert.equal(ok.api.slotActive(new Date(Date.parse(ok.target) + 5 * 3600000).toISOString(), 3, 0.1), false, "no GFS step near the slot");
+  assert.ok(ok.events.some(e => e.type === "sea-effect-data-updated"), "data updates are announced to the homepage");
+  assert.equal((await slotApi({ wind850: 10 })).api.slotActive(ok.target, 3, 0.1), false, "weak 850 hPa wind");
+  assert.equal((await slotApi({ direction10: 180 })).api.slotActive(ok.target, 3, 0.1), false, "southerly 10 m wind");
+}
+
 // The badge lives with the live station rain badges, not in the collapsed Uyarılar panel.
 const html = fs.readFileSync("site/index.html", "utf8");
 const brief = html.match(/<div class="rain-brief" id="rain-brief"[\s\S]*?<\/div>\s*<\/div>|<div class="rain-brief" id="rain-brief"[\s\S]*?id="rain-brief-heavy"[^>]*><\/div>\s*<\/div>/);
