@@ -281,6 +281,22 @@ async function fetchEnkaCamera(env) {
   console.log("[ENKA CAMERA OCR SUCCESS] temp=" + reading.temperature_c + "°C humidity=" + reading.humidity_percent + "% pressure=" + reading.pressure_hpa + "hPa wind=" + reading.wind_knots + "kt " + (reading.wind_direction_cardinal || "?") + " observed=" + reading.observed_at_utc);
   return observationFromCameraReading(reading, MAX_SOURCE_AGE_MINUTES);
 }
+async function loadPreviousWeatherlinkObservation(env) {
+  try {
+    const row = await env.STATIONS_DB.prepare(
+      "SELECT payload_json FROM station_current WHERE station_key = ?"
+    ).bind("enka").first();
+    if (!row?.payload_json) return null;
+    const previous = JSON.parse(row.payload_json);
+    if (previous.observation_method !== "weatherlink-current-values-current-value") return null;
+    const age = ageMinutes(previous.observed_at_utc);
+    if (age === null || age > 12 * 60) return null;
+    return previous;
+  } catch (error) {
+    console.warn("[ENKA] önceki WeatherLink kaydı okunamadı: " + (error?.message || error));
+    return null;
+  }
+}
 async function fetchEnka(env) {
   let weatherlink = null;
   let weatherlinkError = null;
@@ -300,7 +316,11 @@ async function fetchEnka(env) {
 
   try {
     const camera = await fetchEnkaCamera(env);
-    const problem = cameraConsistencyProblem(camera, weatherlink);
+    // With no fresh WeatherLink at all, validate against the last stored
+    // WeatherLink-based observation instead (never against an earlier OCR one,
+    // so a bad OCR value can not lock out later good readings).
+    const reference = weatherlink || await loadPreviousWeatherlinkObservation(env);
+    const problem = cameraConsistencyProblem(camera, reference);
     if (camera && problem) {
       console.warn("[ENKA CAMERA OCR REJECTED] " + problem + " · WeatherLink kaydı korunuyor");
     } else if (camera) {
