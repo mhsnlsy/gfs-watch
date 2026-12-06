@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
+  cameraConsistencyProblem,
   knotsToKmh,
   observationFromCameraReading,
   parseCameraOverlayText,
@@ -80,3 +81,29 @@ console.log(JSON.stringify({
   wind_kmh: knotsToKmh(recognized.wind_knots),
   observed_at_utc: recognized.observed_at_utc
 }));
+
+// OCR sanity check against the last WeatherLink observation (2026-12-06 incident:
+// OCR returned 9.6 C / 59 % while WeatherLink said 3.1 C / 87 %).
+const weatherlinkRef = {
+  observed_at_utc: "2026-12-06T17:50:00.000Z",
+  temperature_2m_c: 3.1,
+  humidity_percent: 87,
+  station_pressure_hpa: 1029.7
+};
+const cam = (over) => ({
+  observed_at_utc: "2026-12-06T18:08:00.000Z",
+  temperature_2m_c: 3.0,
+  humidity_percent: 87,
+  station_pressure_hpa: 1029.7,
+  ...over
+});
+assert.equal(cameraConsistencyProblem(cam({}), weatherlinkRef), null);
+assert.equal(cameraConsistencyProblem(cam({}), null), null);
+assert.match(cameraConsistencyProblem(cam({ temperature_2m_c: 9.6, humidity_percent: 59 }), weatherlinkRef), /tutarsız/);
+assert.match(cameraConsistencyProblem(cam({ humidity_percent: 59 }), weatherlinkRef), /nem/);
+assert.match(cameraConsistencyProblem(cam({ station_pressure_hpa: 1002.7 }), weatherlinkRef), /basınç/);
+assert.match(cameraConsistencyProblem(cam({ observed_at_utc: "2026-12-06T17:40:00.000Z" }), weatherlinkRef), /yeni değil/);
+assert.match(cameraConsistencyProblem(cam({ temperature_2m_c: 99 }), null), /aralık dışı/);
+// A long WeatherLink outage widens the tolerance so a genuine camera reading is still accepted.
+assert.equal(cameraConsistencyProblem(cam({ observed_at_utc: "2026-12-06T22:50:00.000Z", temperature_2m_c: 7.0, humidity_percent: 75 }), weatherlinkRef), null);
+console.log("ENKA camera consistency checks passed");
