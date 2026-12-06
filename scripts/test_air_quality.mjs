@@ -1,0 +1,55 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import vm from "node:vm";
+
+const sandbox = { Intl, Math, Date, JSON, Array, Number, Object, console };
+sandbox.globalThis = sandbox;
+vm.createContext(sandbox);
+vm.runInContext(fs.readFileSync("site/air-quality.js", "utf8"), sandbox);
+const A = sandbox.IstanbulHavasiAirQuality;
+assert.ok(A);
+
+// Avrupa AQI bantları
+assert.equal(A.aqiBand(0).key, "good");
+assert.equal(A.aqiBand(20).key, "good");
+assert.equal(A.aqiBand(21).key, "fair");
+assert.equal(A.aqiBand(60).key, "moderate");
+assert.equal(A.aqiBand(61).key, "poor");
+assert.equal(A.aqiBand(100).key, "vpoor");
+assert.equal(A.aqiBand(140).key, "xpoor");
+assert.equal(A.aqiBand(null), null);
+// UV bantları
+assert.equal(A.uvBand(2.9).key, "low");
+assert.equal(A.uvBand(3).key, "moderate");
+assert.equal(A.uvBand(6.2).key, "high");
+assert.equal(A.uvBand(9).key, "vhigh");
+assert.equal(A.uvBand(12).key, "extreme");
+assert.match(A.uvAdvice(1), /gerekmez/);
+assert.match(A.aqiAdvice(A.aqiBand(70)), /azaltmak/);
+
+// 2026-12-06 12:30 İstanbul = 09:30 UTC. Veri: dünden başlayan 96 saat.
+const now = Date.UTC(2026, 11, 6, 9, 30);
+const start = Date.UTC(2026, 11, 5, 21, 0) / 1000; // 2026-12-06 00:00 İstanbul
+const time = Array.from({ length: 96 }, (_, i) => start - 86400 + i * 3600);
+const idx = t => Math.round((t - start) / 3600); // 0 = bugün 00:00 yerel
+const doc = { hourly: {
+  time,
+  european_aqi: time.map(t => (idx(t) === 20 ? 85 : 30)),
+  pm2_5: time.map(() => 12.4), pm10: time.map(() => 30), dust: time.map(() => 80),
+  uv_index: time.map(t => { const h = idx(t); return h >= 0 && h < 24 ? Math.max(0, 4 - Math.abs(h - 12) * 0.5) : 0; }),
+} };
+const r = A.analyze(doc, now);
+assert.equal(r.now.aqi, 30);
+assert.equal(r.now.ms, Date.UTC(2026, 11, 6, 9, 0));
+assert.equal(r.ahead.length, 48);
+assert.equal(r.aqiWorst.aqi, 85);
+assert.equal(r.uvPeak.uv, 4);
+assert.equal(r.uvPeak.ms, Date.UTC(2026, 11, 6, 9, 0), "UV tepesi bugünün öğlen 12:00 (yerel) saati");
+// Null alanlar ve boş yanıt çökmemeli.
+assert.equal(A.analyze({}, now), null);
+assert.equal(A.analyze({ hourly: { time: [1, 2] } }, now), null);
+const sparse = A.analyze({ hourly: { time, european_aqi: time.map(() => null) } }, now);
+assert.equal(sparse.now.aqi, null);
+assert.equal(sparse.aqiWorst, null);
+assert.equal(sparse.uvPeak, null);
+console.log("Air quality tests passed: bands, advice, UV peak, 48h window, missing data.");
