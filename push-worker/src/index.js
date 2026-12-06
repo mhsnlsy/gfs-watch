@@ -1,5 +1,6 @@
 import webPush from "web-push";
 import { tomorrowLocalWind } from "../../shared/tomorrow-local-wind.js";
+import { isAllowedOrigin } from "./origins.js";
 
 const DEFAULT_ORIGIN = "https://gfs-watch-web.muhsin-ulusoy.workers.dev";
 const GFS_12Z_URL = "https://api.meteopt.com/gfs/json?lat=41.014&lon=28.95&run=12&lang=en";
@@ -13,7 +14,7 @@ function corsHeaders(request, env) {
     "Access-Control-Max-Age": "86400"
   });
   const origin = request.headers.get("Origin");
-  if (origin && origin === (env.ALLOWED_ORIGIN || DEFAULT_ORIGIN)) {
+  if (isAllowedOrigin(origin, env)) {
     headers.set("Access-Control-Allow-Origin", origin);
   }
   return headers;
@@ -190,7 +191,7 @@ async function sendTomorrowWeatherPush(env) {
     title: "İstanbul · Yarın hava nasıl?",
     body: weather.body,
     tag: "gfs-tomorrow-weather",
-    url: DEFAULT_ORIGIN + "/#bildirimler"
+    url: "https://istanbulunhavasi.com/#bildirimler"
   });
 
   let delivered = 0;
@@ -238,10 +239,9 @@ export default {
     const url = new URL(request.url);
     const headers = corsHeaders(request, env);
     const origin = request.headers.get("Origin");
-    const allowedOrigin = env.ALLOWED_ORIGIN || DEFAULT_ORIGIN;
 
     if (request.method === "OPTIONS") {
-      if (origin !== allowedOrigin) return new Response(null, { status: 403 });
+      if (!isAllowedOrigin(origin, env)) return new Response(null, { status: 403 });
       return new Response(null, { status: 204, headers });
     }
 
@@ -276,7 +276,7 @@ export default {
       }
 
       if (url.pathname === "/subscribe" && request.method === "POST") {
-        if (origin !== allowedOrigin) {
+        if (!isAllowedOrigin(origin, env)) {
           return json({ error: "Origin not allowed" }, 403, headers);
         }
 
@@ -307,6 +307,19 @@ export default {
         return json({ ok: true, subscribed: true }, 201, headers);
       }
 
+
+      if (url.pathname === "/unsubscribe" && request.method === "POST") {
+        if (!isAllowedOrigin(origin, env)) {
+          return json({ error: "Origin not allowed" }, 403, headers);
+        }
+        const body = await readJson(request);
+        const endpoint = body && body.endpoint;
+        if (typeof endpoint !== "string" || !endpoint.startsWith("https://")) {
+          return json({ error: "Invalid endpoint" }, 400, headers);
+        }
+        await env.DB.prepare("DELETE FROM push_subscriptions WHERE endpoint = ?").bind(endpoint).run();
+        return json({ ok: true, subscribed: false }, 200, headers);
+      }
 
       return json({ error: "Not found" }, 404, headers);
     } catch (error) {
