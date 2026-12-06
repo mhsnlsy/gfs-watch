@@ -99,6 +99,9 @@ jobs:
       - name: Test sea and Bosphorus card
         run: node scripts/test_sea_card.mjs
 
+      - name: Test radar card
+        run: node scripts/test_radar_card.mjs
+
       - name: Observation history precipitation and retry contracts
         run: |
           node scripts/test_observation_history_precipitation.mjs
