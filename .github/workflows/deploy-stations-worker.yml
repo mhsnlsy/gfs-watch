@@ -118,6 +118,42 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: wrangler deploy --config wrangler.jsonc
 
+      - name: Configure home sensor (Tuya) secrets when provided
+        working-directory: station-worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TUYA_CLIENT_ID: ${{ secrets.TUYA_CLIENT_ID }}
+          TUYA_CLIENT_SECRET: ${{ secrets.TUYA_CLIENT_SECRET }}
+          TUYA_DEVICE_ID: ${{ secrets.TUYA_DEVICE_ID }}
+          TUYA_ENDPOINT: ${{ secrets.TUYA_ENDPOINT }}
+        run: |
+          set -euo pipefail
+          if [ -z "$TUYA_CLIENT_ID" ] || [ -z "$TUYA_CLIENT_SECRET" ] || [ -z "$TUYA_DEVICE_ID" ]; then
+            echo "Tuya GitHub secrets are not set; the home station stays disabled (not an error)."
+            exit 0
+          fi
+          for name in TUYA_CLIENT_ID TUYA_CLIENT_SECRET TUYA_DEVICE_ID TUYA_ENDPOINT; do
+            value="${!name}"
+            if [ -n "$value" ]; then
+              printf %s "$value" | wrangler secret put "$name" --config wrangler.jsonc
+            fi
+          done
+          echo "Home sensor secrets configured."
+
+      - name: Check home sensor (non-blocking)
+        env:
+          STATIONS_API: https://gfs-watch-stations.muhsin-ulusoy.workers.dev/api
+          TUYA_CLIENT_ID: ${{ secrets.TUYA_CLIENT_ID }}
+        run: |
+          if [ -z "$TUYA_CLIENT_ID" ]; then echo "Home sensor not configured; skipping."; exit 0; fi
+          sleep 10
+          curl --silent --show-error --max-time 40 "$STATIONS_API/home/collect?verify=$(date +%s)" || true
+          echo
+          curl --silent --show-error --max-time 15 "$STATIONS_API/home?verify=$(date +%s)" || true
+          echo
+          echo "::notice::Home sensor check is informational; it never fails the deploy."
+
       - name: Bootstrap collection and verify live station data + D1 history
         env:
           STATIONS_API: https://gfs-watch-stations.muhsin-ulusoy.workers.dev/api

@@ -1,0 +1,84 @@
+import assert from "node:assert/strict";
+import {
+  homeSensorConfigured,
+  homeStatusFromAge,
+  parseHomeStatus,
+  shouldPollNow,
+  tuyaSignature
+} from "../station-worker/src/home-sensor.js";
+
+// Yapılandırma yoksa ev sensörü tamamen devre dışı kalır.
+assert.equal(homeSensorConfigured({}), false);
+assert.equal(homeSensorConfigured({ TUYA_CLIENT_ID: "a", TUYA_CLIENT_SECRET: "b" }), false);
+assert.equal(homeSensorConfigured({ TUYA_CLIENT_ID: "a", TUYA_CLIENT_SECRET: "b", TUYA_DEVICE_ID: "c" }), true);
+
+// Ölçekli değerler (spesifikasyondan): 234 / 10^1 = 23.4 °C
+let r = parseHomeStatus(
+  [{ code: "va_temperature", value: 234 }, { code: "va_humidity", value: 56 }, { code: "battery_percentage", value: 88 }],
+  { va_temperature: 1, va_humidity: 0 }
+);
+assert.deepEqual(r, { temperature_c: 23.4, humidity_percent: 56, battery_percent: 88 });
+
+// Spesifikasyon yoksa varsayılan: sıcaklık /10, nem olduğu gibi.
+r = parseHomeStatus([{ code: "va_temperature", value: -15 }, { code: "va_humidity", value: 71 }]);
+assert.equal(r.temperature_c, -1.5);
+assert.equal(r.humidity_percent, 71);
+assert.equal(r.battery_percent, null);
+
+// temp_current / humidity_value kodları ve metin batarya durumu.
+r = parseHomeStatus(
+  [{ code: "temp_current", value: 198 }, { code: "humidity_value", value: 480 }, { code: "battery_state_value", value: "middle" }],
+  { temp_current: 1, humidity_value: 1 }
+);
+assert.equal(r.temperature_c, 19.8);
+assert.equal(r.humidity_percent, 48);
+assert.equal(r.battery_percent, null);
+
+// Ölçek bilinmeyen ve nem 10 kat gelirse düzeltilir; makul aralık dışı reddedilir.
+assert.equal(parseHomeStatus([{ code: "va_temperature", value: 200 }, { code: "va_humidity", value: 550 }]).humidity_percent, 55);
+assert.throws(() => parseHomeStatus([{ code: "va_temperature", value: 9999 }, { code: "va_humidity", value: 50 }]), /sıcaklığı geçersiz/);
+assert.throws(() => parseHomeStatus([{ code: "va_temperature", value: 200 }, { code: "va_humidity", value: 150 }], { va_humidity: 0 }), /nemi geçersiz/);
+assert.throws(() => parseHomeStatus([{ code: "foo", value: 1 }]), /bulunamadı/);
+// °F gösteren cihaz sessizce yanlış sayı üretmesin.
+assert.throws(
+  () => parseHomeStatus([{ code: "va_temperature", value: 700 }, { code: "va_humidity", value: 50 }, { code: "temp_unit_convert", value: "f" }]),
+  /°F/
+);
+
+// Bayatlık: değişim yoksa en geç saatte bir bildirim gelir.
+assert.equal(homeStatusFromAge(10, true), "live");
+assert.equal(homeStatusFromAge(70, true), "live");
+assert.equal(homeStatusFromAge(120, true), "stale");
+assert.equal(homeStatusFromAge(5, false), "stale");
+assert.equal(homeStatusFromAge(null, true), "unknown");
+
+// Sorgu sıklığı: yalnızca 10 dakikanın katlarında.
+assert.equal(shouldPollNow(Date.parse("2026-12-06T10:10:00Z")), true);
+assert.equal(shouldPollNow(Date.parse("2026-12-06T10:12:00Z")), false);
+assert.equal(shouldPollNow(Date.parse("2026-12-06T20:59:00Z")), false);
+
+// İmza: Tuya'nın belgelenmiş şemasıyla bağımsız hesaplanan değer.
+import crypto from "node:crypto";
+const empty = crypto.createHash("sha256").update("").digest("hex");
+const t = "1700000000000";
+const nonce = "n-1";
+const expected = crypto
+  .createHmac("sha256", "secret")
+  .update("cid" + "tok" + t + nonce + ["GET", empty, "", "/v1.0/devices/abc"].join("\n"))
+  .digest("hex")
+  .toUpperCase();
+assert.equal(
+  await tuyaSignature({ clientId: "cid", secret: "secret", accessToken: "tok", t, nonce, method: "GET", pathWithQuery: "/v1.0/devices/abc" }),
+  expected
+);
+const tokenExpected = crypto
+  .createHmac("sha256", "secret")
+  .update("cid" + t + nonce + ["GET", empty, "", "/v1.0/token?grant_type=1"].join("\n"))
+  .digest("hex")
+  .toUpperCase();
+assert.equal(
+  await tuyaSignature({ clientId: "cid", secret: "secret", t, nonce, method: "GET", pathWithQuery: "/v1.0/token?grant_type=1" }),
+  tokenExpected
+);
+
+console.log("home sensor tests passed");
