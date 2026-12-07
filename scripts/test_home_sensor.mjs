@@ -17,7 +17,16 @@ let r = parseHomeStatus(
   [{ code: "va_temperature", value: 234 }, { code: "va_humidity", value: 56 }, { code: "battery_percentage", value: 88 }],
   { va_temperature: 1, va_humidity: 0 }
 );
-assert.deepEqual(r, { temperature_c: 23.4, humidity_percent: 56, battery_percent: 88 });
+assert.deepEqual(r, { temperature_c: 23.4, humidity_percent: 56, battery_percent: 88, battery_state: null });
+
+// Novato sensörü pili yüzde değil battery_state (low/middle/high) olarak bildirir.
+r = parseHomeStatus(
+  [{ code: "va_temperature", value: 245 }, { code: "va_humidity", value: 41 }, { code: "battery_state", value: "low" }],
+  { va_temperature: 1, va_humidity: 0 }
+);
+assert.equal(r.battery_state, "low");
+assert.equal(r.battery_percent, null);
+assert.equal(parseHomeStatus([{ code: "va_temperature", value: 245 }, { code: "va_humidity", value: 41 }, { code: "battery_state", value: "weird" }]).battery_state, null);
 
 // Spesifikasyon yoksa varsayılan: sıcaklık /10, nem olduğu gibi.
 r = parseHomeStatus([{ code: "va_temperature", value: -15 }, { code: "va_humidity", value: 71 }]);
