@@ -4,6 +4,7 @@ import {
   homeStatusFromAge,
   parseHomeStatus,
   shouldPollNow,
+  homeFlatPayload,
   tuyaSignature
 } from "../station-worker/src/home-sensor.js";
 
@@ -65,6 +66,12 @@ assert.equal(homeStatusFromAge(null, true), "unknown");
 assert.equal(shouldPollNow(Date.parse("2026-12-06T10:10:00Z")), true);
 assert.equal(shouldPollNow(Date.parse("2026-12-06T10:12:00Z")), true);
 assert.equal(shouldPollNow(Date.parse("2026-12-06T20:59:00Z")), true);
+
+// Homebridge düz çıktı.
+assert.equal(homeFlatPayload({ has_data: false }), null);
+assert.equal(homeFlatPayload(null), null);
+const flat = homeFlatPayload({ has_data: true, temperature_c: 3.7, humidity_percent: 61, status: "live", observed_at_utc: "2026-12-07T07:42:23.471Z", wet_bulb_c: 0.4 });
+assert.deepEqual(flat, { temperature: 3.7, humidity: 61, status: "live", observed_at_utc: "2026-12-07T07:42:23.471Z" });
 
 // İmza: Tuya'nın belgelenmiş şemasıyla bağımsız hesaplanan değer.
 import crypto from "node:crypto";
