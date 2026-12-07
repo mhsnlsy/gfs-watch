@@ -20,19 +20,19 @@ assert.equal(classify(0.1, 3.0, 2.0).category, "mixed");
 assert.equal(classify(0.1, 3.5, 3.5).category, "mixed");
 assert.equal(classify(0.1, 3.5, 3.51).category, "rain");
 
-// Ground settling is a separate 2 m temperature rule: below 1.0 °C snow settles
-// a little, below 0.5 °C it starts to stick; 1.0 °C and above it does not.
+// Ground settling is a separate 2 m temperature rule: snow sticks at 0.7 °C and below,
+// and does not above 0.7 °C.
 const rules = sandbox.window.IstanbulHavasiPrecipitationRules;
 assert.equal(rules.snowWetBulbMaxC, 0.9);
-assert.equal(rules.settlingSurfaceMaxC, 1.0);
-assert.equal(rules.settlingStartSurfaceC, 0.5);
+assert.equal(rules.settlingSurfaceMaxC, 0.7);
 assert.equal(classify(0.5, 0.4, 0.4).settling, "sticks");
 assert.equal(classify(0.5, 0.4, 0.4).sticks, true);
 assert.equal(classify(0.5, -2, 0.4).settling, "sticks");
-assert.equal(classify(0.5, 0.5, 0.4).settling, "light");
-assert.equal(classify(0.5, 0.9, 0.4).settling, "light");
-assert.equal(classify(0.5, 0.9, 0.4).sticks, true);
-assert.equal(classify(0.5, 1.0, 0.4).settling, "none");
+assert.equal(classify(0.5, 0.5, 0.4).settling, "sticks");
+assert.equal(classify(0.5, 0.7, 0.4).settling, "sticks");
+assert.equal(classify(0.5, 0.7, 0.4).sticks, true);
+assert.equal(classify(0.5, 0.8, 0.4).settling, "none");
+assert.equal(classify(0.5, 0.8, 0.4).sticks, false);
 assert.equal(classify(0.5, 1.0, 0.4).sticks, false);
 assert.equal(classify(0.5, 3.0, 0.8).category, "snow");
 assert.equal(classify(0.5, 3.0, 0.8).sticks, false);
@@ -45,4 +45,4 @@ assert.equal(classify(0.1, 0.5, null).category, "unknown");
 assert.equal(classify(0.1, null, 0.5).category, "snow");
 assert.equal(classify(0.1, null, 0.5).sticks, false);
 
-console.log("Shared precipitation rules: precipitation gate, 0.9 °C snow limit, 0.9–3.5 °C sleet band and 1.0/0.5 °C settling rule passed.");
+console.log("Shared precipitation rules: precipitation gate, 0.9 °C snow limit, 0.9–3.5 °C sleet band and 0.7 °C settling rule passed.");
