@@ -272,7 +272,7 @@ assert.equal(aifsLightSettling.summary, "Kar ihtimali");
 assert.equal(aifsLightSettling.settling, "light");
 assert.equal(aifsLightSettling.sticks, true);
 assert.equal(api.classifyAifsPoint({
-  temperature_2m_c: 2.5, humidity_2m_percent: 60, wind_speed_10m_kmh: 18.6,
+  temperature_2m_c: 2.5, humidity_2m_percent: 60, wind_speed_10m_kmh: 9.4,
   precipitation_6h_mm: 2.0
 }).settling, "none");
 assert.equal(api.classifyAifsPoint({
