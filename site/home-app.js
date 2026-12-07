@@ -975,7 +975,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         if(!Number.isFinite(hours)||hours<=0)hours=Number.isFinite(hour)&&hour>previousHour?hour-previousHour:3;
         if(Number.isFinite(hour))previousHour=hour;
         if(!Number.isFinite(stamp)||!Number.isFinite(mm)||!(hour>0))continue;
-        points.push({stamp,mm,hours,validIso:item.valid_time_utc,tempC:Number(item.temperature_2m_c)});
+        points.push({stamp,mm,hours,validIso:item.valid_time_utc,tempC:Number(item.temperature_2m_c),humidity:Number(item.humidity_2m_percent)});
       }
       return points.sort((a,b)=>a.stamp-b.stamp);
     }
@@ -1004,7 +1004,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       // that slot (same rule as the station-card badge): then the slot stays in the rain window.
       const seaEffect=window.GFSWatchSeaEffect;
       const rainySlot=p=>p.mm>=0.2||(p.mm>=0.1&&!!seaEffect&&seaEffect.slotActive(p.validIso,p.tempC,p.mm));
-      const intervals=points.map(p=>({start:p.stamp-p.hours*3600000,end:p.stamp,mm:p.mm,hours:p.hours,rainy:rainySlot(p)}))
+      const intervals=points.map(p=>({start:p.stamp-p.hours*3600000,end:p.stamp,mm:p.mm,hours:p.hours,rainy:rainySlot(p),tempC:p.tempC,humidity:p.humidity}))
         .filter(x=>x.rainy&&x.end>tableClockNow);
       const active=intervals.filter(x=>x.start<=tableClockNow&&x.end>tableClockNow);
       const upcoming=intervals.filter(x=>x.start>tableClockNow);
@@ -1052,7 +1052,11 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         if(target){
           const when=target.start<=tableClockNow?"Şu anda":" "+dateTime(target.end)+" itibarıyla";
           heavy.hidden=false;
-          heavy.textContent="Kuvvetli yağış uyarısı: "+when+" "+fmt(target.mm,2)+" mm / "+target.hours+" saat (2,00 mm üzeri) tahmin ediliyor.";
+          // Tür, tablo satırının kendi sıcaklığı ve nemiyle (ıslak termometre) belirlenir; veri yoksa "yağış" kalır.
+          const targetWetBulb=typeof calculateWetBulb==="function"&&Number.isFinite(target.tempC)&&Number.isFinite(target.humidity)?calculateWetBulb(target.tempC,target.humidity):null;
+          const targetKind=typeof precipitationKind!=="function"?"unknown":precipitationKind(target.mm,Number.isFinite(target.tempC)?target.tempC:null,targetWetBulb);
+          const heavyWord=targetKind==="snow"?"kar":targetKind==="mixed"?"sulu kar":"yağış";
+          heavy.textContent="Kuvvetli "+heavyWord+" uyarısı: "+when+" "+fmt(target.mm,2)+" mm / "+target.hours+" saat (2,00 mm üzeri) tahmin ediliyor.";
         }else{
           heavy.textContent="";
           heavy.hidden=true;
@@ -1164,10 +1168,10 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
     }
     function renderEyupsultanHourlyRain(samples,stationName,holder,meta,currentObservation){
       const now=Date.now(),windowMs=86400000,hourMs=3600000;
-      // Use the end of the current hour as the chart boundary. This keeps the
-      // current hour visible as a provisional point while preserving one point
-      // per hourly slot. Once the hour closes, the same point becomes final.
-      const chartEnd=Math.floor(now/hourMs)*hourMs+hourMs,start=chartEnd-windowMs;
+      // Same time axis as the temperature chart (exact hour boundaries, ending at the current hour),
+      // so both station charts show identical labels. The still-running hour is plotted as a
+      // provisional point at the right edge; one point per hourly slot is kept.
+      const chartEnd=Math.floor(now/hourMs)*hourMs,start=chartEnd-windowMs;
       const rows=Array.isArray(samples)?samples.slice():[];
 
       // The live observation is always a valid fallback and is also used to
@@ -1186,7 +1190,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       rows.forEach(sample=>{
         const time=Date.parse(sample.observed_at_utc||sample.logged_at_utc||"");
         const mm=sample.precipitation_1h_mm==null?NaN:Number(sample.precipitation_1h_mm);
-        if(Number.isFinite(time)&&time>=start&&time<chartEnd&&Number.isFinite(mm)&&mm>=0){
+        if(Number.isFinite(time)&&time>=start&&time<=now&&Number.isFinite(mm)&&mm>=0){
           rawByTime.set(time,{time,mm});
         }
       });
@@ -1243,7 +1247,10 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       const latest=completedPoints.length?completedPoints[completedPoints.length-1]:points[points.length-1];
       if(rainRangeBadge){
         const peak=points.reduce((best,p)=>!best||p.mm>best.mm?p:best,null);
-        if(peak){rainRangeBadge.hidden=false;rainRangeBadge.textContent="24 saatte max "+fmt(peak.mm,1)+" mm / 1 sa";}
+        // The archive may cover less than 24 h; name the real span instead of claiming 24 h.
+        const spanHours=(points[points.length-1].time-points[0].time)/3600000;
+        const spanLabel=spanHours>=22.9?"24 saatte max":spanHours<1?"Arşivde max":"Arşivdeki "+fmt(spanHours,0)+" saatte max";
+        if(peak){rainRangeBadge.hidden=false;rainRangeBadge.textContent=spanLabel+" "+fmt(peak.mm,1)+" mm / 1 sa";}
         else{rainRangeBadge.hidden=true;rainRangeBadge.textContent="";}
       }
       const latestIsProvisional=((Math.floor(latest.time/hourMs)+1)*hourMs>now);
@@ -1436,6 +1443,22 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       // collection outage does not blank the homepage.
       return ageMinutes<=90;
     }
+    // Yağış türü: sitenin ortak kuralı (precipitation-type.js, ıslak termometre <= 0,9 °C kar).
+    // Kural yüklenmemişse ya da veri eksikse tür "unknown" kalır ve eski "Yağışlı" metni korunur.
+    function precipitationKind(precipitationMm,tempC,wetBulbC){
+      const rules=typeof window!=="undefined"?window.IstanbulHavasiPrecipitationRules:null;
+      if(!rules||typeof rules.classify!=="function")return "unknown";
+      const result=rules.classify(precipitationMm,tempC,wetBulbC);
+      return result&&result.category?result.category:"unknown";
+    }
+    function precipitationWord(kind){return kind==="snow"?"Kar yağışı":kind==="mixed"?"Sulu kar":"Yağışlı";}
+    function stationWeatherSymbol(rain1h,kind){
+      const mm=numeric(rain1h)?rain1h:0;
+      if(mm>0&&kind==="snow")return "🌨️";
+      if(mm>0&&kind==="mixed")return "🌧️";
+      if(mm>0&&mm<1&&kind==="rain")return "🌦️";
+      return symbolFor(mm);
+    }
     function renderStationCard(station){
       const hasStation=!!station;
       const stationName=station&&station.station_name?station.station_name:(activeStation==="enka"?"ENKA Balmumcu":activeStation==="sisli"?"Şişli":"Eyüpsultan");
@@ -1454,6 +1477,10 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       const rainSource=activeStation==="enka"||activeStation==="sisli"?sisliStationObservation:eyupsultanStationObservation;
       const rain1h=rainSource&&typeof rainSource.precipitation_1h_mm==="number"?rainSource.precipitation_1h_mm:null;
       $("rain").innerHTML=numeric(rain1h)?fmt(rain1h,1)+'<span class="unit">mm</span>':'—<span class="unit">mm</span>';
+      // Yağış türü, istasyonun kendi sıcaklığı ve ıslak termometresiyle belirlenir (kar / sulu kar / yağmur).
+      const kindTemp=isFresh&&numeric(station.temperature_2m_c)?Number(station.temperature_2m_c):null;
+      const kindWetBulb=isFresh?(numeric(station.wet_bulb_c)?Number(station.wet_bulb_c):calculateWetBulb(kindTemp,Number(station.humidity_percent))):null;
+      const precipKind=numeric(rain1h)&&rain1h>0?precipitationKind(rain1h,kindTemp,kindWetBulb):"none";
       const rainBriefCurrent=$("rain-brief-current");
       if(rainBriefCurrent){
         const windSpeed=Number(station&&station.wind_speed_10m_kmh);
@@ -1499,7 +1526,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
           else if(windCardinal==="S"||windCardinal==="SSW"||windCardinal==="SW"||windCardinal==="SSE"||windCardinal==="WSW"||windCardinal==="W") windBadge="Lodos hakim";
         }
         const rainLabel=(rain1h!==null && rain1h>0)
-          ? "Yağışlı · "+fmt(rain1h,1)+" mm / son 1 saat"
+          ? precipitationWord(precipKind)+" · "+fmt(rain1h,1)+" mm / son 1 saat"
           : "Yağış yok";
         rainBriefCurrent.textContent=windBadge
           ? rainLabel+" · "+windBadge
@@ -1532,7 +1559,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       $("pressure").innerHTML=livePressure!==null?fmt(livePressure,1)+'<span class="unit">hPa</span>':'—<span class="unit">hPa</span>';
       $("pressure-detail").textContent="";
       $("pressure-detail").hidden=true;
-      $("weather-symbol").textContent=symbolFor(numeric(rain1h)?rain1h:0);
+      $("weather-symbol").textContent=stationWeatherSymbol(rain1h,precipKind);
       updateStationSky();
       if(hasStation){
         const stale=!isFresh;
