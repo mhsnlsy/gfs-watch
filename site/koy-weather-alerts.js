@@ -164,7 +164,7 @@
       reasons.push(phase.settling === "sticks"
         ? "2 m sıcaklığı 0,7°C veya altında; kar zeminde tutar."
         : phase.settling === "light"
-          ? "2 m sıcaklığı 3,0°C veya altında ve 10 m rüzgârı 19 km/sa'nın üzerinde; kar zeminde az tutar."
+          ? "2 m sıcaklığı 3,0°C veya altında ve 10 m rüzgârı 10 km/sa veya üzerinde; kar zeminde az tutar."
           : "2 m sıcaklığı 0,7°C'nin üzerinde; modele göre birikim olasılığı düşük, ancak yağışla gelişebilecek yerel soğuma nedeniyle tamamen dışlanamaz.");
     } else {
       reasons.push(
