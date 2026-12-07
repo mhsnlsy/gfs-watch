@@ -5,11 +5,11 @@
 //    /collect yanıtı ve deploy doğrulamaları hiç etkilenmez.
 //  - Ev sensörü model gerçekleşme puanlamasına katılmaz; yalnızca bilgi amaçlıdır.
 //
-// Tuya bulut API kotasını korumak için sensör 10 dakikada bir sorgulanır, erişim
+// Tuya bulut API kotasını korumak için sensör 2 dakikada bir (Worker cron aralığı) sorgulanır, erişim
 // jetonu ve ölçek bilgisi D1'de önbelleğe alınır (normal turda tek API çağrısı).
 
 const TUYA_DEFAULT_ENDPOINT = "https://openapi.tuyaeu.com";
-const POLL_EVERY_MINUTES = 10;
+const POLL_EVERY_MINUTES = 1; // Worker cron her 2 dakikada çalışır; her çalışmada okur
 const MIN_MANUAL_INTERVAL_MS = 60 * 1000;
 // Sensör değişim yoksa en geç saatte bir bildirir; buna pay bırakıp bayatlık eşiği.
 const LIVE_MAX_AGE_MINUTES = 75;

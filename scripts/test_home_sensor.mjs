@@ -61,10 +61,10 @@ assert.equal(homeStatusFromAge(120, true), "stale");
 assert.equal(homeStatusFromAge(5, false), "stale");
 assert.equal(homeStatusFromAge(null, true), "unknown");
 
-// Sorgu sıklığı: yalnızca 10 dakikanın katlarında.
+// Sorgu sıklığı: Worker cron'unun her çalışmasında (2 dakikada bir).
 assert.equal(shouldPollNow(Date.parse("2026-12-06T10:10:00Z")), true);
-assert.equal(shouldPollNow(Date.parse("2026-12-06T10:12:00Z")), false);
-assert.equal(shouldPollNow(Date.parse("2026-12-06T20:59:00Z")), false);
+assert.equal(shouldPollNow(Date.parse("2026-12-06T10:12:00Z")), true);
+assert.equal(shouldPollNow(Date.parse("2026-12-06T20:59:00Z")), true);
 
 // İmza: Tuya'nın belgelenmiş şemasıyla bağımsız hesaplanan değer.
 import crypto from "node:crypto";

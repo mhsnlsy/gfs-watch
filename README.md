@@ -251,4 +251,4 @@ Kurulum:
 
 Uç noktalar: `/api/home`, `/api/home/history?hours=24`, `/api/home/collect` (elle tetikleme, 60 sn sınırlı),
 `/api/stations/balkon` ve `/api/history/balkon?hours=72` (sitenin kullandığı Balkon verisi).
-Sensör 10 dakikada bir sorgulanır (normal turda tek Tuya API çağrısı).
+Sensör 2 dakikada bir (günde ~720 Tuya API çağrısı) sorgulanır (normal turda tek Tuya API çağrısı).

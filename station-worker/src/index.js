@@ -1431,7 +1431,7 @@ export default {
         console.error("[SCHEDULED COLLECTION]", error && error.message || error);
       });
 
-      // Ev sensörü 10 dakikada bir; hatası yukarıdaki istasyon toplamayı asla etkilemez.
+      // Ev sensörü 2 dakikada bir; hatası yukarıdaki istasyon toplamayı asla etkilemez.
       if (shouldPollNow(event.scheduledTime)) {
         await collectHomeSensor(env, "cron").catch(error => {
           console.error("[HOME SENSOR SCHEDULED]", error && error.message || error);
