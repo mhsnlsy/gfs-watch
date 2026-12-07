@@ -118,7 +118,7 @@ assert.equal(api.evaluateTableSnapshot({ ...snapshot, locationName: "istanbul" }
   assert.doesNotMatch(summary, /00–06 \(zeminde|06–12 \(zeminde/,
     "settling notes must not interrupt a time-range phrase");
 
-  // Light settling (≤ 3.0 °C and 10 m wind above 19 km/h) is its own third state.
+  // Light settling (≤ 3.0 °C and 10 m wind 10 km/h or more) is its own third state.
   const lightSteps = [
     {
       cat: "snow", level: "Düşük", startStamp: start, endStamp: start + 3 * hour,
@@ -287,7 +287,8 @@ assert.equal(api.evaluateTableSnapshot({ ...snapshot, locationName: "istanbul" }
       aifs, aifsCat: aifs ? aifs.category : null };
   };
   const wed = plain(api.daySummary([step("09", "12"), step("09", "18")]));
-  assert.match(wed, /AIFS: 18–24 kar \(tutması zor\)/, "1,1 mm on the Wed 18 row falls after 18");
+  // 1.5 °C with 15 km/h wind (≥ 10 km/h) settles a little.
+  assert.match(wed, /AIFS: 18–24 kar \(zeminde az tutar\)/, "1,1 mm on the Wed 18 row falls after 18");
   const thu = plain(api.daySummary([step("10", "00"), step("10", "06"), step("10", "12")]));
   assert.match(thu, /AIFS: 00–12 kar \(zeminde tutabilir\)/,
     "1,3 mm on the Thu 00 row falls after 00; the 06 row continues it");
