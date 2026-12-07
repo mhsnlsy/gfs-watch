@@ -84,7 +84,7 @@
     const snowline = num(point.snowln ?? point.snowln_m ?? point.snow_level_m);
     const wind = num(point.wind_speed_10m_kmh);
     const direction = num(point.wind_direction_10m_deg);
-    const phase = precipitationRules.classify(rain, temp2, wet);
+    const phase = precipitationRules.classify(rain, temp2, wet, wind);
     if (phase.category !== "snow" && phase.category !== "mixed") return null;
 
     // The type itself is determined only by precipitation + wet-bulb + 2 m temperature.
@@ -163,7 +163,9 @@
       );
       reasons.push(phase.settling === "sticks"
         ? "2 m sıcaklığı 0,7°C veya altında; kar zeminde tutar."
-        : "2 m sıcaklığı 0,7°C'nin üzerinde; modele göre birikim olasılığı düşük, ancak yağışla gelişebilecek yerel soğuma nedeniyle tamamen dışlanamaz.");
+        : phase.settling === "light"
+          ? "2 m sıcaklığı 3,0°C veya altında ve 10 m rüzgârı 19 km/sa'nın üzerinde; kar zeminde az tutar."
+          : "2 m sıcaklığı 0,7°C'nin üzerinde; modele göre birikim olasılığı düşük, ancak yağışla gelişebilecek yerel soğuma nedeniyle tamamen dışlanamaz.");
     } else {
       reasons.push(
         "Yağış var; wet-bulb " + fmt(wet) + "°C ve 2 m sıcaklığı " + fmt(temp2) +
@@ -178,7 +180,7 @@
     }
 
     return {
-      score, category: phase.category, sticks: phase.sticks, type, level,
+      score, category: phase.category, sticks: phase.sticks, settling: phase.settling, type, level,
       temp2, temp850, wet, snowline, rain, wind, direction, marineSupport, reasons
     };
   }
@@ -220,7 +222,7 @@
     const snowline = num(point.snowln_m);
     if (temp2 === null && precip === null) return null;
 
-    const phase = precipitationRules.classify(precip, temp2, wet);
+    const phase = precipitationRules.classify(precip, temp2, wet, wind);
     const summary = ({
       none: "Yağış yok",
       rain: "Yağmur",
@@ -229,7 +231,7 @@
       unknown: precip === null ? "Yağış verisi yok" : "Sıcaklık / wet-bulb verisi yok"
     })[phase.category] || "Tahmin verisi yok";
     return {
-      summary, category: phase.category, sticks: phase.sticks,
+      summary, category: phase.category, sticks: phase.sticks, settling: phase.settling,
       temp2, wet, t850, wind, precip, snowline
     };
   }
@@ -283,7 +285,7 @@
     const temp2 = num(point.temperature_2m_c);
     const humidity = num(point.humidity_2m_percent);
     const wet = temp2 !== null && humidity !== null ? wetBulb(temp2, humidity) : null;
-    const phase = precipitationRules.classify(rain, temp2, wet);
+    const phase = precipitationRules.classify(rain, temp2, wet, num(point.wind_speed_10m_kmh));
     let cat, level = null, note;
     if (scored) {
       cat = scored.category;
@@ -304,11 +306,11 @@
     return {
       key, stamp: item.stamp, startStamp: item.stamp, endStamp: item.stamp + (item.hours || 3) * HOUR_MS, cat, level,
       score: scored ? scored.score : 0,
-      sticks: scored ? scored.sticks : false,
+      sticks: scored ? scored.sticks : false, settling: scored ? scored.settling : "none",
       note,
       gfs: {
         temp2, wet,
-        sticks: scored ? scored.sticks : false,
+        sticks: scored ? scored.sticks : false, settling: scored ? scored.settling : "none",
         t850: num(point.temperature_850hpa_c), wind: num(point.wind_speed_10m_kmh),
         rain, snowline: num(point.snowln ?? point.snowln_m ?? point.snow_level_m)
       },
@@ -389,7 +391,8 @@
 
   function conciseReason(item) {
     const notes = [];
-    if (item.category === "snow" && item.sticks) notes.push("kar zeminde tutabilir");
+    if (item.category === "snow" && settlingOf(item) === "light") notes.push("kar zeminde az tutar");
+    else if (item.category === "snow" && item.sticks) notes.push("kar zeminde tutabilir");
     else if (item.category === "snow") notes.push("kar yağar; yerde birikim ihtimali daha düşük");
     if (item.category === "mixed") notes.push("sulu kar sıcaklık aralığı");
     if (item.temp850 !== null && item.temp850 > -7) notes.push("üst seviye soğuğu sınırlı");
@@ -424,7 +427,7 @@
       const previousStep = last?.steps[last.steps.length - 1];
       const contiguous = last && step.startStamp <= previousStep.endStamp + 30 * 60000;
       const sameSnowSettling = step.cat !== "snow" ||
-        (last?.cat === "snow" && previousStep?.sticks === step.sticks);
+        (last?.cat === "snow" && settlingOf(previousStep) === settlingOf(step));
       if (last && last.cat === step.cat && contiguous && sameSnowSettling) {
         // Keep adjacent snow periods together across probability-level changes.
         // The individual levels are rendered as sub-ranges below.
@@ -458,7 +461,14 @@
   // merged so a day reads "03–21 sulu kar · 21–03 kar" instead of one sentence per slice.
   const KIND_SHORT = { snow: "kar", mixed: "sulu kar", rain: "yağmur", none: "yağış yok" };
   const DAY_MS = 24 * HOUR_MS;
-  const STICK_TEXT = { yes: "zeminde tutabilir", no: "tutması zor" };
+  const STICK_TEXT = { yes: "zeminde tutabilir", light: "zeminde az tutar", no: "tutması zor" };
+  // Fixtures and older steps only carry the boolean; "sticks" without a state means full settling.
+  function settlingOf(item) {
+    return item?.settling || (item?.sticks ? "sticks" : "none");
+  }
+  function stickText(settling) {
+    return settling === "sticks" ? STICK_TEXT.yes : settling === "light" ? STICK_TEXT.light : STICK_TEXT.no;
+  }
 
   function escapeHtml(value) {
     return String(value).replace(/[&<>"']/g, ch =>
@@ -484,7 +494,7 @@
         ? candidateEnd : startStamp + 6 * HOUR_MS;
       if (seen.has(startStamp)) continue; // two GFS slices can map to one AIFS window
       seen.add(startStamp);
-      out.push({ kind: step.aifsCat, startStamp, endStamp, sticks: !!step.aifs?.sticks });
+      out.push({ kind: step.aifsCat, startStamp, endStamp, sticks: !!step.aifs?.sticks, settling: settlingOf(step.aifs) });
     }
     return out.sort((a, b) => a.startStamp - b.startStamp);
   }
@@ -494,7 +504,7 @@
     const out = [];
     for (const range of aifsSnowRuns(steps)) {
       const last = out[out.length - 1];
-      if (last && last.kind === range.kind && last.sticks === range.sticks &&
+      if (last && last.kind === range.kind && settlingOf(last) === settlingOf(range) &&
           range.startStamp <= last.endStamp + 30 * 60000) {
         last.endStamp = Math.max(last.endStamp, range.endStamp);
       } else {
@@ -551,7 +561,9 @@
       if (levels.length === 1) notes.push(levels[0].level);
       else notes.push(levels.map(item => rangeLabel(item, item) + " " + item.level).join(", "));
       if (run.cat === "snow") {
-        notes.push(run.steps.every(step => step.gfs?.sticks) ? STICK_TEXT.yes : STICK_TEXT.no);
+        const kinds = run.steps.map(step => settlingOf(step.gfs));
+        notes.push(kinds.every(kind => kind === "sticks") ? STICK_TEXT.yes
+          : kinds.every(kind => kind !== "none") ? STICK_TEXT.light : STICK_TEXT.no);
       }
       return {
         startStamp: first.startStamp, endStamp: last.endStamp,
@@ -569,7 +581,7 @@
   function aifsSnowLine(steps) {
     const parts = mergedAifsRuns(steps).map(range =>
       spanLabel(range) + " " + KIND_SHORT[range.kind] +
-      (range.kind === "snow" ? " (" + (range.sticks ? STICK_TEXT.yes : STICK_TEXT.no) + ")" : "")
+      (range.kind === "snow" ? " (" + stickText(settlingOf(range)) + ")" : "")
     );
     if (parts.length) return parts.join(" · ");
     return steps.some(step => step.aifsCat !== null) ? "kar / sulu kar yok" : "veri yok";
@@ -618,7 +630,7 @@
       return '<p class="weather-alert-lead">En belirgin ihtimal (GFS): <b>' +
         localDayLabel(bestDay.key) + ' ' + rangeLabel(best, best) + ' ' + kind + '</b>, ' +
         best.level + ' olasılık' +
-        (best.cat === "snow" ? (best.sticks ? ", zeminde tutabilir." : ", tutması zor.") : ".") +
+        (best.cat === "snow" ? (", " + stickText(settlingOf(best)) + ".") : ".") +
         aifsView + '</p>';
     }
 
@@ -631,7 +643,7 @@
         };
         return '<p class="weather-alert-lead">Yalnızca AIFS: <b>' + localDayLabel(day.key) + ' ' +
           rangeLabel(event, event) + ' ' + KIND_SHORT[step.aifsCat] + '</b>' +
-          (step.aifsCat === "snow" ? (step.aifs?.sticks ? ", zeminde tutabilir" : ", tutması zor") : "") +
+          (step.aifsCat === "snow" ? (", " + stickText(settlingOf(step.aifs))) : "") +
           '. GFS bu saatlerde kar göstermiyor.</p>';
       }
     }

@@ -263,6 +263,23 @@ assert.equal(api.classifyAifsPoint({
 }).sticks, true);
 
 
+// AIFS row: 2.5 °C and 24 km/h wind -> snow that settles a little.
+const aifsLightSettling = api.classifyAifsPoint({
+  temperature_2m_c: 2.5, humidity_2m_percent: 60, wind_speed_10m_kmh: 24,
+  precipitation_6h_mm: 2.0
+});
+assert.equal(aifsLightSettling.summary, "Kar ihtimali");
+assert.equal(aifsLightSettling.settling, "light");
+assert.equal(aifsLightSettling.sticks, true);
+assert.equal(api.classifyAifsPoint({
+  temperature_2m_c: 2.5, humidity_2m_percent: 60, wind_speed_10m_kmh: 18.6,
+  precipitation_6h_mm: 2.0
+}).settling, "none");
+assert.equal(api.classifyAifsPoint({
+  temperature_2m_c: 3.1, humidity_2m_percent: 40, wind_speed_10m_kmh: 24,
+  precipitation_6h_mm: 2.0
+}).settling, "none");
+
 assert.equal(api.shortSnowLabel({ category: "mixed", marineSupport: true, type: "Deniz etkili sulu kar ihtimali" }), "Deniz etkili sulu kar");
 assert.equal(api.shortSnowLabel({ category: "mixed", marineSupport: false, type: "Sulu kar ihtimali" }), "Sulu kar");
 assert.equal(api.shortSnowLabel({ category: "snow", marineSupport: false, type: "Kar ihtimali" }), "Kar");
@@ -387,6 +404,23 @@ assert.ok(!source.includes("Kar beklenmeyen günler:"), "the card never lists da
     "AIFS parentheticals end their own sentences and separate settling states");
   assert.doesNotMatch(summary, /00–06 \(zeminde|06–12 \(zeminde/,
     "settling notes must not interrupt a time-range phrase");
+
+  // Light settling is a third state, separate from "tutabilir" and "tutması zor".
+  const lightSteps = [
+    {
+      cat: "snow", level: "Düşük", startStamp: start, endStamp: start + 3 * hour,
+      sticks: true, settling: "light", gfs: { sticks: true, settling: "light", rain: 1 },
+      aifsCat: "snow", aifs: { sticks: true, settling: "light", window: { from: start, to: start + 6 * hour } }
+    },
+    {
+      cat: "snow", level: "Düşük", startStamp: start + 3 * hour, endStamp: start + 6 * hour,
+      sticks: true, settling: "sticks", gfs: { sticks: true, settling: "sticks", rain: 1 },
+      aifsCat: "snow", aifs: { sticks: true, settling: "sticks", window: { from: start + 6 * hour, to: start + 12 * hour } }
+    }
+  ];
+  const lightSummary = plain(api.daySummary(lightSteps));
+  assert.match(lightSummary, /GFS: 00–03 kar \(Düşük; zeminde az tutar\) · 03–06 kar \(Düşük; zeminde tutabilir\)/);
+  assert.match(lightSummary, /AIFS: 00–06 kar \(zeminde az tutar\) · 06–12 kar \(zeminde tutabilir\)/);
 }
 
 
