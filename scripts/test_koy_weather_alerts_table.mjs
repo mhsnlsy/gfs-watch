@@ -117,6 +117,18 @@ assert.equal(api.evaluateTableSnapshot({ ...snapshot, locationName: "istanbul" }
     "AIFS parentheticals end their own sentences and separate settling states");
   assert.doesNotMatch(summary, /00–06 \(zeminde|06–12 \(zeminde/,
     "settling notes must not interrupt a time-range phrase");
+
+  // Light settling (≤ 3.0 °C and 10 m wind above 19 km/h) is its own third state.
+  const lightSteps = [
+    {
+      cat: "snow", level: "Düşük", startStamp: start, endStamp: start + 3 * hour,
+      sticks: true, settling: "light", gfs: { sticks: true, settling: "light", rain: 1 },
+      aifsCat: "snow", aifs: { sticks: true, settling: "light", window: { from: start, to: start + 6 * hour } }
+    }
+  ];
+  const lightSummary = plain(api.daySummary(lightSteps));
+  assert.match(lightSummary, /GFS: 00–03 kar \(Düşük; zeminde az tutar\)/);
+  assert.match(lightSummary, /AIFS: 00–06 kar \(zeminde az tutar\)/);
 }
 
 

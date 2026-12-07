@@ -36,6 +36,20 @@ assert.equal(classify(0.5, 0.8, 0.4).sticks, false);
 assert.equal(classify(0.5, 1.0, 0.4).sticks, false);
 assert.equal(classify(0.5, 3.0, 0.8).category, "snow");
 assert.equal(classify(0.5, 3.0, 0.8).sticks, false);
+// Light settling: 2 m temperature 3.0 °C or below AND 10 m wind above 19 km/h.
+assert.equal(rules.settlingLightSurfaceMaxC, 3.0);
+assert.equal(rules.settlingLightWindMinKmh, 19);
+assert.equal(classify(0.5, 2.5, -0.7, 24).category, "snow");
+assert.equal(classify(0.5, 2.5, -0.7, 24).settling, "light");
+assert.equal(classify(0.5, 2.5, -0.7, 24).sticks, true);
+assert.equal(classify(0.5, 3.0, -0.9, 19.1).settling, "light");
+assert.equal(classify(0.5, 3.0, -0.9, 19).settling, "none", "wind must be above 19 km/h");
+assert.equal(classify(0.5, 3.1, -0.9, 30).settling, "none", "above 3.0 °C no settling");
+assert.equal(classify(0.5, 2.5, -0.7, null).settling, "none", "no wind data means no light settling");
+assert.equal(classify(0.5, 2.5, -0.7).settling, "none");
+assert.equal(classify(0.5, 0.7, 0.4, 5).settling, "sticks", "0.7 °C and below sticks regardless of wind");
+assert.equal(classify(0.5, 0.8, 0.4, 20).settling, "light");
+assert.equal(classify(0.5, 2.5, 1.5, 30).sticks, false, "sleet never settles, even with wind");
 // Sleet and rain never settle, whatever the 2 m temperature.
 assert.equal(classify(0.5, 0.2, 1.5).sticks, false);
 
