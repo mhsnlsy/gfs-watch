@@ -144,6 +144,8 @@ jobs:
 
       - name: Test shared precipitation type rules
         run: node scripts/test_precipitation_type_rules.mjs
+      - name: Test station precipitation type, heavy-rain warning type and shared chart axis
+        run: node scripts/test_station_precip_type.mjs
       - name: Test live-card weather alerts
         run: node scripts/test_weather_alerts.mjs
       - name: Test Köy snow alerts consume model table
