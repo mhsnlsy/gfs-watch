@@ -207,8 +207,17 @@ export async function collectHomeSensor(env, triggerSource = "cron", { force = f
       tuyaRequest(env, "/v1.0/devices/" + encodeURIComponent(env.TUYA_DEVICE_ID), token));
     const reading = parseHomeStatus(device && device.status, scales);
     const updateSec = Number(device && device.update_time);
-    const observedAt = Number.isFinite(updateSec) && updateSec > 0
+    let observedAt = Number.isFinite(updateSec) && updateSec > 0
       ? new Date(updateSec * 1000).toISOString() : nowIso;
+    // Tuya update_time bazen değer değişse de ilerlemez; aynı damga + farklı değer
+    // INSERT OR IGNORE ile sessizce atılıp eski sıcaklığı sitede tutardı.
+    const prev = await env.STATIONS_DB.prepare(
+      "SELECT observed_at_utc, temperature_c, humidity_percent FROM home_sensor_history ORDER BY observed_at_utc DESC LIMIT 1"
+    ).first();
+    if (prev && observedAt <= prev.observed_at_utc &&
+        (Number(prev.temperature_c) !== reading.temperature_c || Number(prev.humidity_percent) !== reading.humidity_percent)) {
+      observedAt = nowIso;
+    }
     await env.STATIONS_DB.prepare(
       "INSERT OR IGNORE INTO home_sensor_history (observed_at_utc, fetched_at_utc, temperature_c, humidity_percent, battery_percent) " +
       "VALUES (?, ?, ?, ?, ?)"
