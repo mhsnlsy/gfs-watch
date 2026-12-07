@@ -8,6 +8,7 @@ import {
   shouldUseCameraFallback
 } from "./enka-camera.js";
 import { feelsLike } from "./feels-like.js";
+import { buildBalkonCurrent, buildBalkonHistory } from "./balkon.js";
 import {
   collectHomeSensor,
   getHomeCurrent,
@@ -1260,6 +1261,23 @@ export default {
       return json({ ok: true, stations, updated_at_utc: new Date().toISOString() });
     }
 
+    // Balkon: türetilmiş istasyon (sensör sıcaklık/nem + MGM Eyüpsultan diğer veriler). Salt okunur.
+    if (path === "/api/stations/balkon" || path === "/balkon") {
+      try {
+        const [eyup, home] = await Promise.all([getCurrent(env, "eyupsultan"), getHomeCurrent(env, wetBulbC)]);
+        let feelsRange24 = null;
+        if (eyup && home && home.has_data) {
+          const day = buildBalkonHistory(await getHistory(env, "eyupsultan", 24), await getHomeHistory(env, 30), { feelsLike });
+          feelsRange24 = feelsRange(day);
+        }
+        const station = buildBalkonCurrent(eyup, home, { feelsLike, feelsRange: feelsRange24 });
+        if (!station) return json({ ok: false, error: "Balkon verisi yok (sensör bağlı değil ya da henüz ölçüm yok)" }, 404);
+        return json({ ok: true, station });
+      } catch (error) {
+        return json({ ok: false, error: String(error && error.message || error) }, 503);
+      }
+    }
+
     const currentMatch = path.match(/^\/api\/stations\/(enka|eyupsultan|sisli|canakci)$/) || path.match(/^\/(enka|eyupsultan|sisli|canakci)$/);
     if (currentMatch) {
       const station = await getCurrent(env, currentMatch[1]);
@@ -1282,6 +1300,22 @@ export default {
         samples,
         updated_at_utc: new Date().toISOString()
       });
+    }
+
+    if (path === "/api/history/balkon") {
+      const requested = Number(url.searchParams.get("hours") || 72);
+      const hours = Math.max(1, Math.min(MAX_HISTORY_HOURS, Number.isFinite(requested) ? requested : 72));
+      try {
+        const samples = buildBalkonHistory(await getHistory(env, "eyupsultan", hours), await getHomeHistory(env, hours + 2), { feelsLike });
+        const feels = hours === 24 ? feelsRange(samples) : { min: null, max: null };
+        return json({
+          ok: true, station_key: "balkon", hours, count: samples.length,
+          feels_like_24h_min_c: feels.min, feels_like_24h_max_c: feels.max,
+          samples, updated_at_utc: new Date().toISOString()
+        });
+      } catch (error) {
+        return json({ ok: false, error: String(error && error.message || error) }, 503);
+      }
     }
 
     const historyMatch = path.match(/^\/api\/history\/(enka|eyupsultan|sisli|canakci)$/);

@@ -234,18 +234,21 @@ node scripts/test_koy_climate_contract.mjs
 node scripts/test_istanbul_climate_ui.mjs
 ```
 
-## Ev istasyonu (Tuya / Smart Life sıcaklık-nem sensörü)
+## Balkon istasyonu (Tuya / Smart Life sıcaklık-nem sensörü)
 
-Novato Wi-Fi sensörü (SHT40) Tuya bulutundan okunur ve anasayfada istasyon kartının altında
-"Ev istasyonu · bilgi amaçlı" kartı olarak gösterilir. MGM/ENKA istasyon toplamasından ve
-model puanlamasından bağımsızdır; yapılandırılmamışsa kart hiç görünmez.
+Novato Wi-Fi sensörü (SHT40) Tuya bulutundan okunur ve anasayfadaki istasyon butonlarına
+**Balkon** olarak eklenir. Sıcaklık, nem, yaş termometre ve hissedilen sensörden gelir; rüzgâr,
+basınç, yağış ve diğer her şey MGM Eyüpsultan (18101) istasyonundan alınır. Balkon salt okunur,
+türetilmiş bir istasyondur: MGM/ENKA toplamasından, deploy doğrulamalarından ve model
+puanlamasından bağımsızdır. Sensör yapılandırılmamışsa ya da veri yoksa buton hiç görünmez.
 
 Kurulum:
 1. Sensörü Smart Life uygulamasına ekle (cihaz ekranında °C seçili olsun).
-2. iot.tuya.com'da bulut projesi oluştur, Smart Life hesabını projeye bağla; cihaz görünsün.
+2. iot.tuya.com'da bulut projesi oluştur, veri merkezini seç, Smart Life hesabını projeye bağla.
 3. GitHub → Settings → Secrets → Actions: `TUYA_CLIENT_ID`, `TUYA_CLIENT_SECRET`, `TUYA_DEVICE_ID`
    (ve veri merkezi Orta Avrupa değilse `TUYA_ENDPOINT`, ör. `https://openapi.tuyaeu.com`).
 4. "Deploy Cloudflare Station Service" iş akışını çalıştır; sırlar Worker'a yazılır.
 
-Uç noktalar: `/api/home`, `/api/home/history?hours=24`, `/api/home/collect` (elle tetikleme, 60 sn sınırlı).
+Uç noktalar: `/api/home`, `/api/home/history?hours=24`, `/api/home/collect` (elle tetikleme, 60 sn sınırlı),
+`/api/stations/balkon` ve `/api/history/balkon?hours=72` (sitenin kullandığı Balkon verisi).
 Sensör 10 dakikada bir sorgulanır (normal turda tek Tuya API çağrısı).

@@ -331,3 +331,33 @@ assert.match(temperatureSvg, /<svg/,
 assert.match(rainfallSvg, /<svg/,
   "normalized source timestamps must produce a rainfall history chart.");
 console.log("Köy station history regression passed: source timestamp alias, rainfall/temp charts, and pressure mapping.");
+
+// ---- Balkon: sensör sıcaklık/nem + MGM Eyüpsultan diğer veriler ----
+// Balkon seçilince veri anahtarı "eyupsultan" kalır; yalnızca sıcaklık/nem alanları ve sıcaklık geçmişi değişir.
+sandbox.balkonObservation = {
+  station_name: "Balkon", station_id: "BALKON-NOVATO-SHT40",
+  temperature_2m_c: 24.5, humidity_percent: 41, wind_speed_10m_kmh: 8.6,
+  observed_at_utc: new Date().toISOString(), is_stale: false
+};
+sandbox.balkonHistorySamples = [sample(2, 23.0, 0), sample(0.2, 24.5, 0)];
+sandbox.selectStation("balkon");
+assert.equal(sandbox.balkonMode, true);
+assert.equal(sandbox.activeStation, "eyupsultan");
+assert.equal(node("history-station-source").textContent, "BALKON · GERÇEK ÖLÇÜMLER");
+assert.match(node("history-source-note").textContent, /balkon sensörü/);
+assert.match(node("history-source-note").textContent, /MGM Eyüpsultan/);
+assert.match(node("station-temperature-trend").innerHTML, /Balkon son 24 saat sıcaklık geçmişi/);
+assert.equal(node("station-balkon-button").attributes["aria-pressed"], "true");
+assert.equal(node("station-eyupsultan-button").attributes["aria-pressed"], "false");
+// Yağış geçmişi Eyüpsultan'dan gelmeye devam eder.
+assert.match(node("station-rain-trend").innerHTML, /Balkon son 24 saatteki saatlik kayan yağış toplamı/);
+assert.match(node("station-rain-trend").innerHTML, /son 1 saatte 0,6 mm/);
+// Balkon verisi yoksa buton seçilemez (durum değişmez).
+sandbox.selectStation("eyupsultan");
+assert.equal(sandbox.balkonMode, false);
+sandbox.balkonObservation = null;
+sandbox.selectStation("balkon");
+assert.equal(sandbox.balkonMode, false);
+assert.equal(node("station-eyupsultan-button").attributes["aria-pressed"], "true");
+assert.equal(node("station-balkon-button").attributes["aria-pressed"], "false");
+console.log("Balkon station selection tests passed.");
