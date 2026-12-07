@@ -272,8 +272,10 @@ function renderMgmObservation(o,history,f180){
  const ageMinutes=Number.isFinite(observedMs)?Math.max(0,Math.floor((Date.now()-observedMs)/60000)):null;
  const ageText=ageMinutes===null?"":ageMinutes<60?ageMinutes+" dk önce":(ageMinutes/60).toFixed(1).replace(".",",")+" saat önce";
  $("station-observation-meta").textContent="Son ölçüm · "+observedText+" TSİ · "+ageText;
- $("freshness").textContent=cachedObservation?"MGM YANITI BEKLENİYOR":"CANLI ÖLÇÜM";
- $("freshness").classList.toggle("stale",cachedObservation);
+ // MGM kaynağı yeni ölçüm yayınlamıyorsa (ana sayfadaki gibi 90 dk üstü) kart "canlı" görünmemeli.
+ const sourceStale=ageMinutes!==null&&ageMinutes>90;
+ $("freshness").textContent=cachedObservation?"MGM YANITI BEKLENİYOR":sourceStale?"ÖLÇÜM ESKİ":"CANLI ÖLÇÜM";
+ $("freshness").classList.toggle("stale",cachedObservation||sourceStale);
  const currentFeels=num(o.feels_like_c)!=null?num(o.feels_like_c):feelsLike(t,rh,wind);
  $("feels-like").innerHTML=fmt(currentFeels)+'<span class="unit">°</span>';
  const rangeSamples=Array.isArray(history && history.samples)?history.samples:[];
@@ -337,8 +339,10 @@ function renderMgmObservation(o,history,f180){
  const samples=Array.isArray(history && history.samples)?history.samples:[];
  const temps=samples.map(x=>num(x.temperature_2m_c)).filter(v=>v!=null);
  if(temps.length){const min=Math.min(...temps),max=Math.max(...temps),d=t!=null?t-temps[0]:null;const diff=t!=null?t-min:null;$("station-24h-diff").textContent="Son 24 saatte "+(diff>=0?fmt(diff)+"° daha sıcak":fmt(Math.abs(diff))+"° daha soğuk");}
- if(precipitationPhase==="snow")$("rain-brief-current").textContent="Kar yağışı tespit edildi · Çanakçı MGM ("+fmt(mgmRain)+" mm/son 1 saat).";
+ if(sourceStale)$("rain-brief-current").textContent="Çanakçı MGM ölçümü "+(ageMinutes/60).toFixed(1).replace(".",",")+" saattir güncellenmedi; yağış bilgisi güncel değil.";
+ else if(precipitationPhase==="snow")$("rain-brief-current").textContent="Kar yağışı tespit edildi · Çanakçı MGM ("+fmt(mgmRain)+" mm/son 1 saat).";
  else if(precipitationPhase==="rain")$("rain-brief-current").textContent="Yağışlı.";
+ else if(mgmRain==null)$("rain-brief-current").textContent="Çanakçı MGM yağış verisi şu anda alınamıyor.";
  else $("rain-brief-current").textContent="Çanakçı MGM ölçümünde son 1 saatte yağış yok.";
  $("rain-brief-forecast").textContent=koyEcmwfRainBrief(ecmwfKoy,precipitationPhase);
  $("history-station-source").textContent=isHome?"KÖY EV · 363 M · RAKIM DÜZELTMELİ":"ÇANAKÇI · GERÇEK ÖLÇÜMLER";
