@@ -2,10 +2,9 @@
 (function (root) {
   "use strict";
   // Snow when wet-bulb <= 0.9 °C. Ground settling from 2 m temperature:
-  // below 1.0 °C snow settles a little, below 0.5 °C it starts to stick properly.
+  // snow sticks when the 2 m temperature is 0.7 °C or below.
   const SNOW_WET_BULB_MAX_C = 0.9;
-  const SETTLING_SURFACE_MAX_C = 1.0;
-  const SETTLING_START_SURFACE_C = 0.5;
+  const SETTLING_SURFACE_MAX_C = 0.7;
   function tenth(value) { return Math.round(value * 10) / 10; }
   function number(value) {
     return value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value))
@@ -32,8 +31,7 @@
     else category = "rain";
     let settling = "none";
     if (category === "snow" && surface !== null) {
-      if (tenth(surface) < SETTLING_START_SURFACE_C) settling = "sticks";
-      else if (tenth(surface) < SETTLING_SURFACE_MAX_C) settling = "light";
+      if (tenth(surface) <= SETTLING_SURFACE_MAX_C) settling = "sticks";
     }
     return {
       category,
@@ -47,7 +45,6 @@
   root.IstanbulHavasiPrecipitationRules = Object.freeze({
     classify,
     snowWetBulbMaxC: SNOW_WET_BULB_MAX_C,
-    settlingSurfaceMaxC: SETTLING_SURFACE_MAX_C,
-    settlingStartSurfaceC: SETTLING_START_SURFACE_C
+    settlingSurfaceMaxC: SETTLING_SURFACE_MAX_C
   });
 })(typeof window !== "undefined" ? window : globalThis);
