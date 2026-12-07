@@ -13,7 +13,8 @@ import {
   collectHomeSensor,
   getHomeCurrent,
   getHomeHistory,
-  shouldPollNow
+  shouldPollNow,
+  homeFlatPayload
 } from "./home-sensor.js";
 
 const STATION_DEFS = {
@@ -1343,6 +1344,15 @@ export default {
         if (!home.configured) return json({ ok: false, configured: false, error: "Ev istasyonu yapılandırılmadı" }, 404);
         if (!home.has_data) return json({ ok: false, ...home, error: "Henüz ev sensörü verisi yok" }, 404);
         return json({ ok: true, station: home, updated_at_utc: new Date().toISOString() });
+      } catch (error) {
+        return json({ ok: false, error: String(error && error.message || error) }, 503);
+      }
+    }
+    if (path === "/api/home/flat") {
+      try {
+        const flat = homeFlatPayload(await getHomeCurrent(env, wetBulbC));
+        if (!flat) return json({ ok: false, error: "Henüz ev sensörü verisi yok" }, 404);
+        return json(flat);
       } catch (error) {
         return json({ ok: false, error: String(error && error.message || error) }, 503);
       }

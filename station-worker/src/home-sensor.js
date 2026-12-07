@@ -280,3 +280,14 @@ export async function getHomeHistory(env, hours) {
   ).bind(since).all();
   return (rows && rows.results) || [];
 }
+
+// Homebridge http-temperature-humidity eklentileri düz {"temperature":..,"humidity":..} bekler.
+export function homeFlatPayload(home) {
+  if (!home || !home.has_data) return null;
+  return {
+    temperature: home.temperature_c,
+    humidity: home.humidity_percent,
+    status: home.status,
+    observed_at_utc: home.observed_at_utc
+  };
+}
