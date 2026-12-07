@@ -325,7 +325,12 @@ function renderMgmObservation(o,history,f180){
  if(validationEl){
   const v=o && o.validation;
   validationEl.classList.toggle("station-alert-ok",isHome&&v && v.status==="PASS");
-  if(isHome&&v && v.status==="FAIL"){
+  if(sourceStale){
+   // Kaynak MGM ise bunu açıkça söyle: toplama sistemimiz çalışıyor, MGM yeni ölçüm yayınlamıyor.
+   validationEl.classList.remove("station-alert-ok");
+   validationEl.hidden=false;
+   validationEl.textContent="⚠ Sorun MGM kaynağında: Çanakçı istasyonu "+observedText+" TSİ'den beri yeni ölçüm yayınlamıyor. Bizim veri toplama sistemimiz çalışıyor; MGM veriyi yenileyince kart ve grafikler kendiliğinden devam eder.";
+  }else if(isHome&&v && v.status==="FAIL"){
    validationEl.hidden=false;
    validationEl.textContent="Köy Ev hesap kontrolü: "+(Array.isArray(v.checks)?v.checks.join(", "):"tutarsızlık")+" · değerler yeniden hesaplanmalı.";
   }else if(isHome&&v && v.status==="PASS"){
