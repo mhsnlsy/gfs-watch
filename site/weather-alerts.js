@@ -169,10 +169,8 @@
         "°C. Wet-bulb 0,9°C veya altında olduğu için kar bekleniyor."
       );
       reasons.push(phase.settling === "sticks"
-        ? "2 m sıcaklığı 0,5°C'nin altında; kar zeminde tutmaya başlar."
-        : phase.settling === "light"
-          ? "2 m sıcaklığı 1°C'nin altında; kar zeminde az tutar."
-          : "2 m sıcaklığı 1°C veya üzerinde; modele göre birikim olasılığı düşük, ancak yağışla gelişebilecek yerel soğuma nedeniyle tamamen dışlanamaz.");
+        ? "2 m sıcaklığı 0,7°C veya altında; kar zeminde tutar."
+        : "2 m sıcaklığı 0,7°C'nin üzerinde; modele göre birikim olasılığı düşük, ancak yağışla gelişebilecek yerel soğuma nedeniyle tamamen dışlanamaz.");
     } else {
       reasons.push(
         "Yağış var; wet-bulb " + fmt(wet) + "°C ve 2 m sıcaklığı " + fmt(temp2) +
