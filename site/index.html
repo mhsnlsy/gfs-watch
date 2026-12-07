@@ -97,14 +97,8 @@
 <link rel="stylesheet" href="./sea-card.css?v=20261206-deniz-1">
 <link rel="stylesheet" href="./push-subscribe.css?v=20261206-push-2">
 <link rel="stylesheet" href="./mobile-share.css?v=20261204-touch-1&app=1.6.1">
-<style id="home-station-style">
-.home-station-card{min-height:0}
-.home-station-card .unit-deg{font-size:.5em;margin-left:2px;letter-spacing:0}
-.home-station-chart{position:relative;margin-top:16px}
-.home-station-chart svg{display:block;width:100%;height:54px}
-.home-station-range{font-size:10px;color:#a9c0cb;margin-top:6px}
-.home-station-card[hidden]{display:none}
-html:not(.ipad-mobile-layout) .dashboard-left > #home-station-card{order:2!important}
+<style id="balkon-station-style">
+#balmumcu #station-balkon-button[hidden]{display:none!important}
 </style>
 <style id="station-card-share-style">
 #station-card-share-button{position:static!important;font:700 10px/1 "DM Sans",system-ui,sans-serif!important;padding:6px 10px!important;min-height:24px!important;height:auto!important;min-width:0!important}
@@ -562,6 +556,7 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
         <button type="button" id="station-enka-button" data-station="enka">ENKA Balmumcu</button>
         <button type="button" id="station-eyupsultan-button" data-station="eyupsultan" class="active" aria-pressed="true">Eyüpsultan</button>
         <button type="button" id="station-sisli-button" data-station="sisli">Şişli</button>
+        <button type="button" id="station-balkon-button" data-station="balkon" hidden>Balkon</button>
       </div>
       <script>
         // HARD DEFAULT: Eyüpsultan is active on every homepage load.
@@ -913,7 +908,7 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
   <script src="./gfs-comparison-tooltip.js?v=20261114-gfs-share-3&app=1.6.1" defer></script>
     <script type="module" src="./istanbul-sky.js?v=20261111-station-weather-icons-1"></script>
     <script src="./desktop-layout.js?v=20261205-desktop-2&app=1.6.1" defer></script>
-    <script src="./home-app.js?v=20261206-yagis-5&app=1.6.1" defer></script>
+    <script src="./home-app.js?v=20261207-balkon-1&app=1.6.1" defer></script>
     <script src="./snow-window.js?v=20261206-snow-rule-1" defer></script>
     <script src="./air-quality.js?v=20261206-hava-1" defer></script>
     <script src="./sea-card.js?v=20261206-deniz-1" defer></script>
@@ -921,7 +916,6 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
     <script src="./climate-insights.js?v=20261206-ins-4" defer></script>
     <script src="./koy-climate.js?v=20261206-ins-1&app=1.6.1" defer></script>
     <script src="./home-observation-history.js?v=20261204-feels-1&app=1.6.1" defer></script>
-    <script src="./home-station.js?v=20261206-home-1" defer></script>
   
   <div id="pull-refresh-indicator" role="status" aria-live="polite"><span class="pull-refresh-icon">↓</span><span class="pull-refresh-label">Yenilemek için aşağı çek</span></div>
   <script>

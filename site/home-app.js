@@ -1277,14 +1277,19 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       }
       return;
     }
+    // Balkon: sensör sıcaklık/nem + MGM Eyüpsultan diğer veriler. Seçilince veri anahtarı "eyupsultan" kalır,
+    // yalnızca kartın sıcaklık/nem alanları ve sıcaklık geçmişi Balkon verisiyle değişir.
+    var balkonMode=false,balkonObservation=null,balkonHistorySamples=[];
+    function eyupsultanTemperatureSamples(){return balkonMode&&balkonHistorySamples.length?balkonHistorySamples:eyupsultanStationHistorySamples;}
     function renderStationHistory(){
-      const stationName=activeStation==="eyupsultan"?"Eyüpsultan":activeStation==="sisli"?"Şişli":"ENKA Balmumcu";
-      const samples=activeStation==="eyupsultan"?eyupsultanStationHistorySamples:activeStation==="sisli"?sisliStationHistorySamples:enkaStationHistorySamples;
+      const stationName=balkonMode?"Balkon":activeStation==="eyupsultan"?"Eyüpsultan":activeStation==="sisli"?"Şişli":"ENKA Balmumcu";
+      const samples=activeStation==="eyupsultan"?eyupsultanTemperatureSamples():activeStation==="sisli"?sisliStationHistorySamples:enkaStationHistorySamples;
       $("history-station-source").textContent=stationName.toLocaleUpperCase("tr-TR")+" · GERÇEK ÖLÇÜMLER";
       $("station-history-panel").setAttribute("aria-label",stationName+" son 24 saat geçmişi");
       $("history-source-note").hidden=false;
       const enkaCamera=activeStation==="enka"&&enkaStationObservation&&enkaStationObservation.observation_method==="enka-camera-overlay";
       $("history-source-note").textContent=activeStation==="enka"?(enkaCamera?"Sıcaklık, nem, basınç ve rüzgâr: ENKA kamera yedek kaynak. Yağış: MGM Şişli ölçümleri.":"Sıcaklık, nem, basınç ve rüzgâr: ENKA WeatherLink. Yağış: MGM Şişli ölçümleri."):activeStation==="eyupsultan"?"Sıcaklık ve yağış: MGM Eyüpsultan ölçümleri.":"Sıcaklık ve yağış: MGM Şişli ölçümleri.";
+      if(balkonMode)$("history-source-note").textContent="Sıcaklık ve nem: balkon sensörü. Yağış, rüzgâr ve basınç: MGM Eyüpsultan ölçümleri.";
       renderStationTemperatureTrend(samples,stationName);
       // Balmumcu rainfall intentionally uses the Şişli MGM archive.
       // Eyüpsultan and Şişli keep their own rainfall archives.
@@ -1345,7 +1350,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
 
     function updateStationLiveRanges(station) {
       const rangeText=(min,max,unit)=>"min "+fmt(min,1)+unit+" · maks "+fmt(max,1)+unit;
-      const history=activeStation==="enka"?enkaStationHistorySamples:activeStation==="sisli"?sisliStationHistorySamples:eyupsultanStationHistorySamples;
+      const history=activeStation==="enka"?enkaStationHistorySamples:activeStation==="sisli"?sisliStationHistorySamples:eyupsultanTemperatureSamples();
       const rows=Array.isArray(history)?history:[];
       const now=Date.now(),cutoff=now-86400000;
       const recent=rows.filter(s=>{
@@ -1397,7 +1402,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       
       if (!station || !numeric(station.temperature_2m_c)) return;
       const current = Number(station.temperature_2m_c);
-      const samples = activeStation === "enka" ? enkaStationHistorySamples : activeStation === "sisli" ? sisliStationHistorySamples : eyupsultanStationHistorySamples;
+      const samples = activeStation === "enka" ? enkaStationHistorySamples : activeStation === "sisli" ? sisliStationHistorySamples : eyupsultanTemperatureSamples();
       if (Array.isArray(samples) && samples.length) {
         const now = Date.now();
         const target = now - 86400000;
@@ -1460,6 +1465,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       return symbolFor(mm);
     }
     function renderStationCard(station){
+      if(balkonMode&&balkonObservation&&station&&station===eyupsultanStationObservation)station=balkonObservation;
       const hasStation=!!station;
       const stationName=station&&station.station_name?station.station_name:(activeStation==="enka"?"ENKA Balmumcu":activeStation==="sisli"?"Şişli":"Eyüpsultan");
       $("station-card-title").textContent=stationName+" · İstanbul";
@@ -1566,7 +1572,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         const observedText=observedValid?new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",dateStyle:"short",timeStyle:"short"}).format(observed):"zaman bilinmiyor";
         const ageText=ageMinutes===null?"":ageMinutes<60?Math.round(ageMinutes)+" dk önce":(ageMinutes/60).toFixed(1).replace(".",",")+" saat önce";
         const enkaWaitingForOcr=activeStation==="enka"&&stale&&station.observation_method!=="enka-camera-overlay";
-        const sourceLabel=station.observation_method==="enka-camera-overlay"?"ENKA · OCR":station.station_id==="18101"?"MGM 18101":station.station_id==="18401"?"MGM 18401":station.station_id==="ENKA-BALMUMCU-WEATHERLINK"||station.observation_method==="weatherlink-currentvalues-html"?"ENKA WeatherLink":(station.source||"İstasyon");
+        const sourceLabel=station.observation_method==="enka-camera-overlay"?"ENKA · OCR":station.station_id==="BALKON-NOVATO-SHT40"?"Balkon sensörü + MGM 18101"+(station.sensor_battery_state==="low"?" · SENSÖR PİLİ DÜŞÜK":""):station.station_id==="18101"?"MGM 18101":station.station_id==="18401"?"MGM 18401":station.station_id==="ENKA-BALMUMCU-WEATHERLINK"||station.observation_method==="weatherlink-currentvalues-html"?"ENKA WeatherLink":(station.source||"İstasyon");
         const displaySourceLabel=enkaWaitingForOcr?"ENKA · OCR bekleniyor":sourceLabel;
         $("station-observation-meta").textContent=enkaWaitingForOcr?"Güncel ölçüm bekleniyor · kamera OCR devreye alınıyor":(stale?"Gecikmeli ölçüm":"Son ölçüm")+" · "+observedText+" TSİ · "+ageText+" · "+displaySourceLabel;
         updateStationLiveRanges(isFresh&&!enkaWaitingForOcr?station:null);
@@ -1610,11 +1616,12 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       const stationMap={
         enka:enkaStationObservation,
         eyupsultan:eyupsultanStationObservation,
-        sisli:sisliStationObservation
+        sisli:sisliStationObservation,
+        balkon:balkonObservation
       };
       // Compare against the adjacent station button: ENKA→Eyüpsultan, Eyüpsultan→Şişli, Şişli→Eyüpsultan.
-      const otherKey=activeStation==="enka"?"eyupsultan":activeStation==="eyupsultan"?"sisli":"eyupsultan";
-      const hereStation=stationMap[activeStation];
+      const otherKey=balkonMode?"eyupsultan":activeStation==="enka"?"eyupsultan":activeStation==="eyupsultan"?"sisli":"eyupsultan";
+      const hereStation=stationMap[balkonMode?"balkon":activeStation];
       const otherStation=stationMap[otherKey];
       const hide=()=>{node.hidden=true;node.textContent="";};
       if(!stationObservationIsFresh(hereStation)||!stationObservationIsFresh(otherStation)){hide();return;}
@@ -2592,9 +2599,9 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
     async function shareStationCard(){
       const imageFile=await buildStationCardShareImage();
       const stationLabels={enka:"ENKA Balmumcu",eyupsultan:"Eyüpsultan",sisli:"Şişli"};
-      const stationLabel=stationLabels[activeStation]||"Eyüpsultan";
+      const stationLabel=balkonMode?"Balkon":(stationLabels[activeStation]||"Eyüpsultan");
       const shareTitle="İstanbul Havası · "+stationLabel+" canlı ölçüm";
-      const shareUrl=new URL("/"+activeStation,window.location.origin).href;
+      const shareUrl=new URL(balkonMode?"/":"/"+activeStation,window.location.origin).href;
       // The clean station URL appears once in text; omit the separate url field
       // because Android share targets may append it again.
       const shareText=stationLabel+" · canlı istasyon ölçümü\n"+shareUrl;
@@ -2756,15 +2763,27 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         }
       }
     }
+    function syncStationButtons(){
+      const states={
+        "station-enka-button":activeStation==="enka",
+        "station-eyupsultan-button":activeStation==="eyupsultan"&&!balkonMode,
+        "station-sisli-button":activeStation==="sisli",
+        "station-balkon-button":balkonMode
+      };
+      Object.keys(states).forEach(id=>{
+        const button=$(id);
+        if(button){button.classList.toggle("active",states[id]);button.setAttribute("aria-pressed",String(states[id]));}
+      });
+    }
     function selectStation(stationKey){
-      if(!["enka","eyupsultan","sisli"].includes(stationKey))return;
-      activeStation=stationKey;
-      try{localStorage.setItem("istanbul-hava-station",stationKey);}catch(_){}
-      const e=$("station-enka-button"), y=$("station-eyupsultan-button"), s=$("station-sisli-button");
-      if(e)e.classList.toggle("active",stationKey==="enka"),e.setAttribute("aria-pressed",String(stationKey==="enka"));
-      if(y)y.classList.toggle("active",stationKey==="eyupsultan"),y.setAttribute("aria-pressed",String(stationKey==="eyupsultan"));
-      if(s)s.classList.toggle("active",stationKey==="sisli"),s.setAttribute("aria-pressed",String(stationKey==="sisli"));
-      safeRenderStationCard(stationKey==="enka"?enkaStationObservation:stationKey==="eyupsultan"?eyupsultanStationObservation:sisliStationObservation);
+      if(!["enka","eyupsultan","sisli","balkon"].includes(stationKey))return;
+      if(stationKey==="balkon"&&!balkonObservation)return;
+      balkonMode=stationKey==="balkon";
+      const dataKey=balkonMode?"eyupsultan":stationKey;
+      activeStation=dataKey;
+      try{localStorage.setItem("istanbul-hava-station",dataKey);}catch(_){}
+      syncStationButtons();
+      safeRenderStationCard(dataKey==="enka"?enkaStationObservation:dataKey==="eyupsultan"?eyupsultanStationObservation:sisliStationObservation);
       try{renderStationHistory();}catch(error){console.warn("Station history render skipped:",error);}
       if(typeof renderBriefing==="function")renderBriefing();
       if(typeof refreshSelectedStation==="function")refreshSelectedStation();
@@ -2773,7 +2792,38 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
     $("station-enka-button") && $("station-enka-button").addEventListener("click",()=>selectStation("enka"));
     $("station-eyupsultan-button") && $("station-eyupsultan-button").addEventListener("click",()=>selectStation("eyupsultan"));
     $("station-sisli-button") && $("station-sisli-button").addEventListener("click",()=>selectStation("sisli"));
+    $("station-balkon-button") && $("station-balkon-button").addEventListener("click",()=>selectStation("balkon"));
     document.querySelector(".topbar .brand") && document.querySelector(".topbar .brand").addEventListener("click",()=>selectStation("eyupsultan"));
+    // Balkon verisi (sensör + MGM Eyüpsultan). Veri yoksa ya da sensör bağlı değilse buton hiç görünmez.
+    async function refreshBalkon(){
+      const cacheKey=Date.now();
+      const button=$("station-balkon-button");
+      try{
+        const response=await fetchStationsApi("/stations/balkon?t="+cacheKey);
+        const document_=await response.json();
+        const station=document_&&document_.ok===true?workerStationToPageStation(document_.station):null;
+        if(!station)throw new Error("Balkon verisi yok");
+        balkonObservation=station;
+        if(!refreshBalkon.historyAt||cacheKey-refreshBalkon.historyAt>=5*60000-5000){
+          const historyResponse=await fetchStationsApi("/history/balkon?hours=72&t="+cacheKey);
+          const historyDocument=await historyResponse.json();
+          const samples=workerHistoryToPageSamples(historyDocument.samples==null?historyDocument.history:historyDocument.samples);
+          if(samples.length){balkonHistorySamples=samples;refreshBalkon.historyAt=cacheKey;}
+        }
+        if(button)button.hidden=false;
+        if(!refreshBalkon.initialised){
+          refreshBalkon.initialised=true;
+          if(new URLSearchParams(window.location.search).get("station")==="balkon")selectStation("balkon");
+        }else if(balkonMode){
+          safeRenderStationCard(eyupsultanStationObservation);
+          try{renderStationHistory();}catch(error){console.warn("Balkon history render skipped:",error);}
+        }
+      }catch(error){
+        if(!balkonObservation&&button)button.hidden=true;
+      }
+    }
+    refreshBalkon();
+    window.setInterval(()=>{if(!document.hidden)refreshBalkon();},60000);
 
 
     // Empty readings are "no data", never zero (Number(null) would be 0).
@@ -2836,7 +2886,8 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         status:row.status||((row.is_stale===true)?"stale":"live"),
         is_stale:row.status==="stale"||row.is_stale===true,
         age_minutes:toNumber(row.age_minutes),
-        stale_after_minutes:20
+        stale_after_minutes:20,
+        sensor_battery_state:row.sensor_battery_state||null
       };
     }
     function workerHistoryToPageSamples(rows){

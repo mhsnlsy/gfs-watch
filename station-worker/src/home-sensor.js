@@ -17,6 +17,7 @@ const LIVE_MAX_AGE_MINUTES = 75;
 const TEMPERATURE_CODES = ["va_temperature", "temp_current", "temperature"];
 const HUMIDITY_CODES = ["va_humidity", "humidity_value", "humidity_current", "humidity"];
 const BATTERY_CODES = ["battery_percentage", "battery_state_value"];
+const BATTERY_STATES = ["low", "middle", "high"];
 
 export function homeSensorConfigured(env) {
   return Boolean(env && env.TUYA_CLIENT_ID && env.TUYA_CLIENT_SECRET && env.TUYA_DEVICE_ID);
@@ -169,10 +170,13 @@ export function parseHomeStatus(statusList, scales = {}) {
   let battery = b ? Number(b.value) : null;
   // battery_state_value bazı cihazlarda low/middle/high metnidir; yüzde değilse yok say.
   if (!Number.isFinite(battery) || battery < 0 || battery > 100) battery = null;
+  // Bu sensör yüzde yerine battery_state (low/middle/high) bildirir.
+  const stateRaw = String(map.battery_state === undefined ? "" : map.battery_state).toLowerCase();
   return {
     temperature_c: Math.round(temperature * 10) / 10,
     humidity_percent: Math.round(humidity * 10) / 10,
-    battery_percent: battery
+    battery_percent: battery,
+    battery_state: BATTERY_STATES.includes(stateRaw) ? stateRaw : null
   };
 }
 
@@ -210,6 +214,7 @@ export async function collectHomeSensor(env, triggerSource = "cron", { force = f
       "VALUES (?, ?, ?, ?, ?)"
     ).bind(observedAt, nowIso, reading.temperature_c, reading.humidity_percent, reading.battery_percent).run();
     await setState(env, "online", device && device.online === false ? "0" : "1");
+    await setState(env, "battery_state", reading.battery_state || "");
     await setState(env, "last_success_utc", nowIso);
     await setState(env, "last_error", "");
     return { ok: true, configured: true, observed_at_utc: observedAt, duration_ms: Date.now() - startedAt };
@@ -227,8 +232,8 @@ export async function getHomeCurrent(env, wetBulbC) {
     "SELECT observed_at_utc, fetched_at_utc, temperature_c, humidity_percent, battery_percent " +
     "FROM home_sensor_history ORDER BY observed_at_utc DESC LIMIT 1"
   ).first();
-  const [online, lastSuccess, lastError] = await Promise.all([
-    getState(env, "online"), getState(env, "last_success_utc"), getState(env, "last_error")
+  const [online, lastSuccess, lastError, batteryState] = await Promise.all([
+    getState(env, "online"), getState(env, "last_success_utc"), getState(env, "last_error"), getState(env, "battery_state")
   ]);
   if (!row) {
     return { configured: true, has_data: false, last_error: lastError || null };
@@ -252,6 +257,7 @@ export async function getHomeCurrent(env, wetBulbC) {
     humidity_percent: row.humidity_percent,
     wet_bulb_c: typeof wetBulbC === "function" ? wetBulbC(row.temperature_c, row.humidity_percent) : null,
     battery_percent: row.battery_percent,
+    battery_state: batteryState || null,
     last_success_utc: lastSuccess || null,
     last_error: lastError || null
   };
