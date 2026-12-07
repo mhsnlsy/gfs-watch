@@ -198,6 +198,21 @@ m = approachMetrics(curr(0), hist(3, 1.8), 1200);
 assert.equal(m.reached, true); assert.equal(m.approaching, false);
 assert.equal(approachMetrics(curr(0), hist(1, 0), 1200).reached, false, "already over the point: no repeat");
 
+// 2026-12-07: direction rule. Rain must move along a path that crosses the 250 m circle.
+// Positions are in pixels (+x east, +y south); 1 px ≈ 0.92 km.
+const histPos = (...pos) => pos.map(([dx, dy], i) => ({ ts: 600 * i, cfg, min_dist_km: Math.hypot(dx, dy) * 0.92, lvp: { 1: [dx, dy] } }));
+const at = (dx, dy) => ({ min_dist_km: Math.hypot(dx, dy) * 0.92, near_dx: dx, near_dy: dy });
+m = approachMetrics(at(-6, 0), histPos([-12, 0], [-9, 0]), 1200);
+assert.equal(m.approaching, true, "moving straight at the point alerts"); assert.ok(m.track_miss_km <= 0.01);
+m = approachMetrics(at(-6, 4), histPos([-12, 4], [-9, 4]), 1200);
+assert.equal(m.approaching, false, "moving east 3.7 km north of the point misses the circle"); assert.ok(m.track_miss_km > 3);
+m = approachMetrics(at(-6, 1), histPos([-12, 1], [-9, 1]), 1200);
+assert.equal(m.approaching, false, "0.9 km off track is outside 250 m plus the half-pixel square");
+m = approachMetrics(at(-6, -2), histPos([-12, -4], [-9, -3]), 1200);
+assert.equal(m.approaching, true, "diagonal approach that ends on the point alerts");
+m = approachMetrics(at(-6, 0), histPos([-6, -6], [-6, -3]), 1200);
+assert.equal(m.approaching, false, "echo west of the point heading south passes by, not over");
+
 // 2026-12-05: a weak echo covers the point; a stronger band behind it must still alert,
 // even inside the cooldown of the light-rain alert.
 row = null; placeholder = false; drizzle = true;

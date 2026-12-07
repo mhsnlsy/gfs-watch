@@ -10,6 +10,9 @@ const ANALYSIS_RADIUS_KM = 40;   // 2026-12-06: was 25; wider so a 90-min arriva
 // RainViewer's finest grid (z7) is ≈0.92 km per pixel here, so 250 m in practice means
 // "rain over the pixel that contains the point".
 const ALERT_REACH_KM = 0.25;
+// 2026-12-07: the rain must also be MOVING along a path that crosses that circle. The echo is a
+// pixel-sized square (PIXEL_KM wide), so its swept strip is half a pixel wider on each side:
+// a track passing farther than ALERT_REACH_KM + PIXEL_KM/2 from the point never alerts.
 // Only warn about arrivals expected within this many minutes.
 const ALERT_ETA_MAX_MIN = 90;   // 2026-12-06: was 60; alerts came too late (RainViewer frames lag 10–20 min)
 // The nearest rain edge must have closed in by at least this much over the tracked
@@ -18,7 +21,7 @@ const MIN_CLOSING_KM = 1.0;     // 2026-12-06: was 1.5; still above one 0.92 km 
 // Minimum gap between two Telegram radar alerts (persisted in D1 radar_state.last_alert_ts).
 const ALERT_COOLDOWN_SEC = 60 * 60;
 const THRESHOLD_DBZ_STRONG = 30;
-const RADAR_BUILD = "paid-cron-2026-12-06-earlier-1";
+const RADAR_BUILD = "paid-cron-2026-12-07-track-1";
 // /health reports the radar as stale when the newest saved frame is older than this.
 const RADAR_STALE_SEC = 60 * 60;
 const RADAR_CRON = "*/6 * * * *";
@@ -206,6 +209,26 @@ function levelDist(entry,level){
   if(entry.lv&&level in entry.lv) return entry.lv[level];
   return level===1?(entry.min_dist_km??null):undefined; // undefined: level not recorded
 }
+// Direction check: fit the motion of the nearest echo pixel over the last frames (px/min,
+// least squares) and measure how far the point lies from that path (cross-track miss).
+// null when fewer than two positions are known or the echo has not visibly moved.
+function trackMiss(c,prev,currentTs,level){
+  if(c.near_dx==null||c.near_dy==null) return null;
+  const pts=prev.map(p=>{const q=p.lvp&&p.lvp[level];return q&&q[0]!=null?[p.ts/60,q[0],q[1]]:null;}).filter(Boolean).slice(-3);
+  pts.push([currentTs/60,c.near_dx,c.near_dy]);
+  if(pts.length<2) return null;
+  const n=pts.length,mt=pts.reduce((a,p)=>a+p[0],0)/n,mx=pts.reduce((a,p)=>a+p[1],0)/n,my=pts.reduce((a,p)=>a+p[2],0)/n;
+  const stt=pts.reduce((a,p)=>a+(p[0]-mt)**2,0);
+  if(!(stt>0)) return null;
+  const vx=pts.reduce((a,p)=>a+(p[0]-mt)*(p[1]-mx),0)/stt*PIXEL_KM; // km/min, +x east, +y south
+  const vy=pts.reduce((a,p)=>a+(p[0]-mt)*(p[2]-my),0)/stt*PIXEL_KM;
+  const speed=Math.hypot(vx,vy);
+  if(speed<0.02) return null; // under ≈1 km/h: no usable direction
+  const rx=c.near_dx*PIXEL_KM, ry=c.near_dy*PIXEL_KM; // echo position relative to the point
+  const toward=(-rx*vx-ry*vy)>0;
+  const miss=Math.abs(rx*vy-ry*vx)/speed;
+  return {miss_km:Math.round(miss*100)/100,on_track:toward&&miss<=ALERT_REACH_KM+PIXEL_KM/2};
+}
 export function approachMetrics(curr,history,currentTs,level=1){
   const none={level,approaching:false,reached:false,closing_kmh:null,eta_min:null,from_dir:"—"};
   const c=level===1?curr:(curr.levels&&curr.levels[level])||{min_dist_km:null};
@@ -226,12 +249,17 @@ export function approachMetrics(curr,history,currentTs,level=1){
   const closing=slope<0&&closedKm>=MIN_CLOSING_KM;
   const rate=-slope;
   const eta=reached?0:closing?Math.max(1,Math.round((c.min_dist_km-ALERT_REACH_KM)/rate)):null;
+  const track=trackMiss(c,prev,currentTs,level);
+  // Without a position track (older history) the rain is assumed to head for the point.
+  const onTrack=track==null||track.on_track;
   return {
+    track_miss_km:track?track.miss_km:null,
+    on_track:onTrack,
     level,
     min_dist_km:c.min_dist_km,
     near_dx:c.near_dx,near_dy:c.near_dy,
     lead_dbz:c.lead_dbz,
-    approaching:closing&&!reached&&eta<=ALERT_ETA_MAX_MIN,
+    approaching:closing&&!reached&&eta<=ALERT_ETA_MAX_MIN&&onTrack,
     reached:newlyReached,
     closing_kmh:closing?Math.round(rate*60*10)/10:null,
     eta_min:eta,
@@ -404,7 +432,8 @@ async function check(env){
   // Weaker rain already over the point while a stronger band approaches.
   const alreadyAtPoint = byLevel.filter(m => m.min_dist_km!=null && m.min_dist_km<=ALERT_REACH_KM && m.level<motionInfo.level);
   const entry = {ts,cfg:ANALYSIS_CFG,avg_dx:curr.avg_dx,avg_dy:curr.avg_dy,min_dist_km:curr.min_dist_km,centroid_dist:curr.centroid_dist,max_dbz:curr.max_dbz,approaching:motionInfo.approaching,
-    lv:Object.fromEntries(TRACK_LEVELS.map(L=>[L,curr.levels[L].min_dist_km]))};
+    lv:Object.fromEntries(TRACK_LEVELS.map(L=>[L,curr.levels[L].min_dist_km])),
+    lvp:Object.fromEntries(TRACK_LEVELS.filter(L=>curr.levels[L].near_dx!=null).map(L=>[L,[curr.levels[L].near_dx,curr.levels[L].near_dy]]))};
   history.push(entry);
   const h=history.slice(-HISTORY_LEN);
 
@@ -422,7 +451,7 @@ async function check(env){
   const lastAlertLevel=Math.max(0,...hBefore.filter(p=>p.al&&p.ts>=lastAlert-15*60).map(p=>p.al));
   if(motionInfo.level>lastAlertLevel) cooldownRemainingSec=0;
   const withinRadius = rainDetected && curr.min_dist_km<=ANALYSIS_RADIUS_KM;
-  // Rain heading for the point (expected within 250 m in ≤60 min), or rain that has
+  // Rain whose track crosses the 250 m circle around the point (expected within ≤90 min), or rain that has
   // just reached the point without an earlier warning.
   const wouldAlert = withinRadius && (motionInfo.approaching || motionInfo.reached);
 
@@ -730,7 +759,7 @@ export default {
         service: "radar-monitor",
         interval: "6m",
         build: RADAR_BUILD,
-        alert_rule: "En yakın yağış 90 dk içinde noktanın 250 m yakınına ulaşacaksa (veya ulaştıysa), 40 km içinde izlenir, 60 dk cooldown, 01:00–06:59 sessiz",
+        alert_rule: "En yakın yağış, hareket yönüne göre 90 dk içinde noktanın 250 m yarıçapından geçecekse (veya ulaştıysa) uyarır; yönü çemberden ıskalıyorsa uyarmaz. 40 km içinde izlenir, 60 dk cooldown, 01:00–06:59 sessiz",
         info: DBZ_CLASSES.map(cls => (cls.min + "–" + (cls.max === null ? "∞" : cls.max) + " dBZ: " + cls.label)).join("; "),
         intensity_classes: DBZ_CLASSES.map(cls => ({
           min_dbz: cls.min,
