@@ -213,7 +213,7 @@ let activeGfsTooltip=null;
 document.addEventListener("pointerdown",event=>{
  if(activeGfsTooltip&&!activeGfsTooltip.host.contains(event.target))activeGfsTooltip.hide();
 },true);
-function windDir(deg){const n=Number(deg);if(!Number.isFinite(n))return "—";const dirs=["K","KKD","KD","DKD","D","DGD","GD","GBD","B","GBB","KB","KKB"];return dirs[Math.round(n/30)%12]||"—"}
+function windDir(deg){const n=Number(deg);if(deg==null||deg===""||!Number.isFinite(n))return "—";const dirs=["N","NE","E","SE","S","SW","W","NW"];return dirs[Math.round((((n%360)+360)%360)/45)%8]}
 /* feels-like:start */
 function feelsLike(tempC, humidity, windKmh) {
   if (!Number.isFinite(tempC)) return null;
@@ -280,25 +280,33 @@ function renderMgmObservation(o,history,f180){
  // For Köy Ev, use the displayed elevation-corrected temperature to choose rain vs snow.
  const mgmObservation=window.__koyMgmObservation||o;
  const mgmRain=num((mgmObservation && mgmObservation.precipitation_1h_mm != null ? mgmObservation.precipitation_1h_mm : (mgmObservation && mgmObservation.rain_1h_mm != null ? mgmObservation.rain_1h_mm : rain)));
- const precipitationPhase=mgmRain!=null&&mgmRain>0
-  ? (t!=null&&t<2.0?"snow":"rain")
-  : "none";
+ // Site genelindeki ortak kural (precipitation-type.js): ıslak termometre <= 0,9 °C kar, <= 3,5 °C sulu kar.
+ // Kural yüklenmemişse eski sıcaklık eşiği (2 °C) yedek olarak kalır.
+ let precipitationPhase="none";
+ if(mgmRain!=null&&mgmRain>0){
+  const rules=window.IstanbulHavasiPrecipitationRules;
+  const kind=rules&&typeof rules.classify==="function"?rules.classify(mgmRain,t,wetBulb(t,rh)).category:"unknown";
+  precipitationPhase=kind==="snow"||kind==="mixed"||kind==="rain"?kind:(t!=null&&t<2.0?"snow":"rain");
+ }
  const weatherSymbol=$("weather-symbol");
  if(weatherSymbol){
-  weatherSymbol.textContent=precipitationPhase==="snow"?"🌨️":precipitationPhase==="rain"?"🌧️":"☁️";
+  // Anasayfadaki simge kuralı: kar 🌨️, sulu kar 🌧️, 1 mm altı yağmur 🌦️; kuru havada ⛅.
+  weatherSymbol.textContent=precipitationPhase==="snow"?"🌨️":precipitationPhase==="mixed"?"🌧️"
+   :precipitationPhase==="rain"?(mgmRain>=5?"🌧️":"🌦️"):"⛅";
   weatherSymbol.title=precipitationPhase==="snow"?"Kar yağışı · Çanakçı MGM gözlemi"
+   :precipitationPhase==="mixed"?"Sulu kar · Çanakçı MGM gözlemi"
    :precipitationPhase==="rain"?"Yağmur · Çanakçı MGM gözlemi":"Şu anda yağış tespit edilmedi";
  }
  $("temperature").textContent=fmt(t)+"°";
  const cachedObservation=o.fetch_status==="stale_cached";
  const observedAt=o.observed_at_utc||o.fetched_at_utc||o.last_attempt_utc;
  const observedMs=Date.parse(observedAt||"");
- const observedText=Number.isFinite(observedMs)?new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}).format(new Date(observedMs)):"zaman bilinmiyor";
+ const observedText=Number.isFinite(observedMs)?new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",dateStyle:"short",timeStyle:"short"}).format(new Date(observedMs)):"zaman bilinmiyor";
  const ageMinutes=Number.isFinite(observedMs)?Math.max(0,Math.floor((Date.now()-observedMs)/60000)):null;
  const ageText=ageMinutes===null?"":ageMinutes<60?ageMinutes+" dk önce":(ageMinutes/60).toFixed(1).replace(".",",")+" saat önce";
- $("station-observation-meta").textContent="Son ölçüm · "+observedText+" TSİ · "+ageText;
  // MGM kaynağı yeni ölçüm yayınlamıyorsa (ana sayfadaki gibi 90 dk üstü) kart "canlı" görünmemeli.
  const sourceStale=ageMinutes!==null&&ageMinutes>90;
+ $("station-observation-meta").textContent=(sourceStale?"Gecikmeli ölçüm":"Son ölçüm")+" · "+observedText+" TSİ · "+ageText+" · "+(isHome?"Çanakçı MGM +217 m":"Çanakçı MGM");
  $("freshness").textContent=cachedObservation?"MGM YANITI BEKLENİYOR":sourceStale?"ÖLÇÜM ESKİ":"CANLI ÖLÇÜM";
  $("freshness").classList.toggle("stale",cachedObservation||sourceStale);
  const currentFeels=num(o.feels_like_c)!=null?num(o.feels_like_c):feelsLike(t,rh,wind);
@@ -391,7 +399,7 @@ function renderMgmObservation(o,history,f180){
  else if(mgmRain==null)$("rain-brief-current").textContent="Çanakçı MGM yağış verisi şu anda alınamıyor.";
  else{
   // Anasayfadaki gibi: "Yağış yok · Lodos hakim" / "Yağışlı · 0,4 mm / son 1 saat · Karayel hakim"
-  const rainWord=precipitationPhase==="snow"?"Kar yağışı":"Yağışlı";
+  const rainWord=precipitationPhase==="snow"?"Kar yağışı":precipitationPhase==="mixed"?"Sulu kar":"Yağışlı";
   const rainLabel=mgmRain>0?rainWord+" · "+fmt(mgmRain,1)+" mm / son 1 saat":"Yağış yok";
   const windBadge=koyWindBadge(wind,num(o.wind_direction_deg));
   $("rain-brief-current").textContent=windBadge?rainLabel+" · "+windBadge:rainLabel;
