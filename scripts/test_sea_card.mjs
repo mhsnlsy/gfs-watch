@@ -19,7 +19,7 @@ assert.equal(S.hourRisk({ gust: 75, wave: 0.5, vis: 10000 }).why, "rüzgâr haml
 assert.equal(S.hourRisk({ gust: 20, wave: 3, vis: 10000 }).why, "dalga");
 assert.equal(S.hourRisk({ gust: 20, wave: 0.5, vis: 400 }).why, "sis / düşük görüş");
 
-// Şimdi: 2026-12-06 12:30 İstanbul (09:30 UTC). Veri bugün 00:00'dan başlar.
+// Şimdi (tablo saati): 2026-12-06 09:30. Saatler model tablolarındaki gibi UTC saatiyle yazılır.
 const now = Date.UTC(2026, 11, 6, 9, 30);
 const start = Date.UTC(2026, 11, 5, 21, 0) / 1000;
 const time = Array.from({ length: 96 }, (_, i) => start - 86400 + i * 3600);
@@ -36,7 +36,7 @@ assert.equal(r.peakLevel, 2);
 assert.equal(r.window.level, 2);
 assert.equal(r.window.startMs, (start + 30 * 3600) * 1000);
 assert.equal(r.window.endMs, (start + 34 * 3600) * 1000);
-assert.match(S.headline(r, now), /^Sefer aksama riski: yarın 06:00–10:00 arası/);
+assert.match(S.headline(r, now), /^Sefer aksama riski: yarın 03:00–07:00 arası/);
 
 // Dalga verisi yok: yalnızca rüzgâr ve görüşle çalışır.
 const noMarine = S.analyze(forecast, null, now);

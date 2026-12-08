@@ -6,8 +6,6 @@ html.ipad-mobile-layout body{
   overflow-x:hidden!important;
 }
 html.ipad-mobile-layout .shell{
-  width:calc(100% - 24px)!important;
-  max-width:1120px!important;
   min-width:0!important;
 }
 html.ipad-mobile-layout .shell.verif{
@@ -26,9 +24,6 @@ html.ipad-mobile-layout .topbar{
   align-items:center!important;
   justify-content:initial!important;
   flex-wrap:initial!important;
-  min-height:0!important;
-  height:auto!important;
-  padding:10px 0!important;
   column-gap:10px!important;
   row-gap:8px!important;
 }
@@ -110,7 +105,7 @@ html.ipad-mobile-layout .dashboard-left{display:contents!important}
 html.ipad-mobile-layout .dashboard-left .station-card{order:0!important}
 html.ipad-mobile-layout .next-180h-panel{order:1!important}
 html.ipad-mobile-layout .dashboard-left .history-panel{order:2!important}
-html.ipad-mobile-layout .dashboard-briefing{order:3!important;padding-top:0!important}
+html.ipad-mobile-layout .dashboard-briefing{order:3!important}
 html.ipad-mobile-layout .dashboard-top .station-card,
 html.ipad-mobile-layout .dashboard-left .station-card{
   width:100%!important;
@@ -119,11 +114,7 @@ html.ipad-mobile-layout .dashboard-left .station-card{
   justify-self:stretch!important;
 }
 html.ipad-mobile-layout .station-card{min-width:0!important}
-html.ipad-mobile-layout .daily-grid{
-  grid-template-columns:repeat(2,minmax(0,1fr))!important;
-}
 html.ipad-mobile-layout .history-charts{
-  grid-template-columns:minmax(0,1fr)!important;
   gap:7px!important;
 }
 html.ipad-mobile-layout .notification-list{
@@ -141,15 +132,7 @@ html.ipad-mobile-layout .section-head{
   flex-direction:column!important;
   gap:8px!important;
 }
-html.ipad-mobile-layout .section-note{text-align:left!important}
-html.ipad-mobile-layout .section{padding:19px 0!important}
 html.ipad-mobile-layout .chart-stack{gap:10px!important}
-html.ipad-mobile-layout .chart-card,
-html.ipad-mobile-layout .pressure-card,
-html.ipad-mobile-layout .info-card{
-  padding:15px!important;
-  border-radius:16px!important;
-}
 html.ipad-mobile-layout .notification-card{
   width:100%!important;
   max-width:100%!important;
@@ -242,7 +225,6 @@ html.ipad-mobile-layout .day{
   grid-template-columns:62px minmax(0,1fr)!important;
 }
 html.ipad-mobile-layout h1{font-size:clamp(23px,5.5vw,42px)!important}
-html.ipad-mobile-layout h2{font-size:21px!important}
 html.ipad-mobile-layout .ai-card,
 html.ipad-mobile-layout .ai-pair-card{
   min-width:0!important;

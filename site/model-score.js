@@ -537,8 +537,9 @@
     var anchor = anchorTime(latestRuns());
     if (anchor === null) return "";
     function day(lead) {
+      // Valid dates on the model tables' clock (UTC date, as the tables show it).
       return new Date(anchor + lead * HOUR_MS).toLocaleDateString("tr-TR",
-        { timeZone: "Europe/Istanbul", day: "numeric", month: "short" });
+        { timeZone: "UTC", day: "numeric", month: "short" });
     }
     return day(bucket.leads[0]) + " – " + day(bucket.leads[bucket.leads.length - 1]);
   }
@@ -571,11 +572,12 @@
         '<td>' + historyCell(verdictFor(bucket)) + '</td></tr>';
     }).join("");
     var runs = latestRuns();
-    root.querySelector(".ms-runs").innerHTML = "<span>Son çalışma (İstanbul saati)</span>" +
+    // Run times are written like the model tables' run label ("06:00Z").
+    root.querySelector(".ms-runs").innerHTML = "<span>Son çalışma</span>" +
       MODELS.map(function (model) {
         var run = runs[model];
-        var text = run ? new Date(run.run_id_utc).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul",
-          day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "yok";
+        var text = run ? new Date(run.run_id_utc).toLocaleString("tr-TR", { timeZone: "UTC",
+          day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) + "Z" : "yok";
         return "<span>" + dot(model) + "<b>" + SHORT[model] + "</b> " + text + "</span>";
       }).join("");
   }

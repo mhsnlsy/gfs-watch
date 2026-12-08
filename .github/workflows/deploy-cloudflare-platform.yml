@@ -9,6 +9,7 @@ on:
       - "assets/brand/**"
       - "scripts/build_site_icons.py"
       - "scripts/build_ios12.mjs"
+      - "scripts/fingerprint_assets.mjs"
       - "scripts/ios12-polyfills.js"
       - "scripts/model_realization_score_core.mjs"
       - "web-worker/**"
@@ -145,6 +146,8 @@ jobs:
           # iOS 12 Safari: lower modern JS/CSS in the assembled copy only.
           npm install --prefix "$RUNNER_TEMP/ios12" --no-save esbuild@0.25.10 postcss@8.5.6 postcss-safe-parser@7.0.1
           IOS12_TOOLS="$RUNNER_TEMP/ios12" node scripts/build_ios12.mjs web-worker/public
+          # Long-lived caching: JS/CSS move to /_v/<content-hash>/ and are served as immutable.
+          node scripts/fingerprint_assets.mjs web-worker/public
           echo "Static asset count: $(find web-worker/public -type f | wc -l)"
 
       - name: Ensure R2 archive bucket and upload legacy archives (optional)

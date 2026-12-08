@@ -44,7 +44,7 @@ assert.equal(r.now.ms, Date.UTC(2026, 11, 6, 9, 0));
 assert.equal(r.ahead.length, 48);
 assert.equal(r.aqiWorst.aqi, 85);
 assert.equal(r.uvPeak.uv, 4);
-assert.equal(r.uvPeak.ms, Date.UTC(2026, 11, 6, 9, 0), "UV tepesi bugünün öğlen 12:00 (yerel) saati");
+assert.equal(r.uvPeak.ms, Date.UTC(2026, 11, 6, 9, 0), "UV tepesi bugünün (tablo günü) en yüksek saati");
 // Null alanlar ve boş yanıt çökmemeli.
 assert.equal(A.analyze({}, now), null);
 assert.equal(A.analyze({ hourly: { time: [1, 2] } }, now), null);

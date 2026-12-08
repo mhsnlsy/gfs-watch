@@ -10,10 +10,19 @@
   const dec = v => (Math.round(v * 10) / 10 + 0).toFixed(1).replace(".", L.decimal);
   const deg = v => (v === null ? "–" : dec(v) + "°");
   const mm = v => v.toLocaleString(L.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-  const fmt = (ms, options) => new Intl.DateTimeFormat(L.locale, { timeZone: "Europe/Istanbul", hourCycle: "h23", ...options }).format(new Date(ms));
+  // Sitenin tek saat düzeni model tablolarınınkidir: tahminin UTC saati TSİ diye
+  // yazılır ve "şimdi" duvar saatidir (UTC + 3 saat). Tahmin saatleri bu düzende;
+  // ölçüm, güncelleme ve gün doğumu/batımı gibi gerçek olaylar İstanbul saatinde kalır.
+  const fmtIn = timeZone => (ms, options) => new Intl.DateTimeFormat(L.locale, { timeZone, hourCycle: "h23", ...options }).format(new Date(ms));
+  const fmt = fmtIn("UTC");
+  const fmtLocal = fmtIn("Europe/Istanbul");
   const clock = ms => fmt(ms, { hour: "2-digit", minute: "2-digit" });
+  const clockLocal = ms => fmtLocal(ms, { hour: "2-digit", minute: "2-digit" });
   const dayKey = ms => fmt(ms, { year: "numeric", month: "2-digit", day: "2-digit" });
+  const dayKeyLocal = ms => fmtLocal(ms, { year: "numeric", month: "2-digit", day: "2-digit" });
   const weekday = ms => fmt(ms, { weekday: "long" });
+  const TABLE_CLOCK_OFFSET_MS = 3 * 3600000;
+  const tableNow = () => Date.now() + TABLE_CLOCK_OFFSET_MS;
 
   // ---- Veri ---------------------------------------------------------------
   async function request(model, hourly, daily) {
@@ -68,7 +77,8 @@
     const a = raw.aifs.hourly, r = raw.ifs.hourly;
     const rainAt = new Map(r.time.map((t, i) => [t, i]));
     const daily = raw.aifs.daily || {};
-    const sun = (daily.time || []).map((t, i) => ({ key: dayKey(t * 1000), rise: daily.sunrise[i] * 1000, set: daily.sunset[i] * 1000 }));
+    // Günlük satırlar İstanbul gece yarısında başlar; gün doğumu/batımı gerçek olaydır.
+    const sun = (daily.time || []).map((t, i) => ({ key: dayKeyLocal(t * 1000 + 43200000), rise: daily.sunrise[i] * 1000, set: daily.sunset[i] * 1000 }));
     const sunByKey = new Map(sun.map(s => [s.key, s]));
     const hours = [];
     a.time.forEach((t, i) => {
@@ -81,7 +91,7 @@
       const snow = next === undefined ? 0 : num(r.snowfall?.[next]) || 0;
       const cloud = num(a.cloud_cover?.[i]) ?? (here === undefined ? null : num(r.cloud_cover?.[here]));
       const rh = num(a.relative_humidity_2m?.[i]), wind = num(a.wind_speed_10m?.[i]);
-      const s = sunByKey.get(dayKey(ms));
+      const s = sunByKey.get(dayKeyLocal(ms));
       const mid = ms + 1800000;
       const isDay = s ? mid > s.rise && mid < s.set : true;
       const twilight = s ? Math.min(Math.abs(mid - s.rise), Math.abs(mid - s.set)) < 2700000 : false;
@@ -235,8 +245,8 @@
 
   // Bugünün (İstanbul günü) ölçülen en yüksek ve en düşük sıcaklığı.
   function observedRange(live) {
-    const today = dayKey(Date.now());
-    const temps = history.filter(s => Number.isFinite(Date.parse(s.observed_at_utc)) && dayKey(Date.parse(s.observed_at_utc)) === today)
+    const today = dayKeyLocal(Date.now());
+    const temps = history.filter(s => Number.isFinite(Date.parse(s.observed_at_utc)) && dayKeyLocal(Date.parse(s.observed_at_utc)) === today)
       .map(s => value(s.temperature_c)).filter(v => v !== null);
     if (!temps.length) return null;
     temps.push(live.temp);
@@ -248,7 +258,7 @@
     if (!shown.length) return;
     const live = liveReading();
     if (!live) { $("when").textContent = L.whenNoStation; paintModel(shown[0]); return; }
-    $("when").textContent = L.whenStation(clock(live.at));
+    $("when").textContent = L.whenStation(clockLocal(live.at));
     $("temp").textContent = deg(live.temp);
     $("feels").textContent = L.feels(deg(live.feels));
     const range = observedRange(live);
@@ -309,7 +319,7 @@
     const first = next.findIndex(isWet);
     if (first < 0) return L.none24;
     const word = L.words[kind(next[first])];
-    if (first > 0) return L.startsAt(word, dayKey(next[first].ms) === dayKey(Date.now()), clock(next[first].ms));
+    if (first > 0) return L.startsAt(word, dayKey(next[first].ms) === dayKey(tableNow()), clock(next[first].ms));
     const end = next.findIndex(h => !isWet(h));
     return end < 0 ? L.allDay(word) : L.until(word, clock(next[end].ms));
   }
@@ -399,12 +409,12 @@
     const rows = data.days.slice(todayIndex, todayIndex + 4).map(d => {
       const r = scorer.daySummary(d.list, hourOf);
       if (!r) return "";
-      const name = d.key === dayKey(Date.now()) ? L.today : d.key === dayKey(Date.now() + 86400000) ? L.tomorrow : weekday(d.ms);
+      const name = d.key === dayKey(tableNow()) ? L.today : d.key === dayKey(tableNow() + 86400000) ? L.tomorrow : weekday(d.ms);
       return '<div class="trip-row"><span>' + name + '</span><i class="trip-bar"><b style="width:' + r.value + '%"></b></i><strong>' + r.value +
         '</strong><small>' + L.tripLabels[r.labelKey] + (r.reasonKey ? " · " + L.tripReasons[r.reasonKey] : "") + "</small></div>";
     }).join("");
     const head = best && best.value >= 40
-      ? L.tripBest(dayKey(best.startMs) === dayKey(Date.now()) ? L.todayLower : weekday(best.startMs), clock(best.startMs), clock(best.endMs), best.value, L.tripLabels[best.labelKey])
+      ? L.tripBest(dayKey(best.startMs) === dayKey(tableNow()) ? L.todayLower : weekday(best.startMs), clock(best.startMs), clock(best.endMs), best.value, L.tripLabels[best.labelKey])
       : best ? L.tripNone : L.tripNoWindow;
     host.innerHTML = "<h3>" + L.tripTitle + "</h3><p class=\"trip-head\">" + head + "</p>" + rows +
       '<p class="trip-note">' + L.tripNote + "</p>";
@@ -413,10 +423,10 @@
   // Gün doğumu ve batımı.
   function renderTiles() {
     if (!data || !shown.length) return;
-    const today = data.days.find(d => d.key === dayKey(Date.now())) || data.days[0];
+    const today = data.days.find(d => d.key === dayKey(tableNow())) || data.days[0];
     const tiles = [
-      [L.sunrise, today && today.sunrise ? clock(today.sunrise) : "–"],
-      [L.sunset, today && today.sunset ? clock(today.sunset) : "–"],
+      [L.sunrise, today && today.sunrise ? clockLocal(today.sunrise) : "–"],
+      [L.sunset, today && today.sunset ? clockLocal(today.sunset) : "–"],
     ];
     $("tiles").innerHTML = tiles.map(t => '<div class="tile"><h3>' + t[0] + "</h3><p>" + t[1] + "</p></div>").join("");
   }
@@ -439,16 +449,16 @@
 
   function render(raw) {
     const next = build(raw);
-    const start = next.hours.findIndex(h => h.ms + 3600000 > Date.now());
+    const start = next.hours.findIndex(h => h.ms + 3600000 > tableNow());
     if (start < 0) throw new Error("Güncel tahmin yok");
     const keep = selected && shown[selected] ? shown[selected].ms : null;
     data = next;
     shown = data.hours.slice(start, start + HOURS_SHOWN);
-    const todayIndex = Math.max(0, data.days.findIndex(d => d.key === dayKey(Date.now())));
+    const todayIndex = Math.max(0, data.days.findIndex(d => d.key === dayKey(tableNow())));
     $("content").hidden = false;
     $("error").hidden = true;
     renderHours(); renderSummary(todayIndex); renderDays(todayIndex); renderTiles(); renderTrip(todayIndex);
-    $("updated").textContent = L.updated + fmt(raw.at, { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+    $("updated").textContent = L.updated + fmtLocal(raw.at, { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
     showHour(Math.max(0, shown.findIndex(h => h.ms === keep)));
   }
 
