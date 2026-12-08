@@ -25,7 +25,8 @@ assert.equal(SW.phaseOf(null, 1, 80), null);
 
 // Sabit "şimdi": 2026-12-06 12:00 İstanbul (09:00 UTC).
 const now = Date.UTC(2026, 11, 6, 9, 0, 0);
-const startMs = Math.floor((now + 3 * 3600000) / 86400000) * 86400000 - 3 * 3600000;
+// now is the table clock (UTC forecast clock shown as TSİ); the table day starts at UTC midnight.
+const startMs = Math.floor(now / 86400000) * 86400000;
 const times = [];
 for (let i = -24; i < 240; i += 1) times.push((startMs + i * 3600000) / 1000);
 function series(fn) { return times.map((t, k) => fn(Math.round((t * 1000 - startMs) / 3600000), k)); }

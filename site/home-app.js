@@ -167,8 +167,14 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
     };
     const fmt=(value,digits=1)=>numeric(value)?value.toLocaleString("tr-TR",{minimumFractionDigits:digits,maximumFractionDigits:digits}):"—";
     const esc=value=>String(value == null ? "" : value).replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
-    const timeTR=value=>new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",day:"2-digit",minute:"2-digit"}).format(new Date(value));
-    const timeUTC=value=>new Intl.DateTimeFormat("tr-TR",{timeZone:"UTC",day:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(value));
+    // Both used to format only day + minute ("08 10 TSİ"). Real event times
+    // (measurements, publication) stay on the Istanbul clock; run times are UTC.
+    const timeTR=value=>new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(value));
+    const timeUTC=value=>new Intl.DateTimeFormat("tr-TR",{timeZone:"UTC",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(value));
+    // Site-wide clock = the model tables' clock: a forecast's UTC time is written
+    // as TSİ, and "now" on that clock is the wall clock (UTC + 3 h).
+    const TABLE_CLOCK_OFFSET_MS=3*3600000;
+    const tableClockNow=()=>Date.now()+TABLE_CLOCK_OFFSET_MS;
     const APP_VERSION = (() => {
   const fallback = "1.6.1";
   window.__ISTANBUL_HAVASI_VERSION = fallback;
@@ -396,7 +402,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
     }
     function latestPressureStep(steps){
       if(!Array.isArray(steps)||!steps.length)return null;
-      const now=Date.now();
+      const now=tableClockNow();
       const valid=steps.filter(step=>step&&step.valid_time_utc&&Number.isFinite(Date.parse(step.valid_time_utc)));
       if(!valid.length)return steps[0];
       // "Güncel" = the GFS step whose valid time is closest to now (not merely
@@ -707,7 +713,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         const currentHeading=document.querySelector(".pressure-current .pressure-summary-title");
         if(currentHeading)currentHeading.textContent="📍 Güncel GFS merkezleri · f"+String(currentHour).padStart(3,"0")+" · "+currentClock;
         if(centers.length){
-          const cycle=payload.cycle_utc?new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(payload.cycle_utc)):"—";
+          const cycle=payload.cycle_utc?new Intl.DateTimeFormat("tr-TR",{timeZone:"UTC",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(payload.cycle_utc))+"Z":"—";
           const validLabel=currentValid?new Intl.DateTimeFormat("tr-TR",{timeZone:"UTC",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(currentValid)+" TSİ":"—";
           const diameter=Number(analysis&&analysis.diameter_km)||3000;
           const detector=String(payload.detector_version||"—");
@@ -1198,20 +1204,19 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       const tempRangeBadge=$("station-temp-range-badge");
       if(tempRangeBadge&&maxSample&&minSample){tempRangeBadge.hidden=false;tempRangeBadge.textContent="24 saatte min "+fmt(minSample.temperature,1)+" °C · max "+fmt(maxSample.temperature,1)+" °C";}
       const vals=valid.map(s=>s.temperature);let low=Math.floor(Math.min(...vals)-.5),high=Math.ceil(Math.max(...vals)+.5);if(high-low<2){low-=.5;high+=.5;}
-      const width=560,height=200,left=44,right=14,top=15,bottom=29,pw=width-left-right,ph=height-top-bottom;
+      const box=stationChartBox(holder);
+      const width=box.width,height=box.height,left=40,right=12,top=12,bottom=24,pw=width-left-right,ph=height-top-bottom;
       const xt=t=>left+(t-start)/windowMs*pw,yv=v=>top+(high-v)/(high-low)*ph,xb=p=>xt(p.start+bucketMs/2);
-      const ticks=[];for(let v=Math.ceil(low);v<=Math.floor(high);v++)ticks.push(v);
+      const ticks=[];const tickStep=Math.max(1,Math.ceil((high-low)/Math.max(2,Math.floor(ph/18))));for(let v=Math.ceil(low);v<=Math.floor(high);v+=tickStep)ticks.push(v);
       const grid=ticks.map(v=>'<line x1="'+left+'" y1="'+yv(v)+'" x2="'+(width-right)+'" y2="'+yv(v)+'" stroke="rgba(190,218,228,.17)" stroke-dasharray="3 5"/><text x="'+(left-9)+'" y="'+(yv(v)+3.5)+'" fill="#a8bfca" font-size="10" text-anchor="end">'+esc(fmt(v,1))+'</text>').join("");
       const vgrid=bins.map((p,i)=>i%12? "":'<line x1="'+xt(p.start)+'" y1="'+top+'" x2="'+xt(p.start)+'" y2="'+(height-bottom)+'" stroke="rgba(190,218,228,.13)" stroke-dasharray="2 5"/>').join("");
       const groups=[];data.forEach(p=>{const g=groups[groups.length-1];if(!g||p.index!==g[g.length-1].index+1)groups.push([p]);else g.push(p);});
       const line=groups.map(g=>g.map((p,i)=>(i?"L":"M")+xb(p).toFixed(1)+" "+yv(p.mean).toFixed(1)).join(" ")).join(" ");
       const area=groups.filter(g=>g.length>1).map(g=>g.map((p,i)=>(i?"L":"M")+xb(p).toFixed(1)+" "+yv(p.mean).toFixed(1)).join(" ")+" L "+xb(g[g.length-1])+" "+(height-bottom)+" L "+xb(g[0])+" "+(height-bottom)+" Z").join(" ");
       const ranges=data.map(p=>{const x=xb(p),y1=yv(p.max),y2=yv(p.min),c=4.5;return '<path d="M'+x+' '+y1+'V'+y2+' M'+(x-c)+' '+y1+'h'+(2*c)+' M'+(x-c)+' '+y2+'h'+(2*c)+'" stroke="rgba(125,211,215,.78)" stroke-width="1.7" fill="none"/>';}).join("");
-      const labels=Array.from({length:13},(_,i)=>{
-        const t=start+i*2*3600000;
-        if(t>chartEnd)return "";
+      const labels=stationHourLabelTimes(start,chartEnd,pw).map(t=>{
         const label=new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(t));
-        return '<text x="'+xt(t)+'" y="'+(height-8)+'" fill="#a8bfca" font-size="10" text-anchor="middle">'+label+'</text>';
+        return '<text x="'+xt(t)+'" y="'+(height-7)+'" fill="#a8bfca" font-size="10" text-anchor="middle">'+label+'</text>';
       }).join("");
       const last=data[data.length-1],lx=xb(last),ly=yv(last.mean);
       // Kayıt olmayan aralıklar: gerçek veri gibi çizmek yerine kesikli köprü + açıklama.
@@ -1219,6 +1224,21 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       holder.innerHTML='<svg viewBox="0 0 '+width+' '+height+'" role="img" aria-label="'+esc(stationName)+' son 24 saat sıcaklık geçmişi; 10 dakikalık ortalama, minimum ve maksimum"><defs><linearGradient id="station-trend-area" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#8edbd2" stop-opacity=".22"/><stop offset="100%" stop-color="#8edbd2" stop-opacity=".015"/></linearGradient></defs>'+vgrid+grid+'<path d="'+area+'" fill="url(#station-trend-area)"/>'+ranges+gapPath+'<path d="'+line+'" fill="none" stroke="#8edbd2" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="'+lx+'" cy="'+ly+'" r="6" fill="#f1fff9" stroke="#a4e7d5" stroke-width="1.5"/>'+labels+'</svg>';
       if(meta)meta.textContent=stationName+" · "+valid.length+" kayıt · son ölçüm "+fmt(valid[valid.length-1].temperature,1)+" °C · 10 dk ortalama / min–maks";
       if(typeof document!=="undefined"){const svg=holder.querySelector("svg");attachStationHistoryTooltip(holder,svg,data.map(p=>({x:xb(p),y:yv(p.mean),time:p.start+bucketMs/2,valueLabel:fmt(p.mean,1)+" °C ortalama",detail:"10 dk · Min "+fmt(p.min,1)+" °C · Maks "+fmt(p.max,1)+" °C · "+p.count+" kontrol"})),width,height,top,bottom,"#7dd3d7");}
+    }
+    // The "Son 24 saat" charts used a fixed 560×200 viewBox; in the 262 px desktop
+    // card that scaled the 10 px labels down to ~5 px. Draw at the box's real pixel
+    // size instead, so text stays 10 px, and thin out hour labels to fit.
+    function stationChartBox(holder){
+      const width=Math.round(holder&&holder.clientWidth||0),height=Math.round(holder&&holder.clientHeight||0);
+      const fits=width>=200&&height>=80;
+      if(holder&&holder.dataset)holder.dataset.drawnWidth=String(fits?width:0);
+      return fits?{width,height}:{width:560,height:200};
+    }
+    function stationHourLabelTimes(start,chartEnd,plotWidth){
+      const step=[2,3,4,6,8,12].find(hours=>(24/hours+1)*36<=plotWidth+36)||12;
+      const times=[];
+      for(let t=start;t<=chartEnd;t+=step*3600000)times.push(t);
+      return times;
     }
     function renderEyupsultanHourlyRain(samples,stationName,holder,meta,currentObservation){
       const now=Date.now(),windowMs=86400000,hourMs=3600000;
@@ -1266,15 +1286,14 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       }
 
       // Görünüm Köy sayfasındaki yağış grafiğiyle aynı: alan dolgusu, kalın çizgi, 5 eşit çizgi, son noktada beyaz işaret.
-      const width=560,height=200,left=44,right=14,top=15,bottom=29,pw=width-left-right,ph=height-top-bottom;
+      const box=stationChartBox(holder);
+      const width=box.width,height=box.height,left=40,right=12,top=12,bottom=24,pw=width-left-right,ph=height-top-bottom;
       const lo=0,hi=Math.max(1,Math.ceil(Math.max(...points.map(point=>point.mm))+1));
       const x=t=>left+(t-start)/windowMs*pw,y=v=>top+(hi-v)*ph/(hi-lo);
       const grid=[0,1,2,3,4].map(j=>{const v=lo+(hi-lo)*j/4,yy=y(v);return '<line x1="'+left+'" y1="'+yy+'" x2="'+(width-right)+'" y2="'+yy+'" stroke="rgba(190,218,228,.17)" stroke-dasharray="3 5"/><text x="'+(left-9)+'" y="'+(yy+3.5)+'" fill="#a8bfca" font-size="10" text-anchor="end">'+esc(fmt(v,1))+'</text>';}).join("");
-      const labels=Array.from({length:13},(_,i)=>{
-        const t=start+i*2*3600000;
-        if(t>chartEnd)return "";
+      const labels=stationHourLabelTimes(start,chartEnd,pw).map(t=>{
         const label=new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(t));
-        return '<text x="'+x(t)+'" y="'+(height-8)+'" fill="#a8bfca" font-size="10" text-anchor="middle">'+label+'</text>';
+        return '<text x="'+x(t)+'" y="'+(height-7)+'" fill="#a8bfca" font-size="10" text-anchor="middle">'+label+'</text>';
       }).join("");
       const groups=[];
       points.forEach(point=>{
@@ -1331,6 +1350,21 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       }
       return;
     }
+    // Charts are drawn at their box's pixel size, so redraw when that box changes
+    // width (window resize, phone rotation, a hidden card becoming visible).
+    (function watchStationChartSize(){
+      let timer=0;
+      const check=()=>{
+        const holder=$("station-temperature-trend");
+        if(!holder||!holder.querySelector("svg"))return;
+        const width=holder.clientWidth,drawn=Number(holder.dataset.drawnWidth||0);
+        if(width&&Math.abs(width-drawn)>8)renderStationHistory();
+      };
+      const schedule=()=>{clearTimeout(timer);timer=setTimeout(check,150);};
+      const holder=$("station-temperature-trend");
+      if(holder&&typeof ResizeObserver==="function")new ResizeObserver(schedule).observe(holder);
+      window.addEventListener("resize",schedule);
+    })();
     // Balkon: sensör sıcaklık/nem + MGM Eyüpsultan diğer veriler. Seçilince veri anahtarı "eyupsultan" kalır,
     // yalnızca kartın sıcaklık/nem alanları ve sıcaklık geçmişi Balkon verisiyle değişir.
     var balkonMode=false,balkonObservation=null,balkonHistorySamples=[];
@@ -2163,7 +2197,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         const wind=Number(point&&point.wind_speed_10m_kmh);
         const windDir=Number(point&&point.wind_direction_10m_deg);
         return {stamp,step,temp,mm:Number.isFinite(mm)?mm:0,wind,windDir};
-      }).filter(point=>Number.isFinite(point.stamp)&&point.step>0&&point.step<=BRIEFING_WINDOW_HOURS&&point.step%3===0&&point.stamp>=nowMs-30*60000&&wanted.has(tableForecastDayKey(point.stamp)))
+      }).filter(point=>Number.isFinite(point.stamp)&&point.step>0&&point.step<=BRIEFING_WINDOW_HOURS&&point.step%3===0&&point.stamp>=nowMs+3*3600000-30*60000&&wanted.has(tableForecastDayKey(point.stamp)))
         .sort((a,b)=>a.stamp-b.stamp);
     }
     function briefingDayMeans(points,nowMs){
@@ -2895,7 +2929,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       if(data.published_at_utc){
         const age=(Date.now()-new Date(data.published_at_utc).getTime())/3600000;
       }
-      if(data.forecast_valid_until_utc&&$("valid-until"))$("valid-until").textContent="Son geçerlilik: "+new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",day:"2-digit",month:"2-digit"}).format(new Date(data.forecast_valid_until_utc));
+      if(data.forecast_valid_until_utc&&$("valid-until"))$("valid-until").textContent="Son geçerlilik: "+new Intl.DateTimeFormat("tr-TR",{timeZone:"UTC",day:"2-digit",month:"2-digit"}).format(new Date(data.forecast_valid_until_utc));
       // GFS bölgesel basınç merkezleri ayrı GitHub Actions verisinden render ediliyor; eski noktasal yorum katmanı bunu ezmemeli.
     }
     function workerStationToPageStation(row){
@@ -3299,7 +3333,7 @@ if(typeof renderBriefing==="function")renderBriefing();
       if($("ecmwf-daily-cycle-chip"))$("ecmwf-daily-cycle-chip").textContent="Döngü: "+timeUTC(document.run_id_utc)+" UTC";
       if($("ecmwf-daily-updated-chip"))$("ecmwf-daily-updated-chip").textContent="Yayınlandı: "+timeTR(document.updated_at_utc)+" TSİ";
       $("ecmwf-updated-chip").textContent="Yayınlandı · "+timeTR(document.updated_at_utc);
-      $("ecmwf-valid-until").textContent="Son geçerlilik: "+new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",day:"2-digit",month:"2-digit"}).format(new Date(document.forecast_valid_until_utc));
+      $("ecmwf-valid-until").textContent="Son geçerlilik: "+new Intl.DateTimeFormat("tr-TR",{timeZone:"UTC",day:"2-digit",month:"2-digit"}).format(new Date(document.forecast_valid_until_utc));
       renderDaily(viewData.daily_summary,"ecmwf-daily-grid");
       renderEcmwfReportImages(document);
       renderFindings(viewData.regional_pressure_analysis&&viewData.regional_pressure_analysis.findings,first.mslp&&first.mslp.mean_hpa,"ecmwf-pressure-findings");

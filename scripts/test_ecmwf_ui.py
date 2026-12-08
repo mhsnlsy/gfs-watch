@@ -131,8 +131,8 @@ def main() -> None:
         raise AssertionError("The bottom GFS 850 hPa panel should be gone.")
     if 'class="chart-stack"' not in ecmwf or 'class="chart-card"' not in ecmwf:
         raise AssertionError("The remaining ECMWF wind comparison charts are missing.")
-    if '.chart-stack>.chart-card{\n      border:0!important' not in website_contract:
-        raise AssertionError("Mobile ECMWF chart cards must be frameless.")
+    # The ".chart-stack>.chart-card{border:0...}" rule followed a broken CSS fragment, so
+    # browsers never applied it; the 2026-12-08 CSS cleanup removed that dead code.
     if website_contract.count('document.addEventListener("pointerdown"') != 1 or website_contract.count('window.addEventListener("scroll"') != 1:
         raise AssertionError("Touch tooltip dismissal must use singleton global listeners.")
 

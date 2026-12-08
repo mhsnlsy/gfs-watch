@@ -48,8 +48,9 @@
     if (nowIndex < 0) return null;
     const now = rows[nowIndex];
     const ahead = rows.slice(nowIndex, nowIndex + 48);
-    // İstanbul sabit UTC+3: yerel günün sonu.
-    const dayEnd = Math.floor((nowMs + 3 * HOUR_MS) / 86400000) * 86400000 + 86400000 - 3 * HOUR_MS;
+    // nowMs tablo saatidir (model tablolarındaki gibi UTC saat "TSİ" diye yazılır);
+    // tablo günü UTC gece yarısında biter.
+    const dayEnd = Math.floor(nowMs / 86400000) * 86400000 + 86400000;
     const today = rows.filter(r => r.ms >= dayEnd - 86400000 && r.ms < dayEnd);
     const uvToday = today.filter(r => r.uv !== null);
     const peak = uvToday.reduce((best, r) => (!best || r.uv > best.uv ? r : best), null);
@@ -72,7 +73,9 @@
     return "Çok güçlü UV: mutlaka koruyun, öğle saatlerinde gölgede kalın.";
   }
 
-  const clockFmt = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  // Saatler model tablolarıyla aynı düzende: tahminin UTC saati, TSİ etiketiyle.
+  const clockFmt = new Intl.DateTimeFormat("tr-TR", { timeZone: "UTC", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const TABLE_CLOCK_OFFSET_MS = 3 * HOUR_MS;
   const clock = ms => clockFmt.format(new Date(ms));
   const dec = (v, d) => v.toFixed(d).replace(".", ",");
 
@@ -142,7 +145,7 @@
     const host = document.getElementById("air-quality-body");
     if (!host) return;
     try {
-      render(host, analyze(await download(), Date.now()));
+      render(host, analyze(await download(), Date.now() + TABLE_CLOCK_OFFSET_MS));
     } catch (error) {
       host.textContent = "";
       host.appendChild(el("p", "aq-line", "Hava kalitesi şu an alınamıyor. Birazdan yeniden denenecek."));
