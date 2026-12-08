@@ -98,3 +98,27 @@ assert.equal(
 );
 
 console.log("home sensor tests passed");
+
+// wstatmap.com gönderimi (Wunderground protokolü)
+{
+  const { buildWstatmapUrl, wstatmapConfigured, dewPointC, pushToWstatmap } = await import("../station-worker/src/wstatmap.js");
+  assert.equal(wstatmapConfigured({}), false);
+  assert.equal(wstatmapConfigured({ WSTATMAP_KEY: "k" }), true);
+  const url = new URL(buildWstatmapUrl({ WSTATMAP_KEY: "k" }, { temperature_c: 3.3, humidity_percent: 80 }));
+  assert.equal(url.origin + url.pathname, "https://api.wstatmap.com/pws/wu-data.php");
+  assert.equal(url.searchParams.get("ID"), "PWSTR891706");
+  assert.equal(url.searchParams.get("PASSWORD"), "k");
+  assert.equal(url.searchParams.get("action"), "updateraw");
+  assert.equal(url.searchParams.get("dateutc"), "now");
+  assert.equal(url.searchParams.get("tempf"), "37.9");
+  assert.equal(url.searchParams.get("humidity"), "80");
+  assert.ok(Math.abs(dewPointC(20, 50) - 9.3) < 0.1);
+  // Yapılandırma yoksa ağa hiç çıkılmaz ve fırlatılmaz.
+  assert.deepEqual(await pushToWstatmap({}, { temperature_c: 1, humidity_percent: 50 }), { ok: false, skipped: true });
+  // Ağ hatası fırlatmaz.
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => { throw new Error("ağ yok"); };
+  const failed = await pushToWstatmap({ WSTATMAP_KEY: "k" }, { temperature_c: 1, humidity_percent: 50 });
+  globalThis.fetch = realFetch;
+  assert.equal(failed.ok, false);
+}
