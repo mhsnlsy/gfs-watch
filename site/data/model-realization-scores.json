@@ -1,6 +1,6 @@
 {
   "schema": "istanbul-model-realization-scores.v1",
-  "updated_at_utc": "2026-12-08T18:46:11.624Z",
+  "updated_at_utc": "2026-12-08T19:31:49.038Z",
   "started_at_utc": "2026-12-02T12:00:00Z",
   "frozen_at_utc": "2026-12-02T12:40:38.561Z",
   "valid_until_utc": "2026-12-10T20:59:59Z",
@@ -9,11 +9,11 @@
     "id": "18101",
     "key": "eyupsultan",
     "name": "MGM Eyüpsultan",
-    "updated_at_utc": "2026-12-08T18:46:11.491Z",
-    "latest_observation_utc": "2026-12-08T18:39:00.000Z"
+    "updated_at_utc": "2026-12-08T19:31:48.940Z",
+    "latest_observation_utc": "2026-12-08T19:29:00.000Z"
   },
   "method": {
-    "scoring_times": "Dört model yalnızca ortak 6 saatlik geçerlilik saatlerinde (03, 09, 15, 21 TSİ), aynı ölçümlerle puanlanır.",
+    "scoring_times": "Dört model yalnızca ortak 6 saatlik geçerlilik saatlerinde (00, 06, 12, 18 TSİ), aynı ölçümlerle puanlanır.",
     "observation_match_window_minutes": 20,
     "duplicate_observation_policy": "Aynı MGM ölçüm zamanının tekrarlanan arşiv kayıtlarında en son alınan kayıt kullanılır.",
     "future_observation_policy": "Hesaplama anından sonraki gözlem zamanları kullanılmaz.",
@@ -24,8 +24,8 @@
     "overall": "Ağırlıklar: sıcaklık %25, yağış %25, 10 m rüzgâr %15, 850 hPa rüzgâr %10, 850 hPa sıcaklık %15, 500 hPa sıcaklık %10. Verisi olmayan bileşen çıkarılır, kalanlar oranlanır. 3 eşleşmeden azsa geçicidir."
   },
   "observations": {
-    "fetched_samples": 4477,
-    "unique_observation_times": 1815,
+    "fetched_samples": 4510,
+    "unique_observation_times": 1828,
     "last_station_score_time_utc": "2026-12-08T18:00:00.000Z",
     "last_sounding_score_time_utc": "2026-12-08T12:00:00.000Z",
     "forecast_times_by_model": {

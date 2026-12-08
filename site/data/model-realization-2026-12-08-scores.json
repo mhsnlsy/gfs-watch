@@ -1,6 +1,6 @@
 {
   "schema": "istanbul-model-realization-scores.v1",
-  "updated_at_utc": "2026-12-08T18:46:12.028Z",
+  "updated_at_utc": "2026-12-08T19:31:49.435Z",
   "started_at_utc": "2026-12-08T15:00:00.000Z",
   "frozen_at_utc": "2026-12-08T15:51:10.681Z",
   "valid_until_utc": "2026-12-23T20:59:59.000Z",
@@ -9,11 +9,11 @@
     "id": "18101",
     "key": "eyupsultan",
     "name": "MGM Eyüpsultan",
-    "updated_at_utc": "2026-12-08T18:46:12.001Z",
-    "latest_observation_utc": "2026-12-08T18:39:00.000Z"
+    "updated_at_utc": "2026-12-08T19:31:49.409Z",
+    "latest_observation_utc": "2026-12-08T19:29:00.000Z"
   },
   "method": {
-    "scoring_times": "Dört model yalnızca ortak 6 saatlik geçerlilik saatlerinde (03, 09, 15, 21 TSİ), aynı ölçümlerle puanlanır.",
+    "scoring_times": "Dört model yalnızca ortak 6 saatlik geçerlilik saatlerinde (00, 06, 12, 18 TSİ), aynı ölçümlerle puanlanır.",
     "observation_match_window_minutes": 20,
     "duplicate_observation_policy": "Aynı MGM ölçüm zamanının tekrarlanan arşiv kayıtlarında en son alınan kayıt kullanılır.",
     "future_observation_policy": "Hesaplama anından sonraki gözlem zamanları kullanılmaz.",
@@ -24,8 +24,8 @@
     "overall": "Ağırlıklar: sıcaklık %25, yağış %25, 10 m rüzgâr %15, 850 hPa rüzgâr %10, 850 hPa sıcaklık %15, 500 hPa sıcaklık %10. Verisi olmayan bileşen çıkarılır, kalanlar oranlanır. 3 eşleşmeden azsa geçicidir."
   },
   "observations": {
-    "fetched_samples": 180,
-    "unique_observation_times": 72,
+    "fetched_samples": 213,
+    "unique_observation_times": 85,
     "last_station_score_time_utc": "2026-12-08T18:00:00.000Z",
     "last_sounding_score_time_utc": null,
     "forecast_times_by_model": {
@@ -88,11 +88,11 @@
       },
       "r": null,
       "w": {
-        "score": 92.12333002571313,
-        "speedScore": 87.66875,
-        "directionScore": 96.57791005142627,
-        "speedMae": 1.2331249999999994,
-        "directionMae": 1.7110449742868639,
+        "score": 90.8259274897786,
+        "speedScore": 86.49253731343285,
+        "directionScore": 95.15931766612437,
+        "speedMae": 1.3507462686567155,
+        "directionMae": 2.420341166937817,
         "speedN": 1,
         "directionN": 1,
         "n": 1
@@ -100,7 +100,7 @@
       "w850": null,
       "u850": null,
       "u500": null,
-      "score": 75.17124875964242,
+      "score": 74.68472280866698,
       "n": 1,
       "componentCount": 2,
       "minimumSamples": 1,
@@ -119,11 +119,11 @@
           },
           "r": null,
           "w": {
-            "score": 92.12333002571313,
-            "speedScore": 87.66875,
-            "directionScore": 96.57791005142627,
-            "speedMae": 1.2331249999999994,
-            "directionMae": 1.7110449742868639,
+            "score": 90.8259274897786,
+            "speedScore": 86.49253731343285,
+            "directionScore": 95.15931766612437,
+            "speedMae": 1.3507462686567155,
+            "directionMae": 2.420341166937817,
             "speedN": 1,
             "directionN": 1,
             "n": 1
@@ -131,11 +131,11 @@
           "w850": null,
           "u850": null,
           "u500": null,
-          "score": 75.17124875964242,
+          "score": 74.68472280866698,
           "componentCount": 2
         }
       },
-      "dailyAverage": 75.17124875964242
+      "dailyAverage": 74.68472280866698
     },
     "ecmwf": {
       "t": {
@@ -147,11 +147,11 @@
       },
       "r": null,
       "w": {
-        "score": 89.9483219724774,
-        "speedScore": 96.16875,
-        "directionScore": 83.72789394495481,
-        "speedMae": 0.3831249999999997,
-        "directionMae": 8.136053027522593,
+        "score": 88.65091943654288,
+        "speedScore": 94.99253731343285,
+        "directionScore": 82.30930155965291,
+        "speedMae": 0.5007462686567159,
+        "directionMae": 8.845349220173546,
         "speedN": 1,
         "directionN": 1,
         "n": 1
@@ -159,7 +159,7 @@
       "w850": null,
       "u850": null,
       "u500": null,
-      "score": 96.23062073967903,
+      "score": 95.74409478870358,
       "n": 1,
       "componentCount": 2,
       "minimumSamples": 1,
@@ -178,11 +178,11 @@
           },
           "r": null,
           "w": {
-            "score": 89.9483219724774,
-            "speedScore": 96.16875,
-            "directionScore": 83.72789394495481,
-            "speedMae": 0.3831249999999997,
-            "directionMae": 8.136053027522593,
+            "score": 88.65091943654288,
+            "speedScore": 94.99253731343285,
+            "directionScore": 82.30930155965291,
+            "speedMae": 0.5007462686567159,
+            "directionMae": 8.845349220173546,
             "speedN": 1,
             "directionN": 1,
             "n": 1
@@ -190,11 +190,11 @@
           "w850": null,
           "u850": null,
           "u500": null,
-          "score": 96.23062073967903,
+          "score": 95.74409478870358,
           "componentCount": 2
         }
       },
-      "dailyAverage": 96.23062073967903
+      "dailyAverage": 95.74409478870358
     },
     "aifs": {
       "t": {
@@ -206,11 +206,11 @@
       },
       "r": null,
       "w": {
-        "score": 73.11726539154876,
-        "speedScore": 50.16875,
-        "directionScore": 96.06578078309752,
-        "speedMae": 4.983124999999999,
-        "directionMae": 1.9671096084512385,
+        "score": 73.23845524091614,
+        "speedScore": 48.99253731343285,
+        "directionScore": 97.48437316839943,
+        "speedMae": 5.1007462686567155,
+        "directionMae": 1.2578134158002854,
         "speedN": 1,
         "directionN": 1,
         "n": 1
@@ -218,7 +218,7 @@
       "w850": null,
       "u850": null,
       "u500": null,
-      "score": 75.85647452183079,
+      "score": 75.90192071534355,
       "n": 1,
       "componentCount": 2,
       "minimumSamples": 1,
@@ -237,11 +237,11 @@
           },
           "r": null,
           "w": {
-            "score": 73.11726539154876,
-            "speedScore": 50.16875,
-            "directionScore": 96.06578078309752,
-            "speedMae": 4.983124999999999,
-            "directionMae": 1.9671096084512385,
+            "score": 73.23845524091614,
+            "speedScore": 48.99253731343285,
+            "directionScore": 97.48437316839943,
+            "speedMae": 5.1007462686567155,
+            "directionMae": 1.2578134158002854,
             "speedN": 1,
             "directionN": 1,
             "n": 1
@@ -249,11 +249,11 @@
           "w850": null,
           "u850": null,
           "u500": null,
-          "score": 75.85647452183079,
+          "score": 75.90192071534355,
           "componentCount": 2
         }
       },
-      "dailyAverage": 75.85647452183079
+      "dailyAverage": 75.90192071534355
     },
     "aigfs": {
       "t": {
@@ -265,11 +265,11 @@
       },
       "r": null,
       "w": {
-        "score": 76.52158248815334,
-        "speedScore": 62.66875,
-        "directionScore": 90.3744149763067,
-        "speedMae": 3.7331249999999994,
-        "directionMae": 4.812792511846652,
+        "score": 75.22417995221882,
+        "speedScore": 61.49253731343285,
+        "directionScore": 88.95582259100479,
+        "speedMae": 3.8507462686567155,
+        "directionMae": 5.522088704497605,
         "speedN": 1,
         "directionN": 1,
         "n": 1
@@ -277,7 +277,7 @@
       "w850": null,
       "u850": null,
       "u500": null,
-      "score": 45.88309343305749,
+      "score": 45.39656748208205,
       "n": 1,
       "componentCount": 2,
       "minimumSamples": 1,
@@ -296,11 +296,11 @@
           },
           "r": null,
           "w": {
-            "score": 76.52158248815334,
-            "speedScore": 62.66875,
-            "directionScore": 90.3744149763067,
-            "speedMae": 3.7331249999999994,
-            "directionMae": 4.812792511846652,
+            "score": 75.22417995221882,
+            "speedScore": 61.49253731343285,
+            "directionScore": 88.95582259100479,
+            "speedMae": 3.8507462686567155,
+            "directionMae": 5.522088704497605,
             "speedN": 1,
             "directionN": 1,
             "n": 1
@@ -308,11 +308,11 @@
           "w850": null,
           "u850": null,
           "u500": null,
-          "score": 45.88309343305749,
+          "score": 45.39656748208205,
           "componentCount": 2
         }
       },
-      "dailyAverage": 45.88309343305749
+      "dailyAverage": 45.39656748208205
     }
   }
 }
