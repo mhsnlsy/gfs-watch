@@ -10,7 +10,11 @@
     { id: "ecmwf_aifs025_single", name: "AIFS" },
     { id: "gfs_seamless", name: "GFS" },
   ];
-  const DAYS = 10, HOURS = DAYS * 24, HOUR_MS = 3600000, TZ_OFFSET_MS = 3 * HOUR_MS; // İstanbul sabit UTC+3
+  const DAYS = 10, HOURS = DAYS * 24, HOUR_MS = 3600000;
+  // Sitenin tek saat düzeni model tablolarınınkidir: tahminin UTC saati "TSİ" diye
+  // yazılır ve "şimdi" duvar saatidir (UTC + 3 saat). Bu yüzden analiz ve çizim
+  // "tablo saati" ile yapılır: nowMs = Date.now() + 3 saat, günler UTC gece yarısında başlar.
+  const TABLE_CLOCK_OFFSET_MS = 3 * HOUR_MS;
   const WET_MM = 0.05, MERGE_GAP_HOURS = 2, CACHE_KEY = "snow-window-v1", CACHE_MS = 30 * 60000;
 
   function num(value) {
@@ -40,8 +44,9 @@
     return Math.round(w * 10) / 10 <= 0.9 ? "snow" : w <= 3.5 ? "mixed" : "rain";
   }
 
+  // nowMs tablo saatidir; tablo günü UTC gece yarısında başlar.
   function startOfToday(nowMs) {
-    return Math.floor((nowMs + TZ_OFFSET_MS) / 86400000) * 86400000 - TZ_OFFSET_MS;
+    return Math.floor(nowMs / 86400000) * 86400000;
   }
 
   // doc: Open-Meteo çok modelli yanıt. Döner: { startMs, models:[{id,name,hours:[{ms,mm,t,wb,phase}]}], windows:[...] }
@@ -230,7 +235,8 @@
     if (!host) return;
     try {
       const doc = await download();
-      render(host, analyze(doc, Date.now()), Date.now());
+      const tableNow = Date.now() + TABLE_CLOCK_OFFSET_MS;
+      render(host, analyze(doc, tableNow), tableNow);
     } catch (error) {
       host.textContent = "";
       host.appendChild(el("p", "sw-summary", "Kar penceresi şu an hesaplanamıyor. Birazdan yeniden denenecek."));

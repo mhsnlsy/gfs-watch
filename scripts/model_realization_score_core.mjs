@@ -403,7 +403,7 @@ export function calculateModelRealization(snapshot, rawSamples, now = Date.now()
     final: now >= endTime + 48 * 60 * 60 * 1000,
     station: { id: "18101", key: "eyupsultan", name: "MGM Eyüpsultan" },
     method: {
-      scoring_times: "Dört model yalnızca ortak 6 saatlik geçerlilik saatlerinde (03, 09, 15, 21 TSİ), aynı ölçümlerle puanlanır.",
+      scoring_times: "Dört model yalnızca ortak 6 saatlik geçerlilik saatlerinde (00, 06, 12, 18 TSİ), aynı ölçümlerle puanlanır.",
       observation_match_window_minutes: MATCH_WINDOW_MS / 60000,
       duplicate_observation_policy: "Aynı MGM ölçüm zamanının tekrarlanan arşiv kayıtlarında en son alınan kayıt kullanılır.",
       future_observation_policy: "Hesaplama anından sonraki gözlem zamanları kullanılmaz.",
