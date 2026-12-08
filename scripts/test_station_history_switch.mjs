@@ -239,8 +239,9 @@ assert.ok(stationApiStart >= 0 && stationApiEnd > stationApiStart, "Köy station
 const virtualStart = koyAppJs.indexOf("function buildVirtualHomeObservation(source){");
 const virtualEnd = koyAppJs.indexOf("function buildVirtualHomeHistory(source){", virtualStart);
 assert.ok(virtualStart >= 0 && virtualEnd > virtualStart, "Köy Ev virtual observation adapter must exist.");
-const chartStart = koyAppJs.indexOf("function svgStationHistory(");
-const chartEnd = koyAppJs.indexOf("let activeStationTooltip", chartStart);
+// Köy now draws "Son 24 saat" with the homepage renderers (#201).
+const chartStart = koyAppJs.indexOf("const stationReading=");
+const chartEnd = koyAppJs.indexOf("function renderStationHistory(", chartStart);
 assert.ok(chartStart >= 0 && chartEnd > chartStart, "Köy station history chart renderer must exist.");
 
 const hourAnchor = Math.floor(Date.now() / 3600000) * 3600000;
@@ -288,6 +289,17 @@ const stationApiSandbox = {
         }
   })
 };
+const chartNodes = {};
+const chartNode = id => chartNodes[id] || (chartNodes[id] = {
+  id, innerHTML: "", textContent: "", hidden: false, clientWidth: 560, clientHeight: 200, dataset: {},
+  style: {}, querySelector: () => null, querySelectorAll: () => [], appendChild() {}, addEventListener() {},
+  setAttribute() {}, getAttribute: () => null, classList: { add() {}, remove() {}, toggle() {} }
+});
+stationApiSandbox.$ = chartNode;
+stationApiSandbox.fmt = (v, d = 1) => v == null ? "—" : Number(v).toLocaleString("tr-TR", { minimumFractionDigits: d, maximumFractionDigits: d });
+stationApiSandbox.esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+stationApiSandbox.document = { createElement: () => chartNode("tip-" + Math.random()), body: { appendChild() {} }, addEventListener() {} };
+stationApiSandbox.window = { addEventListener() {}, innerWidth: 1024 };
 vm.createContext(stationApiSandbox);
 const stationTestSource = [
   koyAppJs.slice(stationApiStart, stationApiEnd),
@@ -295,13 +307,16 @@ const stationTestSource = [
   koyAppJs.slice(chartStart, chartEnd),
   "this.getKoyStation = getStation;",
   "this.buildKoyVirtualObservation = buildVirtualHomeObservation;",
-  "this.renderKoyStationHistory = svgStationHistory;"
+  "this.renderKoyTemperatureTrend = renderStationTemperatureTrend;",
+  "this.renderKoyRainTrend = renderStationRainTrend;"
 ].join(String.fromCharCode(10));
 vm.runInContext(
   stationTestSource,
   stationApiSandbox,
   {filename:"site/koy.js#station-history-contract"}
 );
+// Touch tooltips need a real DOM; this regression only checks the drawn SVG.
+stationApiSandbox.attachStationHistoryTooltip = () => {};
 
 const koyHistory = await stationApiSandbox.getKoyStation("/history/canakci?hours=72");
 assert.equal(koyHistory.samples[0].observed_at_utc, sourceObservedAt,
@@ -320,12 +335,10 @@ const koyHomeCurrent = stationApiSandbox.buildKoyVirtualObservation(koyCurrent.s
 assert.notEqual(koyHomeCurrent.pressure_hpa, null,
   "Köy Ev altitude correction must retain the available MGM pressure value.");
 
-const temperatureSvg = stationApiSandbox.renderKoyStationHistory(
-  koyHistory.samples, "temperature_2m_c", "Köy Ev sıcaklık", "°C"
-);
-const rainfallSvg = stationApiSandbox.renderKoyStationHistory(
-  koyHistory.samples, "precipitation_1h_mm", "Köy Ev yağış", "mm"
-);
+stationApiSandbox.renderKoyTemperatureTrend(koyHistory.samples, "Köy Ev");
+stationApiSandbox.renderKoyRainTrend(koyHistory.samples, "Köy Ev", null);
+const temperatureSvg = chartNode("station-temperature-trend").innerHTML;
+const rainfallSvg = chartNode("station-rain-trend").innerHTML;
 assert.match(temperatureSvg, /<svg/,
   "normalized source timestamps must produce a temperature history chart.");
 assert.match(rainfallSvg, /<svg/,
