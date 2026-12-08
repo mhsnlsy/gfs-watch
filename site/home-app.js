@@ -208,9 +208,29 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         return '<article class="day"><div class="day-name">'+esc(day)+'</div><div class="day-icon">'+symbolFor(rain)+'</div><div class="day-range">'+fmt(item.temperature_max_c,0)+'° <span>'+fmt(item.temperature_min_c,0)+'</span></div><div class="day-rain">☂ '+fmt(rain,1)+' mm</div><div class="day-wind">↗ '+fmt(item.wind_speed_max_10m_kmh,0)+' km/sa</div>'+lodos+'</article>';
       }).join("");
     }
+    // Sea basins are polygons, not lat/lon boxes: the old boxes swallowed
+    // Syria/Iraq (called "Doğu Akdeniz") and the Caucasus (called Black Sea).
+    const PRESSURE_BLACK_SEA_POLY=[[41.3,29.2],[42.0,27.7],[43.4,27.8],[44.5,28.6],[45.4,29.6],[46.7,30.8],[46.7,32.0],[45.5,32.4],[44.4,33.5],[44.4,36.3],[45.2,36.9],[44.9,37.5],[44.4,38.4],[44.1,39.3],[43.5,40.2],[43.0,41.3],[42.1,42.0],[41.5,42.0],[41.0,40.5],[40.9,38.5],[41.1,37.0],[41.5,36.0],[42.3,35.2],[42.3,33.5],[41.8,32.0],[41.4,30.5]];
+    const PRESSURE_EAST_MED_POLY=[[31.4,25.0],[31.0,27.5],[30.9,30.0],[31.0,32.3],[31.2,34.2],[32.0,34.7],[33.0,35.0],[34.0,35.4],[35.0,35.7],[36.0,35.9],[36.6,35.9],[36.5,34.5],[36.0,33.0],[36.3,32.0],[36.5,30.8],[36.4,29.5],[36.0,28.0],[35.3,26.5],[35.3,25.0]];
+    function pressureInPolygon(lat,lon,poly){
+      let inside=false;
+      for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+        const yi=poly[i][0],xi=poly[i][1],yj=poly[j][0],xj=poly[j][1];
+        if(((yi>lat)!==(yj>lat))&&(lon<(xj-xi)*(lat-yi)/(yj-yi)+xi))inside=!inside;
+      }
+      return inside;
+    }
+    const pressureIsBlackSea=(lat,lon)=>pressureInPolygon(lat,lon,PRESSURE_BLACK_SEA_POLY);
+    const pressureIsEastMedSea=(lat,lon)=>pressureInPolygon(lat,lon,PRESSURE_EAST_MED_POLY);
+    // Wind-confirmed "cyclones" above this MSLP are small wind vortices inside
+    // a ridge (e.g. 1023 hPa over Libya), not cyclones.
+    const PRESSURE_MAX_WIND_CYCLONE_HPA=1020;
+    const pressureVisibleCenters=centers=>(Array.isArray(centers)?centers:[]).filter(c=>!(c&&c.type==="low"&&c.classification==="surface_wind_confirmed_cyclonic_vortex"&&Number(c.pressure_hpa)>PRESSURE_MAX_WIND_CYCLONE_HPA));
     function pressureRegionName(latitude,longitude){
       const lat=Number(latitude),lon=Number(longitude);
       if(!Number.isFinite(lat)||!Number.isFinite(lon))return "Konum belirlenemedi";
+      if(pressureIsBlackSea(lat,lon))return (lon<33?"Batı Karadeniz":lon<37?"Orta Karadeniz":"Doğu Karadeniz")+" · Karadeniz";
+      if(pressureIsEastMedSea(lat,lon))return "Doğu Akdeniz · Deniz üzeri";
       // GFS 0.25° grid noktalarını, yakınlarındaki bilinen şehir/il merkezleriyle
       // eşleştir. "çevresi" ifadesi koordinatın şehir merkezinin tam üstünde
       // olduğu izlenimini önler.
@@ -266,6 +286,9 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         if(distance<nearestKm){nearest=place;nearestKm=distance;}
       });
       if(nearest&&nearestKm<=125)return nearest.name+" çevresi · "+nearest.area;
+      if(lat>=32&&lat<37.5&&lon>=35.5&&lon<42)return "Suriye iç kesimleri · Orta Doğu (kara)";
+      if(lat>=29&&lat<37.5&&lon>=42&&lon<=48)return "Irak ve Suriye çölü · Orta Doğu (kara)";
+      if(lat>=28&&lat<=33.5&&lon>=9&&lon<26)return "Libya ve Sirte Körfezi · Kuzey Afrika";
       // Use local geographic regions for western Mediterranean grid points;
       // broad longitude-only fallbacks mislabelled these as the Balkans.
       if(lat>=41&&lat<=45&&lon>=8.5&&lon<12.5)return "Kuzey Tiren Denizi · İtalya'nın batı kıyıları";
@@ -348,6 +371,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
     function renderPressureText(centers){
       const list=$("pressure-findings");
       if(!list)return;
+      centers=pressureVisibleCenters(centers);
       if(!Array.isArray(centers)||!centers.length){
         list.innerHTML='<li class="pressure-empty">'+buildPressureComment([])+'</li>';
         return;
@@ -373,9 +397,11 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
     function latestPressureStep(steps){
       if(!Array.isArray(steps)||!steps.length)return null;
       const now=Date.now();
-      const valid=steps.filter(step=>step&&step.valid_time_utc&&Number.isFinite(Date.parse(step.valid_time_utc))&&Date.parse(step.valid_time_utc)<=now+15*60*1000);
+      const valid=steps.filter(step=>step&&step.valid_time_utc&&Number.isFinite(Date.parse(step.valid_time_utc)));
       if(!valid.length)return steps[0];
-      return valid.reduce((latest,step)=>Date.parse(step.valid_time_utc)>Date.parse(latest.valid_time_utc)?step:latest);
+      // "Güncel" = the GFS step whose valid time is closest to now (not merely
+      // the last one in the past, which can be up to 6 h old).
+      return valid.reduce((best,step)=>Math.abs(Date.parse(step.valid_time_utc)-now)<Math.abs(Date.parse(best.valid_time_utc)-now)?step:best);
     }
     function renderPressureForecast(payload){
       const lows=$("pressure-cyclone-forecast"), highs=$("pressure-high-forecast");
@@ -390,7 +416,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       const allAt=(step,type)=>{
         if(!step)return [];
         const hour=Number(step.forecast_hour);
-        const centers=(step.centers||[]).filter(item=>item&&item.type===type);
+        const centers=pressureVisibleCenters(step.centers).filter(item=>item&&item.type===type);
         if(!centers.length)return [];
 
         // Every detector centre is rendered. Never collapse several lows into
@@ -510,11 +536,11 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         if(!Number.isFinite(lat)||!Number.isFinite(lon))return {key:"unknown",label:"Bölge belirlenemedi",blackSea:false};
         // Fixed meteorological basins, not nearest-city labels. A moving cyclone
         // must stay in the same basin while its centre shifts between grid cells.
-        if(lat>=40.0&&lat<=50.5&&lon>=27.0&&lon<=43.5)
+        if(pressureIsBlackSea(lat,lon))
           return {key:"black-sea",label:"Karadeniz Havzası",blackSea:true};
-        if(lat>=34.0&&lat<=43.0&&lon>=18.0&&lon<28.0)
+        if(lat>=35.0&&lat<=41.3&&lon>=22.5&&lon<28.0)
           return {key:"aegean",label:"Ege Denizi ve çevresi",blackSea:false};
-        if(lat>=29.0&&lat<40.5&&lon>=25.0&&lon<=43.0)
+        if(pressureIsEastMedSea(lat,lon))
           return {key:"east-med",label:"Doğu Akdeniz",blackSea:false};
         if(lat>=30.0&&lat<=44.0&&lon>=5.0&&lon<18.0)
           return {key:"west-med",label:"Batı ve Orta Akdeniz",blackSea:false};
@@ -543,7 +569,8 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       const displaySteps=[
         currentStep,
         ...futureSteps.filter(step=>!currentStep||Number(step.forecast_hour)!==currentHour)
-      ].filter(Boolean).sort((a,b)=>Date.parse(a.valid_time_utc)-Date.parse(b.valid_time_utc));
+      ].filter(step=>step&&(!currentStep||Date.parse(step.valid_time_utc)>=Date.parse(currentStep.valid_time_utc)))
+        .sort((a,b)=>Date.parse(a.valid_time_utc)-Date.parse(b.valid_time_utc));
       const validClockLabel=step=>new Intl.DateTimeFormat("tr-TR",{timeZone:"UTC",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(step.valid_time_utc))+" TSİ";
       const retainBestPerSystem=(map,selection,kind,isCurrent,dateLabel)=>{
         const basin=pressureForecastBasin(selection.center);
@@ -574,14 +601,26 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
           containsCurrent:Boolean(isCurrent||(previous&&previous.containsCurrent))
         });
       };
+      // Cyclones in the current step are listed exactly as they are now. They
+      // used to be merged into the track's strongest FORECAST point, so a
+      // "GÜNCEL" system could show a future date/pressure or vanish from the
+      // current list entirely.
+      const lowCurrent=[];
       displaySteps.forEach(step=>{
         const isCurrent=Number(step.forecast_hour)===currentHour
           && currentStep
           && Number(step.forecast_hour)===Number(currentStep.forecast_hour);
         const dateLabel=(isCurrent?"GÜNCEL · ":"")+validDayLabel(step)+" · "+validClockLabel(step);
-        allAt(step,"low").forEach(low=>retainBestPerSystem(lowBySystem,low,"low",isCurrent,dateLabel));
+        if(isCurrent){
+          allAt(step,"low").forEach(low=>lowCurrent.push({...low,basin:pressureForecastBasin(low.center),dateLabel,containsCurrent:true}));
+        }else{
+          allAt(step,"low").forEach(low=>retainBestPerSystem(lowBySystem,low,"low",false,dateLabel));
+        }
         allAt(step,"high").forEach(high=>retainBestPerSystem(highBySystem,high,"high",isCurrent,dateLabel));
       });
+      lowCurrent.sort((a,b)=>Number(a.center.pressure_hpa)-Number(b.center.pressure_hpa));
+      const currentTrackPressure=new Map();
+      lowCurrent.forEach(low=>{if(low.track&&low.track.id)currentTrackPressure.set(low.track.id,Number(low.center.pressure_hpa));});
       const chronologicalOrder=(a,b)=>{
         // Keep systems already present in the current step near the top, but
         // never suppress a second or later cyclone in the same basin.
@@ -589,8 +628,15 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         return Number(a.forecastHour??a.point.forecast_hour??0)
           - Number(b.forecastHour??b.point.forecast_hour??0);
       };
-      const lowRows=[...lowBySystem.values()]
-        .sort(chronologicalOrder)
+      // A forecast row for a system that is already listed as current is kept
+      // only when the model deepens it by at least 1 hPa later on.
+      const futureLows=[...lowBySystem.values()]
+        .filter(low=>{
+          const id=low.track&&low.track.id;
+          return !(id&&currentTrackPressure.has(id))||Number(low.center.pressure_hpa)<=currentTrackPressure.get(id)-1.0;
+        })
+        .sort(chronologicalOrder);
+      const lowRows=[...lowCurrent,...futureLows]
         .map(low=>{
           const systemLabel=low.basin.key==="black-sea"?"🔴 KARADENİZ SİKLONU":
             (low.basin.key==="east-med"||low.basin.key==="west-med")?"🔵 AKDENİZ SİKLONU":
