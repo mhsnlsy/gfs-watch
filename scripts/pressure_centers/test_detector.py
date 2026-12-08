@@ -107,7 +107,7 @@ class BlackSeaSensitivityTests(unittest.TestCase):
 
 class CyclonicWindVorticityTests(unittest.TestCase):
     @staticmethod
-    def synthetic_fields(rotation_sign=1.0, pressure_depth=3.0):
+    def synthetic_fields(rotation_sign=1.0, pressure_depth=3.0, base_pressure=1022.0):
         lats = np.arange(49.0, 36.99, -0.25)
         lons = np.arange(32.0, 46.01, 0.25)
         center_lat, center_lon = 43.5, 39.0
@@ -119,7 +119,7 @@ class CyclonicWindVorticityTests(unittest.TestCase):
         envelope = np.exp(-0.5 * (radius / 300000.0) ** 2)
         omega = 4.5e-5 * rotation_sign
         u10m, v10m = -omega * dy * envelope, omega * dx * envelope
-        pressure = 1022.0 - pressure_depth * np.exp(
+        pressure = base_pressure - pressure_depth * np.exp(
             -0.5 * ((lat_grid - center_lat) / 1.2) ** 2
             -0.5 * ((lon_grid - center_lon) / 1.5) ** 2
         )
@@ -137,6 +137,10 @@ class CyclonicWindVorticityTests(unittest.TestCase):
         self.assertGreaterEqual(centre["relative_vorticity_s1"], 3.5e-5)
         self.assertGreaterEqual(centre["mean_cyclonic_wind_ms"], 3.0)
         self.assertGreaterEqual(centre["pressure_prominence_hpa"], 0.5)
+
+    def test_vortex_embedded_in_a_ridge_above_1020_hpa_is_not_a_cyclone(self):
+        fields = self.synthetic_fields(rotation_sign=1.0, pressure_depth=3.0, base_pressure=1030.0)
+        self.assertFalse(detect_surface_cyclonic_vortices(*fields))
 
     def test_clockwise_anticyclonic_flow_is_not_reported_as_cyclone(self):
         fields = self.synthetic_fields(rotation_sign=-1.0, pressure_depth=1.5)

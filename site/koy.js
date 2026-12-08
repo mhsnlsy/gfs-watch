@@ -1192,7 +1192,10 @@ function pressureRegionNameKoy(latitude,longitude){
   if(lat>=40&&lat<=42.3&&lon>=26&&lon<=30.5)return "Marmara ve Trakya";
   if(lat>=36.5&&lat<=40&&lon>=26&&lon<=30)return "Ege Bölgesi";
   if(lat>=37&&lat<=40.8&&lon>=30&&lon<=36.5)return "İç Anadolu";
-  if(lat>=30&&lat<36.5&&lon>=27&&lon<=37.5)return "Doğu Akdeniz";
+  if(lat>=32&&lat<37.5&&lon>=35.5&&lon<42)return "Suriye iç kesimleri · Orta Doğu (kara)";
+  if(lat>=29&&lat<37.5&&lon>=42&&lon<=48)return "Irak ve Suriye çölü · Orta Doğu (kara)";
+  if(lat>=28&&lat<=33.5&&lon>=9&&lon<26)return "Libya ve Sirte Körfezi · Kuzey Afrika";
+  if(lat>=30&&lat<36.5&&lon>=27&&lon<=35.5)return "Doğu Akdeniz";
   if(lat>=39&&lat<=46&&lon>=13&&lon<=20)return "Adriyatik ve Batı Balkanlar";
   if(lat>=45&&lon<32)return "Doğu Avrupa · Romanya-Ukrayna";
   return "Bölgesel analiz alanı";
@@ -1224,7 +1227,9 @@ async function loadGithubPressureCentersKoy(){
     const response=await fetch("./data/gfs-pressure-centers.json?v="+Date.now(),{cache:"no-store"});
     if(!response.ok)throw Error("HTTP "+response.status);
     const payload=await response.json();
-    const centers=payload&&payload.analysis&&Array.isArray(payload.analysis.centers)?payload.analysis.centers:[];
+    // Wind-confirmed "cyclones" above 1020 hPa are wind vortices inside a ridge, not cyclones.
+    const centers=(payload&&payload.analysis&&Array.isArray(payload.analysis.centers)?payload.analysis.centers:[])
+      .filter(c=>!(c&&c.type==="low"&&c.classification==="surface_wind_confirmed_cyclonic_vortex"&&Number(c.pressure_hpa)>1020));
     renderPressureTextKoy(centers);
   }catch(error){list.innerHTML='<li class="pressure-empty">GitHub Actions basınç analizi henüz hazır değil.</li>';}
 }
