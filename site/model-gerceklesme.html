@@ -28,6 +28,10 @@
 .hero-kicker{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#7dd3d7;font-weight:800}
 h1{font:800 27px/1.1 Manrope,sans-serif;margin:5px 0}
 .hero p,.muted{color:#9bb1bf;font-size:13px;line-height:1.5;margin:0}
+.contests{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 10px}
+.contests button{font:800 12px/1 Manrope,sans-serif;color:#c9e5e8;background:rgba(125,211,215,.08);border:1px solid rgba(125,211,215,.22);border-radius:999px;padding:10px 15px;cursor:pointer;-webkit-appearance:none;appearance:none}
+.contests button[aria-pressed="true"]{background:#7dd3d7;border-color:#7dd3d7;color:#06202a}
+.contests button:focus-visible{outline:2px solid #a9c7ff;outline-offset:2px}
 .freeze{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
 .freeze span{background:rgba(125,211,215,.08);border:1px solid rgba(125,211,215,.2);border-radius:8px;padding:6px 9px;color:#c9e5e8;font-size:11px}
 .freeze b{color:#7dd3d7}
@@ -563,11 +567,12 @@ html.ipad-mobile-layout .footer{
 </header>
 
 <main class="shell verif">
+<div class="contests" id="contests" role="group" aria-label="Yarışma seçimi"></div>
 <section class="hero">
-  <div class="hero-kicker">2 Aralık → 10 Aralık 2026</div>
+  <div class="hero-kicker" id="hero-kicker">2 Aralık → 10 Aralık 2026</div>
   <h1>Model Gerçekleşme</h1>
-  <p>2 Aralık 2026 <b>15:00 TSİ</b> itibarıyla yarışma başladı. GFS, ECMWF, AIFS ve AIGFS'nin bu başlangıç için dondurulan tahminleri 10 Aralık sonuna kadar değişmeyecek. 15:00 sonrasındaki ortak geçerlilik saatleri (03, 09, 15 ve 21 TSİ), Eyüpsultan MGM 18101 ölçümleriyle karşılaştırılacak.</p>
-  <div class="freeze">
+  <p id="hero-text">2 Aralık 2026 <b>15:00 TSİ</b> itibarıyla yarışma başladı. GFS, ECMWF, AIFS ve AIGFS'nin bu başlangıç için dondurulan tahminleri 10 Aralık sonuna kadar değişmeyecek. 15:00 sonrasındaki ortak geçerlilik saatleri (03, 09, 15 ve 21 TSİ), Eyüpsultan MGM 18101 ölçümleriyle karşılaştırılacak.</p>
+  <div class="freeze" id="hero-freeze">
     <span>📍 <b>Gerçek:</b> Eyüpsultan MGM 18101</span>
     <span>🔒 <b>Tahmin:</b> 2 Aralık 15:40 TSİ'de donduruldu</span>
     <span>🏁 <b>Final:</b> 10 Aralık</span>
@@ -612,7 +617,7 @@ html.ipad-mobile-layout .footer{
 
 <section class="panel">
   <h2>📅 Gün gün sonuç</h2>
-  <p class="intro">Gün geçtikçe gerçekleşen saatler puana eklenir. 10 Aralık'ta son sıralama oluşur.</p>
+  <p class="intro">Gün geçtikçe gerçekleşen saatler puana eklenir. <span id="final-day">10 Aralık</span>'ta son sıralama oluşur.</p>
   <div id="daily"></div>
 </section>
 
@@ -630,14 +635,17 @@ html.ipad-mobile-layout .footer{
     <div><b>🌬️ 850 hPa rüzgâr</b>Radyosondanın 850 hPa ölçümü (03:00 ve 15:00 TSİ), modelin aynı saatteki değeriyle. Puan 10 m rüzgârla aynı kuraldır.</div>
     <div><b>💨 Rüzgâr</b>6 saatlik ortalama: istasyonda dilim boyunca tüm ölçümler, modellerde dilimin başı ve sonu. %50 hız + %50 yön. Hızda 10 km/sa, yönde 50° ortalama hata 0 puandır.</div>
   </div>
-  <p class="intro" style="margin-top:9px">Yalnızca dört modelin ortak 6 saatlik geçerlilik saatleri puanlanır. Ölçüm, tahmin saatinin en fazla 20 dakika yakınından alınır. GFS ve ECMWF'nin ardışık 3 saatlik yağışları toplanarak 6 saatlik toplamla karşılaştırılır. Üç ortak saat oluşana kadar genel puan geçicidir. Not: dondurulan ECMWF çalışması 00Z, diğer üç model 06Z çalışmasıdır; ECMWF 6 saat daha eski bir tahminle yarışır.</p>
+  <p class="intro" style="margin-top:9px">Yalnızca dört modelin ortak 6 saatlik geçerlilik saatleri puanlanır. Ölçüm, tahmin saatinin en fazla 20 dakika yakınından alınır. GFS ve ECMWF'nin ardışık 3 saatlik yağışları toplanarak 6 saatlik toplamla karşılaştırılır. Üç ortak saat oluşana kadar genel puan geçicidir. <span id="run-note">Not: dondurulan ECMWF çalışması 00Z, diğer üç model 06Z çalışmasıdır; ECMWF 6 saat daha eski bir tahminle yarışır.</span></p>
 </section>
 </main>
 
 <script>
 "use strict";
-const SNAP="/data/model-realization-snapshot.json";
-const SCORES="/data/model-realization-scores.json";
+// Each contest has its own frozen snapshot, upper-air capture and score record.
+const CONTESTS=[
+ {id:"2026-12-02",label:"2 Aralık 2026",snap:"/data/model-realization-snapshot.json",scores:"/data/model-realization-scores.json",upper:"/data/model-realization-upper.json"},
+ {id:"2026-12-08",label:"8 Aralık 2026",snap:"/data/model-realization-2026-12-08-snapshot.json",scores:"/data/model-realization-2026-12-08-scores.json",upper:"/data/model-realization-2026-12-08-upper.json"}
+];
 const MODELS=["gfs","ecmwf","aifs","aigfs"];
 const LOCAL_OFFSET=3*60*60*1000;
 const NAME={gfs:"GFS",ecmwf:"ECMWF IFS",aifs:"AIFS",aigfs:"AIGFS"};
@@ -653,20 +661,41 @@ function localDayKey(timestamp){
 }
 // GitHub's scheduled jobs are unreliable, so the page scores live with the same
 // core module; the stored file is the fallback and, once final, the record.
-async function liveScores(snapshot,stored){
-  if(stored.final) return stored;
+async function liveScores(contest,snapshot,stored){
+  if(stored&&stored.final) return stored;
   try{
     const hours=Math.ceil((Date.now()-Date.parse(snapshot.started_at_utc))/3600000)+2;
     const [core,history,sondes,upper]=await Promise.all([
       import("/model-realization-core.js?v=2"),get("/api/history/eyupsultan?hours="+hours),
-      get("/data/radiosonde-observations.json"),get("/data/model-realization-upper.json")]);
+      get("/data/radiosonde-observations.json"),get(contest.upper)]);
     // The history API has no "station" object: check the key and each sample's id.
     if(history.station_key!=="eyupsultan"||!history.samples.length||history.samples.some(x=>x.station_id&&String(x.station_id)!=="18101")) throw new Error("istasyon verisi yok");
     return core.calculateModelRealization(snapshot,history.samples,Date.now(),sondes.soundings||[],upper);
-  }catch(error){console.warn("Canlı puanlama yapılamadı",error);return stored;}
+  }catch(error){console.warn("Canlı puanlama yapılamadı",error);if(stored)return stored;throw error;}
 }
 function when(v){return v?new Date(v).toLocaleString("tr-TR",{day:"numeric",month:"long",hour:"2-digit",minute:"2-digit",timeZone:"Europe/Istanbul",hour12:false})+" TSİ":"henüz yok";}
+function trDate(v,opts){return new Date(v).toLocaleDateString("tr-TR",{...opts,timeZone:"Europe/Istanbul"});}
+function trClock(v){return new Date(v).toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit",hour12:false,timeZone:"Europe/Istanbul"});}
+function runNote(snapshot){
+ const run=m=>new Date(snapshot.models[m].run_id_utc),hh=d=>String(d.getUTCHours()).padStart(2,"0")+"Z";
+ const e=run("ecmwf"),others=["gfs","aifs","aigfs"].map(run);
+ if(others.every(d=>d.getTime()===others[0].getTime())){
+  if(e.getTime()===others[0].getTime()) return "Not: dört model de "+hh(e)+" çalışmasıyla yarışır.";
+  const hours=Math.round(Math.abs(others[0]-e)/3600000),older=e<others[0];
+  return "Not: dondurulan ECMWF çalışması "+hh(e)+", diğer üç model "+hh(others[0])+" çalışmasıdır; ECMWF "+hours+" saat "+(older?"daha eski":"daha yeni")+" bir tahminle yarışır.";
+ }
+ return "Not: dondurulan çalışmalar — "+MODELS.map(m=>NAME[m]+" "+hh(run(m))).join(", ")+".";
+}
+function renderHero(snapshot){
+ const start=snapshot.started_at_utc,end=snapshot.valid_until_utc,day={day:"numeric",month:"long"};
+ document.getElementById("hero-kicker").textContent=trDate(start,day)+" → "+trDate(end,{...day,year:"numeric"});
+ document.getElementById("hero-text").innerHTML=trDate(start,{...day,year:"numeric"})+" <b>"+trClock(start)+" TSİ</b> itibarıyla yarışma başladı. GFS, ECMWF, AIFS ve AIGFS'nin bu başlangıç için dondurulan tahminleri "+trDate(end,day)+" sonuna kadar değişmeyecek. "+trClock(start)+" sonrasındaki ortak geçerlilik saatleri (03, 09, 15 ve 21 TSİ), Eyüpsultan MGM 18101 ölçümleriyle karşılaştırılacak.";
+ document.getElementById("hero-freeze").innerHTML='<span>📍 <b>Gerçek:</b> Eyüpsultan MGM 18101</span><span>🔒 <b>Tahmin:</b> '+trDate(snapshot.frozen_at_utc,day)+" "+trClock(snapshot.frozen_at_utc)+" TSİ'de donduruldu</span><span>🏁 <b>Final:</b> "+trDate(end,day)+"</span>";
+ document.getElementById("final-day").textContent=trDate(end,day);
+ document.getElementById("run-note").textContent=runNote(snapshot);
+}
 function render(snapshot,scores,scoreDoc){
+ renderHero(snapshot);
  const seen=scoreDoc.observations||{};
  document.getElementById("last-scores").innerHTML="📍 Son istasyon puanı: "+when(seen.last_station_score_time_utc)+"<br>🎈 Son balon puanı: "+when(seen.last_sounding_score_time_utc);
  const all=MODELS.map(m=>({m,...scores[m]})).filter(x=>x.score!=null).sort((a,b)=>b.score-a.score);
@@ -708,19 +737,46 @@ function render(snapshot,scores,scoreDoc){
  }).join("");
  document.getElementById("runs").innerHTML=MODELS.map(m=>{const x=snapshot.models[m];return '<div><b>'+NAME[m]+'</b>Başlangıç: '+new Date(x.run_id_utc).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",hour12:false})+' TSİ<br>Geçerlilik: '+x.forecast_6_hourly.length+' tahmin saati</div>';}).join("");
 }
+let current=CONTESTS[CONTESTS.length-1],explicit=false,loadSeq=0;
+{const asked=new URLSearchParams(location.search).get("yarisma"),found=CONTESTS.find(c=>c.id===asked);if(found){current=found;explicit=true;}}
+function drawContestButtons(){
+ const box=document.getElementById("contests");
+ box.innerHTML=CONTESTS.map(c=>'<button type="button" data-id="'+c.id+'" aria-pressed="'+(c===current)+'">'+c.label+'</button>').join("");
+}
+function chooseContest(c){
+ if(c===current) return;
+ current=c;explicit=true;
+ try{history.replaceState(null,"","?yarisma="+c.id);}catch(e){}
+ drawContestButtons();
+ document.getElementById("status").textContent="Dondurulmuş model çıktıları ve Eyüpsultan ölçümleri yükleniyor…";
+ load();
+}
+document.getElementById("contests").addEventListener("click",e=>{
+ const b=e.target.closest("button[data-id]");
+ if(b) chooseContest(CONTESTS.find(c=>c.id===b.dataset.id));
+});
 async function load(){
- const status=document.getElementById("status");
+ const status=document.getElementById("status"),seq=++loadSeq;
  try{
-   const [snapshot,stored]=await Promise.all([get(SNAP),get(SCORES)]);
-   const scoreDoc=await liveScores(snapshot,stored);
+   let contest=current,snapshot;
+   try{snapshot=await get(contest.snap);}
+   catch(e){
+     // The newest contest may not be frozen yet: fall back to the first one unless it was asked for.
+     if(explicit||contest===CONTESTS[0]) throw e;
+     contest=current=CONTESTS[0];snapshot=await get(contest.snap);drawContestButtons();
+   }
+   const stored=await get(contest.scores).catch(()=>null);
+   const scoreDoc=await liveScores(contest,snapshot,stored);
+   if(seq!==loadSeq) return;
    if(scoreDoc.schema!=="istanbul-model-realization-scores.v1") throw new Error("Puanlama kaydının sürümü geçersiz.");
    render(snapshot,scoreDoc.models,scoreDoc);
    const startText=new Date(snapshot.started_at_utc).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",hour12:false});
    const freezeText=new Date(snapshot.frozen_at_utc).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",hour12:false});
    const updateText=new Date(scoreDoc.updated_at_utc).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",hour12:false});
    status.textContent="Başlangıç: "+startText+" TSİ · Döngüler donduruldu: "+freezeText+" TSİ · Son puanlama: "+updateText+" TSİ · "+(scoreDoc.final?"Yarışma tamamlandı":"Puan sayfa açıkken 5 dakikada bir yeniden hesaplanır")+" · Model bazında gerçekleşen eşleşme: GFS "+scoreDoc.observations.matched_times_by_model.gfs+" · ECMWF "+scoreDoc.observations.matched_times_by_model.ecmwf+" · AIFS "+scoreDoc.observations.matched_times_by_model.aifs+" · AIGFS "+scoreDoc.observations.matched_times_by_model.aigfs+" saat.";
- }catch(e){status.textContent="Model çıktıları hazır; Eyüpsultan ölçüm servisi şu anda alınamıyor. Ölçümler geldiğinde puanlama otomatik hesaplanacak. ("+e.message+")";}
+ }catch(e){if(seq===loadSeq)status.textContent="Model çıktıları hazır; Eyüpsultan ölçüm servisi şu anda alınamıyor. Ölçümler geldiğinde puanlama otomatik hesaplanacak. ("+e.message+")";}
 }
+drawContestButtons();
 load();
 let polledAt=Date.now();
 const poll=()=>{if(document.hidden)return;polledAt=Date.now();load();};

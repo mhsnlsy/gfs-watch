@@ -4,8 +4,11 @@ import { fileURLToPath } from "node:url";
 import { calculateModelRealization } from "./model_realization_score_core.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const SNAPSHOT_PATH = path.join(ROOT, "site", "data", "model-realization-snapshot.json");
-const OUTPUT_PATH = path.join(ROOT, "site", "data", "model-realization-scores.json");
+// CONTEST_ID selects a later contest (e.g. 2026-12-08); unset = the first contest.
+const CONTEST_ID = process.env.CONTEST_ID || "";
+const dataName = kind => CONTEST_ID ? `model-realization-${CONTEST_ID}-${kind}.json` : `model-realization-${kind}.json`;
+const SNAPSHOT_PATH = path.join(ROOT, "site", "data", dataName("snapshot"));
+const OUTPUT_PATH = path.join(ROOT, "site", "data", dataName("scores"));
 const STATION_URL = process.env.STATION_HISTORY_URL ||
   "https://istanbulunhavasi.com/api/history/eyupsultan";
 
@@ -65,7 +68,7 @@ function main() {
       return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : null;
     };
     const result = calculateModelRealization(snapshot, history.samples, now,
-      readData("radiosonde-observations.json")?.soundings || [], readData("model-realization-upper.json"));
+      readData("radiosonde-observations.json")?.soundings || [], readData(dataName("upper")));
     result.station.updated_at_utc = history.updated_at_utc || null;
     result.station.latest_observation_utc = history.samples
       .map(sample => sample.observed_at_utc || sample.source_observed_at_utc || "")
