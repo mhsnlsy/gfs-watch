@@ -21,6 +21,7 @@ const CONTEST_ID = process.env.CONTEST_ID || process.argv[2] || "";
 const CONTEST_DAYS = Number(process.env.CONTEST_DAYS || 15);
 const MIN_COVERAGE_HOURS = Number(process.env.MIN_COVERAGE_HOURS || 300);
 const RETRY_WAIT_MS = Number(process.env.RETRY_WAIT_MS || 20000);
+const WORKER_BASE = process.env.WORKER_BASE || "https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev";
 const POINT = { name: "Istanbul", latitude: 41.09068801924453, longitude: 28.94343618192323 };
 const DATA_DIR = path.join(process.cwd(), "site", "data");
 const SNAPSHOT_OUT = path.join(DATA_DIR, `model-realization-${CONTEST_ID}-snapshot.json`);
@@ -169,13 +170,51 @@ function build(model, run, forecast) {
   };
 }
 
+// Fallback for a model whose 850/500 hPa values Open-Meteo does not return: the
+// site's own AI verification feed, accepted only for the SAME model run.
+async function workerUpper(model, runId) {
+  if (model !== "aifs" && model !== "aigfs") return null;
+  try {
+    const doc = await getJson(WORKER_BASE + "/ai/verification?freeze=" + Date.now());
+    const run = (doc.models?.[model]?.runs || []).find(item => Date.parse(item.run_id_utc) === Date.parse(runId));
+    if (!run) throw new Error("aynı run (" + runId + ") yok");
+    const rows = new Map((run.forecast_3_hourly || []).map(p => [Date.parse(p.valid_time_utc), p]));
+    const points = (run.radiosonde_forecast_6_hourly || []).map(p => {
+      const row = rows.get(Date.parse(p.valid_time_utc));
+      return {
+        valid_time_utc: new Date(Date.parse(p.valid_time_utc)).toISOString(),
+        temperature_850hpa_c: p.temperature_850hpa_c ?? null,
+        temperature_500hpa_c: p.temperature_500hpa_c ?? null,
+        wind_speed_850hpa_kmh: row?.wind_speed_850hpa_kmh ?? null,
+        wind_direction_850hpa_deg: row?.wind_direction_850hpa_deg ?? null
+      };
+    });
+    const ok = points.some(p => p.temperature_850hpa_c !== null && p.temperature_500hpa_c !== null) &&
+      points.some(p => p.wind_speed_850hpa_kmh !== null);
+    if (!ok) throw new Error("850/500 hPa değerleri boş");
+    return { run_id_utc: new Date(Date.parse(runId)).toISOString(), source: "istanbul-gfs-worker", points };
+  } catch (error) {
+    console.warn(model + ": 850/500 hPa yedek kaynağı (site servisi) kullanılamadı: " + error.message);
+    return null;
+  }
+}
+
 async function captureModel(model) {
   // The run must be the same before and after the download, or it is retried.
   for (let attempt = 1; attempt <= 3; attempt++) {
     const before = await readRun(model);
     const forecast = await readForecast(model);
     const after = await readRun(model);
-    if (before.run_id_utc === after.run_id_utc) return build(model, after, forecast);
+    if (before.run_id_utc === after.run_id_utc) {
+      const built = build(model, after, forecast);
+      if (!built.upper) {
+        console.warn(model + ": Open-Meteo 850/500 hPa değerlerini döndürmedi; aynı run için site servisi deneniyor");
+        built.upper = await workerUpper(model, after.run_id_utc);
+      } else {
+        built.upper.source = "open-meteo";
+      }
+      return built;
+    }
     console.warn(model + ": indirme sırasında çalışma değişti, yeniden deneniyor (" + attempt + "/3)");
     await new Promise(resolve => setTimeout(resolve, RETRY_WAIT_MS));
   }
@@ -193,6 +232,12 @@ async function main() {
 
   const captured = {};
   for (const model of Object.keys(MODEL_SOURCES)) captured[model] = await captureModel(model);
+
+  const upperLost = Object.keys(captured).filter(model => !captured[model].upper);
+  if (upperLost.length && process.env.ALLOW_MISSING_UPPER !== "1") {
+    throw new Error("850/500 hPa sıcaklık ve rüzgâr verisi alınamayan model(ler): " + upperLost.join(", ") +
+      ". Dört modelin de bu verisi olmadan dondurma yapılmadı (ALLOW_MISSING_UPPER=1 ile geçilebilir).");
+  }
 
   const frozenAt = Date.now();
   const startedAt = Math.floor(frozenAt / HOUR_MS) * HOUR_MS;
@@ -238,7 +283,7 @@ async function main() {
     const s = item.snapshot;
     return `${MODEL_SOURCES[model].label.padEnd(11)} çıktı zamanı (run): ${istanbulText(Date.parse(s.run_id_utc))} TSİ = ${s.run_id_utc} · ` +
       `Open-Meteo: ${s.open_meteo_model} · ufuk: ${Math.round(s.coverage_hours)} saat · ` +
-      `yayın: ${s.published_at_utc || "bilinmiyor"} · 850/500 hPa: ${item.upper ? "var" : "YOK"}`;
+      `yayın: ${s.published_at_utc || "bilinmiyor"} · 850/500 hPa: ${item.upper ? "var (" + item.upper.source + ")" : "YOK"}`;
   });
   console.log("DONDURULAN MODEL ÇIKTILARI\n" + lines.join("\n"));
   if (upperMissing.length) {
