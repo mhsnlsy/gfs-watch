@@ -1,4 +1,4 @@
-(function(){const hideEmptyBadges=function(){document.querySelectorAll('[class*="badge"],[class*="Badge"]').forEach(function(el){const text=(el.textContent||"").replace(/\u00a0/g," ").trim();if(!text)el.hidden=true;else if(el.hidden&&el.dataset.emptyBadgeHidden==="1"){el.hidden=false;delete el.dataset.emptyBadgeHidden;}})};function start(){hideEmptyBadges();if(window.MutationObserver){new MutationObserver(hideEmptyBadges).observe(document.body,{subtree:true,childList:true,characterData:true});}}if(document.body)start();else document.addEventListener('DOMContentLoaded',start);})();
+(function(){const hideEmptyBadges=function(){document.querySelectorAll('[class*="badge"],[class*="Badge"]').forEach(function(el){const text=(el.textContent||"").replace(/\u00a0/g," ").trim();if(!text&&el.dataset.min===undefined){if(!el.hidden)el.dataset.emptyBadgeHidden="1";el.hidden=true;}else if(el.hidden&&el.dataset.emptyBadgeHidden==="1"){el.hidden=false;delete el.dataset.emptyBadgeHidden;}})};function start(){hideEmptyBadges();if(window.MutationObserver){new MutationObserver(hideEmptyBadges).observe(document.body,{subtree:true,childList:true,characterData:true});}}if(document.body)start();else document.addEventListener('DOMContentLoaded',start);})();
 
 (function(){
   if(!Promise.allSettled){
@@ -248,8 +248,31 @@ function feelsLike(tempC, humidity, windKmh) {
 }
 /* feels-like:end */
 function wetBulb(t,rh){const T=t==null?NaN:Number(t),H=rh==null?NaN:Number(rh);if(!Number.isFinite(T)||!Number.isFinite(H)||T< -20||T>50||H<5||H>100)return null;if(H===100)return T;const R=Math.min(H,99);const v=T*Math.atan(0.151977*Math.sqrt(R+8.313659))+Math.atan(T+R)-Math.atan(R-1.676331)+0.00391838*Math.pow(R,1.5)*Math.atan(0.023101*R)-4.686035;return Number.isFinite(v)?Math.min(T,v):null}
+const KOY_WIND_BADGE_MIN_KMH=10.5;
+// Anasayfadaki kural: Karayel (KB), Poyraz (KD), Lodos (GB) etiketleri, en az 10,5 km/sa rüzgârda.
+function koyWindBadge(speedKmh,directionDeg){
+ if(!Number.isFinite(speedKmh)||speedKmh<KOY_WIND_BADGE_MIN_KMH||!Number.isFinite(directionDeg))return "";
+ const names=["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"];
+ const c=names[Math.round((((directionDeg%360)+360)%360)/22.5)%16];
+ if(c==="NNW"||c==="NW"||c==="WNW")return "Karayel hakim";
+ if(c==="NNE"||c==="NE"||c==="ENE")return "Poyraz hakim";
+ if(c==="N")return "Rüzgarlı";
+ if(c==="S"||c==="SSW"||c==="SW"||c==="SSE"||c==="WSW"||c==="W")return "Lodos hakim";
+ return "";
+}
+// Gün doğumu / batımı: Köy'ün kendi koordinatları (MeteoPT GFS noktası).
+const KOY_LATITUDE=KOY_LAT_REMOVED,KOY_LONGITUDE=KOY_LON_REMOVED;
+function updateStationSky(){
+ const line=$("station-sun-times"),api=window.IstanbulSky;
+ if(!line||!api||typeof api.istanbulSky!=="function")return;
+ line.textContent=api.istanbulSky(new Date(),KOY_LATITUDE,KOY_LONGITUDE).text;
+}
+updateStationSky();
+window.addEventListener("load",updateStationSky);
+window.setInterval(updateStationSky,60000);
 function renderMgmObservation(o,history,f180){
  if(!o)return;
+ updateStationSky();
  const isHome=stationMode==="home";
  const stationName=isHome?"Köy Ev":"Çanakçı MGM";
  const t=num(o.temperature_2m_c),rh=num(o.humidity_percent),wind=num(o.wind_speed_10m_kmh),rain=num(o.precipitation_1h_mm),press=num(o.pressure_hpa);
@@ -307,10 +330,10 @@ function renderMgmObservation(o,history,f180){
   const min24=values.length?Math.min(...values):null;
   const max24=values.length?Math.max(...values):null;
   if(min24!=null&&max24!=null){
-   feelsRangeEl.dataset.min=fmt(min24,1);
-   feelsRangeEl.dataset.max=fmt(max24,1);
+   // Anasayfadaki gibi metin doğrudan rozete yazılır (home.css ::after yansımasını kapatmıştır).
    feelsRangeEl.hidden=false;
-   feelsRangeEl.textContent="";
+   feelsRangeEl.removeAttribute("hidden");
+   feelsRangeEl.textContent="min "+fmt(min24,1)+"° · maks "+fmt(max24,1)+"°";
   }else{
    feelsRangeEl.hidden=true;
    feelsRangeEl.textContent="";
@@ -344,13 +367,35 @@ function renderMgmObservation(o,history,f180){
   }
  }
  const samples=Array.isArray(history && history.samples)?history.samples:[];
- const temps=samples.map(x=>num(x.temperature_2m_c)).filter(v=>v!=null);
- if(temps.length){const min=Math.min(...temps),max=Math.max(...temps),d=t!=null?t-temps[0]:null;const diff=t!=null?t-min:null;$("station-24h-diff").textContent="Son 24 saatte "+(diff>=0?fmt(diff)+"° daha sıcak":fmt(Math.abs(diff))+"° daha soğuk");}
+ // Anasayfadaki gibi: şimdiki sıcaklık, 24 saat önceki ölçümle (en yakın, en çok 3 saat sapmalı) karşılaştırılır.
+ const diffEl=$("station-24h-diff");
+ if(diffEl){
+  diffEl.textContent="";
+  if(t!=null){
+   const target=Date.now()-86400000;
+   let best=null,bestDiff=Infinity;
+   for(const s of samples){
+    const stamp=Date.parse(s.observed_at_utc||s.logged_at_utc||"");
+    const temp=num(s.temperature_2m_c);
+    if(!Number.isFinite(stamp)||temp==null)continue;
+    const gap=Math.abs(stamp-target);
+    if(gap<bestDiff&&gap<3*3600000){bestDiff=gap;best=temp;}
+   }
+   if(best!==null){
+    const delta=t-best,absDelta=Math.abs(delta);
+    diffEl.textContent=absDelta<0.05?"Son 24 saatle aynı":"Son 24 saatten "+fmt(absDelta,1)+"° "+(delta>0?"daha sıcak":"daha soğuk");
+   }
+  }
+ }
  if(sourceStale)$("rain-brief-current").textContent="Çanakçı MGM ölçümü "+(ageMinutes/60).toFixed(1).replace(".",",")+" saattir güncellenmedi; yağış bilgisi güncel değil.";
- else if(precipitationPhase==="snow")$("rain-brief-current").textContent="Kar yağışı tespit edildi · Çanakçı MGM ("+fmt(mgmRain)+" mm/son 1 saat).";
- else if(precipitationPhase==="rain")$("rain-brief-current").textContent="Yağışlı.";
  else if(mgmRain==null)$("rain-brief-current").textContent="Çanakçı MGM yağış verisi şu anda alınamıyor.";
- else $("rain-brief-current").textContent="Çanakçı MGM ölçümünde son 1 saatte yağış yok.";
+ else{
+  // Anasayfadaki gibi: "Yağış yok · Lodos hakim" / "Yağışlı · 0,4 mm / son 1 saat · Karayel hakim"
+  const rainWord=precipitationPhase==="snow"?"Kar yağışı":"Yağışlı";
+  const rainLabel=mgmRain>0?rainWord+" · "+fmt(mgmRain,1)+" mm / son 1 saat":"Yağış yok";
+  const windBadge=koyWindBadge(wind,num(o.wind_direction_deg));
+  $("rain-brief-current").textContent=windBadge?rainLabel+" · "+windBadge:rainLabel;
+ }
  $("rain-brief-forecast").textContent=koyEcmwfRainBrief(ecmwfKoy,precipitationPhase);
  $("history-station-source").textContent=isHome?"KÖY EV · 363 M · RAKIM DÜZELTMELİ":"ÇANAKÇI · GERÇEK ÖLÇÜMLER";
  $("station-trend-meta").textContent=isHome?"Köy Ev · 363 m · rakım düzeltilmiş arşiv":"Çanakçı MGM ölçüm geçmişi";
@@ -610,219 +655,266 @@ function renderF180(d) {
     : "Yeni çıktı yükleniyor, şu an "+horizon+". saate kadar"+qualityNote;
 }
 
-function svgStationHistory(samples,metric,title,unit){
- const now=Date.now();
- const hourly=metric==="precipitation_1h_mm";
- const step=hourly?3600000:1800000;
- // Rainfall uses completed, Istanbul-hour-aligned bins. The 24-hour
- // window therefore advances only at HH:00 rather than following refresh minute.
- // Both charts use clock-aligned bins (HH:00 / HH:30) so labels land on whole hours.
- // Temperature includes the current, still-filling bin; rainfall only completed hours.
- const chartEnd=hourly?Math.floor(now/step)*step:Math.floor(now/step)*step+step;
- const from=chartEnd-24*3600000;
- const bins=[];
- for(let t=from;t<chartEnd;t+=step)bins.push({start:t,values:[]});
- (Array.isArray(samples)?samples:[]).forEach(s=>{
-   const t=Date.parse(s.observed_at_utc||s.logged_at_utc||""),v=num(s[metric]);
-   if(!Number.isFinite(t)||t<from||t>=chartEnd||v==null)return;
-   const i=Math.floor((t-from)/step);if(i>=0&&i<bins.length)bins[i].values.push({t,v});
- });
- const data=bins.map((b,i)=>{
-   if(!b.values.length)return null;
-   if(hourly){
-     const latest=b.values.sort((a,z)=>a.t-z.t)[b.values.length-1];
-     return {index:i,start:b.start,count:b.values.length,min:latest.v,max:latest.v,mean:latest.v};
-   }
-   return {index:i,start:b.start,count:b.values.length,min:Math.min(...b.values.map(x=>x.v)),max:Math.max(...b.values.map(x=>x.v)),mean:b.values.reduce((a,x)=>a+x.v,0)/b.values.length};
- }).filter(Boolean);
- const holder=metric==="temperature_2m_c"?"station-temperature-trend":"station-rain-trend";
- if(data.length<1)return '<div class="station-trend-empty">MGM Çanakçı istasyon verisi bekleniyor.</div>';
- let lo=Math.min(...data.map(p=>p.min)),hi=Math.max(...data.map(p=>p.max));
- if(metric==="temperature_2m_c"){lo=Math.floor(lo-.5);hi=Math.ceil(hi+.5)}else{lo=0;hi=Math.max(1,Math.ceil(hi+1))}
- if(hi<=lo)hi=lo+1;
- const W=560,H=200,L=44,R=14,T=15,B=29,PW=W-L-R,PH=H-T-B;
- const x=t=>L+(t-from)/86400000*PW,y=v=>T+(hi-v)*PH/(hi-lo),xb=p=>x(p.start+step/2);
- let s='<svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" role="img" aria-label="'+esc(title)+'">';
- for(let j=0;j<=4;j++){const v=lo+(hi-lo)*j/4,yy=y(v);s+='<line x1="'+L+'" y1="'+yy+'" x2="'+(W-R)+'" y2="'+yy+'" stroke="rgba(190,218,228,.17)" stroke-dasharray="3 5"/><text x="'+(L-9)+'" y="'+(yy+3.5)+'" fill="#a8bfca" font-size="10" text-anchor="end">'+fmt(v,metric==="temperature_2m_c"?1:1)+'</text>'}
- // One label every 2 whole hours (Istanbul time) on both charts. No forced last
- // label: it used to collide with the previous one (e.g. "14:00" + "15:00").
- const labelFmt=new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
- bins.forEach(b=>{
-  const hh=labelFmt.format(new Date(b.start)),parts=hh.split(":");
-  if(parts[1]!=="00"||Number(parts[0])%2)return;
-  s+='<text x="'+x(b.start)+'" y="'+(H-8)+'" fill="#a8bfca" font-size="10" text-anchor="middle"><title>'+hh+' TSİ</title>'+hh+'</text>';
- });
- // Join points across short gaps (up to 2 h for temperature, 3 h for rain) so a
- // missed fetch does not leave the chart as unconnected dots.
- const maxGap=hourly?3:4;
- const groups=[];data.forEach(p=>{const g=groups[groups.length-1];if(!g||p.index-g[g.length-1].index>maxGap)groups.push([p]);else g.push(p)});
- const line=groups.map(g=>g.map((p,i)=>(i?"L":"M")+xb(p).toFixed(1)+" "+y(p.mean).toFixed(1)).join(" ")).join(" ");
- const area=groups.filter(g=>g.length>1).map(g=>g.map((p,i)=>(i?"L":"M")+xb(p).toFixed(1)+" "+y(p.mean).toFixed(1)).join(" ")+" L "+xb(g[g.length-1])+" "+(H-B)+" L "+xb(g[0])+" "+(H-B)+" Z").join(" ");
- const ranges=data.map(p=>{if(p.max-p.min<0.05)return "";const xx=xb(p),a=y(p.max),b=y(p.min),c=4.5;return '<path d="M'+xx+' '+a+'V'+b+' M'+(xx-c)+' '+a+'h'+(2*c)+' M'+(xx-c)+' '+b+'h'+(2*c)+'" stroke="rgba(125,211,215,.78)" stroke-width="1.7" fill="none"/>'}).join("");
- // Dashed connector across stretches with no archived data, so isolated real
- // observations stay readable while the gap is visibly marked as "no data".
- const gapLine=groups.slice(1).map((g,i)=>{const prev=groups[i],a=prev[prev.length-1],b=g[0];return "M"+xb(a).toFixed(1)+" "+y(a.mean).toFixed(1)+" L"+xb(b).toFixed(1)+" "+y(b.mean).toFixed(1)}).join(" ");
- if(gapLine)s+='<path d="'+gapLine+'" fill="none" stroke="rgba(142,219,210,.38)" stroke-width="1.6" stroke-dasharray="2 6" stroke-linecap="round"><title>Bu aralıkta arşiv verisi yok</title></path>';
- s+='<path d="'+area+'" fill="rgba(125,211,215,.10)" stroke="none"/>'+ranges+'<path d="'+line+'" fill="none" stroke="#8edbd2" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>';
- groups.filter(g=>g.length===1).forEach(g=>{s+='<circle cx="'+xb(g[0])+'" cy="'+y(g[0].mean)+'" r="3" fill="#8edbd2"/>'});
- const last=data[data.length-1];s+='<circle cx="'+xb(last)+'" cy="'+y(last.mean)+'" r="6" fill="#f1fff9" stroke="#a4e7d5" stroke-width="1.5"/>';
- data.forEach(p=>{
-  const period=new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",hour:"2-digit",minute:"2-digit"}).format(new Date(p.start))+"–"+new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",hour:"2-digit",minute:"2-digit"}).format(new Date(p.start+step))+" TSİ";
-  const detail=hourly?"Kayan 1 saatlik toplam · "+p.count+" kayıt":"10 dk ortalama · min "+fmt(p.min)+" / maks "+fmt(p.max)+" °C · "+p.count+" kayıt";
-  s+='<circle class="station-point-target" cx="'+xb(p)+'" cy="'+y(p.mean)+'" r="0" data-period="'+esc(period)+'" data-value="'+esc(fmt(p.mean))+'" data-unit="'+esc(unit)+'" data-detail="'+esc(detail)+'" data-color="#8edbd2" aria-hidden="true"/>';
- });
- s+='</svg>';return s;
+// "Son 24 saat" grafikleri: anasayfadakiyle aynı çizim (ekran genişliğinde, 10 dk ortalama,
+// aynı saat ekseni, aynı rozet ve ipucu davranışı). Veri Köy'ün kendi Çanakçı MGM arşivinden gelir.
+const stationReading=value=>value===null||value===undefined||value===""?NaN:Number(value);
+const stationNumeric=value=>typeof value==="number"&&Number.isFinite(value);
+const chartDateTimeTR=value=>{
+ const date=new Date(value);
+ const dayMonth=new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",day:"2-digit"}).format(date);
+ const clock=new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(date);
+ return dayMonth+" "+clock;
+};
+let activeTouchChartTooltip=null;
+let activeTouchChartTooltipTimer=null;
+function clearScheduledTouchChartTooltip(hideFn){
+ if(activeTouchChartTooltip!==hideFn)return;
+ if(activeTouchChartTooltipTimer!==null)window.clearTimeout(activeTouchChartTooltipTimer);
+ activeTouchChartTooltipTimer=null;
+ activeTouchChartTooltip=null;
 }
-let activeStationTooltip=null;
+function dismissActiveTouchChartTooltip(){
+ const hide=activeTouchChartTooltip;
+ if(activeTouchChartTooltipTimer!==null)window.clearTimeout(activeTouchChartTooltipTimer);
+ activeTouchChartTooltipTimer=null;
+ activeTouchChartTooltip=null;
+ if(hide)hide();
+}
+function scheduleTouchChartTooltipDismiss(hideFn){
+ if(activeTouchChartTooltip&&activeTouchChartTooltip!==hideFn){
+  const previous=activeTouchChartTooltip;
+  if(activeTouchChartTooltipTimer!==null)window.clearTimeout(activeTouchChartTooltipTimer);
+  activeTouchChartTooltipTimer=null;
+  activeTouchChartTooltip=null;
+  previous();
+ }
+ if(activeTouchChartTooltipTimer!==null)window.clearTimeout(activeTouchChartTooltipTimer);
+ activeTouchChartTooltip=hideFn;
+ activeTouchChartTooltipTimer=window.setTimeout(dismissActiveTouchChartTooltip,2800);
+}
 document.addEventListener("pointerdown",event=>{
- if(activeStationTooltip&&!activeStationTooltip.host.contains(event.target))activeStationTooltip.hide();
-},true);
-function bindStationHistoryTooltip(containerId){
- const host=$(containerId),svg=host && host.querySelector("svg");
- if(!host||!svg)return;
- const targets=[...svg.querySelectorAll(".station-point-target")];
- if(!targets.length)return;
- const tooltip=document.createElement("div");
- tooltip.className="station-history-tooltip";
- tooltip.hidden=true;
- tooltip.setAttribute("role","status");
- tooltip.setAttribute("aria-live","polite");
- document.body.appendChild(tooltip);
- tooltip.style.position="fixed";
- tooltip.style.zIndex="2147483647";
- tooltip.style.pointerEvents="none";
- let pinned=false;
- let touchHideTimer=null;
- function scheduleTouchHide(){
-  if(touchHideTimer!==null)window.clearTimeout(touchHideTimer);
-  touchHideTimer=window.setTimeout(()=>{touchHideTimer=null;hide()},2800);
- }
- function nearestByTime(event,maxDistance){
-  const matrix=svg.getScreenCTM();
-  if(!matrix)return null;
-  let nearest=null,best=Number.isFinite(maxDistance)?maxDistance:Infinity;
-  const point=svg.createSVGPoint();
-  for(const target of targets){
-   point.x=Number(target.getAttribute("cx"));
-   point.y=Number(target.getAttribute("cy"));
-   const screen=point.matrixTransform(matrix);
-   const distance=Math.abs(event.clientX-screen.x);
-   if(distance<best){best=distance;nearest=target}
-  }
-  return nearest;
- }
- function hide(){
-  if(touchHideTimer!==null)window.clearTimeout(touchHideTimer);
-  touchHideTimer=null;
-  tooltip.hidden=true;
-  pinned=false;
-  if(activeStationTooltip && activeStationTooltip.tooltip===tooltip)activeStationTooltip=null;
- }
- function show(target,event,lock=false){
-  if(!target)return;
-  tooltip.innerHTML='<div class="station-history-tooltip-time">'+esc(stationMode==="home"?"Köy Ev · 363 m · Rakım düzeltilmiş":"MGM Çanakçı · Gerçek ölçüm")+'<br>'+esc(target.dataset.period||"—")+'</div><div class="station-history-tooltip-value">'+esc(target.dataset.value||"—")+' <small>'+esc(target.dataset.unit||"")+'</small></div><div class="station-history-tooltip-detail">'+esc(target.dataset.detail||"")+'</div>';
-  tooltip.hidden=false;
-  pinned=lock;
-  const tw=tooltip.offsetWidth,th=tooltip.offsetHeight;
-  const margin=8;
-  const left=Math.max(margin,Math.min(window.innerWidth-tw-margin,event.clientX+12));
-  const top=Math.max(margin,event.clientY-th-14);
-  tooltip.style.left=left+"px";
-  tooltip.style.top=top+"px";
-  if(lock)activeStationTooltip={host,tooltip,hide};
- }
- svg.style.touchAction="pan-y";
- const handleTouchMove=event=>{
-  if(event.pointerType&&event.pointerType!=="touch")return;
-  if(event.cancelable)event.preventDefault();
-  pinned=true;
-  const target=nearestByTime(event,64);
-  if(target){
-   show(target,event,true);
-   scheduleTouchHide();
-  }else hide();
+ if(event.pointerType==="touch"&&!event.target.closest(".chart-hit-area,.station-chart-hit-area"))dismissActiveTouchChartTooltip();
+},{passive:true});
+window.addEventListener("scroll",dismissActiveTouchChartTooltip,{passive:true});
+function attachStationHistoryTooltip(holder,svg,coords,width,height,top,bottom,color){
+ if(!coords.length||typeof document==="undefined")return;
+ const tip=document.createElement("div");
+ tip.className="station-history-tooltip";tip.hidden=true;tip.setAttribute("role","tooltip");
+ document.body.appendChild(tip);
+ const ns="http://www.w3.org/2000/svg",line=document.createElementNS(ns,"line"),dot=document.createElementNS(ns,"circle"),hit=document.createElementNS(ns,"rect");
+ line.setAttribute("y1",String(top));line.setAttribute("y2",String(height-bottom));line.setAttribute("stroke","#e8fbf7");line.setAttribute("stroke-width","1");line.setAttribute("stroke-dasharray","3 4");line.setAttribute("visibility","hidden");
+ dot.setAttribute("r","5");dot.setAttribute("fill",color);dot.setAttribute("stroke","#f4ffff");dot.setAttribute("stroke-width","2");dot.setAttribute("visibility","hidden");
+ hit.setAttribute("class","station-chart-hit-area");hit.setAttribute("x","42");hit.setAttribute("y",String(top));hit.setAttribute("width",String(width-54));hit.setAttribute("height",String(height-top-bottom));hit.setAttribute("fill","transparent");hit.setAttribute("tabindex","0");hit.setAttribute("aria-label","Grafikte zaman seçerek ölçüm ayrıntılarını görüntüleyin");hit.style.cursor="crosshair";hit.style.touchAction="pan-y";hit.style.webkitTapHighlightColor="transparent";
+ svg.append(line,dot,hit);
+ const hide=()=>{
+  clearScheduledTouchChartTooltip(hide);
+  tip.hidden=true;line.setAttribute("visibility","hidden");dot.setAttribute("visibility","hidden");
  };
- svg.addEventListener("pointermove",event=>{
-  if(event.pointerType==="touch"){
-   handleTouchMove(event);
-   return;
-  }
-  if(pinned)return;
-  const target=nearestByTime(event,48);
-  if(target)show(target,event,false);
-  else hide();
+ const positionAboveTouch=e=>{
+  const tw=tip.offsetWidth,th=tip.offsetHeight,margin=8,gap=14;
+  const left=Math.max(margin,Math.min(window.innerWidth-tw-margin,e.clientX-tw/2));
+  const topPx=e.clientY-th-gap;
+  tip.style.position="fixed";
+  tip.style.zIndex="2147483647";
+  tip.style.pointerEvents="none";
+  tip.style.left=Math.round(left)+"px";
+  tip.style.top=Math.round(Math.max(margin,topPx))+"px";
+ };
+ const show=(p,e)=>{
+  line.setAttribute("x1",String(p.x));line.setAttribute("x2",String(p.x));dot.setAttribute("cx",String(p.x));dot.setAttribute("cy",String(p.y));line.setAttribute("visibility","visible");dot.setAttribute("visibility","visible");
+  tip.innerHTML='<div class="station-history-tooltip-time">'+esc(chartDateTimeTR(p.time)+" TSİ")+'</div><div class="station-history-tooltip-value">'+esc(p.valueLabel)+'</div>'+(p.detail?'<div class="station-history-tooltip-detail">'+esc(p.detail)+'</div>':"");
+  tip.hidden=false;
+  positionAboveTouch(e);
+ };
+ const nearest=e=>{const r=svg.getBoundingClientRect();if(!r.width)return;const x=(e.clientX-r.left)*width/r.width;let p=coords[0];for(const q of coords)if(Math.abs(q.x-x)<Math.abs(p.x-x))p=q;show(p,e);};
+ const handleTouch=e=>{
+  if(!e||!e.clientX&&!e.clientY)return;
+  nearest(e);
+  scheduleTouchChartTooltipDismiss(hide);
+ };
+ hit.addEventListener("pointermove",e=>{
+  if(e.pointerType==="touch"){handleTouch(e);return;}
+  nearest(e);
  });
- svg.addEventListener("pointerrawupdate",handleTouchMove,{passive:false});
- svg.addEventListener("touchmove",event=>{
-  const touch=event.touches && event.touches[0];
-  if(!touch)return;
-  handleTouchMove({clientX:touch.clientX,clientY:touch.clientY,pointerType:"touch"});
+ hit.addEventListener("pointerrawupdate",e=>{if(e.pointerType==="touch")handleTouch(e);});
+ hit.addEventListener("touchmove",e=>{
+  if(!e.touches[0])return;
+  e.preventDefault();
+  handleTouch({clientX:e.touches[0].clientX,clientY:e.touches[0].clientY});
  },{passive:false});
- svg.addEventListener("pointerleave",()=>{if(!pinned)hide()});
- svg.addEventListener("pointerdown",event=>{
-  if(event.pointerType!=="touch"&&event.pointerType!=="pen")return;
-  const target=nearestByTime(event,64);
-  if(target){
-   event.preventDefault();
-   if(event.pointerType==="touch")try{svg.setPointerCapture(event.pointerId)}catch(_){}
-   show(target,event,true);
-   if(event.pointerType==="touch")scheduleTouchHide();
-  }else hide();
+ hit.addEventListener("pointerdown",e=>{
+  if(e.pointerType==="touch"||e.pointerType==="pen"){
+   e.preventDefault();
+   try{hit.setPointerCapture(e.pointerId);}catch(_){}
+  }
+  nearest(e);
+  if(e.pointerType==="touch")scheduleTouchChartTooltipDismiss(hide);
  });
- svg.addEventListener("pointerup",event=>{
-  if(event.pointerType==="touch")scheduleTouchHide();
- });
- svg.addEventListener("pointercancel",event=>{
-  if(event.pointerType==="touch")hide();
- });
+ hit.addEventListener("pointerup",e=>{if(e.pointerType==="touch")scheduleTouchChartTooltipDismiss(hide);});
+ hit.addEventListener("pointerleave",e=>{if(e.pointerType!=="touch")hide();});
+ hit.addEventListener("pointercancel",hide);
+ hit.addEventListener("keydown",e=>{if(!["ArrowLeft","ArrowRight"].includes(e.key))return;e.preventDefault();let i=coords.findIndex(p=>p.x===Number(dot.getAttribute("cx")));if(i<0)i=0;i=Math.max(0,Math.min(coords.length-1,i+(e.key==="ArrowRight"?1:-1)));show(coords[i],{clientX:window.innerWidth/2,clientY:Math.max(80,window.innerHeight/2)});});
 }
+// Grafikler kutularının piksel boyutunda çizilir; yazılar küçülmesin diye saat etiketleri sığdığı kadar seyreltilir.
+function stationChartBox(holder){
+ const width=Math.round(holder&&holder.clientWidth||0),height=Math.round(holder&&holder.clientHeight||0);
+ const fits=width>=200&&height>=80;
+ if(holder&&holder.dataset)holder.dataset.drawnWidth=String(fits?width:0);
+ return fits?{width,height}:{width:560,height:200};
+}
+function stationHourLabelTimes(start,chartEnd,plotWidth){
+ const step=[2,3,4,6,8,12].find(hours=>(24/hours+1)*36<=plotWidth+36)||12;
+ const times=[];
+ for(let t=start;t<=chartEnd;t+=step*3600000)times.push(t);
+ return times;
+}
+function renderStationTemperatureTrend(samples,stationName){
+ const holder=$("station-temperature-trend"),meta=$("station-trend-meta");if(!holder)return;
+ const now=Date.now(),windowMs=86400000,bucketMs=600000;
+ // Sıcaklık ve yağış grafiği aynı saat sınırlarını kullanır.
+ const chartEnd=Math.floor(now/3600000)*3600000,start=chartEnd-windowMs;
+ const valid=(Array.isArray(samples)?samples:[]).map(s=>({time:Date.parse(s.observed_at_utc||s.logged_at_utc||s.fetched_at_utc||""),temperature:stationReading(s.temperature_2m_c)})).filter(s=>Number.isFinite(s.time)&&Number.isFinite(s.temperature)&&s.time>=start&&s.time<=now).sort((x,y)=>x.time-y.time);
+ const bins=[];for(let t=start;t<now;t+=bucketMs)bins.push({start:t,values:[]});
+ valid.forEach(s=>{const i=Math.floor((s.time-start)/bucketMs);if(i>=0&&i<bins.length)bins[i].values.push(s.temperature);});
+ const data=bins.map((bin,index)=>({index,start:bin.start,count:bin.values.length,min:bin.values.length?Math.min(...bin.values):null,max:bin.values.length?Math.max(...bin.values):null,mean:bin.values.length?bin.values.reduce((a,v)=>a+v,0)/bin.values.length:null})).filter(x=>x.count);
+ const coverage=valid.length?Math.min(24,Math.max(0,(now-valid[0].time)/3600000)):0;
+ if(meta)meta.textContent=stationName+" · "+valid.length+" kayıt · "+(coverage>=23.9?"24 saat arşiv kapsamı":"arşiv kapsamı "+fmt(coverage,1)+" saat")+" · 10 dk ortalama / min–maks";
+ const tempRangeBadge=$("station-temp-range-badge");
+ if(!data.length){
+  if(tempRangeBadge){tempRangeBadge.hidden=true;tempRangeBadge.textContent="";}
+  holder.innerHTML='<div class="station-trend-empty">İlk sıcaklık kaydı bekleniyor. '+esc(stationName)+' ölçümleri geldikçe grafik dolacak.</div>';return;
+ }
+ const maxSample=valid.reduce((best,s)=>!best||s.temperature>best.temperature?s:best,null);
+ const minSample=valid.reduce((best,s)=>!best||s.temperature<best.temperature?s:best,null);
+ if(tempRangeBadge&&maxSample&&minSample){tempRangeBadge.hidden=false;tempRangeBadge.textContent="24 saatte min "+fmt(minSample.temperature,1)+" °C · max "+fmt(maxSample.temperature,1)+" °C";}
+ const vals=valid.map(s=>s.temperature);let low=Math.floor(Math.min(...vals)-.5),high=Math.ceil(Math.max(...vals)+.5);if(high-low<2){low-=.5;high+=.5;}
+ const box=stationChartBox(holder);
+ const width=box.width,height=box.height,left=40,right=12,top=12,bottom=24,pw=width-left-right,ph=height-top-bottom;
+ const xt=t=>left+(t-start)/windowMs*pw,yv=v=>top+(high-v)/(high-low)*ph,xb=p=>xt(p.start+bucketMs/2);
+ const ticks=[];const tickStep=Math.max(1,Math.ceil((high-low)/Math.max(2,Math.floor(ph/18))));for(let v=Math.ceil(low);v<=Math.floor(high);v+=tickStep)ticks.push(v);
+ const grid=ticks.map(v=>'<line x1="'+left+'" y1="'+yv(v)+'" x2="'+(width-right)+'" y2="'+yv(v)+'" stroke="rgba(190,218,228,.17)" stroke-dasharray="3 5"/><text x="'+(left-9)+'" y="'+(yv(v)+3.5)+'" fill="#a8bfca" font-size="10" text-anchor="end">'+esc(fmt(v,1))+'</text>').join("");
+ const vgrid=bins.map((p,i)=>i%12? "":'<line x1="'+xt(p.start)+'" y1="'+top+'" x2="'+xt(p.start)+'" y2="'+(height-bottom)+'" stroke="rgba(190,218,228,.13)" stroke-dasharray="2 5"/>').join("");
+ const groups=[];data.forEach(p=>{const g=groups[groups.length-1];if(!g||p.index!==g[g.length-1].index+1)groups.push([p]);else g.push(p);});
+ const line=groups.map(g=>g.map((p,i)=>(i?"L":"M")+xb(p).toFixed(1)+" "+yv(p.mean).toFixed(1)).join(" ")).join(" ");
+ const area=groups.filter(g=>g.length>1).map(g=>g.map((p,i)=>(i?"L":"M")+xb(p).toFixed(1)+" "+yv(p.mean).toFixed(1)).join(" ")+" L "+xb(g[g.length-1])+" "+(height-bottom)+" L "+xb(g[0])+" "+(height-bottom)+" Z").join(" ");
+ const ranges=data.map(p=>{const x=xb(p),y1=yv(p.max),y2=yv(p.min),c=4.5;return '<path d="M'+x+' '+y1+'V'+y2+' M'+(x-c)+' '+y1+'h'+(2*c)+' M'+(x-c)+' '+y2+'h'+(2*c)+'" stroke="rgba(125,211,215,.78)" stroke-width="1.7" fill="none"/>';}).join("");
+ const labels=stationHourLabelTimes(start,chartEnd,pw).map(t=>{
+  const label=new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(t));
+  return '<text x="'+xt(t)+'" y="'+(height-7)+'" fill="#a8bfca" font-size="10" text-anchor="middle">'+label+'</text>';
+ }).join("");
+ const last=data[data.length-1],lx=xb(last),ly=yv(last.mean);
+ // Kayıt olmayan aralıklar: gerçek veri gibi çizmek yerine kesikli köprü + açıklama.
+ const gapPath=groups.slice(1).map((g,i)=>{const p=groups[i][groups[i].length-1],q=g[0],mins=Math.round((q.start-p.start)/60000)-10;return '<path d="M'+xb(p).toFixed(1)+' '+yv(p.mean).toFixed(1)+' L'+xb(q).toFixed(1)+' '+yv(q.mean).toFixed(1)+'" fill="none" stroke="rgba(142,219,210,.45)" stroke-width="1.6" stroke-dasharray="2 6" stroke-linecap="round"><title>Bu aralıkta ('+mins+' dk) kayıt yok</title></path>';}).join("");
+ holder.innerHTML='<svg viewBox="0 0 '+width+' '+height+'" role="img" aria-label="'+esc(stationName)+' son 24 saat sıcaklık geçmişi; 10 dakikalık ortalama, minimum ve maksimum"><defs><linearGradient id="station-trend-area" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#8edbd2" stop-opacity=".22"/><stop offset="100%" stop-color="#8edbd2" stop-opacity=".015"/></linearGradient></defs>'+vgrid+grid+'<path d="'+area+'" fill="url(#station-trend-area)"/>'+ranges+gapPath+'<path d="'+line+'" fill="none" stroke="#8edbd2" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="'+lx+'" cy="'+ly+'" r="6" fill="#f1fff9" stroke="#a4e7d5" stroke-width="1.5"/>'+labels+'</svg>';
+ if(meta)meta.textContent=stationName+" · "+valid.length+" kayıt · son ölçüm "+fmt(valid[valid.length-1].temperature,1)+" °C · 10 dk ortalama / min–maks";
+ const svg=holder.querySelector("svg");
+ attachStationHistoryTooltip(holder,svg,data.map(p=>({x:xb(p),y:yv(p.mean),time:p.start+bucketMs/2,valueLabel:fmt(p.mean,1)+" °C ortalama",detail:"10 dk · Min "+fmt(p.min,1)+" °C · Maks "+fmt(p.max,1)+" °C · "+p.count+" kontrol"})),width,height,top,bottom,"#7dd3d7");
+}
+function renderStationRainTrend(samples,stationName,currentObservation){
+ const holder=$("station-rain-trend"),meta=$("station-rain-meta");if(!holder)return;
+ const title=$("station-rain-title"),caption=$("station-rain-caption");
+ if(title)title.textContent="Yağış";
+ if(caption)caption.textContent="mm · kayan 1 saatlik toplam";
+ const now=Date.now(),windowMs=86400000,hourMs=3600000;
+ // Sıcaklık grafiğiyle aynı eksen: tam saat sınırları, içinde bulunulan saat sağ kenarda geçici nokta.
+ const chartEnd=Math.floor(now/hourMs)*hourMs,start=chartEnd-windowMs;
+ const rows=Array.isArray(samples)?samples.slice():[];
+ if(currentObservation&&stationNumeric(currentObservation.precipitation_1h_mm)){
+  rows.push({observed_at_utc:currentObservation.observed_at_utc||currentObservation.fetched_at_utc,precipitation_1h_mm:currentObservation.precipitation_1h_mm});
+ }
+ // MGM precipitation_1h_mm kayan bir saatlik toplamdır; her saat dilimine son ölçüm alınır.
+ const rawByTime=new Map();
+ rows.forEach(sample=>{
+  const time=Date.parse(sample.observed_at_utc||sample.logged_at_utc||"");
+  const mm=sample.precipitation_1h_mm==null?NaN:Number(sample.precipitation_1h_mm);
+  if(Number.isFinite(time)&&time>=start&&time<=now&&Number.isFinite(mm)&&mm>=0)rawByTime.set(time,{time,mm});
+ });
+ const hourlyPoints=new Map();
+ [...rawByTime.values()].sort((a,b)=>a.time-b.time).forEach(point=>{
+  const slot=Math.floor(point.time/hourMs);
+  const previous=hourlyPoints.get(slot);
+  if(!previous||point.time>previous.time)hourlyPoints.set(slot,point);
+ });
+ const points=[...hourlyPoints.values()].sort((a,b)=>a.time-b.time);
+ const rainRangeBadge=$("station-rain-range-badge");
+ if(!points.length){
+  if(rainRangeBadge){rainRangeBadge.hidden=true;rainRangeBadge.textContent="";}
+  holder.innerHTML='<div class="station-trend-empty">MGM saatlik yağış arşivi henüz oluşuyor. İlk ölçüm geldiğinde grafik otomatik başlayacak.</div>';
+  if(meta)meta.textContent=stationName+" · MGM · saatlik arşiv oluşturuluyor";
+  return;
+ }
+ const box=stationChartBox(holder);
+ const width=box.width,height=box.height,left=40,right=12,top=12,bottom=24,pw=width-left-right,ph=height-top-bottom;
+ const lo=0,hi=Math.max(1,Math.ceil(Math.max(...points.map(point=>point.mm))+1));
+ const x=t=>left+(t-start)/windowMs*pw,y=v=>top+(hi-v)*ph/(hi-lo);
+ const grid=[0,1,2,3,4].map(j=>{const v=lo+(hi-lo)*j/4,yy=y(v);return '<line x1="'+left+'" y1="'+yy+'" x2="'+(width-right)+'" y2="'+yy+'" stroke="rgba(190,218,228,.17)" stroke-dasharray="3 5"/><text x="'+(left-9)+'" y="'+(yy+3.5)+'" fill="#a8bfca" font-size="10" text-anchor="end">'+esc(fmt(v,1))+'</text>';}).join("");
+ const labels=stationHourLabelTimes(start,chartEnd,pw).map(t=>{
+  const label=new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(t));
+  return '<text x="'+x(t)+'" y="'+(height-7)+'" fill="#a8bfca" font-size="10" text-anchor="middle">'+label+'</text>';
+ }).join("");
+ const groups=[];
+ points.forEach(point=>{
+  const group=groups[groups.length-1];
+  if(!group||point.time-group[group.length-1].time>90*60000)groups.push([point]);
+  else group.push(point);
+ });
+ const path=g=>g.map((point,index)=>(index?"L":"M")+x(point.time).toFixed(1)+" "+y(point.mm).toFixed(1)).join(" ");
+ const line=groups.map(path).join(" ");
+ const area=groups.filter(g=>g.length>1).map(g=>path(g)+" L "+x(g[g.length-1].time).toFixed(1)+" "+(height-bottom)+" L "+x(g[0].time).toFixed(1)+" "+(height-bottom)+" Z").join(" ");
+ const gapLine=groups.slice(1).map((g,i)=>{const a=groups[i][groups[i].length-1],b=g[0];return "M"+x(a.time).toFixed(1)+" "+y(a.mm).toFixed(1)+" L"+x(b.time).toFixed(1)+" "+y(b.mm).toFixed(1);}).join(" ");
+ const gap=gapLine?'<path d="'+gapLine+'" fill="none" stroke="rgba(142,219,210,.38)" stroke-width="1.6" stroke-dasharray="2 6" stroke-linecap="round"><title>Bu aralıkta arşiv verisi yok</title></path>':"";
+ const singles=groups.filter(g=>g.length===1).map(g=>'<circle cx="'+x(g[0].time).toFixed(1)+'" cy="'+y(g[0].mm).toFixed(1)+'" r="3" fill="#8edbd2"/>').join("");
+ const last=points[points.length-1];
+ const targets=points.map(point=>{
+  const provisional=((Math.floor(point.time/hourMs)+1)*hourMs>now);
+  return '<circle cx="'+x(point.time).toFixed(1)+'" cy="'+y(point.mm).toFixed(1)+'" r="6" fill="transparent"><title>'+esc(chartDateTimeTR(point.time))+' · son 1 saatte '+fmt(point.mm,1)+' mm'+(provisional?' (saat dolmadı, artabilir)':'')+'</title></circle>';
+ }).join("");
+ const lastDot='<circle cx="'+x(last.time).toFixed(1)+'" cy="'+y(last.mm).toFixed(1)+'" r="6" fill="#f1fff9" stroke="#a4e7d5" stroke-width="1.5"/>';
+ holder.innerHTML='<svg viewBox="0 0 '+width+' '+height+'" role="img" aria-label="'+esc(stationName)+' son 24 saatteki saatlik kayan yağış toplamı; her saatten bir ölçüm">'+grid+gap+'<path d="'+area+'" fill="rgba(125,211,215,.10)" stroke="none"/><path d="'+line+'" fill="none" stroke="#8edbd2" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>'+singles+lastDot+targets+labels+'</svg>';
+ const completedPoints=points.filter(point=>((Math.floor(point.time/hourMs)+1)*hourMs<=now));
+ const latest=completedPoints.length?completedPoints[completedPoints.length-1]:points[points.length-1];
+ if(rainRangeBadge){
+  const peak=points.reduce((best,p)=>!best||p.mm>best.mm?p:best,null);
+  // Arşiv 24 saatten kısaysa gerçek süreyi yaz.
+  const spanHours=(points[points.length-1].time-points[0].time)/3600000;
+  const spanLabel=spanHours>=22.9?"24 saatte max":spanHours<1?"Arşivde max":"Arşivdeki "+fmt(spanHours,0)+" saatte max";
+  if(peak){rainRangeBadge.hidden=false;rainRangeBadge.textContent=spanLabel+" "+fmt(peak.mm,1)+" mm / 1 sa";}
+  else{rainRangeBadge.hidden=true;rainRangeBadge.textContent="";}
+ }
+ const latestIsProvisional=((Math.floor(latest.time/hourMs)+1)*hourMs>now);
+ const coverageHours=Math.max(0,(latest.time-points[0].time)/3600000);
+ const coverageNote=coverageHours<22.9?" · arşiv "+fmt(coverageHours,1)+" saattir birikiyor":" · 24 saatlik arşiv";
+ if(meta)meta.textContent=stationName+" · MGM · "+"son 1 saatte "+fmt(latest.mm,1)+" mm"+(latestIsProvisional?" (saat dolmadı, artabilir)":"")+coverageNote;
+ attachStationHistoryTooltip(holder,holder.querySelector("svg"),points.map(point=>{
+  const provisional=((Math.floor(point.time/hourMs)+1)*hourMs>now);
+  return {x:x(point.time),y:y(point.mm),time:point.time,valueLabel:"Son 1 saatte "+fmt(point.mm,1)+" mm",detail:provisional?"Saat dolmadı, değer artabilir":chartDateTimeTR(point.time)};
+ }),width,height,top,bottom,"#8edbd2");
+}
+let lastStationHistoryDocs=null;
 function renderStationHistory(doc,rainDoc){
+ lastStationHistoryDocs={doc,rainDoc};
  const isHome=stationMode==="home";
  const samples=Array.isArray(doc && doc.samples)?doc.samples:[];
  const rainSamples=Array.isArray(rainDoc && rainDoc.samples)?rainDoc.samples:samples;
  const stationLabel=isHome?"Köy Ev · 363 m":"Çanakçı · MGM";
- const tempTitle=isHome?"Köy Ev sıcaklık":"Çanakçı sıcaklık";
- const rainTitle=isHome?"Köy Ev yağış":"Çanakçı yağış";
- $("station-trend-meta").textContent=stationLabel+" · "+samples.length+" kayıt · 10 dk ortalama / min–maks";
- $("station-rain-meta").textContent=stationLabel+" · "+rainSamples.length+" kayıt · 72 saatlik arşiv · saatlik kayan 1 saat toplam";
  $("history-source-note").textContent=isHome?"Sıcaklık ve yağış: Çanakçı MGM gerçek ölçümlerinden +217 m rakım düzeltmesiyle türetilmiş Köy Ev sanal istasyonu.":"Sıcaklık: MGM Çanakçı gözlem geçmişi. Yağış: bağımsız 72 saatlik MGM yağış arşivi.";
- $("station-temperature-trend").innerHTML=svgStationHistory(samples,"temperature_2m_c",tempTitle,"°C");
- // The archive holds 72 h; the badge says "24 saatte", so only use the last 24 h
- // (same window as the chart axis).
- const since24=Date.now()-24*3600000;
- const tempValues=samples.filter(s=>{const t=Date.parse(s.observed_at_utc||s.logged_at_utc||"");return Number.isFinite(t)&&t>=since24}).map(s=>num(s.temperature_2m_c)).filter(v=>v!=null);
- const tempMinMaxBadge=$("station-temperature-minmax");
- if(tempMinMaxBadge){
-  if(tempValues.length){
-   const min=Math.min.apply(null,tempValues),max=Math.max.apply(null,tempValues);
-   tempMinMaxBadge.hidden=false;
-   tempMinMaxBadge.textContent="24 saatte min "+fmt(min)+" °C · max "+fmt(max)+" °C";
-   tempMinMaxBadge.title="Son 24 saatteki minimum ve maksimum sıcaklık";
-  }else{
-   tempMinMaxBadge.hidden=true;
-   tempMinMaxBadge.textContent="";
-   tempMinMaxBadge.removeAttribute("title");
-  }
- }
- $("station-rain-trend").innerHTML=svgStationHistory(rainSamples,"precipitation_1h_mm",rainTitle,"mm");
- const now=Date.now(),hour=3600000,end=Math.floor(now/hour)*hour,start=end-24*hour;
- const byHour=new Map();
- rainSamples.forEach(sample=>{
-  const time=Date.parse(sample.observed_at_utc||sample.logged_at_utc||""),value=num(sample.precipitation_1h_mm);
-  if(!Number.isFinite(time)||time<start||time>=end||value==null)return;
-  const bucket=Math.floor(time/hour),previous=byHour.get(bucket);
-  if(!previous||time>previous.time)byHour.set(bucket,{time,value});
- });
- const hourlyRain=[...byHour.values()].sort((a,b)=>a.time-b.time);
- const maxPoint=hourlyRain.reduce((best,p)=>!best||p.value>best.value?p:best,null);
- const maxBadge=$("station-rain-max");
- if(maxBadge){
-  if(maxPoint){maxBadge.hidden=false;maxBadge.textContent="24 saatte max "+fmt(maxPoint.value)+" mm / 1 sa";maxBadge.title="En yüksek kayan 1 saatlik yağış · "+ts(maxPoint.time);}
-  else{maxBadge.hidden=true;maxBadge.textContent="";maxBadge.removeAttribute("title");}
- }
- bindStationHistoryTooltip("station-temperature-trend");
- bindStationHistoryTooltip("station-rain-trend");
+ renderStationTemperatureTrend(samples,stationLabel);
+ renderStationRainTrend(rainSamples,stationLabel,window.__koyMgmObservation);
 }
+// Grafik kutusunun genişliği değişirse (pencere, telefon döndürme, kartın görünür olması) yeniden çiz.
+(function watchStationChartSize(){
+ let timer=0;
+ const check=()=>{
+  const holder=$("station-temperature-trend");
+  if(!holder||!holder.querySelector("svg")||!lastStationHistoryDocs)return;
+  const width=holder.clientWidth,drawn=Number(holder.dataset.drawnWidth||0);
+  if(width&&Math.abs(width-drawn)>8)renderStationHistory(lastStationHistoryDocs.doc,lastStationHistoryDocs.rainDoc);
+ };
+ const schedule=()=>{clearTimeout(timer);timer=setTimeout(check,150);};
+ const holder=$("station-temperature-trend");
+ if(holder&&typeof ResizeObserver==="function")new ResizeObserver(schedule).observe(holder);
+ window.addEventListener("resize",schedule);
+})();
 function gfsRunLabel(run){
  const date=new Date(run && run.run_id_utc||"");
  if(!Number.isFinite(date.getTime()))return "GFS döngüsü";
