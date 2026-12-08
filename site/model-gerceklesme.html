@@ -44,6 +44,10 @@ h1{font:800 27px/1.1 Manrope,sans-serif;margin:5px 0}
 .dday .chip.top{background:rgba(125,211,215,.12)}
 .dday .chip.top b{color:#7dd3d7}
 .dday .dd-note{font-size:11px;color:#9bb1bf;margin:2px 2px 8px}
+.day-matrix{margin:0 0 10px}
+.day-matrix td.best{color:#7dd3d7;font-weight:800}
+.day-matrix tr.avg td{border-top:1px solid rgba(125,211,215,.3);font-weight:800}
+.day-matrix small{color:#9bb1bf;font-weight:600}
 .dday.avg{margin-top:6px;border:1px solid rgba(125,211,215,.22);border-radius:10px;padding:3px 8px;background:rgba(125,211,215,.05)}
 .dday.avg .sm{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:8px 2px}
 .freeze{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
@@ -763,7 +767,13 @@ function render(snapshot,scores,scoreDoc){
      '<div class="dd-note">'+matched+' ortak dilim puanlandı. Hata değerleri alt satırlarda ± ile gösterilir; verisi olmayan alan çıkarılıp kalan ağırlıklar oranlanır.</div>'+
      '<div class="table-wrap"><table><thead><tr><th>Alan</th>'+order.map(m=>'<th>'+NAME[m]+'</th>').join("")+'</tr></thead><tbody>'+body+'</tbody></table></div></details>';
  }).join("");
- const avgRow=MODELS.some(m=>scores[m].dailyAverage!=null)?'<div class="dday avg"><div class="sm"><span class="dd-date">Günlerin ortalaması</span>'+chips(m=>scores[m].dailyAverage)+'</div></div>':"";
+ // Day × model table: every day is scored on its own measurements only, independent of the other days.
+ const scoredDays=days.map(d=>{const key=localDayKey(d.getTime());return{d,key,docs:MODELS.map(m=>scores[m].byDay?.[key])};}).filter(x=>x.docs.some(doc=>doc&&doc.score!=null));
+ const bestOf=values=>Math.max(...values.map(v=>v==null?-1:v));
+ const matrixCells=values=>{const top=bestOf(values);return values.map(v=>'<td'+(v!=null&&v===top?' class="best"':'')+'>'+fmt(v,1)+'</td>').join("");};
+ const avgRow=scoredDays.length?'<div class="table-wrap"><table class="day-matrix"><thead><tr><th>Gün (kendi ölçümleriyle)</th>'+MODELS.map(m=>'<th>'+NAME[m]+'</th>').join("")+'<th>Dilim</th></tr></thead><tbody>'+
+   scoredDays.map(x=>'<tr><td>'+x.d.toLocaleDateString("tr-TR",{day:"numeric",month:"short",timeZone:"Europe/Istanbul"})+'</td>'+matrixCells(x.docs.map(doc=>doc?.score??null))+'<td><small>'+Math.max(...MODELS.map(m=>scores[m].daily?.[x.key]||0))+'</small></td></tr>').join("")+
+   '<tr class="avg"><td>Günlerin ortalaması</td>'+matrixCells(MODELS.map(m=>scores[m].dailyAverage??null))+'<td></td></tr></tbody></table></div>':"";
  document.getElementById("daily").innerHTML=avgRow+dayHtml;
  document.getElementById("runs").innerHTML=MODELS.map(m=>{const x=snapshot.models[m];return '<div><b>'+NAME[m]+'</b>Başlangıç: '+new Date(x.run_id_utc).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",hour12:false})+' TSİ<br>Geçerlilik: '+x.forecast_6_hourly.length+' tahmin saati</div>';}).join("");
 }
