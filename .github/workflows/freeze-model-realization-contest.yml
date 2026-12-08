@@ -36,11 +36,11 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Freeze four model outputs and the upper-air values of the same runs
+      - name: Freeze four models (Open-Meteo, 360 h) with their run times
         env:
           CONTEST_ID: ${{ inputs.contest_id }}
           CONTEST_DAYS: "15"
-        run: node scripts/freeze_model_realization_contest.mjs
+        run: node scripts/freeze_model_realization_contest.mjs 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Publish frozen snapshot
         env:

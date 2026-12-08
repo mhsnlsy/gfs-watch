@@ -1,40 +1,51 @@
 #!/usr/bin/env node
 "use strict";
 
-// Freezes the four model outputs (and the AIFS/AIGFS upper-air values of the
-// SAME runs) for one further realization contest, e.g. CONTEST_ID=2026-12-08.
+// Freezes the four models (GFS, ECMWF IFS, ECMWF AIFS, NCEP AIGFS) for one
+// further realization contest, e.g. CONTEST_ID=2026-12-08, from Open-Meteo.
+// All four publish 360-hour forecasts there, so the whole contest can be scored.
 // The first contest (data/model-realization-*.json without an id) is untouched.
 //
 //   CONTEST_ID=2026-12-08 node scripts/freeze_model_realization_contest.mjs
 //
-// Nothing is written unless every model and every upper-air value was captured,
-// and an existing frozen snapshot is never replaced.
+// Each model run is identified by Open-Meteo's own metadata
+// (last_run_initialisation_time). Nothing is written unless every model returned
+// a full surface forecast, the run time was read, and the run did not change
+// while downloading. An existing frozen snapshot is never replaced.
 
 import fs from "node:fs";
 import path from "node:path";
 
-const BASE = process.env.WORKER_BASE || "https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev";
+const API = process.env.OPEN_METEO_BASE || "https://api.open-meteo.com";
 const CONTEST_ID = process.env.CONTEST_ID || process.argv[2] || "";
 const CONTEST_DAYS = Number(process.env.CONTEST_DAYS || 15);
+const MIN_COVERAGE_HOURS = Number(process.env.MIN_COVERAGE_HOURS || 300);
+const RETRY_WAIT_MS = Number(process.env.RETRY_WAIT_MS || 20000);
+const POINT = { name: "Istanbul", latitude: 41.09068801924453, longitude: 28.94343618192323 };
 const DATA_DIR = path.join(process.cwd(), "site", "data");
 const SNAPSHOT_OUT = path.join(DATA_DIR, `model-realization-${CONTEST_ID}-snapshot.json`);
 const UPPER_OUT = path.join(DATA_DIR, `model-realization-${CONTEST_ID}-upper.json`);
 const HOUR_MS = 60 * 60 * 1000;
+const SIX_HOURS_MS = 6 * HOUR_MS;
 const TR_MONTHS = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
 
+// Open-Meteo model parameter names are tried in order; the first one that returns
+// a forecast is used. `meta` lists the metadata directory names to try.
+const MODEL_SOURCES = {
+  gfs: { label: "GFS", params: ["gfs025", "gfs_global", "gfs_seamless"], meta: ["ncep_gfs025", "ncep_gfs013"] },
+  ecmwf: { label: "ECMWF IFS", params: ["ecmwf_ifs025"], meta: ["ecmwf_ifs025"] },
+  aifs: { label: "ECMWF AIFS", params: ["ecmwf_aifs025_single", "ecmwf_aifs025"], meta: ["ecmwf_aifs025_single", "ecmwf_aifs025"] },
+  aigfs: { label: "NCEP AIGFS", params: ["ncep_aigfs025", "aigfs025"], meta: ["ncep_aigfs025", "aigfs025"] }
+};
+const HOURLY = [
+  "temperature_2m", "precipitation", "wind_speed_10m", "wind_direction_10m",
+  "temperature_850hPa", "temperature_500hPa", "wind_speed_850hPa", "wind_direction_850hPa"
+];
+
 async function getJson(url) {
-  const response = await fetch(url, { headers: { "User-Agent": "istanbulunhavasi-model-realization/1.0" } });
+  const response = await fetch(url, { headers: { "User-Agent": "istanbulunhavasi-model-realization/2.0" } });
   if (!response.ok) throw new Error(url + " -> HTTP " + response.status);
   return response.json();
-}
-
-function sortedRuns(doc, kind) {
-  let runs = [];
-  if (kind === "gfs") runs = doc.comparison_runs || doc.runs || [];
-  if (kind === "ecmwf") runs = doc.runs || [];
-  if (kind === "aifs" || kind === "aigfs") runs = doc.models?.[kind]?.runs || [];
-  return [...runs].filter(x => x && x.run_id_utc).sort((a, b) =>
-    Date.parse(b.run_id_utc) - Date.parse(a.run_id_utc));
 }
 
 function localDate(time) {
@@ -50,8 +61,125 @@ function istanbulText(time) {
 }
 
 function istanbulIso(time) {
-  const d = new Date(time + 3 * HOUR_MS);
-  return d.toISOString().replace("Z", "").replace(/\.\d+$/, "") + "+03:00";
+  return new Date(time + 3 * HOUR_MS).toISOString().replace("Z", "").replace(/\.\d+$/, "") + "+03:00";
+}
+
+// Open-Meteo's model run: init time of the newest run (unix seconds in meta.json).
+async function readRun(model) {
+  const errors = [];
+  for (const dir of MODEL_SOURCES[model].meta) {
+    try {
+      const meta = await getJson(`${API}/data/${dir}/static/meta.json`);
+      const init = Number(meta.last_run_initialisation_time);
+      if (!Number.isFinite(init) || init <= 0) throw new Error("last_run_initialisation_time yok");
+      const stamp = value => Number.isFinite(Number(value)) && Number(value) > 0
+        ? new Date(Number(value) * 1000).toISOString() : null;
+      return {
+        dir,
+        run_id_utc: new Date(init * 1000).toISOString(),
+        available_at_utc: stamp(meta.last_run_availability_time),
+        modified_at_utc: stamp(meta.last_run_modification_time)
+      };
+    } catch (error) {
+      errors.push(dir + ": " + error.message);
+    }
+  }
+  throw new Error(model + " için Open-Meteo çalışma zamanı (meta.json) okunamadı: " + errors.join(" | "));
+}
+
+async function readForecast(model) {
+  const errors = [];
+  for (const param of MODEL_SOURCES[model].params) {
+    const url = `${API}/v1/forecast?latitude=${POINT.latitude}&longitude=${POINT.longitude}` +
+      `&hourly=${HOURLY.join(",")}&models=${param}&wind_speed_unit=kmh&timezone=GMT&forecast_days=16`;
+    try {
+      const doc = await getJson(url);
+      if (!doc.hourly?.time?.length || !Array.isArray(doc.hourly.temperature_2m)) throw new Error("hourly boş");
+      return { param, doc };
+    } catch (error) {
+      errors.push(param + ": " + error.message);
+    }
+  }
+  throw new Error(model + " için Open-Meteo tahmini alınamadı: " + errors.join(" | "));
+}
+
+function build(model, run, forecast) {
+  const { hourly } = forecast.doc;
+  const at = new Map(hourly.time.map((t, i) => [Date.parse(t + "Z"), i]));
+  const value = (name, time) => {
+    const index = at.get(time);
+    const v = index === undefined ? null : hourly[name]?.[index];
+    return v === null || v === undefined || !Number.isFinite(Number(v)) ? null : Number(v);
+  };
+  const initTime = Date.parse(run.run_id_utc);
+  const times = [...at.keys()].sort((a, b) => a - b);
+  const withTemperature = times.filter(time => value("temperature_2m", time) !== null);
+  const coverageHours = withTemperature.length ? (withTemperature.at(-1) - initTime) / HOUR_MS : 0;
+  if (!(coverageHours >= MIN_COVERAGE_HOURS)) {
+    throw new Error(model + ": tahmin yalnızca " + Math.round(coverageHours) + " saat ileri gidiyor (en az " + MIN_COVERAGE_HOURS + " bekleniyor)");
+  }
+
+  const surface = [];
+  const upper = [];
+  for (const time of times) {
+    if (time < initTime || time % SIX_HOURS_MS !== 0) continue;
+    const temperature = value("temperature_2m", time);
+    const windSpeed = value("wind_speed_10m", time);
+    if (temperature === null || windSpeed === null) continue;
+    // 6-hour total ending at the valid time, from the six hourly values.
+    const hourlyRain = Array.from({ length: 6 }, (_, i) => value("precipitation", time - i * HOUR_MS));
+    const rain = hourlyRain.includes(null) ? null : hourlyRain.reduce((a, b) => a + b, 0);
+    const iso = new Date(time).toISOString();
+    surface.push({
+      forecast_hour: (time - initTime) / HOUR_MS,
+      valid_time_utc: iso,
+      valid_time_istanbul: istanbulIso(time),
+      temperature_2m_c: temperature,
+      wind_speed_10m_kmh: windSpeed,
+      wind_direction_10m_deg: value("wind_direction_10m", time),
+      precipitation_6h_mm: rain === null ? null : Math.round(rain * 100) / 100,
+      precipitation_interval_hours: 6
+    });
+    upper.push({
+      valid_time_utc: iso,
+      temperature_850hpa_c: value("temperature_850hPa", time),
+      temperature_500hpa_c: value("temperature_500hPa", time),
+      wind_speed_850hpa_kmh: value("wind_speed_850hPa", time),
+      wind_direction_850hpa_deg: value("wind_direction_850hPa", time)
+    });
+  }
+  if (!surface.length) throw new Error(model + ": 6 saatlik tahmin noktası çıkmadı");
+  const hasUpper = upper.some(p => p.temperature_850hpa_c !== null && p.temperature_500hpa_c !== null) &&
+    upper.some(p => p.wind_speed_850hpa_kmh !== null);
+  return {
+    snapshot: {
+      model,
+      source: "open-meteo",
+      open_meteo_model: forecast.param,
+      run_id_utc: run.run_id_utc,
+      published_at_utc: run.available_at_utc || run.modified_at_utc,
+      location: {
+        name: POINT.name, latitude: POINT.latitude, longitude: POINT.longitude,
+        nearest_grid_latitude: forecast.doc.latitude ?? null, nearest_grid_longitude: forecast.doc.longitude ?? null
+      },
+      coverage_hours: coverageHours,
+      forecast_6_hourly: surface
+    },
+    upper: hasUpper ? { run_id_utc: run.run_id_utc, points: upper } : null
+  };
+}
+
+async function captureModel(model) {
+  // The run must be the same before and after the download, or it is retried.
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const before = await readRun(model);
+    const forecast = await readForecast(model);
+    const after = await readRun(model);
+    if (before.run_id_utc === after.run_id_utc) return build(model, after, forecast);
+    console.warn(model + ": indirme sırasında çalışma değişti, yeniden deneniyor (" + attempt + "/3)");
+    await new Promise(resolve => setTimeout(resolve, RETRY_WAIT_MS));
+  }
+  throw new Error(model + ": çalışma zamanı sürekli değişiyor, dondurma yapılmadı");
 }
 
 async function main() {
@@ -63,65 +191,20 @@ async function main() {
     throw new Error("Bu yarışma için dondurulmuş snapshot zaten var. Taban çizgisi değiştirilmiyor: " + SNAPSHOT_OUT);
   }
 
-  const stamp = Date.now();
-  const [gfs, ecmwf, ai, aiFull] = await Promise.all([
-    getJson(BASE + "/gfs/comparison?freeze=" + stamp),
-    getJson(BASE + "/api/ecmwf/comparison?freeze=" + stamp),
-    getJson(BASE + "/ai/verification?runs=4&table=0&freeze=" + stamp),
-    getJson(BASE + "/ai/verification?freeze=" + stamp)
-  ]);
+  const captured = {};
+  for (const model of Object.keys(MODEL_SOURCES)) captured[model] = await captureModel(model);
 
-  const models = {};
-  for (const [name, doc] of [["gfs", gfs], ["ecmwf", ecmwf], ["aifs", ai], ["aigfs", ai]]) {
-    const run = sortedRuns(doc, name)[0] || null;
-    if (!run) throw new Error("Latest " + name + " run bulunamadı");
-    const points = Array.isArray(run.forecast_6_hourly) ? run.forecast_6_hourly : [];
-    if (!points.length) throw new Error(name + " için forecast_6_hourly boş");
-    models[name] = {
-      model: name,
-      run_id_utc: run.run_id_utc,
-      published_at_utc: run.published_at_utc || run.updated_at_utc || null,
-      location: run.location || null,
-      forecast_6_hourly: points
-    };
-  }
-
-  // Upper-air (850/500 hPa temperature, 850 hPa wind) of the very same AI runs.
-  const upperModels = {};
-  for (const key of ["aifs", "aigfs"]) {
-    const wanted = Date.parse(models[key].run_id_utc);
-    const run = (aiFull.models?.[key]?.runs || []).find(item => Date.parse(item.run_id_utc) === wanted);
-    if (!run) throw new Error(key + ": dondurulan çalışma " + models[key].run_id_utc + " tam doğrulama verisinde yok");
-    const points = (run.radiosonde_forecast_6_hourly || []).map(p => ({
-      valid_time_utc: p.valid_time_utc,
-      temperature_850hpa_c: p.temperature_850hpa_c ?? null,
-      temperature_500hpa_c: p.temperature_500hpa_c ?? null
-    }));
-    if (!points.some(p => p.temperature_850hpa_c !== null && p.temperature_500hpa_c !== null)) {
-      throw new Error(key + ": dondurulan çalışmada 850/500 hPa sıcaklık yok");
-    }
-    // 850 hPa wind lives in the 3-hour table rows of the same run.
-    const rows = new Map((run.forecast_3_hourly || []).map(p => [Date.parse(p.valid_time_utc), p]));
-    for (const point of points) {
-      const row = rows.get(Date.parse(point.valid_time_utc));
-      point.wind_speed_850hpa_kmh = row?.wind_speed_850hpa_kmh ?? null;
-      point.wind_direction_850hpa_deg = row?.wind_direction_850hpa_deg ?? null;
-    }
-    if (!points.some(p => p.wind_speed_850hpa_kmh !== null)) throw new Error(key + ": dondurulan çalışmada 850 hPa rüzgâr yok");
-    upperModels[key] = { run_id_utc: run.run_id_utc, points };
-  }
-
-  // Contest window: starts at the top of the hour of the freeze (only strictly
-  // later valid times count) and runs CONTEST_DAYS local days after that day.
   const frozenAt = Date.now();
   const startedAt = Math.floor(frozenAt / HOUR_MS) * HOUR_MS;
   const day = localDate(startedAt);
   const validUntil = Date.UTC(day.y, day.m, day.d + CONTEST_DAYS, 20, 59, 59);
   const startText = istanbulText(startedAt);
+  const upperMissing = Object.keys(captured).filter(model => !captured[model].upper);
 
   const snapshot = {
     schema: "istanbul-model-realization.v1",
     contest_id: CONTEST_ID,
+    data_source: "open-meteo",
     frozen_at_utc: new Date(frozenAt).toISOString(),
     started_at_utc: new Date(startedAt).toISOString(),
     started_at_istanbul: istanbulIso(startedAt),
@@ -134,29 +217,37 @@ async function main() {
       note: "Puanlama, ilk yarışmayla aynıdır (scripts/model_realization_score_core.mjs).",
       temperature: "100 - 25 × MAE(°C), 0–100",
       precipitation: "50% yağış var/yok isabeti + 50% miktar puanı; miktar puanı 100 - 20 × MAE(mm)",
-      wind: "50% hız puanı + 50% yön puanı; hız 100 - 10 × MAE(km/sa), yön 100 - 2 × MAE(°)"
+      wind: "50% hız puanı + 50% yön puanı; hız 100 - 10 × MAE(km/sa), yön 100 - 2 × MAE(°)",
+      precipitation_6h: "Open-Meteo saatlik yağışlarının 6 saatlik toplamı (geçerlilik saatinde biten pencere)."
     },
-    models
+    upper_air_missing_models: upperMissing,
+    models: Object.fromEntries(Object.entries(captured).map(([model, item]) => [model, item.snapshot]))
   };
   const upper = {
     captured_at_utc: new Date(frozenAt).toISOString(),
     wind_captured_at_utc: new Date(frozenAt).toISOString(),
-    models: upperModels
+    source: "open-meteo",
+    models: Object.fromEntries(Object.entries(captured).filter(([, item]) => item.upper).map(([model, item]) => [model, item.upper]))
   };
 
   fs.mkdirSync(DATA_DIR, { recursive: true });
   fs.writeFileSync(UPPER_OUT, JSON.stringify(upper, null, 1) + "\n");
   fs.writeFileSync(SNAPSHOT_OUT, JSON.stringify(snapshot, null, 2) + "\n");
+
+  const lines = Object.entries(captured).map(([model, item]) => {
+    const s = item.snapshot;
+    return `${MODEL_SOURCES[model].label.padEnd(11)} çıktı zamanı (run): ${istanbulText(Date.parse(s.run_id_utc))} TSİ = ${s.run_id_utc} · ` +
+      `Open-Meteo: ${s.open_meteo_model} · ufuk: ${Math.round(s.coverage_hours)} saat · ` +
+      `yayın: ${s.published_at_utc || "bilinmiyor"} · 850/500 hPa: ${item.upper ? "var" : "YOK"}`;
+  });
+  console.log("DONDURULAN MODEL ÇIKTILARI\n" + lines.join("\n"));
+  if (upperMissing.length) {
+    console.warn("UYARI: 850/500 hPa verisi olmayan model(ler): " + upperMissing.join(", ") +
+      " — bu bileşenler puandan çıkar, kalan ağırlıklar oranlanır.");
+  }
   console.log(JSON.stringify({
-    contest_id: CONTEST_ID,
-    frozen_at_utc: snapshot.frozen_at_utc,
-    started_at_utc: snapshot.started_at_utc,
-    valid_until_utc: snapshot.valid_until_utc,
-    models: Object.fromEntries(Object.entries(models).map(([k, v]) => [k, {
-      run_id_utc: v.run_id_utc,
-      points: v.forecast_6_hourly.length,
-      last_valid_time_utc: v.forecast_6_hourly.at(-1)?.valid_time_utc
-    }]))
+    contest_id: CONTEST_ID, frozen_at_utc: snapshot.frozen_at_utc,
+    started_at_utc: snapshot.started_at_utc, valid_until_utc: snapshot.valid_until_utc
   }, null, 2));
 }
 
