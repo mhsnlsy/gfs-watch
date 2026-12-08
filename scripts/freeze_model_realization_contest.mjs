@@ -89,14 +89,27 @@ async function readRun(model) {
 }
 
 async function readForecast(model) {
+  // Every candidate name is checked for real data; a name that answers but holds
+  // (almost) only nulls is skipped, and the findings are listed if none works.
   const errors = [];
   for (const param of MODEL_SOURCES[model].params) {
     const url = `${API}/v1/forecast?latitude=${POINT.latitude}&longitude=${POINT.longitude}` +
       `&hourly=${HOURLY.join(",")}&models=${param}&wind_speed_unit=kmh&timezone=GMT&forecast_days=16`;
     try {
       const doc = await getJson(url);
-      if (!doc.hourly?.time?.length || !Array.isArray(doc.hourly.temperature_2m)) throw new Error("hourly boş");
-      return { param, doc };
+      const hourly = doc.hourly;
+      if (!hourly?.time?.length) throw new Error("hourly yok (anahtarlar: " + Object.keys(doc).join(",") + ")");
+      // One model: plain names. Tolerate a "_<model>" suffix the API may add.
+      const pick = name => hourly[name] || hourly[name + "_" + param] || hourly[name + "_" + param.replace(/^ncep_/, "")] || null;
+      const temperature = pick("temperature_2m");
+      if (!Array.isArray(temperature)) throw new Error("temperature_2m yok (anahtarlar: " + Object.keys(hourly).join(",") + ")");
+      const filled = temperature.filter(v => v !== null && v !== undefined).length;
+      if (filled < MIN_COVERAGE_HOURS - 24) {
+        throw new Error("temperature_2m dolu değer " + filled + "/" + temperature.length + " (anahtarlar: " + Object.keys(hourly).join(",") + ")");
+      }
+      const normalized = { ...doc, hourly: { time: hourly.time } };
+      for (const name of HOURLY) normalized.hourly[name] = pick(name) || [];
+      return { param, doc: normalized };
     } catch (error) {
       errors.push(param + ": " + error.message);
     }
