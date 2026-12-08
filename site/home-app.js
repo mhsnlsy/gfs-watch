@@ -633,6 +633,14 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       const futureLows=[...lowBySystem.values()]
         .filter(low=>{
           const id=low.track&&low.track.id;
+          // "GÜNCEL" already means today: a later step of the same day must not
+          // be listed again for a system that is already shown as current.
+          const isToday=low.validTimeUtc&&istanbulDateKey(low.validTimeUtc)===todayKey;
+          if(isToday){
+            const sameSystem=lowCurrent.some(cur=>(id&&cur.track&&cur.track.id===id)
+              ||haversineKmForPressureUI(Number(cur.center.latitude),Number(cur.center.longitude),Number(low.center.latitude),Number(low.center.longitude))<500);
+            if(sameSystem)return false;
+          }
           return !(id&&currentTrackPressure.has(id))||Number(low.center.pressure_hpa)<=currentTrackPressure.get(id)-1.0;
         })
         .sort(chronologicalOrder);
