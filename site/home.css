@@ -834,7 +834,7 @@
     .dashboard-top .station-card{
       display:grid!important;
       grid-template-rows:auto auto auto auto!important;align-items:start!important;align-content:start!important;
-      column-gap:18px!important;row-gap:10px!important;height:auto!important;min-height:0!important;padding:16px 17px 14px!important;
+      column-gap:18px!important;row-gap:10px!important;height:auto!important;min-height:0!important;padding:6px 17px 14px!important;
     }
     .dashboard-top .station-card>.weather-top,.dashboard-top .station-card>.station-switch,
     .dashboard-top .station-card>.station-alert,.dashboard-top .station-card>.station-history-inline{grid-column:1 / -1!important}
