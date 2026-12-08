@@ -109,6 +109,13 @@ const worseResult = calculateModelRealization(worse, [sample, ...windHistory([sa
 assert.ok(worseResult.models.aifs.score < worseResult.models.gfs.score,
   "less accurate forecast receives a lower score");
 
+// Per-day scores: one local day here, 100 for exact forecasts, lower for the worse AIFS.
+assert.deepEqual(Object.keys(result.models.gfs.byDay), ["2026-12-02"]);
+assert.equal(result.models.gfs.byDay["2026-12-02"].score, 100);
+assert.equal(result.models.gfs.dailyAverage, 100, "daily average is the mean of the day scores");
+assert.ok(worseResult.models.aifs.byDay["2026-12-02"].score < 100);
+assert.equal(worseResult.models.aifs.dailyAverage, worseResult.models.aifs.byDay["2026-12-02"].score);
+
 const noObservation = calculateModelRealization(snapshot, [], Date.parse("2026-12-02T19:10:00Z"));
 assert.equal(noObservation.observations.matched_times_by_model.gfs, 0);
 assert.equal(noObservation.models.gfs.score, null,
