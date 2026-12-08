@@ -2104,7 +2104,7 @@ html.ipad-mobile-layout .footer{
     <section class="dashboard-top" aria-label="Çanakçı anlık MGM gözlemi, geçmiş ve 72 saatlik GFS tahmini">
   <div class="dashboard-left">
       <article class="weather-card station-card" id="balmumcu" role="region" aria-labelledby="station-card-title">
-        <div class="weather-top"><div><div class="label">GERÇEK İSTASYON GÖZLEMİ</div><div class="place" id="station-card-title">Köy Ev · 363 m</div></div><span class="model-state" id="freshness">Veri bekleniyor</span></div>
+        <div class="weather-top"><div><div class="label">GERÇEK İSTASYON GÖZLEMİ</div><div class="place" id="station-card-title">Köy Ev · 363 m</div></div><div class="station-card-share-stack" style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:0 0 auto"><span class="model-state" id="freshness">Veri bekleniyor</span><button type="button" id="station-card-share-button" class="briefing-share-button" aria-label="Canlı ölçüm kutusunun görselini paylaş" title="Sadece bu kutuyu paylaş">↗ Paylaş</button></div></div>
         <div class="station-switch" role="group" aria-label="İstasyon seçimi">
           <button type="button" id="station-enka-button" aria-pressed="false">Çanakçı MGM</button>
           <button type="button" id="station-home-button" class="active" aria-pressed="true">Köy Ev · 363 m</button>
@@ -2184,7 +2184,7 @@ html.ipad-mobile-layout .footer{
       </div>
 
       <section class="dashboard-briefing station-briefing-inline" aria-label="Kısa tahmin özeti">
-        <div class="briefing" id="briefing" aria-live="polite">
+        <div class="briefing" id="briefing" aria-live="polite"><div class="briefing-share-head"><span>5 günlük özet</span><button type="button" id="briefing-share-button" class="briefing-share-button" aria-label="Yağış saatleri ve 5 günlük sıcaklık özetini paylaş" title="Yağış saatleri ve 5 günlük sıcaklık özetini paylaş">↗ Paylaş</button></div>
           <div class="briefing-row" id="brief-rain">
             <div class="briefing-k">Yağış saatleri</div>
             <div class="briefing-v" id="brief-rain-lines">Hesaplanıyor…</div>
@@ -2276,6 +2276,13 @@ html.ipad-mobile-layout .footer{
     </div>
   </div>
 </section>  
+<section class="section" id="kar-penceresi" aria-label="10 günlük kar penceresi" data-latitude="KOY_LAT_REMOVED" data-longitude="KOY_LON_REMOVED" data-place="Köy" data-path="/koy">
+      <div class="section-head">
+        <div><div class="section-kicker">ECMWF · AIFS · GFS · 10 GÜN</div><h2>Kar penceresi</h2><p class="section-description">Üç modelin saatlik tahmininde kar veya karla karışık yağmur görünen saatler. Çok model aynı saatte uyuşuyorsa güven yüksektir.</p></div>
+        <div class="section-note">Ortak ıslak termometre kuralı<br>Saatlik · Open-Meteo<br><button type="button" id="snow-window-share-button" class="briefing-share-button" aria-label="Kar penceresi görselini paylaş" title="Kar penceresini paylaş">↗ Paylaş</button></div>
+      </div>
+      <article class="snow-window-card"><div id="snow-window-body"><p class="sw-summary">Yükleniyor…</p></div><p class="sw-note">Faz kararı ıslak termometreyle verilir: 1°'nin altı kar, 3,5°'ye kadar karla karışık yağmur, üstü yağmur. Model tahmini kesin değildir; gün yaklaştıkça güncellenir.</p></article>
+    </section>
 <section class="section koy-climate-section" id="koy-climate" data-climate-panel data-location-key="koy" data-station-key="canakci" data-station-label="MGM Çanakçı" data-coordinates="KOY_LAT_REMOVED°N, KOY_LON_REMOVED°E" data-latitude="KOY_LAT_REMOVED" data-longitude="KOY_LON_REMOVED" aria-label="Bu ay ve uzun dönem klimatoloji">
   <div class="koy-climate-panel">
     <div class="koy-climate-head">
@@ -2351,6 +2358,11 @@ html.ipad-mobile-layout .footer{
     </div>
   </div>
 </section>
+<section class="section" id="hava-kalitesi" aria-label="Hava kalitesi ve UV" data-latitude="KOY_LAT_REMOVED" data-longitude="KOY_LON_REMOVED" data-place="Köy">
+      <div class="section-head"><div><div class="section-kicker">CAMS · OPEN-METEO</div><h2>Hava kalitesi ve UV</h2></div><div class="section-note">Avrupa hava kalitesi endeksi<br>Saatlik · Köy noktası</div></div>
+      <article class="air-quality-card"><div id="air-quality-body"><p class="aq-line">Yükleniyor…</p></div><p class="aq-note">Model tahminidir; ölçüm istasyonu verisi değildir. Kaynak: Copernicus CAMS ensemble, Open-Meteo.</p></article>
+    </section>
+
   <footer class="shell footer"><span><strong data-app-name>İstanbul Havası</strong> <span data-app-version>1.6.1</span></span><span>Veri kaynakları: MGM Çanakçı · MeteoPT GFS · Otomatik yenileme: 5 dakika</span></footer>
   <style>
     #pull-refresh-indicator{position:fixed;z-index:99999;top:calc(env(safe-area-inset-top,0px) + 9px);left:50%;transform:translate(-50%,-150%);opacity:0;pointer-events:none;display:flex;align-items:center;gap:9px;padding:10px 15px;border:1px solid rgba(125,211,215,.35);border-radius:999px;background:rgba(8,25,39,.96);color:#d8f7f1;font:600 12px "DM Sans",sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.32);transition:transform .18s ease,opacity .18s ease}
@@ -2529,7 +2541,9 @@ html.ipad-mobile-layout .footer{
     <script src="./gfs-comparison-tooltip.js?v=20261208-inceleme-1&app=1.6.1"></script>
     <script src="./gfs-cycle-theme.js?v=20261111-theme-fix-1&app=1.6.1"></script>
     <script src="./gfs-api-config.js?v=20261111-api-config-1&app=1.6.1"></script>
-    <script src="./koy.js?v=20261208-mobil-2&app=1.6.1" defer></script>
+    <script src="./koy.js?v=20261208-paylas-1&app=1.6.1" defer></script>
+    <script src="./snow-window.js?v=20261208-koy-1" defer></script>
+    <script src="./air-quality.js?v=20261208-koy-1" defer></script>
     <script src="./precipitation-type.js?v=20261206-snow-rule-1" defer></script>
     <script src="./weather-alerts-share.js?v=20261204-alert-share-8-direct-og-preview" defer></script>
     <script src="./koy-weather-alerts.js?v=20261206-snow-rule-1" defer></script>
@@ -2537,6 +2551,17 @@ html.ipad-mobile-layout .footer{
     <script src="./koy-observation-history.js?v=20261204-feels-1" defer></script>
     <script src="./koy-climate.js?v=20261206-ins-1&app=1.6.1" defer></script>
 <link rel="stylesheet" href="./site-fixes.css?v=20261208-inceleme-1">
+<link rel="stylesheet" href="./snow-window.css?v=20261206-kar-1&app=1.6.1">
+<link rel="stylesheet" href="./air-quality.css?v=20261206-hava-2">
+<style id="station-card-share-style">
+#station-card-share-button{position:static!important;font:700 10px/1 "DM Sans",system-ui,sans-serif!important;padding:6px 10px!important;min-height:24px!important;height:auto!important;min-width:0!important}
+.station-card-share-stack{position:relative;z-index:3}
+/* Özet Paylaş düğmesi: anasayfadaki gibi kutunun sağ üst köşesinde (mobile-share.css karşılığı, yalnızca özet için). */
+.station-briefing-inline .briefing{position:relative!important}
+.station-briefing-inline .briefing .briefing-share-head{position:absolute!important;top:6px!important;right:6px!important;margin:0!important;padding:0!important;min-height:0!important;height:auto!important;z-index:4!important;justify-content:flex-end!important}
+.station-briefing-inline .briefing-share-button{min-height:0!important;height:auto!important;min-width:0!important;font:600 10px/1 "DM Sans",system-ui,sans-serif!important;padding:6px 10px!important;box-shadow:0 2px 8px rgba(0,0,0,.28)!important}
+.station-briefing-inline .briefing-row#brief-rain{padding-right:72px!important}
+</style>
     <script type="module" src="./istanbul-sky.js?v=20261111-station-weather-icons-1"></script>
 <script id="koy-app-version">fetch("./version.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(v=>{if(v&&v.version)document.querySelectorAll("[data-app-version]").forEach(e=>e.textContent=String(v.version));}).catch(()=>{});</script>
 </body>

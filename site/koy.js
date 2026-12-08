@@ -1350,6 +1350,75 @@ function setStationMode(mode){
 }
 $("station-enka-button") && $("station-enka-button").addEventListener("click",()=>setStationMode("mgm"));
 $("station-home-button") && $("station-home-button").addEventListener("click",()=>setStationMode("home"));
+// Paylaş: kart / özet görselini html2canvas ile çeker; görsel alınamazsa yalnızca metin + bağlantı paylaşılır.
+function koyShareUrl(hash){return new URL("/koy"+(hash?"#"+hash:""),window.location.origin).href}
+function ensureKoyCapture(){
+ if(window.html2canvas)return Promise.resolve();
+ return new Promise((resolve,reject)=>{
+  const script=document.createElement("script");
+  script.src="./html2canvas.min.js?v=1.4.1";
+  script.onload=()=>window.html2canvas?resolve():reject(new Error("html2canvas"));
+  script.onerror=()=>reject(new Error("html2canvas"));
+  document.head.appendChild(script);
+ });
+}
+async function buildKoyShareImage(node,buttonId,fileName,background,maxScale){
+ if(!node)return null;
+ const button=$(buttonId);
+ const previousDisplay=button?button.style.display:"";
+ if(button)button.style.display="none";
+ try{
+  await ensureKoyCapture();
+  const scale=Math.min(maxScale,Math.max(maxScale>2?2:1,window.devicePixelRatio||1));
+  const canvas=await window.html2canvas(node,{
+   backgroundColor:background,scale:scale,useCORS:true,logging:false,scrollX:0,scrollY:-window.scrollY,
+   width:node.offsetWidth,height:node.offsetHeight,
+   onclone:doc=>{const clone=doc.getElementById(buttonId);if(clone)clone.style.display="none";}
+  });
+  const png=await new Promise(resolve=>canvas.toBlob(resolve,"image/png",0.95));
+  return png?new File([png],fileName,{type:"image/png"}):null;
+ }catch(error){
+  console.warn("[KOY SHARE IMAGE]",error);
+  return null;
+ }finally{
+  if(button)button.style.display=previousDisplay;
+ }
+}
+async function koyShare(buttonId,title,text,imageFile){
+ try{
+  if(navigator.share){
+   const data={title:title,text:text};
+   if(imageFile&&navigator.canShare&&navigator.canShare({files:[imageFile]}))data.files=[imageFile];
+   await navigator.share(data);
+   return;
+  }
+ }catch(error){
+  if(error&&error.name==="AbortError")return;
+ }
+ try{
+  await navigator.clipboard.writeText(text);
+  const button=$(buttonId);
+  if(button){
+   const old=button.textContent;
+   button.textContent="✓";
+   setTimeout(()=>{button.textContent=old;},1800);
+  }
+ }catch(_){
+  window.prompt("Paylaşım linki",text);
+ }
+}
+async function shareKoyStationCard(){
+ const card=document.querySelector(".weather-card.station-card");
+ const imageFile=await buildKoyShareImage(card,"station-card-share-button","koy-canli-olcum.png",null,2);
+ const label=stationMode==="home"?"Köy Ev":"Çanakçı MGM";
+ await koyShare("station-card-share-button","İstanbul Havası · "+label+" canlı ölçüm",label+" · canlı istasyon ölçümü\n"+koyShareUrl(""),imageFile);
+}
+async function shareKoyBriefing(){
+ const imageFile=await buildKoyShareImage($("briefing"),"briefing-share-button","koy-5-gunluk-ozet.png","#081827",3);
+ await koyShare("briefing-share-button","İstanbul Havası · Köy · 5 günlük hava özeti","Köy · 5 günlük özet\n"+koyShareUrl("briefing"),imageFile);
+}
+$("station-card-share-button") && $("station-card-share-button").addEventListener("click",()=>{void shareKoyStationCard();});
+$("briefing-share-button") && $("briefing-share-button").addEventListener("click",()=>{void shareKoyBriefing();});
 // Köy Ev is the canonical default; only an explicit MGM selection may switch away from it.
 setStationMode("home");
 refresh();
