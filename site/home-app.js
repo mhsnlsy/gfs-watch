@@ -1681,7 +1681,10 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       if(!stationObservationIsFresh(hereStation)||!stationObservationIsFresh(otherStation)){hide();return;}
       const hereAt=Date.parse(hereStation.observed_at_utc||"");
       const otherAt=Date.parse(otherStation.observed_at_utc||"");
-      if(!Number.isFinite(hereAt)||!Number.isFinite(otherAt)||Math.abs(hereAt-otherAt)>30*60000){hide();return;}
+      // The Balkon sensor reports roughly every 30 min, so a 31 min gap to the MGM
+      // reading is normal there; the other stations report every few minutes.
+      const maxGapMs=(balkonMode?90:30)*60000;
+      if(!Number.isFinite(hereAt)||!Number.isFinite(otherAt)||Math.abs(hereAt-otherAt)>maxGapMs){hide();return;}
       const here=Number(hereStation.temperature_2m_c);
       const there=Number(otherStation.temperature_2m_c);
       if(!Number.isFinite(here)||!Number.isFinite(there)){hide();return;}
