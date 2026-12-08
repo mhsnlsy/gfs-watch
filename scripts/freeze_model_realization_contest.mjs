@@ -15,7 +15,7 @@ import path from "node:path";
 
 const BASE = process.env.WORKER_BASE || "https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev";
 const CONTEST_ID = process.env.CONTEST_ID || process.argv[2] || "";
-const CONTEST_DAYS = Number(process.env.CONTEST_DAYS || 7);
+const CONTEST_DAYS = Number(process.env.CONTEST_DAYS || 15);
 const DATA_DIR = path.join(process.cwd(), "site", "data");
 const SNAPSHOT_OUT = path.join(DATA_DIR, `model-realization-${CONTEST_ID}-snapshot.json`);
 const UPPER_OUT = path.join(DATA_DIR, `model-realization-${CONTEST_ID}-upper.json`);
@@ -58,7 +58,7 @@ async function main() {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(CONTEST_ID)) {
     throw new Error("CONTEST_ID gerekli (YYYY-AA-GG), gelen: '" + CONTEST_ID + "'");
   }
-  if (!(CONTEST_DAYS >= 1 && CONTEST_DAYS <= 10)) throw new Error("CONTEST_DAYS 1-10 olmalı.");
+  if (!(CONTEST_DAYS >= 1 && CONTEST_DAYS <= 20)) throw new Error("CONTEST_DAYS 1-20 olmalı.");
   if (fs.existsSync(SNAPSHOT_OUT) && process.env.ALLOW_REFREEZE !== "1") {
     throw new Error("Bu yarışma için dondurulmuş snapshot zaten var. Taban çizgisi değiştirilmiyor: " + SNAPSHOT_OUT);
   }

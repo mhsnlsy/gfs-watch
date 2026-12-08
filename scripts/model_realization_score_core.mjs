@@ -226,7 +226,7 @@ function upperPairs(snapshot, soundings, upper, startTime, endTime, now) {
       const actual = finite(sounding.levels?.[item.level]?.value);
       const values = MODEL_KEYS.map(key => finite(forecasts[key].get(time)?.[item.field]));
       if (actual === null || values.includes(null)) continue;
-      MODEL_KEYS.forEach((key, i) => result[key][item.key].push({ forecast: values[i], actual }));
+      MODEL_KEYS.forEach((key, i) => result[key][item.key].push({ time: new Date(time).toISOString(), forecast: values[i], actual }));
       used.push(time);
     }
     // 850 hPa wind at the sounding time; same rules as every other field.
@@ -237,7 +237,7 @@ function upperPairs(snapshot, soundings, upper, startTime, endTime, now) {
       const actual = finite(sounding.levels?.[level]?.value);
       const values = MODEL_KEYS.map(key => finite(forecasts[key].get(time)?.[field]));
       if (actual === null || values.includes(null)) continue;
-      MODEL_KEYS.forEach((key, i) => result[key][list].push({ forecast: values[i], actual }));
+      MODEL_KEYS.forEach((key, i) => result[key][list].push({ time: new Date(time).toISOString(), forecast: values[i], actual }));
       used.push(time);
     }
   }
@@ -250,6 +250,40 @@ function localDayKey(time) {
   return local.getUTCFullYear() + "-" +
     String(local.getUTCMonth() + 1).padStart(2, "0") + "-" +
     String(local.getUTCDate()).padStart(2, "0");
+}
+
+// Same component rules for any subset of pairs (all times, or one local day).
+function summarizePairs(p, a) {
+  const comps = {
+    t: temperatureScore(p.temperature),
+    r: precipitationScore(p.precipitation),
+    w: windScore(p.windSpeed, p.windDirection),
+    w850: windScore(a.speed850, a.direction850),
+    u850: temperatureScore(a.u850),
+    u500: temperatureScore(a.u500)
+  };
+  const parts = Object.entries(comps).filter(([, component]) => component);
+  const weight = parts.reduce((sum, [name]) => sum + WEIGHTS[name], 0);
+  const score = weight
+    ? parts.reduce((sum, [name, component]) => sum + WEIGHTS[name] * component.score, 0) / weight
+    : null;
+  return { ...comps, score, componentCount: parts.length };
+}
+
+// Day score out of 100 for every local day that has at least one matched pair.
+function scoreByDay(p, a) {
+  const dayOf = pair => localDayKey(Date.parse(pair.time));
+  const lists = [p.temperature, p.precipitation, p.windSpeed, p.windDirection, a.u850, a.u500, a.speed850, a.direction850];
+  const days = [...new Set(lists.flatMap(list => list.map(dayOf)))].sort();
+  const only = (list, day) => list.filter(pair => dayOf(pair) === day);
+  const byDay = {};
+  for (const day of days) {
+    byDay[day] = summarizePairs(
+      { temperature: only(p.temperature, day), precipitation: only(p.precipitation, day),
+        windSpeed: only(p.windSpeed, day), windDirection: only(p.windDirection, day) },
+      { u850: only(a.u850, day), u500: only(a.u500, day), speed850: only(a.speed850, day), direction850: only(a.direction850, day) });
+  }
+  return byDay;
 }
 
 export function calculateModelRealization(snapshot, rawSamples, now = Date.now(), soundings = [], upper = null) {
@@ -354,6 +388,10 @@ export function calculateModelRealization(snapshot, rawSamples, now = Date.now()
       provisional: !t || !w || Math.min(t.n, w.n) < 3,
       daily: current.daily
     };
+    models[key].byDay = scoreByDay(current, aloft[key]);
+    const dayScores = Object.values(models[key].byDay).map(day => day.score).filter(value => value !== null);
+    // Plain mean of the day scores (each day counts once), next to the pooled overall score.
+    models[key].dailyAverage = dayScores.length ? mean(dayScores) : null;
   }
 
   return {

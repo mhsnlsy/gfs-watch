@@ -39,7 +39,7 @@ jobs:
       - name: Freeze four model outputs and the upper-air values of the same runs
         env:
           CONTEST_ID: ${{ inputs.contest_id }}
-          CONTEST_DAYS: "7"
+          CONTEST_DAYS: "15"
         run: node scripts/freeze_model_realization_contest.mjs
 
       - name: Publish frozen snapshot

@@ -32,6 +32,20 @@ h1{font:800 27px/1.1 Manrope,sans-serif;margin:5px 0}
 .contests button{font:800 12px/1 Manrope,sans-serif;color:#c9e5e8;background:rgba(125,211,215,.08);border:1px solid rgba(125,211,215,.22);border-radius:999px;padding:10px 15px;cursor:pointer;-webkit-appearance:none;appearance:none}
 .contests button[aria-pressed="true"]{background:#7dd3d7;border-color:#7dd3d7;color:#06202a}
 .contests button:focus-visible{outline:2px solid #a9c7ff;outline-offset:2px}
+.dday{border-bottom:1px solid rgba(255,255,255,.07);padding:3px 0}
+.dday:last-child{border-bottom:0}
+.dday summary{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;cursor:pointer;padding:8px 2px;list-style:none}
+.dday summary::-webkit-details-marker{display:none}
+.dday summary::before{content:"▸";color:#7dd3d7;width:10px}
+.dday[open] summary::before{content:"▾"}
+.dday .dd-date{font-weight:800;color:#e7f2f6;min-width:58px}
+.dday .chip{font-size:11px;color:#9bb1bf;background:rgba(255,255,255,.05);border-radius:7px;padding:4px 7px}
+.dday .chip b{color:#e7f2f6;font-size:12px}
+.dday .chip.top{background:rgba(125,211,215,.12)}
+.dday .chip.top b{color:#7dd3d7}
+.dday .dd-note{font-size:11px;color:#9bb1bf;margin:2px 2px 8px}
+.dday.avg{margin-top:6px;border:1px solid rgba(125,211,215,.22);border-radius:10px;padding:3px 8px;background:rgba(125,211,215,.05)}
+.dday.avg .sm{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:8px 2px}
 .freeze{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
 .freeze span{background:rgba(125,211,215,.08);border:1px solid rgba(125,211,215,.2);border-radius:8px;padding:6px 9px;color:#c9e5e8;font-size:11px}
 .freeze b{color:#7dd3d7}
@@ -615,9 +629,9 @@ html.ipad-mobile-layout .footer{
   <p class="weight-note">Bu yüzdeler altı ana bileşenin genel puana katkısını gösterir. Yağış puanı var/yok isabeti ile miktar isabetinin; rüzgâr puanları ise hız ve yön puanlarının kendi içinde birleştirilmesiyle hesaplanır. Bir ana bileşende henüz yeterli veri yoksa o bileşen geçici olarak hesaptan çıkarılır ve kalan ana bileşenlerin ağırlıkları oransal olarak yeniden ölçeklenir.</p>
 </section>
 
-<section class="panel">
-  <h2>📅 Gün gün sonuç</h2>
-  <p class="intro">Gün geçtikçe gerçekleşen saatler puana eklenir. <span id="final-day">10 Aralık</span>'ta son sıralama oluşur.</p>
+<section class="panel table-panel">
+  <h2>📅 Gün gün puan</h2>
+  <p class="intro">Her günün puanı, o günün ortak ölçümleriyle ve genel puandaki aynı kural ve ağırlıklarla 100 üzerinden hesaplanır. Günün ayrıntısı için satıra dokunun. Gün geçtikçe gerçekleşen saatler puana eklenir. <span id="final-day">10 Aralık</span>'ta son sıralama oluşur.</p>
   <div id="daily"></div>
 </section>
 
@@ -635,7 +649,7 @@ html.ipad-mobile-layout .footer{
     <div><b>🌬️ 850 hPa rüzgâr</b>Radyosondanın 850 hPa ölçümü (03:00 ve 15:00 TSİ), modelin aynı saatteki değeriyle. Puan 10 m rüzgârla aynı kuraldır.</div>
     <div><b>💨 Rüzgâr</b>6 saatlik ortalama: istasyonda dilim boyunca tüm ölçümler, modellerde dilimin başı ve sonu. %50 hız + %50 yön. Hızda 10 km/sa, yönde 50° ortalama hata 0 puandır.</div>
   </div>
-  <p class="intro" style="margin-top:9px">Yalnızca dört modelin ortak 6 saatlik geçerlilik saatleri puanlanır. Ölçüm, tahmin saatinin en fazla 20 dakika yakınından alınır. GFS ve ECMWF'nin ardışık 3 saatlik yağışları toplanarak 6 saatlik toplamla karşılaştırılır. Üç ortak saat oluşana kadar genel puan geçicidir. <span id="run-note">Not: dondurulan ECMWF çalışması 00Z, diğer üç model 06Z çalışmasıdır; ECMWF 6 saat daha eski bir tahminle yarışır.</span></p>
+  <p class="intro" style="margin-top:9px">Yalnızca dört modelin ortak 6 saatlik geçerlilik saatleri puanlanır. Ölçüm, tahmin saatinin en fazla 20 dakika yakınından alınır. GFS ve ECMWF'nin ardışık 3 saatlik yağışları toplanarak 6 saatlik toplamla karşılaştırılır. Üç ortak saat oluşana kadar genel puan geçicidir. Gün puanları arasındaki fark: «Genel», tüm ölçümlerin birlikte puanıdır; «Günlerin ortalaması», her günün puanının düz ortalamasıdır. Modellerin tahmin ufku sınırlıdır (yaklaşık 9-10 gün); ufkun ötesindeki günler puanlanamaz. <span id="run-note">Not: dondurulan ECMWF çalışması 00Z, diğer üç model 06Z çalışmasıdır; ECMWF 6 saat daha eski bir tahminle yarışır.</span></p>
 </section>
 </main>
 
@@ -709,6 +723,7 @@ function render(snapshot,scores,scoreDoc){
        : scoreDoc.final ? "Kesin sonuç" : "Ara sonuç · yarış sürüyor";
    return '<div class="model"><h3>'+NAME[m]+'</h3><div class="score">'+(s.score==null?"—":fmt(s.score,1))+'<small>/100</small></div>'+
    '<div class="rank">'+(rank?"#"+rank+" · ":"")+status+'</div>'+
+   (s.dailyAverage==null?"":'<div class="rank">Günlerin ortalaması: <b>'+fmt(s.dailyAverage,1)+'</b></div>')+
    '<div class="bar"><i style="width:'+(s.score||0)+'%"></i></div>'+
    '<div class="metrics">'+
    metric("Sıcaklık",s.t,fmt(s.t?.mae,1)+" °C")+metric("Yağış",s.r,fmt(s.r?.mae,1)+" mm")+
@@ -719,22 +734,37 @@ function render(snapshot,scores,scoreDoc){
  // Fields as rows, models (in ranking order) as columns: fits a phone screen.
  const order=[...MODELS].sort((a,b)=>(scores[b].score??-1)-(scores[a].score??-1));
  const cell=(c,wind,unit)=>fmt(c?.score,1)+(!c?"":wind?'<small>±'+fmt(c.speedMae,1)+' km/sa<br>±'+fmt(c.directionMae,0)+'°</small>':'<small>±'+fmt(c.mae,1)+unit+'</small>');
- const rows=[["Genel",s=>'<b>'+fmt(s.score,1)+'</b>'],["Sıcaklık",s=>cell(s.t,false," °C")],["Yağış",s=>cell(s.r,false," mm")],
+ const rows=[["Genel",s=>'<b>'+fmt(s.score,1)+'</b>'],["Günlerin ortalaması",s=>'<b>'+fmt(s.dailyAverage,1)+'</b>'],["Sıcaklık",s=>cell(s.t,false," °C")],["Yağış",s=>cell(s.r,false," mm")],
    ["Rüzgâr 10 m",s=>cell(s.w,true)],["Rüzgâr 850",s=>cell(s.w850,true)],["850 sıcaklık",s=>cell(s.u850,false," °C")],["500 sıcaklık",s=>cell(s.u500,false," °C")]];
  document.getElementById("score-head").innerHTML='<tr><th>Alan</th>'+order.map(m=>'<th>'+NAME[m]+'</th>').join("")+'</tr>';
  document.getElementById("score-table").innerHTML=rows.map(([name,value])=>'<tr><td><b>'+name+'</b></td>'+order.map(m=>'<td>'+value(scores[m])+'</td>').join("")+'</tr>').join("");
  const now=new Date(),start=new Date(snapshot.started_at_utc),end=new Date(snapshot.valid_until_utc);
  const days=[];for(let d=new Date(start);d<=end;d.setUTCDate(d.getUTCDate()+1))days.push(new Date(d));
- document.getElementById("daily").innerHTML=days.map(d=>{
+ const covers=(m,key)=>snapshot.models[m].forecast_6_hourly.some(p=>localDayKey(date(p.valid_time_utc))===key);
+ const FIELD_ROWS=[["Sıcaklık","t",false," °C"],["Yağış","r",false," mm"],["Rüzgâr 10 m","w",true,""],["Rüzgâr 850","w850",true,""],["850 sıcaklık","u850",false," °C"],["500 sıcaklık","u500",false," °C"]];
+ const chips=(get)=>{const top=Math.max(...MODELS.map(m=>get(m)??-1));return MODELS.map(m=>{const v=get(m);return '<span class="chip'+(v!=null&&v===top?' top':'')+'">'+NAME[m]+' <b>'+fmt(v,1)+'</b></span>';}).join("");};
+ const dayHtml=days.map(d=>{
    const key=localDayKey(d.getTime());
    const label=d.toLocaleDateString("tr-TR",{day:"numeric",month:"short",timeZone:"Europe/Istanbul"});
    const matched=Math.max(...MODELS.map(m=>scores[m].daily?.[key]||0));
    const has=MODELS.some(m=>(scores[m].daily?.[key]||0)>0);
    const localEnd=date(key+"T20:59:59Z");
    const ended=localEnd!==null&&localEnd<now.getTime();
-   const line=has?matched+" ortak dilim puanlandı.":ended?"Bu gün için ortak ölçüm eşleşmesi yok.":"Henüz gerçekleşmedi.";
-   return '<div class="day"><div class="day-date">'+label+'</div><div class="day-text">'+line+'</div></div>';
+   const dayDocs=MODELS.map(m=>scores[m].byDay?.[key]);
+   if(!has||!dayDocs.some(x=>x&&x.score!=null)){
+     const line=has?matched+" ortak dilim puanlandı.":!MODELS.every(m=>covers(m,key))?"Modellerin tahmin ufku bu güne yetmiyor; puanlanamaz.":ended?"Bu gün için ortak ölçüm eşleşmesi yok.":"Henüz gerçekleşmedi.";
+     return '<div class="day"><div class="day-date">'+label+'</div><div class="day-text">'+line+'</div></div>';
+   }
+   const order=[...MODELS].sort((a,b)=>(dayDocs[MODELS.indexOf(b)]?.score??-1)-(dayDocs[MODELS.indexOf(a)]?.score??-1));
+   const dcell=(c,wind,unit)=>fmt(c?.score,1)+(!c?"":wind?'<small>±'+fmt(c.speedMae,1)+' km/sa<br>±'+fmt(c.directionMae,0)+'°</small>':'<small>±'+fmt(c.mae,1)+unit+'</small>');
+   const body='<tr><td><b>Gün puanı</b></td>'+order.map(m=>'<td><b>'+fmt(scores[m].byDay?.[key]?.score,1)+'</b></td>').join("")+'</tr>'+
+     FIELD_ROWS.map(([name,field,wind,unit])=>'<tr><td>'+name+'</td>'+order.map(m=>'<td>'+dcell(scores[m].byDay?.[key]?.[field],wind,unit)+'</td>').join("")+'</tr>').join("");
+   return '<details class="dday"><summary><span class="dd-date">'+label+'</span>'+chips(m=>scores[m].byDay?.[key]?.score)+'</summary>'+
+     '<div class="dd-note">'+matched+' ortak dilim puanlandı. Hata değerleri alt satırlarda ± ile gösterilir; verisi olmayan alan çıkarılıp kalan ağırlıklar oranlanır.</div>'+
+     '<div class="table-wrap"><table><thead><tr><th>Alan</th>'+order.map(m=>'<th>'+NAME[m]+'</th>').join("")+'</tr></thead><tbody>'+body+'</tbody></table></div></details>';
  }).join("");
+ const avgRow=MODELS.some(m=>scores[m].dailyAverage!=null)?'<div class="dday avg"><div class="sm"><span class="dd-date">Günlerin ortalaması</span>'+chips(m=>scores[m].dailyAverage)+'</div></div>':"";
+ document.getElementById("daily").innerHTML=avgRow+dayHtml;
  document.getElementById("runs").innerHTML=MODELS.map(m=>{const x=snapshot.models[m];return '<div><b>'+NAME[m]+'</b>Başlangıç: '+new Date(x.run_id_utc).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",hour12:false})+' TSİ<br>Geçerlilik: '+x.forecast_6_hourly.length+' tahmin saati</div>';}).join("");
 }
 let current=CONTESTS[CONTESTS.length-1],explicit=false,loadSeq=0;
