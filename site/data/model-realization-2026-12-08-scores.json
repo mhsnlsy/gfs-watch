@@ -1,0 +1,318 @@
+{
+  "schema": "istanbul-model-realization-scores.v1",
+  "updated_at_utc": "2026-12-08T18:46:12.028Z",
+  "started_at_utc": "2026-12-08T15:00:00.000Z",
+  "frozen_at_utc": "2026-12-08T15:51:10.681Z",
+  "valid_until_utc": "2026-12-23T20:59:59.000Z",
+  "final": false,
+  "station": {
+    "id": "18101",
+    "key": "eyupsultan",
+    "name": "MGM Eyüpsultan",
+    "updated_at_utc": "2026-12-08T18:46:12.001Z",
+    "latest_observation_utc": "2026-12-08T18:39:00.000Z"
+  },
+  "method": {
+    "scoring_times": "Dört model yalnızca ortak 6 saatlik geçerlilik saatlerinde (03, 09, 15, 21 TSİ), aynı ölçümlerle puanlanır.",
+    "observation_match_window_minutes": 20,
+    "duplicate_observation_policy": "Aynı MGM ölçüm zamanının tekrarlanan arşiv kayıtlarında en son alınan kayıt kullanılır.",
+    "future_observation_policy": "Hesaplama anından sonraki gözlem zamanları kullanılmaz.",
+    "temperature": "MAE üzerinden 100 - 25 × MAE(°C), alt sınır 0.",
+    "precipitation": "Yalnızca istasyonda veya en az bir modelde yağış (0,2 mm+) olan saatler: 50% var/yok isabeti + 50% miktar puanı (100 - 20 × MAE mm).",
+    "wind": "6 saatlik ortalama rüzgâr (istasyon ölçümleri; modellerde pencerenin başı ve sonu). Hız ve yön puanlarının ortalaması; hız 100 - 10 × MAE(km/sa), yön 100 - 2 × ortalama yön hatası(°).",
+    "precipitation_window": "Tüm yağışlar 6 saatlik pencerede karşılaştırılır; GFS ve ECMWF'nin ardışık 3 saatlik iki toplamı birleştirilir.",
+    "overall": "Ağırlıklar: sıcaklık %25, yağış %25, 10 m rüzgâr %15, 850 hPa rüzgâr %10, 850 hPa sıcaklık %15, 500 hPa sıcaklık %10. Verisi olmayan bileşen çıkarılır, kalanlar oranlanır. 3 eşleşmeden azsa geçicidir."
+  },
+  "observations": {
+    "fetched_samples": 180,
+    "unique_observation_times": 72,
+    "last_station_score_time_utc": "2026-12-08T18:00:00.000Z",
+    "last_sounding_score_time_utc": null,
+    "forecast_times_by_model": {
+      "gfs": 1,
+      "ecmwf": 1,
+      "aifs": 1,
+      "aigfs": 1
+    },
+    "matched_times_by_model": {
+      "gfs": 1,
+      "ecmwf": 1,
+      "aifs": 1,
+      "aigfs": 1
+    },
+    "unmatched_times_by_model": {
+      "gfs": 0,
+      "ecmwf": 0,
+      "aifs": 0,
+      "aigfs": 0
+    },
+    "maximum_observation_offset_minutes": 1,
+    "first_matched_valid_time_utc": {
+      "gfs": "2026-12-08T18:00:00.000Z",
+      "ecmwf": "2026-12-08T18:00:00.000Z",
+      "aifs": "2026-12-08T18:00:00.000Z",
+      "aigfs": "2026-12-08T18:00:00.000Z"
+    },
+    "last_matched_valid_time_utc": {
+      "gfs": "2026-12-08T18:00:00.000Z",
+      "ecmwf": "2026-12-08T18:00:00.000Z",
+      "aifs": "2026-12-08T18:00:00.000Z",
+      "aigfs": "2026-12-08T18:00:00.000Z"
+    }
+  },
+  "common_valid_times_utc": [
+    "2026-12-08T18:00:00.000Z"
+  ],
+  "matched_valid_times_by_model_utc": {
+    "gfs": [
+      "2026-12-08T18:00:00.000Z"
+    ],
+    "ecmwf": [
+      "2026-12-08T18:00:00.000Z"
+    ],
+    "aifs": [
+      "2026-12-08T18:00:00.000Z"
+    ],
+    "aigfs": [
+      "2026-12-08T18:00:00.000Z"
+    ]
+  },
+  "models": {
+    "gfs": {
+      "t": {
+        "score": 65,
+        "mae": 1.4000000000000004,
+        "rmse": 1.4000000000000004,
+        "bias": -1.4000000000000004,
+        "n": 1
+      },
+      "r": null,
+      "w": {
+        "score": 92.12333002571313,
+        "speedScore": 87.66875,
+        "directionScore": 96.57791005142627,
+        "speedMae": 1.2331249999999994,
+        "directionMae": 1.7110449742868639,
+        "speedN": 1,
+        "directionN": 1,
+        "n": 1
+      },
+      "w850": null,
+      "u850": null,
+      "u500": null,
+      "score": 75.17124875964242,
+      "n": 1,
+      "componentCount": 2,
+      "minimumSamples": 1,
+      "provisional": true,
+      "daily": {
+        "2026-12-08": 1
+      },
+      "byDay": {
+        "2026-12-08": {
+          "t": {
+            "score": 65,
+            "mae": 1.4000000000000004,
+            "rmse": 1.4000000000000004,
+            "bias": -1.4000000000000004,
+            "n": 1
+          },
+          "r": null,
+          "w": {
+            "score": 92.12333002571313,
+            "speedScore": 87.66875,
+            "directionScore": 96.57791005142627,
+            "speedMae": 1.2331249999999994,
+            "directionMae": 1.7110449742868639,
+            "speedN": 1,
+            "directionN": 1,
+            "n": 1
+          },
+          "w850": null,
+          "u850": null,
+          "u500": null,
+          "score": 75.17124875964242,
+          "componentCount": 2
+        }
+      },
+      "dailyAverage": 75.17124875964242
+    },
+    "ecmwf": {
+      "t": {
+        "score": 100,
+        "mae": 0,
+        "rmse": 0,
+        "bias": 0,
+        "n": 1
+      },
+      "r": null,
+      "w": {
+        "score": 89.9483219724774,
+        "speedScore": 96.16875,
+        "directionScore": 83.72789394495481,
+        "speedMae": 0.3831249999999997,
+        "directionMae": 8.136053027522593,
+        "speedN": 1,
+        "directionN": 1,
+        "n": 1
+      },
+      "w850": null,
+      "u850": null,
+      "u500": null,
+      "score": 96.23062073967903,
+      "n": 1,
+      "componentCount": 2,
+      "minimumSamples": 1,
+      "provisional": true,
+      "daily": {
+        "2026-12-08": 1
+      },
+      "byDay": {
+        "2026-12-08": {
+          "t": {
+            "score": 100,
+            "mae": 0,
+            "rmse": 0,
+            "bias": 0,
+            "n": 1
+          },
+          "r": null,
+          "w": {
+            "score": 89.9483219724774,
+            "speedScore": 96.16875,
+            "directionScore": 83.72789394495481,
+            "speedMae": 0.3831249999999997,
+            "directionMae": 8.136053027522593,
+            "speedN": 1,
+            "directionN": 1,
+            "n": 1
+          },
+          "w850": null,
+          "u850": null,
+          "u500": null,
+          "score": 96.23062073967903,
+          "componentCount": 2
+        }
+      },
+      "dailyAverage": 96.23062073967903
+    },
+    "aifs": {
+      "t": {
+        "score": 77.5,
+        "mae": 0.9000000000000004,
+        "rmse": 0.9000000000000004,
+        "bias": -0.9000000000000004,
+        "n": 1
+      },
+      "r": null,
+      "w": {
+        "score": 73.11726539154876,
+        "speedScore": 50.16875,
+        "directionScore": 96.06578078309752,
+        "speedMae": 4.983124999999999,
+        "directionMae": 1.9671096084512385,
+        "speedN": 1,
+        "directionN": 1,
+        "n": 1
+      },
+      "w850": null,
+      "u850": null,
+      "u500": null,
+      "score": 75.85647452183079,
+      "n": 1,
+      "componentCount": 2,
+      "minimumSamples": 1,
+      "provisional": true,
+      "daily": {
+        "2026-12-08": 1
+      },
+      "byDay": {
+        "2026-12-08": {
+          "t": {
+            "score": 77.5,
+            "mae": 0.9000000000000004,
+            "rmse": 0.9000000000000004,
+            "bias": -0.9000000000000004,
+            "n": 1
+          },
+          "r": null,
+          "w": {
+            "score": 73.11726539154876,
+            "speedScore": 50.16875,
+            "directionScore": 96.06578078309752,
+            "speedMae": 4.983124999999999,
+            "directionMae": 1.9671096084512385,
+            "speedN": 1,
+            "directionN": 1,
+            "n": 1
+          },
+          "w850": null,
+          "u850": null,
+          "u500": null,
+          "score": 75.85647452183079,
+          "componentCount": 2
+        }
+      },
+      "dailyAverage": 75.85647452183079
+    },
+    "aigfs": {
+      "t": {
+        "score": 27.499999999999986,
+        "mae": 2.9000000000000004,
+        "rmse": 2.9000000000000004,
+        "bias": -2.9000000000000004,
+        "n": 1
+      },
+      "r": null,
+      "w": {
+        "score": 76.52158248815334,
+        "speedScore": 62.66875,
+        "directionScore": 90.3744149763067,
+        "speedMae": 3.7331249999999994,
+        "directionMae": 4.812792511846652,
+        "speedN": 1,
+        "directionN": 1,
+        "n": 1
+      },
+      "w850": null,
+      "u850": null,
+      "u500": null,
+      "score": 45.88309343305749,
+      "n": 1,
+      "componentCount": 2,
+      "minimumSamples": 1,
+      "provisional": true,
+      "daily": {
+        "2026-12-08": 1
+      },
+      "byDay": {
+        "2026-12-08": {
+          "t": {
+            "score": 27.499999999999986,
+            "mae": 2.9000000000000004,
+            "rmse": 2.9000000000000004,
+            "bias": -2.9000000000000004,
+            "n": 1
+          },
+          "r": null,
+          "w": {
+            "score": 76.52158248815334,
+            "speedScore": 62.66875,
+            "directionScore": 90.3744149763067,
+            "speedMae": 3.7331249999999994,
+            "directionMae": 4.812792511846652,
+            "speedN": 1,
+            "directionN": 1,
+            "n": 1
+          },
+          "w850": null,
+          "u850": null,
+          "u500": null,
+          "score": 45.88309343305749,
+          "componentCount": 2
+        }
+      },
+      "dailyAverage": 45.88309343305749
+    }
+  }
+}
