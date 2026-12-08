@@ -8,6 +8,8 @@
 // Tuya bulut API kotasını korumak için sensör 2 dakikada bir (Worker cron aralığı) sorgulanır, erişim
 // jetonu ve ölçek bilgisi D1'de önbelleğe alınır (normal turda tek API çağrısı).
 
+import { pushToWstatmap } from "./wstatmap.js";
+
 const TUYA_DEFAULT_ENDPOINT = "https://openapi.tuyaeu.com";
 const POLL_EVERY_MINUTES = 1; // Worker cron her 2 dakikada çalışır; her çalışmada okur
 const MIN_MANUAL_INTERVAL_MS = 60 * 1000;
@@ -226,7 +228,13 @@ export async function collectHomeSensor(env, triggerSource = "cron", { force = f
     await setState(env, "battery_state", reading.battery_state || "");
     await setState(env, "last_success_utc", nowIso);
     await setState(env, "last_error", "");
-    return { ok: true, configured: true, observed_at_utc: observedAt, duration_ms: Date.now() - startedAt };
+    // wstatmap.com'a ilet: yalnızca sensör taze ve çevrimiçiyse; hatası buradaki sonucu asla etkilemez.
+    let wstatmap = { skipped: true };
+    const ageMinutes = (Date.now() - Date.parse(observedAt)) / 60000;
+    if (homeStatusFromAge(ageMinutes, device && device.online) === "live") {
+      wstatmap = await pushToWstatmap(env, reading).catch(() => ({ ok: false }));
+    }
+    return { ok: true, configured: true, observed_at_utc: observedAt, wstatmap, duration_ms: Date.now() - startedAt };
   } catch (error) {
     const message = String(error && error.message || error);
     console.error("[HOME SENSOR " + triggerSource + "]", message);
