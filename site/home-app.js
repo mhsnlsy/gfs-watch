@@ -3152,7 +3152,7 @@ if(typeof renderBriefing==="function")renderBriefing();
       iframe.dataset.version=String(cacheVersion);
       iframe.className="aifs-gfs-comparison-iframe";
       iframe.title="İstanbul GFS ve AIFS dört döngü karşılaştırması";
-      iframe.src="./aifs-gfs-comparison.html?v="+encodeURIComponent(cacheVersion||item.run_id_utc||Date.now())+"&ui=20261201-active-model-leftline-2&model="+model;
+      iframe.src="./aifs-gfs-comparison.html?v="+encodeURIComponent(cacheVersion||item.run_id_utc||Date.now())+"&ui=20261208-inceleme-1&model="+model;
       iframe.loading="eager";
       iframe.referrerPolicy="same-origin";
       iframe.setAttribute("allowtransparency","true");
@@ -3309,7 +3309,8 @@ if(typeof renderBriefing==="function")renderBriefing();
       if(!force&&ecmwfForecast&&Date.now()-ecmwfLastFetch<240000)return;
       ecmwfLoading=true;
       try{
-        const response=await fetch(ECMWF_DATA_URL+"?t="+Date.now(),{cache:"no-store"});
+        const ecmwfFetch=typeof window.istanbulSharedFetch==="function"?(u,i)=>window.istanbulSharedFetch(ECMWF_DATA_URL,u,i):fetch;
+        const response=await ecmwfFetch(ECMWF_DATA_URL+"?t="+Date.now(),{cache:"no-store"});
         if(!response.ok)throw new Error("ECMWF veri paketi henüz yayımlanmamış (HTTP "+response.status+").");
         const document=await response.json();
         if(!document||document.schema!=="gfs-watch.ecmwf-eps.v1"||document.status!=="ready"||!Array.isArray(document.forecasts)||document.forecasts.length<8){

@@ -88,7 +88,7 @@
     const pending = (async () => {
       for (const url of GFS_URLS) {
         try {
-          const response = await fetch(url + (url.includes("?") ? "&" : "?") + "sea-effect=" + Date.now(), {
+          const response = await sharedFetchFor(url)(url + (url.includes("?") ? "&" : "?") + "sea-effect=" + Date.now(), {
             cache: "no-store", mode: url.startsWith("/") ? "same-origin" : "cors"
           });
           if (!response.ok) continue;
@@ -101,6 +101,13 @@
     forecastPromise = pending;
     try { return await pending; }
     finally { if (forecastPromise === pending) forecastPromise = null; }
+  }
+
+  // Aynı sayfadaki diğer modüllerle tek ağ isteği paylaşılır (shared-fetch.js).
+  function sharedFetchFor(key) {
+    return typeof window.istanbulSharedFetch === "function"
+      ? (url, init) => window.istanbulSharedFetch(key, url, init)
+      : fetch;
   }
 
   function usableEcmwf(data, now) {
@@ -118,7 +125,7 @@
     const pending = (async () => {
       for (const url of ECMWF_URLS) {
         try {
-          const response = await fetch(url + (url.includes("?") ? "&" : "?") + "sea-effect=" + Date.now(), {
+          const response = await sharedFetchFor(url)(url + (url.includes("?") ? "&" : "?") + "sea-effect=" + Date.now(), {
             cache: "no-store", mode: url.startsWith("/") ? "same-origin" : "cors"
           });
           if (!response.ok) continue;

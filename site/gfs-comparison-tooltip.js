@@ -566,6 +566,48 @@ function addMobileGfsCycleLabels(panelHost,panel,panelSvg){
   });
 
   panelHost.appendChild(legend);
+  fitMobileGfsCycleLegend(panelHost,legend,panel,panelSvg);
+}
+// The legend used a fixed 84 px inset and overlapped longer panel titles
+// ("850 hPa sıcaklık", "10 m rüzgâr hızı") on phones. Place it in the free
+// space between the title and the unit, shrinking it a little if needed.
+function fitMobileGfsCycleLegend(panelHost,legend,panel,panelSvg){
+  function fit(){
+    if(!panelHost.isConnected||!legend.isConnected){window.removeEventListener("resize",fit);return;}
+    const host=panelHost.getBoundingClientRect();
+    if(!host.width)return;
+    const texts=panelSvg?Array.from(panelSvg.querySelectorAll("text")):[];
+    // A panel host may show a cropped copy of the full four-panel SVG, so the
+    // same unit ("°C") can exist several times: use the copy inside this host.
+    const inside=node=>{
+      const r=node.getBoundingClientRect();
+      const x=r.left+r.width/2,y=r.top+r.height/2;
+      return r.width>0&&x>=host.left&&x<=host.right&&y>=host.top&&y<=host.bottom;
+    };
+    const find=value=>{
+      const wanted=String(value||"").trim();
+      return wanted?texts.find(node=>(node.textContent||"").trim()===wanted&&inside(node)):null;
+    };
+    let left=84,right=84;
+    const title=find(panel.title),unit=find(panel.unit);
+    if(title){const r=title.getBoundingClientRect();if(r.width)left=Math.max(8,Math.round(r.right-host.left+10));}
+    if(unit){const r=unit.getBoundingClientRect();if(r.width)right=Math.max(8,Math.round(host.right-r.left+10));}
+    legend.style.left=left+"px";
+    legend.style.right=right+"px";
+    const available=host.width-left-right;
+    const entries=Array.from(legend.children);
+    let size=10,gap=9;
+    const apply=()=>{
+      legend.style.gap=gap+"px";
+      entries.forEach(entry=>{entry.style.fontSize=size+"px";});
+    };
+    apply();
+    while(legend.scrollWidth>available&&size>7.5){
+      size-=0.5;gap=Math.max(4,gap-1);apply();
+    }
+  }
+  if(typeof window.requestAnimationFrame==="function")window.requestAnimationFrame(fit);else fit();
+  window.addEventListener("resize",fit);
 }
 function removeNativeMobileGfsLegend(svg){
   if(!svg)return;
