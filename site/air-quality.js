@@ -1,7 +1,15 @@
 // Hava kalitesi ve UV kartı: Open-Meteo Air Quality API (CAMS), İstanbul noktası.
 (function (root) {
   "use strict";
-  const LAT = 41.09068801924453, LON = 28.94343618192323;
+  // Varsayılan nokta İstanbul'dur; #hava-kalitesi data-latitude / data-longitude taşıyorsa (ör. Köy) o nokta kullanılır.
+  const DEFAULT_LAT = 41.09068801924453, DEFAULT_LON = 28.94343618192323;
+  function spot() {
+    const section = typeof document !== "undefined" && document.getElementById ? document.getElementById("hava-kalitesi") : null;
+    const data = section && section.dataset ? section.dataset : {};
+    const lat = Number(data.latitude), lon = Number(data.longitude);
+    const custom = Number.isFinite(lat) && Number.isFinite(lon) && data.latitude !== "" && data.longitude !== "";
+    return { lat: custom ? lat : DEFAULT_LAT, lon: custom ? lon : DEFAULT_LON };
+  }
   const API = "https://air-quality-api.open-meteo.com/v1/air-quality";
   const HOUR_MS = 3600000, CACHE_KEY = "air-quality-v1", CACHE_MS = 30 * 60000;
 
@@ -126,18 +134,20 @@
   }
 
   async function download() {
+    const point = spot();
+    const cacheKey = CACHE_KEY + ":" + point.lat.toFixed(3) + "," + point.lon.toFixed(3);
     try {
-      const cached = JSON.parse(sessionStorage.getItem(CACHE_KEY) || "null");
+      const cached = JSON.parse(sessionStorage.getItem(cacheKey) || "null");
       if (cached && Date.now() - cached.at < CACHE_MS) return cached.doc;
     } catch (_) { /* depolama kapalı olabilir */ }
     const params = new URLSearchParams({
-      latitude: LAT, longitude: LON, hourly: "european_aqi,pm2_5,pm10,uv_index,dust",
+      latitude: point.lat, longitude: point.lon, hourly: "european_aqi,pm2_5,pm10,uv_index,dust",
       timezone: "Europe/Istanbul", timeformat: "unixtime", past_days: 1, forecast_days: 3,
     });
     const response = await fetch(API + "?" + params);
     if (!response.ok) throw new Error("Open-Meteo HTTP " + response.status);
     const doc = await response.json();
-    try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), doc })); } catch (_) { /* kota */ }
+    try { sessionStorage.setItem(cacheKey, JSON.stringify({ at: Date.now(), doc })); } catch (_) { /* kota */ }
     return doc;
   }
 

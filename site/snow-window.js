@@ -3,7 +3,19 @@
 (function (root) {
   "use strict";
 
-  const LAT = 41.09068801924453, LON = 28.94343618192323;
+  // Varsayılan nokta İstanbul'dur; bölüm data-latitude / data-longitude / data-place / data-path
+  // taşıyorsa (ör. Köy sayfası) o konum kullanılır ve önbellek konuma göre ayrılır.
+  const DEFAULT_LAT = 41.09068801924453, DEFAULT_LON = 28.94343618192323;
+  function location() {
+    const section = typeof document !== "undefined" && document.getElementById ? document.getElementById("kar-penceresi") : null;
+    const data = section && section.dataset ? section.dataset : {};
+    const lat = Number(data.latitude), lon = Number(data.longitude);
+    const custom = Number.isFinite(lat) && Number.isFinite(lon) && data.latitude !== "" && data.longitude !== "";
+    return {
+      lat: custom ? lat : DEFAULT_LAT, lon: custom ? lon : DEFAULT_LON,
+      place: data.place || "İstanbul", path: data.path || "",
+    };
+  }
   const API = "https://api.open-meteo.com/v1/forecast";
   const MODELS = [
     { id: "ecmwf_ifs025", name: "ECMWF" },
@@ -214,19 +226,21 @@
   }
 
   async function download() {
+    const spot = location();
+    const cacheKey = CACHE_KEY + ":" + spot.lat.toFixed(3) + "," + spot.lon.toFixed(3);
     try {
-      const cached = JSON.parse(sessionStorage.getItem(CACHE_KEY) || "null");
+      const cached = JSON.parse(sessionStorage.getItem(cacheKey) || "null");
       if (cached && Date.now() - cached.at < CACHE_MS) return cached.doc;
     } catch (_) { /* depolama kapalı olabilir */ }
     const params = new URLSearchParams({
-      latitude: LAT, longitude: LON, models: MODELS.map(m => m.id).join(","),
+      latitude: spot.lat, longitude: spot.lon, models: MODELS.map(m => m.id).join(","),
       hourly: "temperature_2m,relative_humidity_2m,precipitation", timezone: "Europe/Istanbul", timeformat: "unixtime",
       past_days: 1, forecast_days: DAYS,
     });
     const response = await fetch(API + "?" + params);
     if (!response.ok) throw new Error("Open-Meteo HTTP " + response.status);
     const doc = await response.json();
-    try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), doc })); } catch (_) { /* kota */ }
+    try { sessionStorage.setItem(cacheKey, JSON.stringify({ at: Date.now(), doc })); } catch (_) { /* kota */ }
     return doc;
   }
 
@@ -283,11 +297,12 @@
     button.disabled = true;
     try {
       const imageFile = await buildShareImage(section, button);
-      const url = new URL("#kar-penceresi", root.location.origin).href;
-      const text = "İstanbul · Kar penceresi\n" + url;
+      const spot = location();
+      const url = new URL(spot.path + "#kar-penceresi", root.location.origin).href;
+      const text = spot.place + " · Kar penceresi\n" + url;
       try {
         if (navigator.share) {
-          const data = { title: "İstanbul Havası · Kar penceresi", text };
+          const data = { title: "İstanbul Havası · " + (spot.place === "İstanbul" ? "" : spot.place + " · ") + "Kar penceresi", text };
           if (imageFile && navigator.canShare && navigator.canShare({ files: [imageFile] })) data.files = [imageFile];
           await navigator.share(data);
           return;
