@@ -51,6 +51,8 @@ const $=id=>document.getElementById(id);
 const num=v=>v==null||v===""||!Number.isFinite(Number(v))?null:Number(v);
 const fmt=(v,d=1)=>v==null?"—":Number(v).toLocaleString("tr-TR",{minimumFractionDigits:d,maximumFractionDigits:d});
 const esc=s=>String(s == null ? "" : s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+// Run (döngü) times are written like the model table's run label: UTC, "06:00Z".
+const tsRun=v=>{if(!v)return "—";const d=new Date(v);return Number.isFinite(d.getTime())?new Intl.DateTimeFormat("tr-TR",{timeZone:"UTC",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(d)+"Z":"—"};
 const ts=v=>{if(!v)return "—";const d=new Date(v);return Number.isFinite(d.getTime())?new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}).format(d)+" TSİ":"—"};
 const tsGfsValid=v=>{if(!v)return "—";const d=new Date(v);if(!Number.isFinite(d.getTime()))return "—";const weekday=new Intl.DateTimeFormat("en-US",{timeZone:"Europe/Istanbul",weekday:"short"}).format(d);const month=new Intl.DateTimeFormat("en-US",{timeZone:"Europe/Istanbul",month:"short"}).format(d);const day=new Intl.DateTimeFormat("en-US",{timeZone:"Europe/Istanbul",day:"numeric"}).format(d);const hour=new Intl.DateTimeFormat("en-US",{timeZone:"Europe/Istanbul",hour:"2-digit",hourCycle:"h23"}).format(d);return weekday+" "+day+" "+month+" "+hour+" TSİ"};
 // Köy forecast sentence source: MeteoPT ECMWF at the Köy point. Labels follow the Köy ECMWF
@@ -938,7 +940,7 @@ async function renderKoyAifsFourCycle(force=false){
       host.appendChild(chart);
       if(typeof loadInteractiveGfsCharts==="function")loadInteractiveGfsCharts(host);
     }
-    if(status)status.textContent="AIFS · 4 tam döngü · en yeni: "+ts(latest.run_id_utc);
+    if(status)status.textContent="AIFS · 4 tam döngü · en yeni: "+tsRun(latest.run_id_utc);
     return;
    }catch(error){lastError=error;}
   }

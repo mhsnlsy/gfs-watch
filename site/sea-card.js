@@ -79,9 +79,12 @@
 
   const WINDS = ["Yıldız (K)", "Poyraz (KD)", "Gündoğusu (D)", "Keşişleme (GD)", "Kıble (G)", "Lodos (GB)", "Günbatısı (B)", "Karayel (KB)"];
   const windName = dir => (dir === null ? "" : WINDS[Math.round(dir / 45) % 8]);
-  const dayFmt = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", weekday: "long" });
-  const clockFmt = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-  const keyFmt = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit" });
+  // Saatler model tablolarıyla aynı düzende: tahminin UTC saati TSİ diye yazılır,
+  // "şimdi" tablo saatidir (Date.now() + 3 saat).
+  const dayFmt = new Intl.DateTimeFormat("tr-TR", { timeZone: "UTC", weekday: "long" });
+  const clockFmt = new Intl.DateTimeFormat("tr-TR", { timeZone: "UTC", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const keyFmt = new Intl.DateTimeFormat("en-CA", { timeZone: "UTC", year: "numeric", month: "2-digit", day: "2-digit" });
+  const TABLE_CLOCK_OFFSET_MS = 3 * 3600000;
   const clock = ms => clockFmt.format(new Date(ms));
   const dec = (v, d) => v.toFixed(d).replace(".", ",");
   function whenLabel(ms, nowMs) {
@@ -164,7 +167,8 @@
     if (!host) return;
     try {
       const data = await download();
-      render(host, analyze(data.forecast, data.marine, Date.now()), data.sst, Date.now());
+      const tableNow = Date.now() + TABLE_CLOCK_OFFSET_MS;
+      render(host, analyze(data.forecast, data.marine, tableNow), data.sst, tableNow);
     } catch (error) {
       host.textContent = "";
       host.appendChild(el("p", "sea-head", "Deniz verisi şu an alınamıyor. Birazdan yeniden denenecek."));

@@ -162,6 +162,9 @@ jobs:
       - name: Test AIFS/AIGFS collector contract
         run: node scripts/test_ai_models_worker.mjs
 
+      - name: Test asset fingerprinting
+        run: node scripts/test_fingerprint_assets.mjs
+
       - name: Test Istanbul worker publication
         run: node scripts/test_istanbul_worker_publication.mjs
 

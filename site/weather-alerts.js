@@ -683,16 +683,18 @@
       const runDate = result.runId ? new Date(result.runId) : null;
       const runText = runDate && Number.isFinite(runDate.getTime())
         ? new Intl.DateTimeFormat("tr-TR", {
-          timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit",
+          // Döngü saati model tablosundaki gibi UTC ("06:00Z").
+          timeZone: "UTC", day: "2-digit", month: "2-digit",
           hour: "2-digit", minute: "2-digit", hourCycle: "h23"
-        }).format(runDate) + " TSİ"
+        }).format(runDate) + "Z"
         : "—";
       const aifsDate = result.aifsRunId ? new Date(result.aifsRunId) : null;
       const aifsRunText = aifsDate && Number.isFinite(aifsDate.getTime())
         ? new Intl.DateTimeFormat("tr-TR", {
-          timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit",
+          // Döngü saati model tablosundaki gibi UTC ("06:00Z").
+          timeZone: "UTC", day: "2-digit", month: "2-digit",
           hour: "2-digit", minute: "2-digit", hourCycle: "h23"
-        }).format(aifsDate) + " TSİ"
+        }).format(aifsDate) + "Z"
         : "veri yok";
       const aifsCheckedDate = result.aifsCheckedAt ? new Date(result.aifsCheckedAt) : null;
       const aifsCheckedText = aifsCheckedDate && Number.isFinite(aifsCheckedDate.getTime())
