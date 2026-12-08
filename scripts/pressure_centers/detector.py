@@ -13,7 +13,7 @@ LOW_HPA = 1013.0
 HIGH_HPA = 1023.0
 
 # Bump this whenever the detection logic or its output contract changes.
-DETECTOR_VERSION = "2026-11-30-v14-one-centre-per-cyclone"
+DETECTOR_VERSION = "2026-12-08-v15-cyclone-pressure-ceiling"
 
 NEIGHBORHOOD_SCALES = (1, 2, 4, 6, 8)  # 3x3, 5x5, 9x9, 13x13 and 17x17
 MIN_PROMINENCE_HPA = 2.0
@@ -43,6 +43,11 @@ LOW_BASIN_MIN_PROMINENCE_HPA = 1.5
 MIN_CYCLONIC_VORTICITY_S1 = 3.5e-5
 MIN_CYCLONIC_TANGENTIAL_WIND_MS = 3.0
 MIN_CYCLONE_PRESSURE_PROMINENCE_HPA = 0.5
+
+# A small 10 m wind vortex embedded in a ridge (for example a 1023 hPa "low"
+# over Libya) is not a cyclone. Wind-confirmed cyclones must sit in a real
+# MSLP depression; the shallow Black Sea lows seen so far are 1016-1019 hPa.
+MAX_WIND_CONFIRMED_CYCLONE_HPA = 1020.0
 
 
 def haversine_km(lat1, lon1, lat2, lon2):
@@ -354,6 +359,8 @@ def detect_surface_cyclonic_vortices(pressure, zeta, u10m, v10m, lats, lons):
             mi += i-2
             mj += j-2
             pmin = float(p[mi, mj])
+            if pmin > MAX_WIND_CONFIRMED_CYCLONE_HPA:
+                continue
             offset = haversine_km(lat0, lon0, float(la[mi]), float(lo[mj]))
             if offset > 120.0:
                 continue
