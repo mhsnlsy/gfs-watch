@@ -265,7 +265,7 @@
 
     /* Dashboard-first layout: observation left, ENKA history trends right. */
     .dashboard-top{display:grid;gap:14px;align-items:start}
-    .dashboard-top .station-card{justify-self:stretch}
+    .dashboard-top .station-card{width:100%;max-width:none;justify-self:stretch;align-self:stretch;min-height:0;padding:19px 20px}
     .dashboard-top .station-overview{display:block}
     .dashboard-top .station-current{width:100%}
     .dashboard-top .station-card .temperature{font-size:clamp(54px,5vw,72px)}
@@ -310,6 +310,8 @@
     .dashboard-top .station-card{
       align-self:start;
       height:fit-content;
+      min-height:0;
+      padding:12px 14px 10px;
     }
     .dashboard-top .station-card .temp-row{margin-top:14px}
     .dashboard-top .station-card .weather-stats{row-gap:8px}
@@ -405,7 +407,7 @@
     /* Integrated observation card: station history is part of the live card. */
     .dashboard-top{gap:13px;align-items:stretch}
     .dashboard-left{min-width:0;display:block}
-    .dashboard-top .station-card{width:100%}
+    .dashboard-top .station-card{width:100%;max-width:none;padding:16px 17px 13px;align-self:stretch}
     .dashboard-top .station-overview{display:block;margin-top:12px}
     .dashboard-top .station-card .temperature{font-size:clamp(44px,4.8vw,62px)}
     .dashboard-top .station-card .weather-stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-top:13px;padding-top:9px}
@@ -437,6 +439,20 @@
       .daily-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
       .daily-grid .day{padding:10px 6px}
     }
+
+    /* Mobile interaction and frameless chart finish. */
+      border:0!important;
+      border-radius:0!important;
+      background:transparent!important;
+      box-shadow:none!important;
+      padding:3px 2px 0!important;
+    .chart-stack>.chart-card{
+      border:0!important;
+      border-radius:0!important;
+      background:transparent!important;
+      box-shadow:none!important;
+      padding:0!important;
+    }
     .history-chart-card{
       border:0!important;
       border-radius:0!important;
@@ -447,12 +463,28 @@
       max-width:min(205px,calc(100vw - 52px));
       box-shadow:0 8px 22px rgba(0,0,0,.30);
     }
-    /* Not limited to narrow screens: a broken rule used to end the 560 px query
-       here, so browsers have always applied these at every width. Kept as is. */
+    @media(max-width:560px){
+        display:flex;
+        flex-direction:column;
+        align-items:flex-start;
+        gap:7px;
+        margin-bottom:9px;
+      }
       .chart-tooltip{min-width:146px;max-width:min(190px,calc(100vw - 44px));padding:7px 8px}
       .station-history-tooltip{min-width:132px;max-width:min(182px,calc(100vw - 44px));padding:8px 9px;font-size:10px}
       .station-history-tooltip-value{font-size:13px}
 
+    /* Anchor touch-detail popups to their own mini-chart. */
+
+    /* Remove browser focus/hover rings from transparent SVG chart hit regions. */
+    .chart-hit-area,
+    .station-chart-hit-area{
+      outline:0!important;
+      stroke:transparent!important;
+      stroke-width:0!important;
+      fill:transparent!important;
+      filter:none!important;
+    }
     .chart-hit-area:hover,
     .chart-hit-area:active,
     .chart-hit-area:focus,
@@ -550,11 +582,38 @@
       *,*::before,*::after { scroll-behavior:auto!important; animation-duration:.01ms!important; transition-duration:.01ms!important; }
     }
 
-    
-
-    
-
-    
+    /* Ultra-compact single row */
+    @media (max-width: 640px) {
+      .station-card .weather-stats {
+        display: grid !important;
+        grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+        gap: 2px !important;
+      }
+      .station-card .stat {
+        text-align: center;
+        min-width: 0;
+        border-radius: 8px !important;
+      }
+      .station-card .stat .name { 
+        letter-spacing: -0.01em;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        line-height: 1.1;
+      }
+      .station-card .stat .value { 
+        white-space: nowrap;
+        line-height: 1.15;
+      }
+      .station-card .stat .detail { 
+        margin-top: 0; 
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        line-height: 1.1;
+      }
+      .station-card .stat .unit { margin-left: 1px !important; }
+    }
 
     /* Ultra-tight layout */
     .station-card .weather-stats {
@@ -610,9 +669,13 @@
     .dashboard-top{padding:8px 0 6px!important;gap:8px!important}
     .dashboard-top .station-card{
       display:grid!important;
+      grid-template-columns:auto minmax(0,1fr);
       column-gap:8px;
       row-gap:2px;
+      align-items:center;
       align-self:start!important;
+      height:auto!important;
+      min-height:0!important;
       padding:6px 8px 4px!important;
     }
     .dashboard-top .station-card>.station-overview{grid-column:1;margin:0!important}
@@ -699,6 +762,17 @@
       min-height:100%!important;
       margin:0!important;
       align-self:stretch!important;
+      grid-template-rows:auto auto auto minmax(0,1fr) auto!important;
+    }
+      margin:0!important;
+      align-self:stretch!important;
+      height:100%!important;
+    .dashboard-top .station-card>.station-history-inline{
+      grid-column:1 / -1!important;
+      display:flex!important;
+      flex-direction:column!important;
+      min-height:0!important;
+      margin-top:8px!important;
     }
     .dashboard-top .station-card>.station-alert{grid-column:1 / -1!important}
     .dashboard-top .station-history-inline .history-charts{
@@ -711,7 +785,12 @@
       flex-direction:column!important;
       min-height:0!important;
     }
-    .dashboard-top{align-items:start!important}
+    .dashboard-left,
+    .dashboard-top .station-card,
+      height:auto!important;.dashboard-top.station-card,height
+      min-height:0!important;
+      flex:0 0 auto!important;
+    .dashboard-top .station-card{grid-template-rows:auto auto auto auto auto auto!important}
     .dashboard-top .station-card>.station-history-inline,
     .dashboard-top .station-history-inline .history-charts{
       height:auto!important;
@@ -719,9 +798,11 @@
     }
     @media(max-width:900px){
       .dashboard-left{height:auto!important;min-height:0!important}
-    }
-    /* Not inside the 900 px query: a broken rule used to end that query here, so
-       browsers have always applied the following rules at every width. Kept as is. */
+      .dashboard-top .station-card,
+        flex:0 0 auto!important;.station-card,flex
+        height:auto!important;
+        min-height:0!important;
+      }
       .dashboard-top .station-card{grid-template-rows:auto auto auto auto auto auto!important}
       .dashboard-top .station-card>.station-overview{grid-row:3!important}
       .dashboard-top .station-card>.weather-stats{
@@ -747,6 +828,7 @@
       }
 
     /* Desktop overflow guard: every dashboard column must be shrinkable inside the shell. */
+    .dashboard-top{min-width:0;max-width:100%;}
     .dashboard-top>.dashboard-left,
     .dashboard-top>.dashboard-right{min-width:0;max-width:100%;}
     .dashboard-top .station-card{min-width:0;max-width:100%;}
@@ -754,6 +836,18 @@
     .dashboard-top .station-card .temp-meta,
     .dashboard-top .station-card .rain-brief{min-width:0;max-width:100%;}
     .dashboard-top .station-card .rain-brief .delta-badge{min-width:0;}
+
+    /* GFS 180h panel: do not stretch the forecast card to the height of adjacent content. */
+      height:auto!important;
+      min-height:0!important;
+      align-self:start!important;
+
+    /* Station card alignment repair: keep observation metrics beside the temperature. */
+    .dashboard-top .station-card{
+      display:grid!important;grid-template-columns:minmax(0,1fr) minmax(300px,42%)!important;
+      grid-template-rows:auto auto auto auto!important;align-items:start!important;align-content:start!important;
+      column-gap:18px!important;row-gap:10px!important;height:auto!important;min-height:0!important;padding:16px 17px 14px!important;
+    }
     .dashboard-top .station-card>.weather-top,.dashboard-top .station-card>.station-switch,
     .dashboard-top .station-card>.station-alert,.dashboard-top .station-card>.station-history-inline{grid-column:1 / -1!important}
     .dashboard-top .station-card>.station-overview{display:contents!important}
@@ -796,7 +890,13 @@
       }
       .briefing { margin-top:5px!important; gap:3px!important; }
       .briefing-row { padding:4px 6px!important; }
-
+    /* FINAL DASHBOARD LAYOUT: the observation card uses the full content row. */
+    .dashboard-top{
+      display:grid!important;
+      gap:14px!important;
+      align-items:start!important;
+      width:100%!important;
+    }
     .dashboard-top>.dashboard-left{
       grid-column:1!important;
       grid-row:1!important;
@@ -1447,7 +1547,7 @@ html.ios12 .footer > *{
           grid-template-columns:minmax(0,1fr)!important;
           gap:10px!important;
         }
-      }
+        .koy-fullframe-images }
 
     /* HOMEPAGE = KÖY GFS REPORT RULES
        Outer report card stays full width; the actual four-panel SVG report is
@@ -1538,6 +1638,26 @@ html.ios12 .footer > *{
         max-width:100%!important;
       }
     }
+
+    /* FINAL: the report is already the outer panel. Do not create a second
+       white/default iframe frame or shrink the chart canvas. */
+      display:block!important;
+      width:100%!important;
+      max-width:100%!important;
+      min-width:0!important;
+      min-height:0!important;
+      margin:0!important;
+      padding:0!important;
+      border:0!important;
+      outline:0!important;
+      border-radius:0!important;
+      background:transparent!important;
+      box-shadow:none!important;
+
+    /* FINAL: homepage GFS report uses the Köy page's exact report-frame geometry. */
+    #bildirimler .notification-list{
+      display:block!important;
+    }
     #bildirimler .notification-card .koy-gfs-svg-images{
       width:100%!important;
       max-width:100%!important;
@@ -1619,6 +1739,54 @@ html.ios12 .footer > *{
       border:0!important;
       outline:0!important;
       box-shadow:none!important;
+    }
+      border:0!important;
+      outline:0!important;
+      box-shadow:none!important;
+      background:transparent!important;
+    @media(max-width:700px),(pointer:coarse){
+      #bildirimler .notification-card.koy-gfs-report-card,
+      #bildirimler .notification-card.notification-chart-only{
+        width:100%!important;
+        max-width:100%!important;
+        border-radius:14px!important;
+      }
+      #bildirimler .notification-card.notification-chart-only .gfs-interactive-chart,
+      #bildirimler .notification-card.koy-gfs-report-card .gfs-interactive-chart{
+        width:100%!important;
+        max-width:100%!important;
+      }
+    }
+
+    /* GFS iframe: varsayılan beyaz iframe kenarlığı tamamen kaldırılır. */
+      border:0!important;
+      outline:0!important;
+      box-shadow:none!important;
+      border-radius:0!important;
+      background:transparent!important;
+      appearance:none!important;
+      -webkit-appearance:none!important;
+
+    /* Köy GFS rapor kuralı: tek koyu yüzey, iframe içinde beyaz/nested frame yok. */
+      display:block!important;
+      box-sizing:border-box!important;
+      width:100%!important;
+      max-width:100%!important;
+      min-width:0!important;
+      margin:0!important;
+      padding:0!important;
+      border:0!important;
+      outline:0!important;
+      box-shadow:none!important;
+      border-radius:0!important;
+      background:transparent!important;
+      color-scheme:dark!important;
+
+    /* ANA SAYFA GFS RAPORU = KÖY GFS RAPORU
+       Aynı shell, aynı SVG yüzeyi, aynı 90% grafik ölçeği ve aynı mobil davranış. */
+
+    #bildirimler .notification-list{
+      display:block!important;
     }
 
     #bildirimler .koy-gfs-svg-images{
@@ -5105,3 +5273,20 @@ html body main .dashboard-top .dashboard-left #balmumcu #rain-brief > #sea-effec
     padding:10px!important;
   }
 }
+    }
+    }
+
+    }
+
+    }
+
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
