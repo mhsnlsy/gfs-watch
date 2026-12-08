@@ -1104,7 +1104,6 @@
 .meteopt-wind-arrow{display:inline-block!important;width:9px!important;height:9px!important;font-size:9px!important;line-height:9px!important;font-weight:800!important;transform:rotate(var(--wind-angle))!important;transform-origin:50% 50%!important;opacity:.9!important}
 @media (max-width:850px),(pointer:coarse){.meteopt-wind-value{gap:2px!important}.meteopt-wind-arrow{width:8px!important;height:8px!important;font-size:8px!important;line-height:8px!important}}
 
-<style>.station-live-range-badge{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;max-width:100%;box-sizing:border-box;margin-top:4px;padding:3px 8px;border-radius:999px;border:1px solid rgba(125,211,215,.22);background:rgba(125,211,215,.07);color:#9edfe0;font:600 9px/1.2 "DM Sans",sans-serif;letter-spacing:.01em}.station-live-range-badge[hidden]{display:none}.station-live-range-badge-rain{border-color:rgba(131,201,235,.25);background:rgba(131,201,235,.07);color:#a9d7ef}.station-rain-stat .station-live-range-badge-rain{width:max-content;overflow:visible}.station-current .temp-row{display:grid;grid-template-columns:max-content auto;align-items:center;column-gap:13px;row-gap:5px}.station-live-range-badge-temp{grid-column:1/-1;width:max-content}.station-live-range-badge-feels{width:max-content}.station-live-range-badge-rain{width:max-content}</style>
   <link rel="stylesheet" href="./meteopt-gfs-table.css?v=20261130-home-debug-1&app=1.6.1">
 
     <style id="next-180h-legend-styles">
@@ -1492,7 +1491,7 @@ html.ios12 .backdrop-filter{display:none}
 
 
 
-  <link rel="stylesheet" href="./home.css?v=20261205-alerts-compact-1&app=1.6.1">
+  <link rel="stylesheet" href="./home.css?v=20261206-rozet-2&app=1.6.1">
   <style id="koy-homepage-report-parity">
     /* Same report-card frame, scale and responsive SVG layout as the homepage. */
     #notifications-list{
@@ -2104,7 +2103,7 @@ html.ipad-mobile-layout .footer{
   <main class="shell" data-ui-build="responsive-2026-11-01">
     <section class="dashboard-top" aria-label="Çanakçı anlık MGM gözlemi, geçmiş ve 72 saatlik GFS tahmini">
   <div class="dashboard-left">
-      <article class="weather-card station-card" role="region" aria-labelledby="station-card-title">
+      <article class="weather-card station-card" id="balmumcu" role="region" aria-labelledby="station-card-title">
         <div class="weather-top"><div><div class="label">GERÇEK İSTASYON GÖZLEMİ</div><div class="place" id="station-card-title">Köy Ev · 363 m</div></div><span class="model-state" id="freshness">Veri bekleniyor</span></div>
         <div class="station-switch" role="group" aria-label="İstasyon seçimi">
           <button type="button" id="station-enka-button" aria-pressed="false">Çanakçı MGM</button>
@@ -2124,36 +2123,38 @@ html.ipad-mobile-layout .footer{
         <div class="station-overview">
   <div class="station-current">
     <div class="temp-row">
-      <div class="temperature" id="temperature">—°</div>
-      <div class="weather-symbol" id="weather-symbol" aria-hidden="true">☁️</div>
+    <div class="temperature" id="temperature">—°</div>
+    <div class="weather-symbol" id="weather-symbol" aria-hidden="true">☁️</div>
+    <div class="station-inline-badges">
+      <div class="delta-badge" id="station-24h-diff"></div>
+    </div>
     </div>
     <div class="temp-meta">
-      <div class="temp-caption" id="station-observation-meta">Son istasyon ölçümü bekleniyor</div>
-      <div class="delta-badge" id="station-24h-diff"></div>
-      <div class="delta-badge" id="station-gap" hidden></div>
-      <div class="rain-brief" id="rain-brief" aria-live="polite">
-        <div class="delta-badge" id="rain-brief-current">MGM yağış ölçümü bekleniyor.</div>
-        <div class="delta-badge" id="rain-brief-forecast">MeteoPT ECMWF tahmini bekleniyor.</div>
-        <div class="delta-badge" id="rain-brief-heavy" hidden></div>
-      </div>
-      
+    <div class="temp-caption" id="station-observation-meta">Son istasyon ölçümü bekleniyor</div>
+    <div class="temp-caption" id="station-sun-times">Gün doğumu — · Gün batımı —</div>
+    <div class="rain-brief" id="rain-brief" aria-live="polite">
+      <div class="delta-badge" id="rain-brief-current" data-source="live-station">Yağış yok</div>
+      <div class="delta-badge" id="rain-brief-forecast">MeteoPT ECMWF tahmini bekleniyor.</div>
+      <div class="delta-badge" id="rain-brief-heavy" hidden></div>
+    </div>
+    
     </div>
   </div>
 </div>
         <div class="weather-stats">
-  <div class="stat feels-like-stat"><div class="name">Hissedilen</div><div class="value" id="feels-like">—<span class="unit">°</span></div><div class="station-live-range-badge station-live-range-badge-feels" id="station-live-feels-range" hidden></div></div>
+  <div class="stat feels-like-stat"><div class="name">Hissedilen</div><div class="value" id="feels-like">—<span class="unit">°</span></div><div class="feels-like-24h-badge" id="feels-like-24h" hidden aria-label="Hissedilen minimum ve maksimum"></div></div>
   <div class="stat"><div class="name">Rüzgâr</div><div class="value" id="wind">—<span class="unit">km/sa</span></div><div class="detail" id="wind-direction">—</div></div>
   <div class="stat"><div class="name">Nem</div><div class="value" id="humidity">—<span class="unit">%</span></div></div>
   <div class="stat"><div class="name">Wet-bulb</div><div class="value" id="wetbulb-value">—<span class="unit">°</span></div></div>
-  <div class="stat station-rain-stat"><div class="name">Yağış</div><div class="value" id="rain">—<span class="unit">mm</span></div><div class="detail" id="rain-detail">Son 12 saat</div></div>
+  <div class="stat station-rain-stat"><div class="name">Yağış</div><div class="value" id="rain">—<span class="unit">mm</span></div><div class="detail" id="rain-detail">Son 1 saat</div></div>
   <div class="stat"><div class="name">Basınç</div><div class="value" id="pressure">—<span class="unit">hPa</span></div><div class="detail" id="pressure-detail"></div></div>
 </div>
         <div class="station-alert" id="station-alert" role="status" aria-live="polite" hidden></div>
       <section class="station-history-inline history-panel" id="station-history-panel" aria-label="Çanakçı MGM son 24 saat geçmişi">
         <div class="history-panel-head"><div><div class="section-kicker" id="history-station-source">ÇANAKÇI · GERÇEK ÖLÇÜMLER</div><h2>Son 24 saat</h2></div></div>
         <div class="history-charts">
-          <article class="history-chart-card"><div class="history-chart-head"><div><h3>Sıcaklık</h3><p>°C · 10 dk ortalama, min–maks</p></div><span class="history-chart-icon">℃</span></div><div class="history-chart" id="station-temperature-trend"><div class="station-trend-empty">Sıcaklık kayıtları bekleniyor…</div></div><span class="rain-maximum-badge" id="station-temperature-minmax" hidden></span><div class="history-chart-meta" id="station-trend-meta">Çanakçı MGM ölçüm geçmişi</div></article>
-          <article class="history-chart-card"><div class="history-chart-head"><div><h3 id="station-rain-title">Yağış</h3><p id="station-rain-caption">mm · kayan 1 saatlik toplam</p></div><span class="history-chart-icon">☂</span></div><div class="history-chart" id="station-rain-trend"><div class="station-trend-empty">Yağış geçmişi oluşturuluyor…</div></div><span class="rain-maximum-badge" id="station-rain-max" hidden></span><div class="history-chart-meta" id="station-rain-meta">Çanakçı · MGM</div></article>
+          <article class="history-chart-card"><div class="history-chart-head"><div><h3>Sıcaklık</h3><p>°C · 10 dk ortalama, min–maks</p></div><span class="history-chart-icon">℃</span></div><div class="history-chart" id="station-temperature-trend"><div class="station-trend-empty">Sıcaklık kayıtları bekleniyor…</div></div><div class="station-metric-badges" aria-label="24 saat sıcaklık özeti"><span class="station-metric-badge station-metric-badge-temp" id="station-temp-range-badge" hidden></span></div><div class="history-chart-meta" id="station-trend-meta">Çanakçı MGM ölçüm geçmişi</div></article>
+          <article class="history-chart-card"><div class="history-chart-head"><div><h3 id="station-rain-title">Yağış</h3><p id="station-rain-caption">mm · kayan 1 saatlik toplam</p></div><span class="history-chart-icon">☂</span></div><div class="history-chart" id="station-rain-trend"><div class="station-trend-empty">Yağış geçmişi oluşturuluyor…</div></div><div class="station-metric-badges" aria-label="24 saat yağış özeti"><span class="station-metric-badge station-metric-badge-rain" id="station-rain-range-badge" hidden></span></div><div class="history-chart-meta" id="station-rain-meta">Çanakçı · MGM</div></article>
         </div>
         <div class="history-source-note" id="history-source-note">Sıcaklık ve yağış: MGM Çanakçı gerçek istasyon ölçümleri.</div>
       </section>
@@ -2528,13 +2529,15 @@ html.ipad-mobile-layout .footer{
     <script src="./gfs-comparison-tooltip.js?v=20261208-inceleme-1&app=1.6.1"></script>
     <script src="./gfs-cycle-theme.js?v=20261111-theme-fix-1&app=1.6.1"></script>
     <script src="./gfs-api-config.js?v=20261111-api-config-1&app=1.6.1"></script>
-    <script src="./koy.js?v=20261208-siklon-1&app=1.6.1" defer></script>
+    <script src="./koy.js?v=20261208-mobil-1&app=1.6.1" defer></script>
     <script src="./precipitation-type.js?v=20261206-snow-rule-1" defer></script>
     <script src="./weather-alerts-share.js?v=20261204-alert-share-8-direct-og-preview" defer></script>
     <script src="./koy-weather-alerts.js?v=20261206-snow-rule-1" defer></script>
     <script src="./forecast-model-table.js?v=20261208-inceleme-1&app=1.6.1" defer></script>
     <script src="./koy-observation-history.js?v=20261204-feels-1" defer></script>
     <script src="./koy-climate.js?v=20261206-ins-1&app=1.6.1" defer></script>
+<link rel="stylesheet" href="./site-fixes.css?v=20261208-inceleme-1">
+    <script type="module" src="./istanbul-sky.js?v=20261111-station-weather-icons-1"></script>
 <script id="koy-app-version">fetch("./version.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(v=>{if(v&&v.version)document.querySelectorAll("[data-app-version]").forEach(e=>e.textContent=String(v.version));}).catch(()=>{});</script>
 </body>
 </html>
