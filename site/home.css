@@ -243,7 +243,8 @@
     .chart-wrap{position:relative}
     .chart-card{position:relative;overflow:visible}
     .chart-tooltip{
-      position:absolute;z-index:30;max-width:min(238px,calc(100% - 12px));border:1px solid rgba(125,211,215,.42);border-radius:10px;
+      position:absolute;z-index:30;min-width:176px;max-width:min(238px,calc(100% - 12px));
+      padding:9px 11px;border:1px solid rgba(125,211,215,.42);border-radius:10px;
       background:rgba(4,18,29,.98);box-shadow:0 9px 28px rgba(0,0,0,.42);
       color:#eaf5f8;font-size:10px;line-height:1.45;pointer-events:none;
       transform:none;backdrop-filter:blur(8px)
@@ -257,7 +258,7 @@
     .chart-hit-area{fill:transparent;pointer-events:all;cursor:crosshair;touch-action:auto;-webkit-tap-highlight-color:transparent}
     .chart-hit-area:focus,.chart-hit-area:focus-visible{outline:none;stroke:transparent;stroke-width:0}
     @media(max-width:560px){
-      .chart-tooltip{min-width:158px;max-width:min(216px,calc(100% - 8px));padding:8px 9px;font-size:9px}
+      .chart-tooltip{max-width:min(216px,calc(100% - 8px));font-size:9px}
       .chart-tooltip-time{font-size:9px}
       .chart-tooltip-value{font-size:12px}
       .chart-tooltip-meta{font-size:8px}
@@ -265,14 +266,14 @@
 
     /* Dashboard-first layout: observation left, ENKA history trends right. */
     .dashboard-top{display:grid;gap:14px;align-items:start}
-    .dashboard-top .station-card{width:100%;max-width:none;justify-self:stretch;align-self:stretch;min-height:0;padding:19px 20px}
+    .dashboard-top .station-card{justify-self:stretch}
     .dashboard-top .station-overview{display:block}
     .dashboard-top .station-current{width:100%}
     .dashboard-top .station-card .temperature{font-size:clamp(54px,5vw,72px)}
     .dashboard-top .station-card .temp-caption{font-size:11px}
     .dashboard-top .station-card .weather-stats{row-gap:12px}
     .history-chart-card{position:relative}
-    .station-history-tooltip{position:absolute;z-index:8;pointer-events:none;max-width:220px;border:1px solid rgba(157,220,225,.35);border-radius:11px;background:rgba(5,20,31,.96);box-shadow:0 12px 30px rgba(0,0,0,.35);backdrop-filter:blur(10px);line-height:1.5;color:#dcebf0}
+    .station-history-tooltip{position:absolute;z-index:8;pointer-events:none;min-width:150px;max-width:220px;padding:10px 12px;border:1px solid rgba(157,220,225,.35);border-radius:11px;background:rgba(5,20,31,.96);box-shadow:0 12px 30px rgba(0,0,0,.35);backdrop-filter:blur(10px);font-size:11px;line-height:1.5;color:#dcebf0}
     .station-history-tooltip[hidden]{display:none}
     .station-history-tooltip-time{font-size:10px;color:#9fb9c6;margin-bottom:3px}
     .station-history-tooltip-value{font:700 15px Manrope,sans-serif;color:#e9fbf7}
@@ -310,8 +311,6 @@
     .dashboard-top .station-card{
       align-self:start;
       height:fit-content;
-      min-height:0;
-      padding:12px 14px 10px;
     }
     .dashboard-top .station-card .temp-row{margin-top:14px}
     .dashboard-top .station-card .weather-stats{row-gap:8px}
@@ -377,7 +376,7 @@
 .dashboard-left .history-chart-head h3{font-size:12px}
 .dashboard-left .history-chart-head p,.dashboard-left .history-chart-meta,.dashboard-left .history-source-note{font-size:8px}
 
-.briefing{display:grid;gap:4px}
+.briefing{display:grid;gap:4px;margin-top:8px}
 .dashboard-briefing{min-width:0;align-self:start;padding-top:70px}.dashboard-briefing .briefing{margin-top:0;width:100%}
     .dashboard-briefing .briefing-row{width:100%}
     @media(max-width:900px){.dashboard-briefing{padding-top:0}.dashboard-briefing .briefing{margin-top:4px}}
@@ -389,7 +388,7 @@
 .enka-camera-frame{display:block;width:100%;margin:0;aspect-ratio:auto;min-height:0;object-fit:contain;background:#020f18}
 .enka-camera-foot{display:flex;justify-content:space-between;gap:10px;padding:8px 12px;font-size:10px;color:#8faab5}
 @media(max-width:700px){.enka-camera-panel{grid-column:auto!important;width:100%!important;max-width:100%!important;margin:0!important;align-self:stretch!important;justify-self:stretch!important;border-radius:21px;position:static!important;left:auto!important;transform:none!important}.enka-camera-frame{min-height:0}.enka-camera-head{padding:9px 11px}.enka-camera-foot{font-size:9px}}
-.briefing-row{display:grid;grid-template-columns:86px minmax(0,1fr);gap:8px;align-items:start;border-radius:10px;background:rgba(2,15,24,.28);border:1px solid rgba(143,184,196,.16)}
+.briefing-row{display:grid;grid-template-columns:86px minmax(0,1fr);gap:8px;align-items:start;padding:5px 8px;border-radius:10px;background:rgba(2,15,24,.28);border:1px solid rgba(143,184,196,.16)}
 .briefing-k{font-size:9px;letter-spacing:.06em;font-weight:700;color:#8fd0c8;text-transform:uppercase;padding-top:2px}
 .briefing-v{font-size:12.5px;line-height:1.35;color:#e7f2f6}
     .brief-temperature-source{display:block;margin-top:4px;font-size:9px;line-height:1.3;color:#8fa7b5;font-weight:500;letter-spacing:.01em}
@@ -407,7 +406,7 @@
     /* Integrated observation card: station history is part of the live card. */
     .dashboard-top{gap:13px;align-items:stretch}
     .dashboard-left{min-width:0;display:block}
-    .dashboard-top .station-card{width:100%;max-width:none;padding:16px 17px 13px;align-self:stretch}
+    .dashboard-top .station-card{width:100%}
     .dashboard-top .station-overview{display:block;margin-top:12px}
     .dashboard-top .station-card .temperature{font-size:clamp(44px,4.8vw,62px)}
     .dashboard-top .station-card .weather-stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-top:13px;padding-top:9px}
@@ -439,13 +438,8 @@
       .daily-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
       .daily-grid .day{padding:10px 6px}
     }
-
     /* Mobile interaction and frameless chart finish. */
-      border:0!important;
-      border-radius:0!important;
-      background:transparent!important;
-      box-shadow:none!important;
-      padding:3px 2px 0!important;
+
     .chart-stack>.chart-card{
       border:0!important;
       border-radius:0!important;
@@ -464,15 +458,10 @@
       box-shadow:0 8px 22px rgba(0,0,0,.30);
     }
     @media(max-width:560px){
-        display:flex;
-        flex-direction:column;
-        align-items:flex-start;
-        gap:7px;
-        margin-bottom:9px;
-      }
       .chart-tooltip{min-width:146px;max-width:min(190px,calc(100vw - 44px));padding:7px 8px}
       .station-history-tooltip{min-width:132px;max-width:min(182px,calc(100vw - 44px));padding:8px 9px;font-size:10px}
       .station-history-tooltip-value{font-size:13px}
+    }
 
     /* Anchor touch-detail popups to their own mini-chart. */
 
@@ -559,8 +548,8 @@
     /* Portrait mobile: compact the 72-hour forecast and remove excess chart whitespace. */
     @media (max-width:700px) and (orientation:portrait) {
       .dashboard-top { gap:8px; padding-top:10px; padding-bottom:8px; }
-      .briefing { gap:4px; margin-top:6px; }
-      .briefing-row { grid-template-columns:78px minmax(0,1fr); gap:6px; padding:5px 7px; }
+      .briefing { gap:4px; }
+      .briefing-row { grid-template-columns:78px minmax(0,1fr); gap:6px; }
       .briefing-v,.brief-spell { font-size:12px; line-height:1.32; }
       #brief-rain-lines,
       #brief-rain-lines .brief-spell,
@@ -581,6 +570,12 @@
     @media (prefers-reduced-motion:reduce) {
       *,*::before,*::after { scroll-behavior:auto!important; animation-duration:.01ms!important; transition-duration:.01ms!important; }
     }
+
+    
+
+    
+
+    
 
     /* Ultra-compact single row */
     @media (max-width: 640px) {
@@ -669,14 +664,10 @@
     .dashboard-top{padding:8px 0 6px!important;gap:8px!important}
     .dashboard-top .station-card{
       display:grid!important;
-      grid-template-columns:auto minmax(0,1fr);
       column-gap:8px;
       row-gap:2px;
       align-items:center;
       align-self:start!important;
-      height:auto!important;
-      min-height:0!important;
-      padding:6px 8px 4px!important;
     }
     .dashboard-top .station-card>.station-overview{grid-column:1;margin:0!important}
     .dashboard-top .station-card>.weather-stats{padding-top:0!important;
@@ -758,24 +749,22 @@
     }
     .dashboard-top .station-card{
       flex:1 1 auto!important;
-      height:100%!important;
-      min-height:100%!important;
       margin:0!important;
       align-self:stretch!important;
-      grid-template-rows:auto auto auto minmax(0,1fr) auto!important;
     }
-      margin:0!important;
-      align-self:stretch!important;
-      height:100%!important;
+
     .dashboard-top .station-card>.station-history-inline{
       grid-column:1 / -1!important;
+      grid-row:4!important;
       display:flex!important;
       flex-direction:column!important;
       min-height:0!important;
+      height:100%!important;
       margin-top:8px!important;
     }
-    .dashboard-top .station-card>.station-alert{grid-column:1 / -1!important}
+    .dashboard-top .station-card>.station-alert{grid-column:1 / -1!important;grid-row:5!important}
     .dashboard-top .station-history-inline .history-charts{
+      flex:1 1 auto!important;
       min-height:0!important;
       display:grid!important;
       align-content:stretch!important;
@@ -785,33 +774,35 @@
       flex-direction:column!important;
       min-height:0!important;
     }
-    .dashboard-left,
-    .dashboard-top .station-card,
-      height:auto!important;.dashboard-top.station-card,height
+    .dashboard-top .station-history-inline .history-chart{
+      flex:none!important;
+      height:140px!important;
+      min-height:0!important;
+    }
+      .dashboard-left, .dashboard-top .station-card{
+      height:auto!important;
       min-height:0!important;
       flex:0 0 auto!important;
-    .dashboard-top .station-card{grid-template-rows:auto auto auto auto auto auto!important}
+    }
     .dashboard-top .station-card>.station-history-inline,
     .dashboard-top .station-history-inline .history-charts{
       height:auto!important;
       flex:none!important;
     }
+    .dashboard-top .station-history-inline .history-charts{grid-template-rows:auto!important}
     @media(max-width:900px){
       .dashboard-left{height:auto!important;min-height:0!important}
-      .dashboard-top .station-card,
-        flex:0 0 auto!important;.station-card,flex
+      .dashboard-top .station-card{
+        flex:0 0 auto!important;
         height:auto!important;
         min-height:0!important;
       }
-      .dashboard-top .station-card{grid-template-rows:auto auto auto auto auto auto!important}
       .dashboard-top .station-card>.station-overview{grid-row:3!important}
       .dashboard-top .station-card>.weather-stats{
         align-self:start!important;
         align-content:start!important;
-        margin-top:8px!important;
       }
       .dashboard-top .station-card>.station-history-inline{
-        grid-row:5!important;
         height:auto!important;
       }
       .dashboard-top .station-card>.station-alert{grid-row:6!important}
@@ -826,6 +817,7 @@
         height:128px!important;
         min-height:0!important;
       }
+    }
 
     /* Desktop overflow guard: every dashboard column must be shrinkable inside the shell. */
     .dashboard-top{min-width:0;max-width:100%;}
@@ -836,15 +828,11 @@
     .dashboard-top .station-card .temp-meta,
     .dashboard-top .station-card .rain-brief{min-width:0;max-width:100%;}
     .dashboard-top .station-card .rain-brief .delta-badge{min-width:0;}
-
     /* GFS 180h panel: do not stretch the forecast card to the height of adjacent content. */
-      height:auto!important;
-      min-height:0!important;
-      align-self:start!important;
 
     /* Station card alignment repair: keep observation metrics beside the temperature. */
     .dashboard-top .station-card{
-      display:grid!important;grid-template-columns:minmax(0,1fr) minmax(300px,42%)!important;
+      display:grid!important;
       grid-template-rows:auto auto auto auto!important;align-items:start!important;align-content:start!important;
       column-gap:18px!important;row-gap:10px!important;height:auto!important;min-height:0!important;padding:16px 17px 14px!important;
     }
@@ -884,12 +872,9 @@
 
     /* Final mobile density override: trim chart and card whitespace by ~25%. */
     @media (max-width:700px) and (orientation:portrait) {
-        height:129px!important;
-        min-height:0!important;
-        margin-top:2px!important;
-      }
       .briefing { margin-top:5px!important; gap:3px!important; }
       .briefing-row { padding:4px 6px!important; }
+    }
     /* FINAL DASHBOARD LAYOUT: the observation card uses the full content row. */
     .dashboard-top{
       display:grid!important;
@@ -1547,7 +1532,7 @@ html.ios12 .footer > *{
           grid-template-columns:minmax(0,1fr)!important;
           gap:10px!important;
         }
-        .koy-fullframe-images }
+      }
 
     /* HOMEPAGE = KÖY GFS REPORT RULES
        Outer report card stays full width; the actual four-panel SVG report is
@@ -1638,21 +1623,8 @@ html.ios12 .footer > *{
         max-width:100%!important;
       }
     }
-
     /* FINAL: the report is already the outer panel. Do not create a second
        white/default iframe frame or shrink the chart canvas. */
-      display:block!important;
-      width:100%!important;
-      max-width:100%!important;
-      min-width:0!important;
-      min-height:0!important;
-      margin:0!important;
-      padding:0!important;
-      border:0!important;
-      outline:0!important;
-      border-radius:0!important;
-      background:transparent!important;
-      box-shadow:none!important;
 
     /* FINAL: homepage GFS report uses the Köy page's exact report-frame geometry. */
     #bildirimler .notification-list{
@@ -1740,10 +1712,7 @@ html.ios12 .footer > *{
       outline:0!important;
       box-shadow:none!important;
     }
-      border:0!important;
-      outline:0!important;
-      box-shadow:none!important;
-      background:transparent!important;
+
     @media(max-width:700px),(pointer:coarse){
       #bildirimler .notification-card.koy-gfs-report-card,
       #bildirimler .notification-card.notification-chart-only{
@@ -1757,30 +1726,9 @@ html.ios12 .footer > *{
         max-width:100%!important;
       }
     }
-
     /* GFS iframe: varsayılan beyaz iframe kenarlığı tamamen kaldırılır. */
-      border:0!important;
-      outline:0!important;
-      box-shadow:none!important;
-      border-radius:0!important;
-      background:transparent!important;
-      appearance:none!important;
-      -webkit-appearance:none!important;
 
     /* Köy GFS rapor kuralı: tek koyu yüzey, iframe içinde beyaz/nested frame yok. */
-      display:block!important;
-      box-sizing:border-box!important;
-      width:100%!important;
-      max-width:100%!important;
-      min-width:0!important;
-      margin:0!important;
-      padding:0!important;
-      border:0!important;
-      outline:0!important;
-      box-shadow:none!important;
-      border-radius:0!important;
-      background:transparent!important;
-      color-scheme:dark!important;
 
     /* ANA SAYFA GFS RAPORU = KÖY GFS RAPORU
        Aynı shell, aynı SVG yüzeyi, aynı 90% grafik ölçeği ve aynı mobil davranış. */
@@ -5273,20 +5221,3 @@ html body main .dashboard-top .dashboard-left #balmumcu #rain-brief > #sea-effec
     padding:10px!important;
   }
 }
-    }
-    }
-
-    }
-
-    }
-
-    }
-    }
-    }
-    }
-    }
-    }
-    }
-    }
-    }
-    }
