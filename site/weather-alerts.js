@@ -718,10 +718,17 @@
     }
   }
 
+  // Aynı sayfadaki diğer modüllerle tek ağ isteği paylaşılır (shared-fetch.js).
+  function sharedFetchFor(key) {
+    return typeof window.istanbulSharedFetch === "function"
+      ? (url, init) => window.istanbulSharedFetch(key, url, init)
+      : fetch;
+  }
+
   async function loadAifsForecast() {
     for (const url of AIFS_URLS) {
       try {
-        const response = await fetch(url + (url.includes("?") ? "&" : "?") + "weather-alerts=" + Date.now(), {
+        const response = await sharedFetchFor(url)(url + (url.includes("?") ? "&" : "?") + "weather-alerts=" + Date.now(), {
           cache: "no-store",
           mode: url.startsWith("/") ? "same-origin" : "cors"
         });
@@ -745,7 +752,7 @@
       for (const base of GFS_URLS) {
         try {
           const url = base + (base.includes("?") ? "&" : "?") + "weather-alerts=" + Date.now();
-          const response = await fetch(url, {
+          const response = await sharedFetchFor(base)(url, {
             cache: "no-store",
             mode: base.startsWith("/") ? "same-origin" : "cors"
           });

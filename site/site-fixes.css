@@ -1,0 +1,88 @@
+/* Okunabilirlik ve telefon düzeltmeleri (2026-12-08 kullanıcı gözüyle inceleme).
+   Telefon bloğu yalnızca 560 px ve daha dar ekranlarda geçerlidir; geniş
+   ekran bloğu yalnızca 6,5–8 px açıklama yazılarını büyütür, yerleşimi
+   değiştirmez. Önceki katmanlardaki (#balmumcu kimlikli)
+   !important kuralları yenmek için seçiciler bilinçli olarak güçlü tutuldu
+   ve dosya en son yüklenir. */
+@media (max-width: 560px) {
+  /* Son 24 saat: iki grafik yan yana 154 px'e sıkışıyordu (eksen yazıları ~2 px).
+     Telefonda alt alta, tam genişlikte. */
+  html.ipad-mobile-layout body > main.shell #balmumcu.station-card > .station-history-inline > .history-charts,
+  html body > main.shell #balmumcu.station-card > .station-history-inline > .history-charts {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 10px !important;
+  }
+  html.ipad-mobile-layout body > main.shell #balmumcu.station-card > .station-history-inline .history-chart-card > .history-chart,
+  html body > main.shell #balmumcu.station-card > .station-history-inline .history-chart-card > .history-chart {
+    height: 34vw !important;
+    max-height: 190px !important;
+    min-height: 104px !important;
+  }
+
+  /* 6,5–8 px açıklama yazıları okunmuyordu: en az 10 px. */
+  html.ipad-mobile-layout body > main.shell #balmumcu.station-card > .station-history-inline .history-chart-head p,
+  html.ipad-mobile-layout body > main.shell #balmumcu.station-card > .station-history-inline .history-chart-meta,
+  html.ipad-mobile-layout body > main.shell #balmumcu.station-card > .station-history-inline .history-source-note,
+  html.ipad-mobile-layout body > main.shell #balmumcu.station-card > .station-history-inline .station-metric-badge,
+  html.ipad-mobile-layout body > main.shell #balmumcu.station-card > .station-history-inline #history-station-source,
+  html.ipad-mobile-layout body > main.shell #balmumcu.station-card > .weather-stats > .stat .feels-like-24h-badge,
+  html.ipad-mobile-layout body > main.shell #balmumcu.station-card > .weather-stats > .stat .detail,
+  html body > main.shell #balmumcu.station-card > .station-history-inline .history-chart-head p,
+  html body > main.shell #balmumcu.station-card > .station-history-inline .history-chart-meta,
+  html body > main.shell #balmumcu.station-card > .station-history-inline .history-source-note,
+  html body > main.shell #balmumcu.station-card > .station-history-inline .station-metric-badge,
+  html body > main.shell #balmumcu.station-card > .station-history-inline #history-station-source,
+  html body > main.shell #balmumcu.station-card > .weather-stats > .stat .feels-like-24h-badge,
+  html body > main.shell #balmumcu.station-card > .weather-stats > .stat .detail {
+    font-size: 10px !important;
+    line-height: 1.35 !important;
+  }
+  html.ipad-mobile-layout body #meteopt-table-run,
+  html.ipad-mobile-layout body #meteopt-table-updated,
+  html.ipad-mobile-layout body #meteopt-table-source-label,
+  html.ipad-mobile-layout body #meteopt-table-status,
+  html.ipad-mobile-layout body  .meteopt-table-title .section-kicker,
+  html body #meteopt-table-run,
+  html body #meteopt-table-updated,
+  html body #meteopt-table-source-label,
+  html body #meteopt-table-status,
+  html body .meteopt-table-title .section-kicker {
+    font-size: 10px !important;
+    line-height: 1.35 !important;
+  }
+
+  /* Üst menü: bağlantılar 13 px yüksekliğindeydi, parmakla zor tıklanıyordu. */
+  html.ipad-mobile-layout body > header.shell.topbar > nav a,
+  html body > header.shell.topbar > nav a {
+    display: inline-flex !important;
+    align-items: center !important;
+    min-height: 36px !important;
+    padding-left: 6px !important;
+    padding-right: 6px !important;
+  }
+  html.ipad-mobile-layout body > header.shell.topbar > nav,
+  html body > header.shell.topbar > nav {
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+  }
+
+  /* Özet kartı: etiket sütunu satırın yarısını kaplıyordu (132 px);
+     tasarımdaki dar etiket sütununa döndür, metin genişlesin. */
+  html.ipad-mobile-layout body > main.shell .dashboard-top .briefing .briefing-row,
+  html body > main.shell .dashboard-top .briefing .briefing-row {
+    grid-template-columns: 84px minmax(0, 1fr) !important;
+  }
+}
+
+/* Geniş ekran: "Son 24 saat" açıklamaları 7 px'ti; 9 px'e çıkar. */
+@media (min-width: 561px) {
+  html body > main.shell #balmumcu.station-card > .station-history-inline .history-chart-head p,
+  html body > main.shell #balmumcu.station-card > .station-history-inline .history-chart-meta,
+  html body > main.shell #balmumcu.station-card > .station-history-inline .history-source-note,
+  html body > main.shell #balmumcu.station-card > .station-history-inline .station-metric-badge,
+  html body > main.shell #balmumcu.station-card > .station-history-inline #history-station-source,
+  html body > main.shell #balmumcu.station-card > .weather-stats > .stat .feels-like-24h-badge {
+    font-size: 9px !important;
+    line-height: 1.3 !important;
+  }
+}

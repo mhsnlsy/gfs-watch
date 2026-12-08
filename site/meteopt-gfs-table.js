@@ -239,7 +239,7 @@
 
 
   function display(value, digits = 1) {
-    return value === null ? "—" : value.toLocaleString("en-GB", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    return value === null ? "—" : value.toLocaleString("en-GB", { useGrouping: false, minimumFractionDigits: digits, maximumFractionDigits: digits });
   }
 
   function wetbulb(tempC, humidityPercent) {

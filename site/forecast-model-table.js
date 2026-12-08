@@ -65,7 +65,9 @@
     }[char]));
   }
   function format(value, digits) {
+    // No thousands separator: "1,000" reads as 1,0 in Turkish and is clipped on phones.
     return value === null ? "—" : Number(value).toLocaleString("en-GB", {
+      useGrouping: false,
       minimumFractionDigits: digits,
       maximumFractionDigits: digits
     });
@@ -407,7 +409,10 @@
       const controller = new AbortController();
       const timer = window.setTimeout(() => controller.abort(), 25000);
       try {
-        const response = await fetch(urls[index] + (urls[index].indexOf("?") >= 0 ? "&" : "?") + "table-refresh=" + Date.now(), {
+        const doFetch = typeof window.istanbulSharedFetch === "function"
+          ? function (u, i) { return window.istanbulSharedFetch(urls[index], u, i); }
+          : fetch;
+        const response = await doFetch(urls[index] + (urls[index].indexOf("?") >= 0 ? "&" : "?") + "table-refresh=" + Date.now(), {
           cache: "no-store",
           signal: controller.signal,
           mode: urls[index].indexOf(sameOriginBase) === 0 ? "same-origin" : "cors"
