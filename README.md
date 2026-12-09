@@ -43,7 +43,25 @@ Canlı web arayüzü, API geçidi ve veri toplama Cloudflare üzerinde çalış�
 - API yönlendirmesi: Service Binding. `ISTANBUL_GFS`, `KOY_GFS`, `STATIONS`. Tarayıcı aynı origin'i kullanır.
 - Sağlık: `/__health`.
 - Arşiv: R2 binding `LIVE_ARCHIVE`, bucket `gfs-watch-live-archive`. Bildirim ve ECMWF yolları önce R2, yoksa D1 veya Static Assets.
-- Köy sayfası: `/koy.html`. Karşılaştırma grafiği `/api/publication-asset/notifications/koy-gfs-…svg` adresinden gelir; Köy Worker aynı damgayı `media/` anahtarıyla da tanır.
+- Köy sayfası: `/koy` (`/koy.html`). Herkese açık menülerde yer almaz ve gizli anahtar kapısının arkasındadır (aşağıda "Köy sayfası erişimi"). Karşılaştırma grafiği `/api/publication-asset/notifications/koy-gfs-…svg` adresinden gelir; Köy Worker aynı damgayı `media/` anahtarıyla da tanır.
+
+### Köy sayfası erişimi
+
+- `/koy` ve `/koy.html` (GET/HEAD) Worker'da `koyGate` ile korunur. Geçerli `koy_access` çerezi yoksa yanıt `404`'tür.
+- Çerez, Worker secret'ı `KOY_KEY` değerinden türetilir (SHA-256). `/koy?k=<KOY_KEY>` kalıcı bağlantısı çerezi yazar (HttpOnly, Secure, SameSite=Lax, 20 yıl) ve temiz `/koy` adresine yönlendirir. Çerez geçerli her `/koy` ziyaretinde yenilenir; tarayıcılar çerez ömrünü yaklaşık 400 günle sınırlayabilir.
+- `KOY_KEY` yalnızca Cloudflare panelinde (`gfs-watch-web` → Settings → Variables and Secrets) tanımlanır. Depoya ve GitHub secret'larına yazılmaz. Tanımlı değilse kapı devre dışıdır ve sayfa açık kalır. Değer değişirse mevcut tüm çerezler geçersiz olur.
+- Ana sayfa, karşılaştırma ve model gerçekleşme menülerinden "Köy" bağlantısı kaldırılmıştır; `koy.html` `noindex,nofollow` içerir.
+- Kapsam: yalnızca sayfanın kendisi kapıdadır. `?share=` uyarı paylaşım bağlantıları, `/koy-data/gfs/*`, `/api/koy-gfs/*` ve ortak JavaScript dosyaları herkese açık kalır (ana sayfadaki köy uyarı kartları da bu uçları kullanır).
+
+### İstatistik ve yönetim
+
+- Kendi ziyaretçi istatistiği: Worker, `/admin` dışındaki HTML sayfalarına `/analytics.js` ekler. Olaylar `POST /api/analytics/event` ile D1 `gfs-watch-web-analytics` (`ANALYTICS_DB`) içine yazılır. Günlük özet, web Worker'ın `0 0 * * *` Cron'uyla alınır; ham kayıtlar kısa süre tutulur.
+- GoatCounter: aynı yerden tüm halka açık sayfalara `muhsin.goatcounter.com` sayacı eklenir.
+- Yönetim paneli: `/admin` ve `GET /api/admin/analytics` Basic Auth ile korunur (kullanıcı `admin`, Worker secret'ı `ADMIN_PASSWORD`). `deploy-admin.yml` D1'i bulur veya oluşturur, migration'ları uygular ve secret'ı yazar.
+
+### Site sayfaları
+
+`/` (ana sayfa), `/karsilastirma/` (model karşılaştırması), `/model-gerceklesme` (model gerçekleşme puanları), `basit.istanbulunhavasi.com` (`/basit-hava/`), `/aifs-gfs-comparison.html` (GFS / AIFS dört döngü karşılaştırması), `/ecmwf-chart-only.html`, `/editor.html` (site editörü; yayın ucu yalnızca canlı alan adında etkindir), `/setup-keys.html` (güvenli anahtar oluşturucu) ve gizli `/koy`.
 
 ### İstanbul GFS
 
@@ -78,7 +96,7 @@ Canlı web arayüzü, API geçidi ve veri toplama Cloudflare üzerinde çalış�
 ### İstasyonlar
 
 - Worker: `gfs-watch-stations` (`station-worker/`)
-- Cron: `*/2 * * * *`.
+- Cron: `*/2 * * * *`; ayrıca `59 20 * * *` ile ay sonu anlık görüntüsü alınır.
 - D1 binding `STATIONS_DB`, veritabanı `gfs-watch-stations`. Geçmiş ölçümler bu veritabanında tutulur.
 - Kaynaklar, birbirinden bağımsız toplanır:
   - ENKA Balmumcu: önce WeatherLink current values HTML (`https://w.enka.com/weather/currentvalues.html`). Ölçüm 20 dakikadan eskiyse veya sayfa okunamazsa Worker, canlı kamera JPEG'indeki (`https://w.enka.com/camhd/cam1/c.jpg`) sağ alt yazıyı yerinde okur. Kameradan yalnızca sıcaklık, nem, basınç, rüzgâr (knot → km/sa, 1 kt = 1,852 km/sa) ve zaman damgası alınır. Yağış kameradan yazılmaz; karttaki yağış Eyüpsultan/Şişli yolunda kalır. Kaynak etiketi `ENKA kamera · yedek kaynak` olur. JPEG çözümü için `station-worker` bağımlılığı `jpeg-js`; ek bir secret veya OCR servisi yoktur.
@@ -103,6 +121,10 @@ Canlı web arayüzü, API geçidi ve veri toplama Cloudflare üzerinde çalış�
 - Guardian: `gfs-watch-gfs-guardian`. Cron `5,15,25,35,45,55 * * * *`. İstanbul GFS `/api/health` kaydına Service Binding ile bakar. Son başarılı toplama 25 dakikadan eskiyse ve yeni bir çalışma son 18 dakika içinde başlamamışsa `POST /internal/reconcile` çağırır. GitHub kullanmaz.
 - Web Push: `gfs-watch-push` (`push-worker/`). D1 `gfs-watch-push`, binding `DB`. Dağıtım ancak repository variable `CLOUDFLARE_DEPLOY_ENABLED` değeri `true` ise çalışır. Ayrıntı `push-worker/SETUP.md` içindedir.
 
+### Android
+
+`android/` içinde canlı siteyi WebView'da açan yerel kabuk ve yeniden boyutlandırılabilir ana ekran widget'ı bulunur (`android/README.md`). Site arayüzü değişince yeni APK gerekmez. `android-apk.yml`, `android/**` değişince APK üretir.
+
 ## GitHub Actions
 
 Canlı GFS, ECMWF ve istasyon toplama Cloudflare Cron'dadır. Aşağıdaki işler kodu dağıtır, doğrular veya basınç merkezi JSON'unu günceller.
@@ -125,6 +147,21 @@ Canlı GFS, ECMWF ve istasyon toplama Cloudflare Cron'dadır. Aşağıdaki işle
 | `sync-cloudflare-live-archive.yml` | Yalnızca elle. | Veri dallarındaki arşivi R2'ye kopyalar. |
 | `tomorrow-weather-telegram.yml` | Yalnızca elle. | 19:45 TSİ mesajının elle yedeği. Asıl gönderen radar Worker'dır. |
 | `publish-live-site.yml` | Yalnızca elle. | Acil GitHub Pages yedeği. Üretim sitesini beklemez. |
+| `deploy-admin.yml` | `main` push: `site/**`, `web-worker/src/index.js`, `web-worker/admin-assets/**`, `web-worker/wrangler.jsonc`, `web-worker/migrations/**`, kendi workflow dosyası. Elle de açılır. | Analitik D1'i ve migration'ları, `ADMIN_PASSWORD` secret'ını ve yönetim paneli destekli `gfs-watch-web` Worker'ını dağıtır. |
+| `android-apk.yml` | `android/**`, kendi workflow dosyası, elle. | Android APK üretir. |
+| `ai-model-forecasts.yml` | `25 9,21 * * *`, `25 12,0 * * *`, elle, ilgili script değişince. | ECMWF AIFS ve NOAA AIGFS nokta tahminlerini (Open-Meteo Single Runs) `site/data/ai-model-runs.json` ve `ai-score-backfill.json` dosyalarına yazar. En yeni döngüler Worker'daki `ai-models.js` ile de gelir. |
+| `model-realization-scoring.yml` | `23 */3 * * *` ve elle. | Model gerçekleşme puanlarını günceller. |
+| `freeze-model-realization.yml`, `freeze-model-realization-contest.yml`, `freeze-realization-upper.yml` | Yalnızca elle (üst hava için script değişince de). | Model gerçekleşme, yarışma ve üst hava verisini dondurur. |
+| `one-time-model-score-backfill.yml` | Yalnızca elle ve ilgili dosyalar değişince. | Geçmiş model puanlarını bir kez doldurur. |
+| `igra-radiosonde-observations.yml` | `30 3 * * *` ve elle. | NOAA IGRA radyosonda gözlemlerini indirir ve indirger. |
+| `nwstg-gts-radiosonde-observations.yml` | `7,37 * * * *` ve elle. GitHub zamanlamayı geciktirebilir veya atlayabilir; dosyaya push da çalıştırır. | NOAA NWSTG GTS radyosonda gözlemlerini toplar. |
+| `sea-temperature.yml` | `17 4,16 * * *` ve elle. | İstanbul kuzey deniz yüzeyi sıcaklığını `site/data/istanbul-north-sst.json` dosyasına yazar. |
+| `canakci-history-10m.yml` | `*/10 * * * *` ve elle. | Çanakçı gözlem geçmişini 10 dakikada bir toplar. |
+| `koy-climate-refresh.yml` | `30 1 * * *` ve elle. | Köy + İstanbul klimatoloji kayıtlarını D1'e yazan yedek yol. Asıl üretim Worker Cron'udur. |
+| `koy-climate-cloudflare-check.yml` | Yalnızca elle. | Köy klimatoloji gece Cron'unun Cloudflare üzerinde çalıştığını doğrular. |
+| `radar-watchdog.yml` | `13,43 * * * *` ve elle. | Radar Worker'ı dışarıdan denetler. |
+| `eyup-november-coldest-five.yml` | Elle ve ilgili dosyalar değişince. | Eyüpsultan için kasım ayının en soğuk günleri raporunu üretir. |
+| `test-koy-observation-history.yml`, `test-multi-location-climate.yml` | İlgili dosyalar değişince. | Köy gözlem geçmişi ve çok konumlu klimatoloji sözleşme testleri. |
 
 `shared/**` değişince hem İstanbul hem Köy Worker dağıtılır. Web arayüzü değişikliği İstanbul veya Köy Worker'ını tek başına dağıtmaz.
 
@@ -137,6 +174,8 @@ Canlı GFS, ECMWF ve istasyon toplama Cloudflare Cron'dadır. Aşağıdaki işle
 - Push: D1 `gfs-watch-push`.
 - R2 bucket `gfs-watch-live-archive`: İstanbul Telegram PNG ve ECMWF JSON. Web Worker aynı bucket'ı `LIVE_ARCHIVE` ile okur.
 - Basınç merkezleri: `site/data/gfs-pressure-centers.json`.
+- Diğer `site/data/` dosyaları: AI model koşuları (`ai-model-runs.json`, `ai-score-backfill.json`), radyosonda (`igra-observations.json`, `radiosonde-observations.json`), deniz sıcaklığı (`istanbul-north-sst.json`), model gerçekleşme ve puan kayıtları (`model-realization-*.json`, `model-score-backfill.json`) ve istasyon gözlem özetleri.
+- Ziyaretçi istatistiği: D1 `gfs-watch-web-analytics`.
 - Köy MGM statik arşivi web paketinde değildir; ölçüm istasyon API'sindendir.
 
 Yerel `wrangler.jsonc` dosyalarında `database_id` yer tutucudur (`__D1_DATABASE_ID__`). Dağıtım işi veritabanını bulur veya oluşturur, kimliği yazar ve migration uygular.
@@ -165,6 +204,10 @@ Değer yazılmaz; yalnızca adlar.
 - `GFS_DISPATCH_TOKEN`: İstanbul Worker secret'ı, Guardian ve elle grafik yenileme. `POST /internal/regenerate-latest-chart` ile `POST /internal/reconcile` bu token'ı bekler.
 - `TELEGRAM_TOKEN`, `CHAT_ID`: İstanbul rapor deploy'u, radar deploy'u ve elle ertesi gün mesajı. İstanbul işi `CHAT_ID` değerini Worker'a `TELEGRAM_CHAT_ID` olarak yazar.
 - `PUSH_ADMIN_TOKEN`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`: Push Worker.
+- `ADMIN_PASSWORD`: `/admin` paneli (`deploy-admin.yml` Worker secret'ına yazar).
+- `TUYA_CLIENT_ID`, `TUYA_CLIENT_SECRET`, `TUYA_DEVICE_ID` (isteğe bağlı `TUYA_ENDPOINT`): Balkon sensörü.
+- `WSTATMAP_KEY`, `WINDY_STATION_PASSWORD`: Balkon sensörünün wstatmap.com ve Windy gönderimi. Tanımlı değilse gönderim kapalıdır.
+- Yalnızca Cloudflare'de: `KOY_KEY` (Worker secret'ı). `/koy` kapısı içindir; GitHub'da tutulmaz, kaynak koda yazılmaz.
 
 ### GitHub variables
 
@@ -252,3 +295,10 @@ Kurulum:
 Uç noktalar: `/api/home`, `/api/home/history?hours=24`, `/api/home/collect` (elle tetikleme, 60 sn sınırlı),
 `/api/stations/balkon` ve `/api/history/balkon?hours=72` (sitenin kullandığı Balkon verisi).
 Sensör 2 dakikada bir (günde ~720 Tuya API çağrısı) sorgulanır (normal turda tek Tuya API çağrısı).
+
+Aynı okuma isteğe bağlı olarak iki hava topluluğu servisine de gönderilir:
+
+- wstatmap.com: Wunderground (PWS) protokolü, `WSTATMAP_KEY`, istasyon `PWSTR891706` (`station-worker/src/wstatmap.js`).
+- Windy: istasyon API v2, `WINDY_STATION_PASSWORD` Bearer başlığıyla gider, istasyon kimliği `WINDY_STATION_ID` (`station-worker/src/windy.js`).
+
+İki gönderim de ayrı modüldedir, secret tanımlı değilse tamamen devre dışıdır, hata fırlatmaz ve Tuya toplamasını, D1 yazımını veya siteyi etkilemez. Sensör yalnızca sıcaklık ve nem ölçtüğü için çiğ noktası bu ikisinden hesaplanır.
