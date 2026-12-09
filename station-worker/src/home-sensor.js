@@ -184,24 +184,38 @@ export function parseHomeStatus(statusList, scales = {}) {
   };
 }
 
-// Balkon API'sinin MGM Eyüpsultan bileşenini Windy API v2 birimlerine dönüştürür.
+// Balkon API'sinin döndürdüğü tekil station nesnesini Windy API v2 birimlerine dönüştürür.
+// Endpoint cevabı { ok:true, station:{...} }; D1'deki companion kayıt da aynı alanları taşır.
 // Windy: basınç Pa, rüzgâr m/s + derece, yağış son 60 dakika mm.
-export function windyFieldsFromBalkon(station, nowMs = Date.now()) {
+export function windyFieldsFromBalkon(payload, nowMs = Date.now()) {
+  const station = payload && payload.station ? payload.station : payload;
   if (!station || station.status !== "live" || station.is_stale === true) return null;
-  const observedAt = Date.parse(station.observed_at_utc || "");
+
+  // Balkon çıktısında MGM ölçüm zamanı companion_observed_at_utc olarak korunur.
+  // Ham Eyüpsultan kaydında aynı zaman observed_at_utc alanındadır.
+  const observedAtText = station.companion_observed_at_utc || station.observed_at_utc || station.fetched_at_utc;
+  const observedAt = Date.parse(observedAtText || "");
   if (!Number.isFinite(observedAt)) return null;
   const ageMinutes = (nowMs - observedAt) / 60000;
   if (ageMinutes < -5 || ageMinutes > 20) return null;
 
-  const numeric = value => value === null || value === undefined || value === ""
-    ? null : (Number.isFinite(Number(value)) ? Number(value) : null);
+  const numeric = (...values) => {
+    for (const value of values) {
+      if (value === null || value === undefined || value === "") continue;
+      const number = Number(value);
+      if (Number.isFinite(number)) return number;
+    }
+    return null;
+  };
   const fields = {};
   const pressureHpa = numeric(
-    station.actual_station_pressure_hpa ?? station.station_pressure_hpa ?? station.pressure_hpa
+    station.actual_station_pressure_hpa,
+    station.station_pressure_hpa,
+    station.pressure_hpa
   );
-  const windKmh = numeric(station.wind_speed_10m_kmh);
-  const windDirection = numeric(station.wind_direction_degrees);
-  const rain1h = numeric(station.precipitation_1h_mm);
+  const windKmh = numeric(station.wind_speed_10m_kmh, station.wind_speed_kmh, station.wind_speed_kmh);
+  const windDirection = numeric(station.wind_direction_degrees, station.wind_direction);
+  const rain1h = numeric(station.precipitation_1h_mm, station.rain_1h_mm);
 
   if (pressureHpa !== null && pressureHpa >= 800 && pressureHpa <= 1100) {
     fields.pressure_pa = Math.round(pressureHpa * 100);
@@ -216,19 +230,45 @@ export function windyFieldsFromBalkon(station, nowMs = Date.now()) {
   if (rain1h !== null && rain1h >= 0 && rain1h <= 1000) {
     fields.precipitation_1h_mm = Math.round(rain1h * 10) / 10;
   }
+  if (Object.keys(fields).length) {
+    fields.windy_ts = Math.floor(observedAt / 1000);
+    fields.windy_source_observed_at_utc = new Date(observedAt).toISOString();
+    fields.windy_source_age_minutes = Math.round(ageMinutes * 10) / 10;
+  }
   return Object.keys(fields).length ? fields : null;
 }
 
-async function getWindyBalkonFields(env) {
+async function getWindyBalkonData(env) {
   try {
     const row = await env.STATIONS_DB.prepare(
       "SELECT payload_json FROM station_current WHERE station_key = ?"
     ).bind("eyupsultan").first();
-    if (!row?.payload_json) return null;
-    return windyFieldsFromBalkon(JSON.parse(row.payload_json));
+    if (!row?.payload_json) return { fields: null, reason: "mgm-eyupsultan-current-missing" };
+    const station = JSON.parse(row.payload_json);
+    const fields = windyFieldsFromBalkon(station);
+    if (!fields) {
+      const age = Date.parse(station.observed_at_utc || "");
+      const ageMinutes = Number.isFinite(age) ? Math.round((Date.now() - age) / 6000) / 10 : null;
+      return {
+        fields: null,
+        reason: station.status !== "live" || station.is_stale === true
+          ? "mgm-eyupsultan-not-live"
+          : "mgm-eyupsultan-data-stale-or-fields-unavailable",
+        source_status: station.status || null,
+        source_observed_at_utc: station.observed_at_utc || null,
+        source_age_minutes: ageMinutes
+      };
+    }
+    return {
+      fields,
+      reason: null,
+      source_status: station.status || null,
+      source_observed_at_utc: fields.windy_source_observed_at_utc,
+      source_age_minutes: fields.windy_source_age_minutes
+    };
   } catch (error) {
     console.warn("[WINDY BALKON SOURCE]", error && error.message || error);
-    return null;
+    return { fields: null, reason: "mgm-eyupsultan-read-error" };
   }
 }
 
@@ -287,13 +327,41 @@ export async function collectHomeSensor(env, triggerSource = "cron", { force = f
     if (homeStatusFromAge(ageMinutes, device && device.online) === "live") {
       wstatmap = await pushToWstatmap(env, reading).catch(() => ({ ok: false }));
 
-      // Windy istasyon başına en fazla 5 dakikada bir ölçüm kabul eder.
+      // Windy upload is assembled from the live MGM half of the Balkon station.
       const lastWindyAttempt = Date.parse((await getState(env, "windy_last_attempt_utc")) || "");
-      if (!Number.isFinite(lastWindyAttempt) || Date.now() - lastWindyAttempt >= WINDY_MIN_INTERVAL_MS) {
-        const balkonFields = await getWindyBalkonFields(env);
-        const windyReading = { ...reading, ...(balkonFields || {}) };
-        await setState(env, "windy_last_attempt_utc", new Date().toISOString());
-        windy = await pushToWindy(env, windyReading).catch(() => ({ ok: false }));
+      const elapsedSinceWindy = Number.isFinite(lastWindyAttempt) ? Date.now() - lastWindyAttempt : Infinity;
+      if (elapsedSinceWindy < WINDY_MIN_INTERVAL_MS) {
+        windy = {
+          skipped: true,
+          reason: "windy-five-minute-rate-limit",
+          retry_in_seconds: Math.ceil((WINDY_MIN_INTERVAL_MS - elapsedSinceWindy) / 1000)
+        };
+      } else {
+        const balkon = await getWindyBalkonData(env);
+        if (!balkon.fields) {
+          windy = { skipped: true, reason: balkon.reason, source_status: balkon.source_status || null,
+            source_observed_at_utc: balkon.source_observed_at_utc || null,
+            source_age_minutes: balkon.source_age_minutes ?? null };
+        } else {
+          const windyReading = { ...reading, ...balkon.fields };
+          windy = await pushToWindy(env, windyReading).catch(error => ({ ok: false, error: String(error) }));
+          windy = {
+            ...windy,
+            station_id: env.WINDY_STATION_ID || "ZYb7ydS",
+            sent_fields: ["temp", "humidity", "dewpoint", "pressure", "wind", "winddir", "precip", "ts"],
+            source_status: balkon.source_status,
+            source_observed_at_utc: balkon.source_observed_at_utc,
+            source_age_minutes: balkon.source_age_minutes,
+            values: {
+              pressure_pa: balkon.fields.pressure_pa ?? null,
+              wind_speed_ms: balkon.fields.wind_speed_ms ?? null,
+              wind_direction_degrees: balkon.fields.wind_direction_degrees ?? null,
+              precipitation_1h_mm: balkon.fields.precipitation_1h_mm ?? null
+            }
+          };
+          // Record the attempt after the network call, not before it.
+          await setState(env, "windy_last_attempt_utc", new Date().toISOString());
+        }
       }
     }
     return { ok: true, configured: true, observed_at_utc: observedAt, wstatmap, windy, duration_ms: Date.now() - startedAt };
