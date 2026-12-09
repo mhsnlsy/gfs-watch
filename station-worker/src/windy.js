@@ -25,11 +25,18 @@ export function buildWindyUrl(env, reading) {
   const params = new URLSearchParams({
     id: env.WINDY_STATION_ID || DEFAULT_STATION_ID,
     time: "now",
+    ts: String(Math.floor(Date.now() / 1000)),
     temp: String(round1(reading.temperature_c)),
     humidity: String(Math.round(reading.humidity_percent)),
     dewpoint: String(round1(dewPointC(reading.temperature_c, reading.humidity_percent))),
-    softwaretype: "gfs-watch-tuya"
+    softwaretype: "gfs-watch-balkon-api"
   });
+
+  // Windy API v2 units: wind m/s, pressure Pa, last-hour precipitation mm.
+  if (Number.isFinite(reading.wind_speed_ms)) params.set("wind", String(round1(reading.wind_speed_ms)));
+  if (Number.isFinite(reading.wind_direction_degrees)) params.set("winddir", String(Math.round(reading.wind_direction_degrees)));
+  if (Number.isFinite(reading.pressure_pa)) params.set("pressure", String(Math.round(reading.pressure_pa)));
+  if (Number.isFinite(reading.precipitation_1h_mm)) params.set("precip", String(round1(reading.precipitation_1h_mm)));
   return WINDY_ENDPOINT + "?" + params.toString();
 }
 
