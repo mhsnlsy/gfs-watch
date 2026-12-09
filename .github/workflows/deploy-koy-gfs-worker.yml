@@ -127,6 +127,28 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: wrangler d1 migrations apply gfs-watch-koy-gfs --remote --config wrangler.jsonc
 
+      - name: Configure Köy coordinate secrets (fail closed)
+        working-directory: koy-gfs-worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          KOY_LATITUDE: ${{ secrets.KOY_LATITUDE }}
+          KOY_LONGITUDE: ${{ secrets.KOY_LONGITUDE }}
+        run: |
+          set -euo pipefail
+          if [ -n "$KOY_LATITUDE" ] && [ -n "$KOY_LONGITUDE" ]; then
+            printf '%s' "$KOY_LATITUDE" | wrangler secret put KOY_LATITUDE --config wrangler.jsonc
+            printf '%s' "$KOY_LONGITUDE" | wrangler secret put KOY_LONGITUDE --config wrangler.jsonc
+          else
+            SECRETS="$(wrangler secret list --config wrangler.jsonc)"
+            if echo "$SECRETS" | grep -q '"KOY_LATITUDE"' && echo "$SECRETS" | grep -q '"KOY_LONGITUDE"'; then
+              echo "KOY_LATITUDE / KOY_LONGITUDE GitHub secrets are not set; using the secrets already stored on the Worker."
+            else
+              echo "::error::KOY_LATITUDE / KOY_LONGITUDE are not configured (GitHub secrets or Worker secrets). Refusing to deploy a Worker that cannot serve Köy; the running version stays live."
+              exit 1
+            fi
+          fi
+
       - name: Deploy the ten-minute Köy GFS Worker
         working-directory: koy-gfs-worker
         env:
@@ -137,6 +159,8 @@ jobs:
       - name: Verify live Köy GFS API and autonomous Cron
         env:
           KOY_GFS_API: https://gfs-watch-koy-gfs.muhsin-ulusoy.workers.dev/api
+          KOY_LATITUDE: ${{ secrets.KOY_LATITUDE }}
+          KOY_LONGITUDE: ${{ secrets.KOY_LONGITUDE }}
         run: |
           set -euo pipefail
           HEALTH_OK=0
@@ -182,15 +206,24 @@ jobs:
           );
           const points = Array.isArray(f180.forecast_6_hourly) ? f180.forecast_6_hourly : [];
           const maxHour = Math.max(0, ...points.map(point => Number(point?.forecast_hour)).filter(Number.isFinite));
-          const expectedPage = "https://www.meteopt.com/modelos/gfs?lat=40.95568999978863&lon=39.00662467093394";
+          // Köy koordinatı herkese açık yanıtlarda bulunmamalıdır (secret'tan gelir, redakte edilir).
+          const expectedPage = "https://www.meteopt.com/modelos/gfs";
+          for (const file of process.argv.slice(2)) {
+            const raw = fs.readFileSync(file, "utf8");
+            for (const secret of [process.env.KOY_LATITUDE, process.env.KOY_LONGITUDE]) {
+              if (secret && raw.includes(String(secret).trim())) {
+                throw new Error("Public Köy response leaks the Köy coordinate (" + file + ")");
+              }
+            }
+          }
           if (f180.forecast_source !== "meteopt" || points.length < 30 || maxHour < 180) {
             throw new Error("Public Köy page F180 payload is incomplete: " + JSON.stringify({
               forecast_source: f180.forecast_source, points: points.length, max_hour: maxHour,
               error: f180.error || null
             }));
           }
-          if (Number(f180.location?.latitude) !== 40.95568999978863 ||
-              Number(f180.location?.longitude) !== 39.00662467093394 ||
+          if (f180.location?.key !== "koy" ||
+              (f180.location?.latitude ?? null) !== null || (f180.location?.longitude ?? null) !== null ||
               !String(f180.source_url || "").startsWith(expectedPage)) {
             throw new Error("Köy F180 payload does not match the canonical MeteoPT coordinates/page: " +
               JSON.stringify({ location: f180.location, source_url: f180.source_url }));
@@ -219,6 +252,8 @@ jobs:
       - name: Verify live F72 MeteoPT snow-line contract
         env:
           KOY_GFS_API: https://gfs-watch-koy-gfs.muhsin-ulusoy.workers.dev/api
+          KOY_LATITUDE: ${{ secrets.KOY_LATITUDE }}
+          KOY_LONGITUDE: ${{ secrets.KOY_LONGITUDE }}
         run: |
           set -euo pipefail
           node - "$RUNNER_TEMP/koy-f72.json" <<'NODE'

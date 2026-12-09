@@ -118,6 +118,28 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: wrangler d1 migrations apply gfs-watch-istanbul-gfs --remote --config wrangler.jsonc
 
+      - name: Configure Köy coordinate secrets (fail closed)
+        working-directory: source/istanbul-gfs-worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          KOY_LATITUDE: ${{ secrets.KOY_LATITUDE }}
+          KOY_LONGITUDE: ${{ secrets.KOY_LONGITUDE }}
+        run: |
+          set -euo pipefail
+          if [ -n "$KOY_LATITUDE" ] && [ -n "$KOY_LONGITUDE" ]; then
+            printf '%s' "$KOY_LATITUDE" | wrangler secret put KOY_LATITUDE --config wrangler.jsonc
+            printf '%s' "$KOY_LONGITUDE" | wrangler secret put KOY_LONGITUDE --config wrangler.jsonc
+          else
+            SECRETS="$(wrangler secret list --config wrangler.jsonc)"
+            if echo "$SECRETS" | grep -q '"KOY_LATITUDE"' && echo "$SECRETS" | grep -q '"KOY_LONGITUDE"'; then
+              echo "KOY_LATITUDE / KOY_LONGITUDE GitHub secrets are not set; using the secrets already stored on the Worker."
+            else
+              echo "::error::KOY_LATITUDE / KOY_LONGITUDE are not configured (GitHub secrets or Worker secrets). Refusing to deploy a Worker that cannot serve Köy; the running version stays live."
+              exit 1
+            fi
+          fi
+
       - name: Deploy autonomous Istanbul GFS Cron Worker
         working-directory: source/istanbul-gfs-worker
         env:
@@ -512,6 +534,8 @@ jobs:
       - name: Verify Köy AIFS/AIGFS archive uses Çanakçı coordinates and F180 rows
         env:
           ISTANBUL_GFS_API: https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev
+          KOY_LATITUDE: ${{ secrets.KOY_LATITUDE }}
+          KOY_LONGITUDE: ${{ secrets.KOY_LONGITUDE }}
         run: |
           set -euo pipefail
           koy_ok=0
@@ -522,9 +546,12 @@ jobs:
               if node - "$RUNNER_TEMP/ai-koy-tables.json" <<'NODE'
           const fs = require("fs");
           const doc = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
-          if (doc.ok !== true ||
-              Number(doc.location?.latitude) !== 40.95568999978863 ||
-              Number(doc.location?.longitude) !== 39.00662467093394) {
+          const rawKoy = fs.readFileSync(process.argv[2], "utf8");
+          for (const secret of [process.env.KOY_LATITUDE, process.env.KOY_LONGITUDE]) {
+            if (secret && rawKoy.includes(String(secret).trim())) throw new Error("Public Köy AI response leaks the Köy coordinate");
+          }
+          if (doc.ok !== true || !doc.location ||
+              (doc.location.latitude ?? null) !== null || (doc.location.longitude ?? null) !== null) {
             throw new Error("Köy AI archive location contract failed: " + JSON.stringify(doc.location));
           }
           for (const model of ["aifs", "aigfs"]) {
@@ -556,6 +583,8 @@ jobs:
       - name: Verify Köy ECMWF comparison is served from the Çanakçı point
         env:
           ISTANBUL_GFS_API: https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev
+          KOY_LATITUDE: ${{ secrets.KOY_LATITUDE }}
+          KOY_LONGITUDE: ${{ secrets.KOY_LONGITUDE }}
         run: |
           set -euo pipefail
           curl --silent --show-error --fail --max-time 180 \
@@ -564,9 +593,12 @@ jobs:
           node - "$RUNNER_TEMP/ecmwf-koy-comparison.json" <<'NODE'
           const fs = require("fs");
           const doc = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
-          if (doc.schema !== "gfs-watch.ecmwf.comparison.v1" ||
-              Number(doc.location?.latitude) !== 40.95568999978863 ||
-              Number(doc.location?.longitude) !== 39.00662467093394 ||
+          const rawEcmwf = fs.readFileSync(process.argv[2], "utf8");
+          for (const secret of [process.env.KOY_LATITUDE, process.env.KOY_LONGITUDE]) {
+            if (secret && rawEcmwf.includes(String(secret).trim())) throw new Error("Public Köy ECMWF response leaks the Köy coordinate");
+          }
+          if (doc.schema !== "gfs-watch.ecmwf.comparison.v1" || !doc.location ||
+              (doc.location.latitude ?? null) !== null || (doc.location.longitude ?? null) !== null ||
               !Array.isArray(doc.runs) || !doc.runs.length) {
             throw new Error("Köy ECMWF source/location contract failed: " + JSON.stringify(doc));
           }

@@ -40,6 +40,9 @@ jobs:
         run: npm install --global wrangler@4
 
       - name: Build six location/model payloads with transient-failure retries
+        env:
+          KOY_LATITUDE: ${{ secrets.KOY_LATITUDE }}
+          KOY_LONGITUDE: ${{ secrets.KOY_LONGITUDE }}
         run: |
           set -euo pipefail
           for attempt in 1 2 3; do
@@ -108,14 +111,17 @@ jobs:
           const doc = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
           const location = process.argv[3], model = process.argv[4], expectedDate = process.argv[5];
           const data = doc.data;
-          const expected = location === "istanbul" ? [41.090884, 28.943407] : [40.95568999978863, 39.00662467093394];
+          // Köy koordinatı herkese açık API'den silinir (null); İstanbul'unki açıktır.
+          const expected = location === "istanbul" ? [41.090884, 28.943407] : null;
           if (doc.ok !== true || doc.location_key !== location || !data ||
               data.schema !== "koy-climate.v2" || data.model !== model ||
               data.location_key !== location || data.location?.key !== location) {
             throw new Error("Invalid public location/model cache: " + location + "/" + model);
           }
-          if (Math.abs(Number(data.location.latitude) - expected[0]) > 0.000001 ||
-              Math.abs(Number(data.location.longitude) - expected[1]) > 0.000001) {
+          if (expected === null
+            ? (data.location.latitude !== null || data.location.longitude !== null)
+            : (Math.abs(Number(data.location.latitude) - expected[0]) > 0.000001 ||
+               Math.abs(Number(data.location.longitude) - expected[1]) > 0.000001)) {
             throw new Error("Cache coordinates do not match " + location + ": " + JSON.stringify(data.location));
           }
           if (data.period_date !== expectedDate || !Number.isFinite(Number(data.long_term?.avg_c))) {

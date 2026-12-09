@@ -8,7 +8,10 @@
     const data = section && section.dataset ? section.dataset : {};
     const lat = Number(data.latitude), lon = Number(data.longitude);
     const custom = Number.isFinite(lat) && Number.isFinite(lon) && data.latitude !== "" && data.longitude !== "";
-    return { lat: custom ? lat : DEFAULT_LAT, lon: custom ? lon : DEFAULT_LON };
+    // data-latitude özniteliği var ama geçerli değilse (Köy koordinatı sunucudan gelmedi) İstanbul
+    // verisi Köy diye gösterilmesin: konum kullanılamaz sayılır.
+    const unavailable = !custom && Object.prototype.hasOwnProperty.call(data, "latitude");
+    return { lat: custom ? lat : DEFAULT_LAT, lon: custom ? lon : DEFAULT_LON, unavailable };
   }
   const API = "https://air-quality-api.open-meteo.com/v1/air-quality";
   const HOUR_MS = 3600000, CACHE_KEY = "air-quality-v1", CACHE_MS = 30 * 60000;
@@ -135,6 +138,7 @@
 
   async function download() {
     const point = spot();
+    if (point.unavailable) throw new Error("Konum kullanılamıyor");
     const cacheKey = CACHE_KEY + ":" + point.lat.toFixed(3) + "," + point.lon.toFixed(3);
     try {
       const cached = JSON.parse(sessionStorage.getItem(cacheKey) || "null");

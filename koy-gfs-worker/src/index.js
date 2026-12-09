@@ -2,6 +2,8 @@ import { METEOPT_GFS_API, METEOPT_GFS_WEB, METEOPT_SOURCE_POLICY, meteoptSourceM
 import { buildPanelAxis, formatAxisTick, formatPeakValue, peakUnit, seriesCalloutPlacement } from "../../shared/gfs-chart-axis.js";
 import { NIGHTLY_CRON, climateTick, refreshClimateAll } from "./climate-nightly.js";
 import { LOCATIONS } from "../../shared/koy-climate-core.js";
+import { applyKoyCoordinates, koyNotConfiguredResponse } from "../../shared/koy-config.js";
+import { redactKoyResponse } from "../../shared/koy-redact.js";
 
 const API_BASE = METEOPT_GFS_API;
 const LOCATION = LOCATIONS.koy;
@@ -1701,11 +1703,18 @@ async function api(request, env) {
 }
 
 export default {
+  // Koordinat yalnızca KOY_LATITUDE / KOY_LONGITUDE secret'larından gelir ve hiçbir
+  // genel yanıtta yer almaz (redactKoyResponse).
   async fetch(request, env) {
-    return api(request, env);
+    if (!applyKoyCoordinates(env, LOCATION)) return koyNotConfiguredResponse();
+    return redactKoyResponse(await api(request, env), env);
   },
 
   async scheduled(controller, env, ctx) {
+    if (!applyKoyCoordinates(env, LOCATION)) {
+      console.error(JSON.stringify({ event: "koy_location_not_configured" }));
+      return;
+    }
     const cron = controller.cron || "";
     const scheduledTime = new Date(controller.scheduledTime);
     const logError = (event, error) => console.error(JSON.stringify({

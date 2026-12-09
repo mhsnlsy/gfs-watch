@@ -1,5 +1,11 @@
 import assert from "node:assert/strict";
 import { refreshClimateAll, climateTick, refreshClimateModel } from "../koy-gfs-worker/src/climate-nightly.js";
+import { LOCATIONS } from "../shared/koy-climate-core.js";
+import { applyKoyCoordinates } from "../shared/koy-config.js";
+
+// Köy koordinatı depoda yoktur; sahte test değerleri secret'ların yerini tutar.
+const TEST_KOY = [40.123456, 39.654321];
+assert.equal(applyKoyCoordinates({ KOY_LATITUDE: String(TEST_KOY[0]), KOY_LONGITUDE: String(TEST_KOY[1]) }, LOCATIONS.koy), true);
 
 const realSetTimeout = globalThis.setTimeout;
 const realFetch = globalThis.fetch;
@@ -98,7 +104,7 @@ const expectedKeys = [
     assert.ok(payload.same_day_history.length >= 20);
   }
   const expectedCoordinates = {
-    koy: [40.95568999978863, 39.00662467093394],
+    koy: TEST_KOY,
     istanbul: [41.090884, 28.943407],
   };
   for (const [key, [latitude, longitude]] of Object.entries(expectedCoordinates)) {

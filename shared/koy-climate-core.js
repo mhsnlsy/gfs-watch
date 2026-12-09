@@ -1,9 +1,12 @@
 // Shared by the Cloudflare Worker (nightly cron) and the GitHub Actions
 // fallback script, so both produce byte-identical payloads.
+// Köy koordinatı depoda tutulmaz: shared/koy-config.js içindeki applyKoyCoordinates
+// KOY_LATITUDE / KOY_LONGITUDE secret'larını bu nesneye yazar (her Worker girişinde
+// ve GitHub Actions scriptlerinde).
 export const LOCATION = {
   key: "koy",
-  latitude: 40.95568999978863,
-  longitude: 39.00662467093394,
+  latitude: null,
+  longitude: null,
   name: "Giresun / Çanakçı",
 };
 

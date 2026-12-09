@@ -38,6 +38,8 @@ jobs:
         run: |
           set -euo pipefail
           node --check shared/koy-climate-core.js
+          node --check shared/koy-config.js
+          node --check shared/koy-redact.js
           node --check koy-gfs-worker/src/climate-nightly.js
           node --check koy-gfs-worker/src/index.js
           node --check station-worker/src/index.js

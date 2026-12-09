@@ -10,7 +10,7 @@
   const STATION_KEY = root.dataset.stationKey || "canakci";
   const STATION_ID = root.dataset.stationId || "";
   const STATION_LABEL = root.dataset.stationLabel || "MGM Çanakçı";
-  const COORDINATES = root.dataset.coordinates || "40.955690°N, 39.006625°E";
+  const COORDINATES = root.dataset.coordinates || "";
   const EXPECTED_LATITUDE = Number(root.dataset.latitude);
   const EXPECTED_LONGITUDE = Number(root.dataset.longitude);
   const $ = id => root.querySelector("#" + id);
@@ -278,9 +278,12 @@
     if (payloadLocationKey && payloadLocationKey !== LOCATION_KEY) {
       throw new Error("Tarihsel klimatoloji yanlış konuma ait: " + payloadLocationKey);
     }
+    // Genel API yanıtlarında Köy koordinatı silinir (null); varsa ve uyuşmuyorsa reddedilir.
+    const hasPoint = data.location && data.location.latitude !== null && data.location.latitude !== undefined &&
+      data.location.longitude !== null && data.location.longitude !== undefined;
     if (Number.isFinite(EXPECTED_LATITUDE) && Number.isFinite(EXPECTED_LONGITUDE) &&
-        (!data.location || Math.abs(Number(data.location.latitude) - EXPECTED_LATITUDE) > 0.000001 ||
-         Math.abs(Number(data.location.longitude) - EXPECTED_LONGITUDE) > 0.000001)) {
+        (!data.location || (hasPoint && (Math.abs(Number(data.location.latitude) - EXPECTED_LATITUDE) > 0.000001 ||
+         Math.abs(Number(data.location.longitude) - EXPECTED_LONGITUDE) > 0.000001)))) {
       throw new Error("Tarihsel klimatoloji koordinatları panel konumuyla uyuşmuyor");
     }
 
