@@ -46,6 +46,18 @@ assert.deepEqual(cleaned.surfacePoint, [null, null]);
 assert.deepEqual(cleaned.temperature_2m_c, [40.1, 39.7, 12.5], "veri dizilerine dokunulmaz");
 assert.equal(derived, 40.12346, "koordinat anahtarı olmayan yakın sayı korunur (tam eşleşme değilse)");
 
+// Virgülle ayrılan diziler, iç içe diziler ve JSON içindeki JSON metni
+const tricky = {
+  grid: [[1, 40.123456, 39.654321], [2, 40.123456, 39.654321]],
+  flat: "[1,40.123456,39.654321]",
+  inner: JSON.stringify({ location: { latitude: 40.123456, longitude: 39.654321 } }),
+  series: [12.5, 40.123456, 3],
+};
+const trickyClean = redactor.redactJson(JSON.stringify(tricky));
+assert.ok(!trickyClean.includes("40.1234") && !trickyClean.includes("39.6543"), trickyClean);
+const trickyResponse = await redactKoyResponse(new Response('{"a":[1,40.123456,39.654321]}', { headers: { "Content-Type": "application/json" } }), env);
+assert.ok(!(await trickyResponse.text()).includes("40.1234"));
+
 // --- redaksiyon: metin / SVG ---
 const svg = '<svg><text>40.123456°N, 39.654321°E</text><text>40.123°N</text><path d="M40.5 39.7"/></svg>';
 const cleanSvg = redactor.redactText(svg);
