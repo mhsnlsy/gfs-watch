@@ -555,6 +555,7 @@
       #brief-rain-lines,
       #brief-rain-lines .brief-spell,
       #brief-temperature-trend,
+      #brief-temperature-trend .brief-spell,
       #brief-temperature-trend .brief-temp-swing{font-size:10px}
       .brief-days { gap:3px; }
     }
@@ -3344,6 +3345,7 @@ html.ios12 #enka-camera-panel .enka-camera-frame{
   .dashboard-left > .station-briefing-inline #brief-rain-lines,
   .dashboard-left > .station-briefing-inline #brief-rain-lines .brief-spell,
   .dashboard-left > .station-briefing-inline #brief-temperature-trend,
+  .dashboard-left > .station-briefing-inline #brief-temperature-trend .brief-spell,
   .dashboard-left > .station-briefing-inline #brief-temperature-trend .brief-temp-swing{
     font-size:12px!important;
   }
@@ -3992,6 +3994,7 @@ main.shell { padding-bottom:max(12px,env(safe-area-inset-bottom)); }
   #brief-rain-lines,
   #brief-rain-lines .brief-spell,
   #brief-temperature-trend,
+  #brief-temperature-trend .brief-spell,
   #brief-temperature-trend .brief-temp-swing{font-size:12.5px!important}
 }
 
