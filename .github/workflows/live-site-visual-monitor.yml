@@ -70,6 +70,8 @@ jobs:
         env:
           PLAYWRIGHT_PACKAGE: ${{ runner.temp }}/live-site-monitor/node_modules/playwright
           PUBLIC_SITE: https://istanbulunhavasi.com
+          # Opsiyonel: tanımlıysa /koy bölümü de denetlenir; yoksa gizli sayfa atlanır.
+          KOY_KEY: ${{ secrets.KOY_KEY }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/live-site-evidence"

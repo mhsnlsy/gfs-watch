@@ -1,5 +1,6 @@
 const fs = require("fs");
 const path = require("path");
+const crypto = require("crypto");
 const { chromium } = require(process.env.PLAYWRIGHT_PACKAGE);
 const out = process.env.RUNNER_TEMP + "/live-site-evidence";
 const base = process.env.PUBLIC_SITE;
@@ -8,6 +9,7 @@ const report = {
   checked_at_utc: new Date().toISOString(),
   viewports: {},
   koy_viewports: {},
+  koy_skipped: null,
   f180: null,
   snow_warning_audit: null,
   console_errors: [],
@@ -180,6 +182,22 @@ async function captureSnowWarningAudit(page) {
         locale: "tr-TR",
         timezoneId: "Europe/Istanbul"
       });
+      // /koy gizlidir. Opsiyonel KOY_KEY (GitHub secret) verilirse erişim çerezi eklenir;
+      // verilmezse çerezsiz istek 404 alır ve Köy bölümü atlanır (arıza sayılmaz).
+      if (process.env.KOY_KEY) {
+        await context.addCookies([{
+          name: "koy_access",
+          value: crypto.createHash("sha256").update("koy-access:" + process.env.KOY_KEY).digest("hex"),
+          url: base,
+          httpOnly: true,
+          secure: true,
+          sameSite: "Lax"
+        }]);
+      }
+      const koyProbe = await context.request.get(base + "/koy?visual-check=" + Date.now(), { maxRedirects: 0 });
+      const koyGated = koyProbe.status() === 404 && !process.env.KOY_KEY;
+      if (koyGated) report.koy_skipped = "gated: /koy returned 404 without KOY_KEY";
+      else if (!koyProbe.ok()) throw new Error("Köy page probe failed: HTTP " + koyProbe.status());
       const page = await context.newPage();
 
       page.on("console", message => {
@@ -495,6 +513,7 @@ async function captureSnowWarningAudit(page) {
 
       // The Köy page has its own MeteoPT table and must prove that the
       // Magnus dew-point column is populated across the complete F180 horizon.
+      if (!koyGated) {
       const koyPage = await context.newPage();
       koyPage.on("console", message => {
         if (message.type() === "error") report.console_errors.push({
@@ -604,6 +623,7 @@ async function captureSnowWarningAudit(page) {
         };
       });
       assertF003Clock(report.koy_viewports[view.name], "Köy " + view.name);
+      }
       await context.close();
     }
 
@@ -636,6 +656,7 @@ async function captureSnowWarningAudit(page) {
           viewport + ": " + JSON.stringify(istanbul));
       }
       const koy = report.koy_viewports[viewport];
+      if (report.koy_skipped) continue;
       if (!koy || koy.rows !== 60 || koy.last_step !== 180 || koy.columns !== 10 ||
           koy.active_model !== "aifs" || !koy.table_heading.includes("AIFS") ||
           koy.numeric_humidity_count !== koy.rows || !koy.humidity_scale_valid ||
