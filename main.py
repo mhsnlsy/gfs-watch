@@ -1857,6 +1857,98 @@ def fetch_meteopt_document(run_dt=None):
     return document
 
 
+ECMWF_PRECIP_MIN_HOURS = 120
+
+
+def ecmwf_precip_by_local_key(document, run_dt):
+    """Turn a MeteoPT ECMWF document into {Istanbul-local timeline key: mm}.
+
+    Every ECMWF step carries the precipitation of the interval that ends at its
+    valid time (3 h up to the 3-hourly range). Keys use the same convention as the
+    GFS timeline: valid time converted to Europe/Istanbul, "%Y-%m-%dT%H:%M".
+    Returns (mapping, max_hour).
+    """
+    data = (document or {}).get("data") or {}
+    steps = ((document or {}).get("steps") or {}).get("values") or []
+    rain = (data.get("apcp") or {}).get("values") or []
+    mapping = {}
+    max_hour = 0
+    for index, raw_hour in enumerate(steps):
+        try:
+            hour = int(float(raw_hour))
+        except (TypeError, ValueError):
+            continue
+        if hour <= 0 or hour % 3 != 0 or index >= len(rain):
+            continue
+        amount = _meteopt_number(rain[index])
+        if amount is None:
+            continue
+        valid_local = (run_dt + timedelta(hours=hour)).astimezone(TR_TZ)
+        mapping[valid_local.strftime("%Y-%m-%dT%H:%M")] = round(max(0.0, amount), 2)
+        max_hour = max(max_hour, hour)
+    return mapping, max_hour
+
+
+def fetch_ecmwf_precipitation(now=None):
+    """Fetch the newest complete MeteoPT ECMWF run for Istanbul (00Z/12Z).
+
+    Returns {"run_dt", "precip": {key: mm}, "max_hour"} or None when no usable run
+    is available. Precipitation warnings and summaries use ECMWF only.
+    """
+    now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    latest = now.replace(hour=12 if now.hour >= 12 else 0, minute=0, second=0, microsecond=0)
+    for offset in range(2):
+        run_dt = latest - timedelta(hours=12 * offset)
+        try:
+            response = requests.get(
+                "https://api.meteopt.com/ecmwf/json",
+                params={
+                    "lat": f"{LAT:.4f}",
+                    "lon": f"{LON:.4f}",
+                    "date": run_dt.strftime("%Y%m%d"),
+                    "run": run_dt.strftime("%H"),
+                    "lang": "en",
+                },
+                headers={"User-Agent": "GFS-Watch/1.0"},
+                timeout=40,
+            )
+            response.raise_for_status()
+            document = response.json()
+            if str(document.get("run") or "") != run_dt.strftime("%Y%m%d%H"):
+                raise ValueError(f"ECMWF {document.get('run') or 'boş'} döndü, istenen {run_dt:%Y%m%d%H}")
+            mapping, max_hour = ecmwf_precip_by_local_key(document, run_dt)
+            if max_hour < ECMWF_PRECIP_MIN_HOURS:
+                raise ValueError(f"ECMWF döngüsü tamamlanmadı: +{max_hour} saat")
+            print(f"[ECMWF YAĞIŞ] {run_dt:%Y%m%d%H} döngüsü kullanılıyor (+{max_hour} saat).")
+            return {"run_dt": run_dt, "precip": mapping, "max_hour": max_hour}
+        except Exception as exc:
+            print(f"[ECMWF YAĞIŞ UYARI] {run_dt:%Y%m%d%H}: {exc}")
+    return None
+
+
+def overlay_ecmwf_precipitation(timeline, daily, ecmwf):
+    """Return (timeline, daily) copies whose precipitation comes from ECMWF.
+
+    The GFS payload itself is never changed (the GFS table keeps its own values).
+    Points the ECMWF run does not cover keep None so they never mix two models.
+    """
+    if not ecmwf:
+        return timeline, daily
+    precip = ecmwf["precip"]
+    merged = {}
+    for key, values in timeline.items():
+        point = dict(values)
+        point["precip"] = precip.get(key)
+        merged[key] = point
+    sums = []
+    for day in daily.get("time", []):
+        sums.append(round(sum(
+            float(values["precip"]) for key, values in merged.items()
+            if str(key).startswith(day + "T") and values.get("precip") is not None
+        ), 1))
+    return merged, {**daily, "precip_sum": sums}
+
+
 def _meteopt_max_step(document):
     steps = (document.get("steps") or {}).get("values") or []
     numbers = []
@@ -2531,6 +2623,9 @@ def analyze_and_build_output(current_run_name, payload, previous_runs):
     daily = payload["daily"]
     timeline = payload["timeline_180h"]
     synoptic = payload.get("synoptic_alerts", [])
+    # Yağış yalnızca ECMWF'den: rapor, kalan gün, 3 günlük ve 5 günlük yağış satırları.
+    ecmwf_precip = payload.get("ecmwf_precipitation") or fetch_ecmwf_precipitation()
+    timeline, daily = overlay_ecmwf_precipitation(timeline, daily, ecmwf_precip)
 
     curr_t = curr["temp"]
     curr_w = curr["wind"]
@@ -2551,6 +2646,11 @@ def analyze_and_build_output(current_run_name, payload, previous_runs):
         f"🛰 Model döngüsü: {run_utc:%d.%m.%Y %H:%M} UTC ({run_utc:%H}Z)",
         f"🕒 Rapor zamanı: {_format_tr_datetime(now_local)} TSİ",
         "📍 Konum: İstanbul, Türkiye",
+        (
+            f"🌧 Yağış kaynağı: ECMWF {ecmwf_precip['run_dt']:%d.%m.%Y %H:%M} UTC döngüsü"
+            if ecmwf_precip else
+            "🌧 Yağış kaynağı: ECMWF alınamadı; yağış satırları GFS'ten (geçici)"
+        ),
         "",
         "",
     ]
@@ -3060,6 +3160,9 @@ def analyze_and_build_output(current_run_name, payload, previous_runs):
             "trend_threshold_c": 1.0,
             "station_name": "Eyüpsultan",
             "rain_lines": list(five_day_rain_lines),
+            "precipitation_source": (
+                f"ECMWF {ecmwf_precip['run_dt']:%Y%m%d%H}" if ecmwf_precip else "GFS (ECMWF alınamadı)"
+            ),
             "temperature_text": summary,
             "generated_at_istanbul": now_local.isoformat(timespec="seconds"),
         }

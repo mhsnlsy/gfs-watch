@@ -169,7 +169,7 @@ for (const temp of [4.1, 5.0, 6.4, 8.0]) {
 }
 
 
-// An AIFS-only snow signal must still create a visible day when GFS forecasts dry weather.
+// An AIFS-only snow signal must still create a visible day when ECMWF forecasts dry weather.
 {
   const target = point(24, { precipitation_6h_mm: 0 });
   const aifsPoint = {
@@ -188,9 +188,9 @@ for (const temp of [4.1, 5.0, 6.4, 8.0]) {
     }] } }
   };
   const aifsOnly = api.evaluateForecast(doc([target]), now, sea);
-  assert.equal(aifsOnly.snowAlerts.length, 0, "GFS itself does not issue a snow alert in this case");
+  assert.equal(aifsOnly.snowAlerts.length, 0, "ECMWF itself does not issue a snow alert in this case");
   assert.equal(aifsOnly.days.length, 1, "AIFS-only snow is included in the day list");
-  assert.match(plain(api.daySummary(aifsOnly.days[0].steps)), /GFS: kar \/ sulu kar yok/);
+  assert.match(plain(api.daySummary(aifsOnly.days[0].steps)), /ECMWF: kar \/ sulu kar yok/);
   assert.match(plain(api.daySummary(aifsOnly.days[0].steps)), /AIFS: \d\d–\d\d kar/);
   assert.doesNotMatch(api.daySummary(aifsOnly.days[0].steps), /kar sinyali|ayrıca gösteriyor|farklı düşünüyor/);
   assert.match(api.leadSentence(aifsOnly.days), /Yalnızca AIFS/);
@@ -293,7 +293,7 @@ assert.ok(styles.includes(".weather-alert-snow-day{margin:0 0 6px"), "each day i
 assert.ok(!styles.includes(".weather-alert-models"), "legacy stacked model cards are gone");
 assert.ok(source.includes("Sınırlayıcı etken yok"), "every alert card keeps a note line");
 
-// Time-range strip: 3-hour GFS slices, grouped into runs, with AIFS 6-hour handling.
+// Time-range strip: 3-hour ECMWF slices, grouped into runs, with AIFS 6-hour handling.
 {
   const base = Date.parse("2026-12-01T12:00:00Z"); // 15:00 TSİ
   const cold = { temperature_2m_c: 1.2, temperature_850hpa_c: -9, humidity_2m_percent: 85, snowln: 100 };
@@ -328,19 +328,19 @@ assert.ok(source.includes("Sınırlayıcı etken yok"), "every alert card keeps 
   assert.ok(half && half.aifs.precip === null && half.aifsCat === null, "half-step has no AIFS rain and no verdict");
   const html = plain(api.renderDay(day));
   assert.ok(!/<table|weather-alert-cell|<button/.test(html), "a day is plain text");
-  assert.ok(html.includes("GFS:") && html.includes("AIFS:"), "both models are presented under clear labels");
-  assert.ok(/(sulu kar|kar) \((düşük|orta|yüksek)/.test(html), "GFS likelihood is written in plain language: " + html);
+  assert.ok(html.includes("ECMWF:") && html.includes("AIFS:"), "both models are presented under clear labels");
+  assert.ok(/(sulu kar|kar) \((düşük|orta|yüksek)/.test(html), "ECMWF likelihood is written in plain language: " + html);
   const firstSnowy = day.steps.find(step => step.cat === "mixed" || step.cat === "snow");
   const localStart = String(new Date(firstSnowy.stamp).getUTCHours()).padStart(2, "0");
   assert.ok(html.includes(localStart + "–"), "the table row labelled 06 is the 06–09 slice, so a run starts at the row label (table clock, no +3 h)");
-  assert.ok(api.leadSentence(res.days).includes("En belirgin ihtimal (GFS)"), "lead sentence identifies GFS plainly");
+  assert.ok(api.leadSentence(res.days).includes("En belirgin ihtimal (ECMWF)"), "lead sentence identifies ECMWF plainly");
   assert.equal(day.steps.length <= 8, true);
 
   // Missing AIFS precipitation is never counted as agreement.
   assert.equal(api.aifsCategory({ summary: "Yağış verisi yok" }), null);
   assert.equal(api.aifsCategory(null), null);
   assert.equal(api.aifsCategory({ summary: "Karla karışık yağmur ihtimali" }), "mixed");
-  assert.ok(plain(api.daySummary(day.steps)).includes("GFS:"));
+  assert.ok(plain(api.daySummary(day.steps)).includes("ECMWF:"));
   assert.ok(plain(api.daySummary(day.steps)).includes("AIFS:"));
 
   // When models disagree, spell out both actual predictions and the relevant hours.
@@ -370,7 +370,7 @@ assert.ok(source.includes("Sınırlayıcı etken yok"), "every alert card keeps 
   ];
   const differenceText = plain(api.daySummary(disagreeSteps));
   assert.match(differenceText, /Ayrışma: /);
-  assert.match(differenceText, /GFS sulu kar, AIFS yağmur/);
+  assert.match(differenceText, /ECMWF sulu kar, AIFS yağmur/);
   assert.doesNotMatch(differenceText, /farklı düşünüyor|kar sinyali/);
 
   sandbox.window.__ISTANBUL_HAVASI_AIFS_DOC__ = null;
@@ -397,8 +397,8 @@ assert.ok(!source.includes("Kar beklenmeyen günler:"), "the card never lists da
   ];
   const summary = plain(api.daySummary(parentheticalSteps));
   assert.match(summary,
-    /GFS: 00–03 kar \(Düşük; tutması zor\) · 03–06 kar \(Düşük; zeminde tutabilir\)/,
-    "GFS parentheticals end their own sentences and separate settling states");
+    /ECMWF: 00–03 kar \(Düşük; tutması zor\) · 03–06 kar \(Düşük; zeminde tutabilir\)/,
+    "ECMWF parentheticals end their own sentences and separate settling states");
   assert.match(summary,
     /AIFS: 00–06 kar \(tutması zor\) · 06–12 kar \(zeminde tutabilir\)/,
     "AIFS parentheticals end their own sentences and separate settling states");
@@ -419,7 +419,7 @@ assert.ok(!source.includes("Kar beklenmeyen günler:"), "the card never lists da
     }
   ];
   const lightSummary = plain(api.daySummary(lightSteps));
-  assert.match(lightSummary, /GFS: 00–03 kar \(Düşük; zeminde az tutar\) · 03–06 kar \(Düşük; zeminde tutabilir\)/);
+  assert.match(lightSummary, /ECMWF: 00–03 kar \(Düşük; zeminde az tutar\) · 03–06 kar \(Düşük; zeminde tutabilir\)/);
   assert.match(lightSummary, /AIFS: 00–06 kar \(zeminde az tutar\) · 06–12 kar \(zeminde tutabilir\)/);
 }
 
@@ -439,8 +439,8 @@ assert.ok(!source.includes("Kar beklenmeyen günler:"), "the card never lists da
   ];
   const summary = plain(api.daySummary(adjacentSnowSteps));
   assert.match(summary,
-    /GFS: 00–06 kar \(00–03 orta, 03–06 düşük; zeminde tutabilir\)/,
-    "adjacent GFS snow periods with different chances stay in one sentence");
+    /ECMWF: 00–06 kar \(00–03 orta, 03–06 düşük; zeminde tutabilir\)/,
+    "adjacent ECMWF snow periods with different chances stay in one sentence");
 }
 
 {
@@ -492,6 +492,27 @@ assert.ok(!source.includes("Kar beklenmeyen günler:"), "the card never lists da
       aifs: { sticks: false, window: { from: stamp + 6 * 3600000, to: stamp + 12 * 3600000 } } }
   ]));
   assert.match(ordered, /AIFS: 00–06 sulu kar · 06–12 kar \(tutması zor\)/);
+}
+
+// The panel reads the ECMWF package (same flat fields as its forecast_6_hourly timeline), never /gfs/latest.
+{
+  assert.ok(source.includes('"/api/ecmwf/latest"') && !source.includes("/gfs/latest"), "snow scenario loads ECMWF only");
+  assert.ok(source.includes('"gfs-watch.ecmwf-eps.v1"'), "ECMWF package schema is required");
+  const ecmwfDoc = {
+    schema: "gfs-watch.ecmwf-eps.v1",
+    run_id_utc: "2026-12-01T00:00:00+00:00",
+    forecast_horizon_hours: 360,
+    forecast_6_hourly: [point(24, {
+      temperature_2m_c: 0, humidity_2m_percent: 100, temperature_850hpa_c: -10, snowln: 50,
+      precipitation_6h_mm: 1.2, precipitation_interval_hours: 3, wind_speed_850hpa_kmh: 30, wind_direction_850hpa_deg: 10
+    })]
+  };
+  sandbox.window.__ISTANBUL_HAVASI_AIFS_DOC__ = { checked_at_utc: "2026-12-01T10:00:00Z", models: { aifs: { runs: [] } } };
+  const ecmwfResult = api.evaluateForecast(ecmwfDoc, now, sea);
+  assert.equal(ecmwfResult.snowAlerts.length, 1, "ECMWF snow signal creates the alert");
+  assert.equal(ecmwfResult.runId, "2026-12-01T00:00:00+00:00");
+  assert.equal(ecmwfResult.aifsCheckedAt, "2026-12-01T10:00:00Z", "AIFS check time comes from the AIFS document");
+  sandbox.window.__ISTANBUL_HAVASI_AIFS_DOC__ = null;
 }
 
 console.log("Weather alerts: adjacent GFS probability ranges and exact AIFS six-hour windows passed.");
