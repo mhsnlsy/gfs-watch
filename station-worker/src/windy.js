@@ -40,7 +40,8 @@ export async function pushToWindy(env, reading) {
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
     const response = await fetch(buildWindyUrl(env, reading), { method: "GET", signal: controller.signal });
-    const text = (await response.text()).slice(0, 120).trim();
+    const raw = (await response.text()).trim();
+    const text = response.ok ? raw.slice(0, 120) : raw.slice(0, 700);
     if (!response.ok) {
       console.error("[WINDY] HTTP " + response.status + " " + text);
       return { ok: false, status: response.status, error: text };
