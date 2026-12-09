@@ -231,7 +231,7 @@ export function windyFieldsFromBalkon(payload, nowMs = Date.now()) {
     fields.precipitation_1h_mm = Math.round(rain1h * 10) / 10;
   }
   if (Object.keys(fields).length) {
-    fields.windy_ts = Math.floor(observedAt / 1000);
+    fields.windy_ts = Math.floor(Math.min(observedAt, nowMs) / 1000);
     fields.windy_source_observed_at_utc = new Date(observedAt).toISOString();
     fields.windy_source_age_minutes = Math.round(ageMinutes * 10) / 10;
   }
