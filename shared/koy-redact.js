@@ -28,10 +28,12 @@ export function createKoyRedactor(source) {
   const { latitude, longitude } = coordinates;
   const tokens = [...tokensFor(latitude), ...tokensFor(longitude)].sort((a, b) => b.length - a.length);
   const degree = [latitude, longitude].map(value => value.toFixed(3));
-  const body = "(?<![0-9.,])(?:" + tokens.map(escapeRegExp).join("|") + ")(?![0-9])";
-  const degreeBody = "(?<![0-9.,])(?:" + degree.map(escapeRegExp).join("|") + ")(?=\\s?°)";
+  // Önceki sayıdan virgülle ayrılan değerler de (ör. [1,40.95…,39.00…]) eşleşmelidir.
+  const body = "(?<![0-9.])(?:" + tokens.map(escapeRegExp).join("|") + ")(?![0-9])";
+  const degreeBody = "(?<![0-9.])(?:" + degree.map(escapeRegExp).join("|") + ")(?=\\s?°)";
   const textPattern = new RegExp(body + "|" + degreeBody, "g");
   const testPattern = new RegExp(body + "|" + degreeBody);
+  const anyToken = tokens.filter(token => token.length >= 7);
   const keyHint = /"(?:latitude|longitude|lat|lon|lng|coordinates?|point|surfacePoint|upperPoint)"/i;
 
   const isNear = (value, reference) => Math.abs(value - reference) < 6e-4 && decimalPlaces(value) >= 3;
@@ -59,7 +61,8 @@ export function createKoyRedactor(source) {
 
   return {
     mightContain(text) {
-      return testPattern.test(text) || keyHint.test(text);
+      // Sınır kuralı uygulamayan, geniş ön süzgeç: kaçırmaktansa fazladan ayrıştırmak yeğdir.
+      return anyToken.some(token => text.includes(token)) || testPattern.test(text) || keyHint.test(text);
     },
     redactText: redactString,
     redactJson(text) {
