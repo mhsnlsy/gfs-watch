@@ -5,7 +5,8 @@ import {
   parseHomeStatus,
   shouldPollNow,
   homeFlatPayload,
-  tuyaSignature
+  tuyaSignature,
+  windyFieldsFromBalkon
 } from "../station-worker/src/home-sensor.js";
 
 // Yapılandırma yoksa ev sensörü tamamen devre dışı kalır.
@@ -66,6 +67,41 @@ assert.equal(homeStatusFromAge(null, true), "unknown");
 assert.equal(shouldPollNow(Date.parse("2026-12-06T10:10:00Z")), true);
 assert.equal(shouldPollNow(Date.parse("2026-12-06T10:12:00Z")), true);
 assert.equal(shouldPollNow(Date.parse("2026-12-06T20:59:00Z")), true);
+
+// Balkon API -> Windy API v2: hPa to Pa, km/h to m/s, 1-hour rain in mm.
+{
+  const now = Date.parse("2026-12-09T20:56:20.741Z");
+  const fields = windyFieldsFromBalkon({
+    status: "live",
+    is_stale: false,
+    observed_at_utc: "2026-12-09T20:54:00.000Z",
+    actual_station_pressure_hpa: 1014.4,
+    station_pressure_hpa: 1014.4,
+    wind_speed_10m_kmh: 2.52,
+    wind_direction_degrees: 24,
+    precipitation_1h_mm: 0
+  }, now);
+  assert.deepEqual(fields, {
+    pressure_pa: 101440,
+    wind_speed_ms: 0.7,
+    wind_direction_degrees: 24,
+    precipitation_1h_mm: 0
+  });
+  assert.equal(windyFieldsFromBalkon({
+    status: "stale", is_stale: true, observed_at_utc: "2026-12-09T20:54:00.000Z",
+    pressure_hpa: 1014, wind_speed_10m_kmh: 10, precipitation_1h_mm: 1
+  }, now), null);
+  assert.equal(windyFieldsFromBalkon({
+    status: "live", is_stale: false, observed_at_utc: "2026-12-09T20:00:00.000Z",
+    pressure_hpa: 1014, wind_speed_10m_kmh: 10, precipitation_1h_mm: 1
+  }, now), null);
+  const partial = windyFieldsFromBalkon({
+    status: "live", is_stale: false, observed_at_utc: "2026-12-09T20:54:00.000Z",
+    pressure_hpa: 1014.4, wind_speed_10m_kmh: null,
+    wind_direction_degrees: null, precipitation_1h_mm: null
+  }, now);
+  assert.deepEqual(partial, { pressure_pa: 101440 });
+}
 
 // Homebridge düz çıktı.
 assert.equal(homeFlatPayload({ has_data: false }), null);
@@ -128,12 +164,20 @@ console.log("home sensor tests passed");
   const { buildWindyUrl, windyConfigured, pushToWindy } = await import("../station-worker/src/windy.js");
   assert.equal(windyConfigured({}), false);
   assert.equal(windyConfigured({ WINDY_STATION_PASSWORD: "p" }), true);
-  const url = new URL(buildWindyUrl({ WINDY_STATION_PASSWORD: "secret" }, { temperature_c: 3.3, humidity_percent: 80 }));
+  const url = new URL(buildWindyUrl({ WINDY_STATION_PASSWORD: "secret" }, {
+    temperature_c: 3.3, humidity_percent: 80, pressure_pa: 101440,
+    wind_speed_ms: 0.7, wind_direction_degrees: 24, precipitation_1h_mm: 0
+  }));
   assert.equal(url.origin + url.pathname, "https://stations.windy.com/api/v2/observation/update");
   assert.equal(url.searchParams.get("id"), "ZYb7ydS");
   assert.equal(url.searchParams.get("time"), "now");
+  assert.match(url.searchParams.get("ts"), /^\\d{10}$/);
   assert.equal(url.searchParams.get("temp"), "3.3");
   assert.equal(url.searchParams.get("humidity"), "80");
+  assert.equal(url.searchParams.get("pressure"), "101440");
+  assert.equal(url.searchParams.get("wind"), "0.7");
+  assert.equal(url.searchParams.get("winddir"), "24");
+  assert.equal(url.searchParams.get("precip"), "0");
   assert.ok(!url.toString().includes("secret"), "şifre URL'de olmamalı");
   assert.deepEqual(await pushToWindy({}, { temperature_c: 1, humidity_percent: 50 }), { ok: false, skipped: true });
   const realFetch = globalThis.fetch;
