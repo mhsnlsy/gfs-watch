@@ -68,13 +68,14 @@ assert.equal(shouldPollNow(Date.parse("2026-12-06T10:10:00Z")), true);
 assert.equal(shouldPollNow(Date.parse("2026-12-06T10:12:00Z")), true);
 assert.equal(shouldPollNow(Date.parse("2026-12-06T20:59:00Z")), true);
 
-// Balkon API -> Windy API v2: hPa to Pa, km/h to m/s, 1-hour rain in mm.
+// Balkon API -> Windy API v2: both the endpoint envelope and raw MGM source are supported.
 {
   const now = Date.parse("2026-12-09T20:56:20.741Z");
   const fields = windyFieldsFromBalkon({
     status: "live",
     is_stale: false,
-    observed_at_utc: "2026-12-09T20:54:00.000Z",
+    observed_at_utc: "2026-12-09T20:53:00.000Z",
+    companion_observed_at_utc: "2026-12-09T20:54:00.000Z",
     actual_station_pressure_hpa: 1014.4,
     station_pressure_hpa: 1014.4,
     wind_speed_10m_kmh: 2.52,
@@ -85,7 +86,10 @@ assert.equal(shouldPollNow(Date.parse("2026-12-06T20:59:00Z")), true);
     pressure_pa: 101440,
     wind_speed_ms: 0.7,
     wind_direction_degrees: 24,
-    precipitation_1h_mm: 0
+    precipitation_1h_mm: 0,
+    windy_ts: Math.floor(Date.parse("2026-12-09T20:54:00.000Z") / 1000),
+    windy_source_observed_at_utc: "2026-12-09T20:54:00.000Z",
+    windy_source_age_minutes: 2.3
   });
   assert.equal(windyFieldsFromBalkon({
     status: "stale", is_stale: true, observed_at_utc: "2026-12-09T20:54:00.000Z",
@@ -95,12 +99,22 @@ assert.equal(shouldPollNow(Date.parse("2026-12-06T20:59:00Z")), true);
     status: "live", is_stale: false, observed_at_utc: "2026-12-09T20:00:00.000Z",
     pressure_hpa: 1014, wind_speed_10m_kmh: 10, precipitation_1h_mm: 1
   }, now), null);
-  const partial = windyFieldsFromBalkon({
-    status: "live", is_stale: false, observed_at_utc: "2026-12-09T20:54:00.000Z",
-    pressure_hpa: 1014.4, wind_speed_10m_kmh: null,
-    wind_direction_degrees: null, precipitation_1h_mm: null
+  const apiEnvelope = windyFieldsFromBalkon({
+    ok: true,
+    station: {
+      status: "live",
+      is_stale: false,
+      observed_at_utc: "2026-12-09T20:50:00.000Z",
+      companion_observed_at_utc: "2026-12-09T20:54:00.000Z",
+      pressure_hpa: 1014.4,
+      wind_speed_kmh: 2.52,
+      wind_direction_degrees: 24,
+      precipitation_1h_mm: 0
+    }
   }, now);
-  assert.deepEqual(partial, { pressure_pa: 101440 });
+  assert.equal(apiEnvelope.pressure_pa, 101440);
+  assert.equal(apiEnvelope.wind_speed_ms, 0.7);
+  assert.equal(apiEnvelope.precipitation_1h_mm, 0);
 }
 
 // Homebridge düz çıktı.
@@ -166,12 +180,13 @@ console.log("home sensor tests passed");
   assert.equal(windyConfigured({ WINDY_STATION_PASSWORD: "p" }), true);
   const url = new URL(buildWindyUrl({ WINDY_STATION_PASSWORD: "secret" }, {
     temperature_c: 3.3, humidity_percent: 80, pressure_pa: 101440,
-    wind_speed_ms: 0.7, wind_direction_degrees: 24, precipitation_1h_mm: 0
+    wind_speed_ms: 0.7, wind_direction_degrees: 24, precipitation_1h_mm: 0,
+    windy_ts: 1765313640
   }));
   assert.equal(url.origin + url.pathname, "https://stations.windy.com/api/v2/observation/update");
   assert.equal(url.searchParams.get("id"), "ZYb7ydS");
-  assert.equal(url.searchParams.get("time"), "now");
-  assert.match(url.searchParams.get("ts"), /^\d{10}$/);
+  assert.equal(url.searchParams.has("time"), false);
+  assert.equal(url.searchParams.get("ts"), "1765313640");
   assert.equal(url.searchParams.get("temp"), "3.3");
   assert.equal(url.searchParams.get("humidity"), "80");
   assert.equal(url.searchParams.get("pressure"), "101440");
