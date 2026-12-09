@@ -8,6 +8,43 @@
   const RAIN_DAY_MM = 1;      // below this a rainy day still reads as its sky
   const SNOW_DAY_MM = 0.5;    // same low bar as the snow warning (sea-effect snow is light)
   const CLOUDY_PCT = 70, PARTLY_PCT = 30; // same split as Basit Hava
+  // Wind is written for every day that has steps above WIND_MIN_KMH. Direction names are the ones the
+  // repo already uses (shared/tomorrow-local-wind.js sectors; compass names of home-app.js windDirectionTr).
+  const WIND_MIN_KMH = 8.5;
+  const COMPASS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
+  const COMPASS_TR = {
+    N: "Kuzey", NNE: "Kuzey-kuzeydoğu", NE: "Kuzeydoğu", ENE: "Doğu-kuzeydoğu",
+    E: "Doğu", ESE: "Doğu-güneydoğu", SE: "Güneydoğu", SSE: "Güney-güneydoğu",
+    S: "Güney", SSW: "Güney-güneybatı", SW: "Güneybatı", WSW: "Batı-güneybatı",
+    W: "Batı", WNW: "Batı-kuzeybatı", NW: "Kuzeybatı", NNW: "Kuzey-kuzeybatı",
+  };
+  // Named local winds: lodos S+SW, karayel WNW+NW, poyraz NE+ENE; anything else uses its compass name.
+  function windGroup(directionDeg) {
+    const d = ((Number(directionDeg) % 360) + 360) % 360;
+    if (!Number.isFinite(d)) return null;
+    if (d >= 157.5 && d < 247.5) return { id: "lodos", label: "Lodos" };
+    if (d >= 281.25 && d < 337.5) return { id: "karayel", label: "Karayel" };
+    if (d >= 22.5 && d < 78.75) return { id: "poyraz", label: "Poyraz" };
+    const compass = COMPASS[Math.round(d / 22.5) % 16];
+    return { id: compass, label: COMPASS_TR[compass] + " rüzgârı" };
+  }
+  // Dominant wind of one Istanbul day among steps above WIND_MIN_KMH: most steps, then strongest.
+  function dayWind(points, key) {
+    const groups = {};
+    for (const p of points || []) {
+      if (String(p.valid_time_istanbul || "").slice(0, 10) !== key) continue;
+      const speed = num(p.wind_speed_10m_kmh), dir = num(p.wind_direction_10m_deg);
+      if (speed === null || dir === null || speed <= WIND_MIN_KMH) continue;
+      const group = windGroup(dir);
+      if (!group) continue;
+      const entry = groups[group.id] || (groups[group.id] = { id: group.id, label: group.label, count: 0, max: 0 });
+      entry.count++;
+      if (speed > entry.max) entry.max = speed;
+    }
+    const ranked = Object.values(groups).sort((a, b) => b.count - a.count || b.max - a.max);
+    return ranked[0] || null;
+  }
+
   const finite = v => typeof v === "number" && Number.isFinite(v);
   const num = v => (v === null || v === undefined || v === "" ? null : (Number.isFinite(Number(v)) ? Number(v) : null));
   const WORDS = {
@@ -92,8 +129,18 @@
       const kind = wet.kind || sky;
       const label = offset === 0 ? "Bugün (" + dayName(key) + ")" : offset === 1 ? "Yarın (" + dayName(key) + ")" : dayName(key);
       lines.push({ key, label, lo, hi, kind, mm: wet.kind ? wet.mm : null,
-        text: kind ? WORDS[kind].text : null, icon: kind ? WORDS[kind].icon : "" });
+        text: kind ? WORDS[kind].text : null, icon: kind ? WORDS[kind].icon : "",
+        wind: dayWind(options.points, key), windText: null });
     }
+    // "Lodos geliyor" on the first day of a run, "Lodos sürüyor" while the same wind continues.
+    lines.forEach((line, i) => {
+      if (!line.wind) return;
+      const previous = lines[i - 1];
+      const continuing = previous && previous.wind && previous.wind.id === line.wind.id &&
+        Date.parse(line.key + "T00:00:00Z") - Date.parse(previous.key + "T00:00:00Z") === 86400000;
+      const verb = continuing ? "sürüyor" : (i === 0 ? "esiyor" : "geliyor");
+      line.windText = line.wind.label + " " + verb + " · " + Math.round(line.wind.max) + " km/sa";
+    });
     return lines;
   }
 
@@ -102,7 +149,8 @@
   // Plain text of one line (also used by the share image).
   function lineText(line) {
     return line.label + " · " + deg(line.lo) + " / " + deg(line.hi) + (line.text ? " · " + line.text : "") +
-      (line.mm !== null && line.mm !== undefined ? " · " + mmText(line.mm) + " mm" : "");
+      (line.mm !== null && line.mm !== undefined ? " · " + mmText(line.mm) + " mm" : "") +
+      (line.windText ? " · " + line.windText : "");
   }
 
   // Cloud cover (06–18 Istanbul average per day) from the ECMWF IFS hourly forecast on Open-Meteo.
@@ -141,5 +189,5 @@
     }
   }
 
-  root.GFSDayLines = { buildLines, lineText, loadCloud, render, wetKind, skyKind, observedRange, dateKey };
+  root.GFSDayLines = { buildLines, lineText, loadCloud, render, wetKind, skyKind, observedRange, dateKey, windGroup, dayWind, COMPASS_TR, WIND_MIN_KMH };
 })(typeof window !== "undefined" ? window : globalThis);
