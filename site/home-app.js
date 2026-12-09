@@ -231,10 +231,19 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
     // Wind-confirmed "cyclones" above this MSLP are small wind vortices inside
     // a ridge (e.g. 1023 hPa over Libya), not cyclones.
     const PRESSURE_MAX_WIND_CYCLONE_HPA=1020;
-    const pressureVisibleCenters=centers=>(Array.isArray(centers)?centers:[]).filter(c=>!(c&&c.type==="low"&&c.classification==="surface_wind_confirmed_cyclonic_vortex"&&Number(c.pressure_hpa)>PRESSURE_MAX_WIND_CYCLONE_HPA));
+    // Cyclone (low) centres over land are not shown: only lows centred on the sea are listed. A centre
+    // outside the land mask (unknown) is kept so nothing disappears by accident.
+    const pressureLowOverLand=c=>{
+      const mask=window.GFSLandMask;
+      return !!(c&&c.type==="low"&&mask&&mask.isLand(c.latitude,c.longitude)===true);
+    };
+    // Only cyclones are tracked and shown: high-pressure centres are dropped here, lows over land are hidden.
+    const pressureVisibleCenters=centers=>(Array.isArray(centers)?centers:[]).filter(c=>c&&c.type==="low"&&!(c.classification==="surface_wind_confirmed_cyclonic_vortex"&&Number(c.pressure_hpa)>PRESSURE_MAX_WIND_CYCLONE_HPA)&&!pressureLowOverLand(c));
     function pressureRegionName(latitude,longitude){
       const lat=Number(latitude),lon=Number(longitude);
       if(!Number.isFinite(lat)||!Number.isFinite(lon))return "Konum belirlenemedi";
+      const seaRegion=window.GFSPressureRegions&&window.GFSPressureRegions.sea(lat,lon);
+      if(seaRegion)return seaRegion.label;
       if(pressureIsBlackSea(lat,lon))return (lon<33?"Batı Karadeniz":lon<37?"Orta Karadeniz":"Doğu Karadeniz")+" · Karadeniz";
       if(pressureIsEastMedSea(lat,lon))return "Doğu Akdeniz · Deniz üzeri";
       // GFS 0.25° grid noktalarını, yakınlarındaki bilinen şehir/il merkezleriyle
@@ -346,33 +355,19 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
     function renderFindings(findings,istanbulPressure,targetId="pressure-findings"){
       const list=$(targetId);
       if(!Array.isArray(findings)||!findings.length){list.innerHTML='<li class="pressure-empty">Bu tahmin döngüsü için bölgesel basınç yorumu bulunmuyor.</li>';return;}
-      const items=findings.map(value=>String(value)).filter(value=>!value.includes("Yüksek ve alçak basınç merkezleri bölgesel eğilimi gösterir"));
+      const items=findings.map(value=>String(value)).filter(value=>!value.includes("Yüksek ve alçak basınç merkezleri bölgesel eğilimi gösterir")&&!/yüksek basınç/i.test(value));
       list.innerHTML=items.map(text=>'<li><span class="pressure-icon">◈</span><span>'+esc(text)+'</span></li>').join("");
     }
     function buildPressureComment(centers){
-      if(!Array.isArray(centers)||!centers.length)return "İstanbul merkezli 3000 km çapındaki alanda GFS deniz seviyesi basıncına göre belirlenen eşiklerde anlamlı bir basınç merkezi bulunmuyor.";
-      const highs=centers.filter(c=>c.type==="high").sort((a,b)=>Number(b.pressure_hpa)-Number(a.pressure_hpa));
+      if(!Array.isArray(centers)||!centers.length)return "İstanbul merkezli 3000 km çapındaki alanda denizler üzerinde belirgin bir siklon bulunmuyor.";
       const lows=centers.filter(c=>c.type==="low").sort((a,b)=>Number(a.pressure_hpa)-Number(b.pressure_hpa));
-      const parts=[];
-      if(highs.length){
-        const strongest=highs[0];
-        const region=pressureRegionName(strongest.latitude,strongest.longitude);
-        parts.push("İstanbul merkezli 3000 km çapındaki alanda "+highs.length+" yüksek basınç merkezi öne çıkıyor. En güçlü merkez "+Number(strongest.pressure_hpa).toFixed(1)+" hPa ile "+region+" üzerinde; İstanbul'un yaklaşık "+Number(strongest.distance_km).toFixed(0)+" km "+esc(String(strongest.direction||""))+" yönünde.");
-      }
-      if(lows.length){
-        const strongest=lows[0];
-        const region=pressureRegionName(strongest.latitude,strongest.longitude);
-        const areaCount=lows.filter(c=>c.classification==="low_pressure_area").length;
-        const kind=strongest.classification==="low_pressure_area"?"alçak basınç alanı":(strongest.classification==="surface_wind_confirmed_cyclonic_vortex"?"yeryüzü rüzgârıyla doğrulanan siklonik dolaşım":"alçak basınç merkezi");
-        const boundaryNote=strongest.center_within_search_radius===false?" Siklon merkezi 1500 km ana çemberinin dışında; ancak basınç alanı bu kapsama alanına uzanıyor.":(strongest.touches_search_boundary?" Tarama sınırına yakın bir sistem.":"");
-        parts.push(lows.length+" alçak basınç sistemi tespit ediliyor ("+areaCount+" geniş alan). En belirgin sistem "+Number(strongest.pressure_hpa).toFixed(1)+" hPa ile "+region+" üzerinde; "+kind+" olarak sınıflandırıldı."+boundaryNote);
-      }else{
-        parts.push("Bu analiz alanında belirgin bir alçak basınç merkezi, geniş alçak basınç alanı veya 10 m yeryüzü rüzgârıyla doğrulanmış siklonik dolaşım yok.");
-      }
-      const dirs=centers.map(c=>String(c.direction||"")).filter(Boolean);
-      const east=dirs.filter(d=>["D","DGD","DKD"].includes(d)).length;
-      if(east===centers.length)parts.push("Merkezlerin tamamının İstanbul'un doğu-kuzeydoğu tarafında toplanması, bölgesel basınç alanında doğu sektörü yüksek basınç açısından baskın olduğunu gösteriyor.");
-      return parts.join(" ");
+      if(!lows.length)return "İstanbul merkezli 3000 km çapındaki alanda denizler üzerinde belirgin bir siklon bulunmuyor.";
+      const strongest=lows[0];
+      const region=pressureRegionName(strongest.latitude,strongest.longitude);
+      const areaCount=lows.filter(c=>c.classification==="low_pressure_area").length;
+      const kind=strongest.classification==="low_pressure_area"?"alçak basınç alanı":(strongest.classification==="surface_wind_confirmed_cyclonic_vortex"?"yeryüzü rüzgârıyla doğrulanan siklonik dolaşım":"alçak basınç merkezi");
+      const boundaryNote=strongest.center_within_search_radius===false?" Siklon merkezi 1500 km ana çemberinin dışında; ancak basınç alanı bu kapsama alanına uzanıyor.":(strongest.touches_search_boundary?" Tarama sınırına yakın bir sistem.":"");
+      return lows.length+" deniz üstü siklon tespit ediliyor ("+areaCount+" geniş alan). En belirgin sistem "+Number(strongest.pressure_hpa).toFixed(1)+" hPa ile "+region+" üzerinde; "+kind+" olarak sınıflandırıldı."+boundaryNote;
     }
     function renderPressureText(centers){
       const list=$("pressure-findings");
@@ -388,13 +383,13 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       });
       const comment=buildPressureComment(ordered);
       list.innerHTML='<li class="pressure-comment">'+esc(comment)+'</li>'+ordered.map(center=>{
-        const isLow=center.type==="low";
+        const isLow=true;
         const isArea=center.classification==="low_pressure_area";
-        const label=isLow?(isArea?"Siklon":(center.classification==="surface_wind_confirmed_cyclonic_vortex"?"Yeryüzü rüzgârı doğrulamalı siklon":"Alçak basınç merkezi")):"Yüksek basınç";
-        const icon=isLow?"↘":"↗";
+        const label=isArea?"Siklon":(center.classification==="surface_wind_confirmed_cyclonic_vortex"?"Yeryüzü rüzgârı doğrulamalı siklon":"Alçak basınç merkezi");
+        const icon="↘";
         const region=pressureRegionName(center.latitude,center.longitude);
         const boundaryNote=isArea&&center.center_within_search_radius===false?'<span class="pressure-location-meta" style="display:block;margin:3px 0;color:#e5c27a;font-size:10px;line-height:1.5">Merkez 1500 km ana çemberinin dışında; siklonun basınç alanı kapsama alanına giriyor</span>':(isArea&&center.touches_search_boundary?'<span class="pressure-location-meta" style="display:block;margin:3px 0;color:#e5c27a;font-size:10px;line-height:1.5">Geniş siklon alanı tarama sınırına uzanıyor</span>':"");
-        return '<li class="pressure-center-item"><span class="pressure-icon '+(isLow?"low":"high")+'">'+icon+'</span><span><strong>'+label+' · '+esc(region)+'</strong><br><span class="pressure-location-meta" style="display:block;margin:3px 0;color:#9fb5c1;font-size:10px;line-height:1.5">'+esc(pressureLocationDetails(center))+'</span>'+boundaryNote+'<span class="pressure-center-value">'+Number(center.pressure_hpa).toFixed(1)+' hPa</span></span></li>';
+        return '<li class="pressure-center-item"><span class="pressure-icon low">'+icon+'</span><span><strong>'+label+' · '+esc(region)+'</strong><br><span class="pressure-location-meta" style="display:block;margin:3px 0;color:#9fb5c1;font-size:10px;line-height:1.5">'+esc(pressureLocationDetails(center))+'</span>'+boundaryNote+'<span class="pressure-center-value">'+Number(center.pressure_hpa).toFixed(1)+' hPa</span></span></li>';
       }).join("");
     }
     function pressureForecastRegion(center){
@@ -410,13 +405,12 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       return valid.reduce((best,step)=>Math.abs(Date.parse(step.valid_time_utc)-now)<Math.abs(Date.parse(best.valid_time_utc)-now)?step:best);
     }
     function renderPressureForecast(payload){
-      const lows=$("pressure-cyclone-forecast"), highs=$("pressure-high-forecast");
+      const lows=$("pressure-cyclone-forecast");
       const steps=payload&&Array.isArray(payload.forecast_steps)?payload.forecast_steps:[];
       const tracks=payload&&Array.isArray(payload.tracks)?payload.tracks:[];
       const currentStep=latestPressureStep(steps);
       if(!steps.length){
         if(lows)lows.innerHTML='<li>120 saatlik GFS merkez tahmini bekleniyor.</li>';
-        if(highs)highs.innerHTML='<li>120 saatlik GFS yüksek basınç tahmini bekleniyor.</li>';
         return null;
       }
       const allAt=(step,type)=>{
@@ -542,6 +536,8 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         if(!Number.isFinite(lat)||!Number.isFinite(lon))return {key:"unknown",label:"Bölge belirlenemedi",blackSea:false};
         // Fixed meteorological basins, not nearest-city labels. A moving cyclone
         // must stay in the same basin while its centre shifts between grid cells.
+        const sea=window.GFSPressureRegions&&window.GFSPressureRegions.sea(lat,lon);
+        if(sea)return {key:sea.key,label:sea.label,blackSea:sea.key==="black-sea",med:sea.med};
         if(pressureIsBlackSea(lat,lon))
           return {key:"black-sea",label:"Karadeniz Havzası",blackSea:true};
         if(lat>=35.0&&lat<=41.3&&lon>=22.5&&lon<28.0)
@@ -568,7 +564,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         forecastDateRange.textContent=fmt.format(firstDate)+"–"+fmt.format(lastDate);
       }
       const futureSteps=steps.filter(step=>step&&step.valid_time_utc&&istanbulDateKey(step.valid_time_utc)>=todayKey);
-      const lowBySystem=new Map(),highBySystem=new Map();
+      const lowBySystem=new Map();
       const currentHour=Number(currentStep&&currentStep.forecast_hour||0);
       // Keep every six-hourly forecast step. Sparse sampling hid the exact
       // onset and deepening phases of important Black Sea and Mediterranean lows.
@@ -622,7 +618,6 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         }else{
           allAt(step,"low").forEach(low=>retainBestPerSystem(lowBySystem,low,"low",false,dateLabel));
         }
-        allAt(step,"high").forEach(high=>retainBestPerSystem(highBySystem,high,"high",isCurrent,dateLabel));
       });
       lowCurrent.sort((a,b)=>Number(a.center.pressure_hpa)-Number(b.center.pressure_hpa));
       const currentTrackPressure=new Map();
@@ -653,35 +648,27 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       const lowRows=[...lowCurrent,...futureLows]
         .map(low=>{
           const systemLabel=low.basin.key==="black-sea"?"🔴 KARADENİZ SİKLONU":
-            (low.basin.key==="east-med"||low.basin.key==="west-med")?"🔵 AKDENİZ SİKLONU":
-            low.basin.key==="aegean"?"🌊 EGE SİKLONU":"Siklon";
+            low.basin.key==="aegean"?"🌊 EGE SİKLONU":
+            (low.basin.med||low.basin.key==="east-med"||low.basin.key==="west-med")?"🔵 AKDENİZ SİKLONU":"Siklon";
           const remaining=remainingTrackDuration(low);
           const durationClass=remaining.known?"":" pressure-duration-unknown";
           const durationHtml="<span class='pressure-duration-chip"+durationClass+"' title='"+esc(remaining.detail)+"'>⏳ <span>O tarihten itibaren</span> <strong>"+esc(remaining.value)+"</strong></span>";
           return "<li class='pressure-forecast-item pressure-forecast-cyclone'><div class='pressure-forecast-top'><span class='pressure-forecast-date'>"+esc(low.dateLabel)+"</span><span class='pressure-forecast-basin'>"+systemLabel+" · "+esc(low.basin.label)+"</span></div><div class='pressure-forecast-location'>"+esc(pressureLocationDetails(low.center))+"</div><div class='pressure-forecast-metrics'><strong class='pressure-forecast-value'>"+Number(low.center.pressure_hpa).toFixed(1)+" hPa</strong>"+lifecycleBadge(low)+durationHtml+"</div></li>";
         });
-      const highRows=[...highBySystem.values()]
-        .sort(chronologicalOrder)
-        .map(high=>{
-          return "<li class='pressure-forecast-item pressure-forecast-high'><div class='pressure-forecast-top'><span class='pressure-forecast-date'>"+esc(high.dateLabel)+"</span><span class='pressure-forecast-basin'>Yüksek basınç · "+esc(high.basin.label)+"</span></div><div class='pressure-forecast-location'>"+esc(pressureLocationDetails(high.center))+"</div><div class='pressure-forecast-metrics'><strong class='pressure-forecast-value'>"+Number(high.center.pressure_hpa).toFixed(1)+" hPa</strong>"+lifecycleBadge(high)+"</div></li>";
-        });
       const cycloneCount=document.getElementById("pressure-cyclone-count");
-      const highCount=document.getElementById("pressure-high-count");
       if(cycloneCount)cycloneCount.textContent=lowRows.length+" iz";
-      if(highCount)highCount.textContent=highRows.length+" merkez";
       if(lows)lows.innerHTML=lowRows.length?lowRows.join(""):"<li class='pressure-forecast-empty'>Belirgin siklon izi bulunamadı.</li>";
-      if(highs)highs.innerHTML=highRows.length?highRows.join(""):"<li class='pressure-forecast-empty'>Belirgin yüksek basınç merkezi bulunamadı.</li>";
 
       const trend=document.getElementById("pressure-trend");
       if(trend){
         const parts=[];
-        tracks.map(t=>{
+        tracks.filter(t=>t&&t.type==="low").map(t=>{
           const points=(t.points||[]).filter(point=>point&&point.valid_time_utc&&istanbulDateKey(point.valid_time_utc)>=todayKey);
           if(points.length<2)return null;
           const firstPoint=points[0], lastPoint=points[points.length-1];
           const dp=Number(lastPoint.pressure_hpa)-Number(firstPoint.pressure_hpa);
           const trendText=t.type==="low"?(dp<=-1?"güçleniyor":dp>=1?"zayıflıyor":"belirgin değişmiyor"):(dp>=1?"güçleniyor":dp<=-1?"zayıflıyor":"belirgin değişmiyor");
-          const label=t.type==="low"?"Siklon":"Yüksek basınç";
+          const label="Siklon";
           return "<span><strong>"+label+":</strong> "+esc(lastPoint.lifecycle||t.lifecycle||trendText)+" ("+dp.toFixed(1)+" hPa / "+Math.max(1,Math.round((new Date(lastPoint.valid_time_utc)-new Date(firstPoint.valid_time_utc))/3600000))+" saat); "+Number(t.movement_km||0).toFixed(0)+" km "+esc(t.movement_direction||"")+" hareket; tepe adımı +"+Number(t.peak_forecast_hour||0)+" saat.</span>";
         }).filter(Boolean);
         trend.innerHTML="<strong>Hareket ve trend:</strong> "+(parts.length?parts.slice(0,4).join(" "):"Bugün ve sonrası için yeterli merkez hareketi bulunamadı.");
@@ -1105,18 +1092,17 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         forecast.textContent="MeteoPT ECMWF tahmininde mevcut zamandan sonra belirgin yağış görünmüyor.";
       }
       if(heavy){
-        const significant=intervals.filter(x=>x.mm>2.00);
-        const heavyActive=significant.filter(x=>x.start<=tableClockNow&&x.end>tableClockNow);
-        const heavyNext=significant.filter(x=>x.start>tableClockNow);
-        const target=heavyActive[0]||heavyNext[0];
-        if(target){
-          const when=target.start<=tableClockNow?"Şu anda":" "+dateTime(target.end)+" itibarıyla";
+        // Kuvvetli yağış uyarısı yalnızca ECMWF'den (heavy-rain.js): yağmur 21 mm/12 sa = 3 saatlik dilimde 5,25 mm,
+        // kar / sulu kar 3 saatlik dilimde 0,5 mm (deniz etkili yağış hafif olabilir). İlk eşiği aşan dilim gösterilir.
+        const kindOfStep=x=>{
+          const wb=typeof calculateWetBulb==="function"&&Number.isFinite(x.tempC)&&Number.isFinite(x.humidity)?calculateWetBulb(x.tempC,x.humidity):null;
+          return typeof precipitationKind!=="function"?"unknown":precipitationKind(x.mm,Number.isFinite(x.tempC)?x.tempC:null,wb);
+        };
+        const hit=window.GFSHeavyRain?window.GFSHeavyRain.find(intervals.map(x=>({...x,kind:kindOfStep(x)})),tableClockNow):null;
+        if(hit){
+          const when=hit.active?"Şu anda":" "+dateTime(hit.slice.end)+" itibarıyla";
           heavy.hidden=false;
-          // Tür, tablo satırının kendi sıcaklığı ve nemiyle (ıslak termometre) belirlenir; veri yoksa "yağış" kalır.
-          const targetWetBulb=typeof calculateWetBulb==="function"&&Number.isFinite(target.tempC)&&Number.isFinite(target.humidity)?calculateWetBulb(target.tempC,target.humidity):null;
-          const targetKind=typeof precipitationKind!=="function"?"unknown":precipitationKind(target.mm,Number.isFinite(target.tempC)?target.tempC:null,targetWetBulb);
-          const heavyWord=targetKind==="snow"?"kar":targetKind==="mixed"?"sulu kar":"yağış";
-          heavy.textContent="Kuvvetli "+heavyWord+" uyarısı: "+when+" "+fmt(target.mm,2)+" mm / "+target.hours+" saat (2,00 mm üzeri) tahmin ediliyor.";
+          heavy.textContent=window.GFSHeavyRain.sentence(hit,when);
         }else{
           heavy.textContent="";
           heavy.hidden=true;
@@ -1185,6 +1171,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       hit.addEventListener("keydown",e=>{if(!["ArrowLeft","ArrowRight"].includes(e.key))return;e.preventDefault();let i=coords.findIndex(p=>p.x===Number(dot.getAttribute("cx")));if(i<0)i=0;i=Math.max(0,Math.min(coords.length-1,i+(e.key==="ArrowRight"?1:-1)));show(coords[i],{clientX:window.innerWidth/2,clientY:Math.max(80,window.innerHeight/2)});});
     }
     function renderStationTemperatureTrend(samples,stationName){
+      if(window.GFSDaySummary)window.GFSDaySummary.setObserved(samples);
       stationName=stationName||"İstasyon";const holder=$("station-temperature-trend"),meta=$("station-trend-meta");if(!holder)return;
       const now=Date.now(),windowMs=86400000,bucketMs=600000;
       // Standardize the station time axis: exact hour boundaries, shared by temperature and rain.
@@ -3335,6 +3322,7 @@ if(typeof renderBriefing==="function")renderBriefing();
       $("ecmwf-updated-chip").textContent="Yayınlandı · "+timeTR(document.updated_at_utc);
       $("ecmwf-valid-until").textContent="Son geçerlilik: "+new Intl.DateTimeFormat("tr-TR",{timeZone:"UTC",day:"2-digit",month:"2-digit"}).format(new Date(document.forecast_valid_until_utc));
       renderDaily(viewData.daily_summary,"ecmwf-daily-grid");
+      if(window.GFSDaySummary)window.GFSDaySummary.setDaily(viewData.daily_summary);
       renderEcmwfReportImages(document);
       renderFindings(viewData.regional_pressure_analysis&&viewData.regional_pressure_analysis.findings,first.mslp&&first.mslp.mean_hpa,"ecmwf-pressure-findings");
     }

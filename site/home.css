@@ -5069,7 +5069,7 @@ html body main .dashboard-top .dashboard-left #balmumcu #rain-brief > #sea-effec
 }
 .gfs-pressure-panel .pressure-summary{
   display:grid!important;
-  grid-template-columns:minmax(0,1.25fr) minmax(280px,.85fr)!important;
+  grid-template-columns:minmax(0,1fr)!important;
   gap:12px!important;
   align-items:start!important;
   min-width:0!important;
@@ -5125,9 +5125,6 @@ html body main .dashboard-top .dashboard-left #balmumcu #rain-brief > #sea-effec
 }
 .gfs-pressure-panel .pressure-forecast-cyclone{
   border-left:3px solid rgba(116,177,213,.8)!important;
-}
-.gfs-pressure-panel .pressure-forecast-high{
-  border-left:3px solid rgba(226,186,118,.72)!important;
 }
 .gfs-pressure-panel .pressure-forecast-top{
   display:flex!important;
