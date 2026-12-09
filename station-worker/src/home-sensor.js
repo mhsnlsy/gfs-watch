@@ -16,6 +16,7 @@ const POLL_EVERY_MINUTES = 1; // Worker cron her 2 dakikada çalışır; her ça
 const MIN_MANUAL_INTERVAL_MS = 60 * 1000;
 // Sensör değişim yoksa en geç saatte bir bildirir; buna pay bırakıp bayatlık eşiği.
 const LIVE_MAX_AGE_MINUTES = 75;
+const WINDY_MIN_INTERVAL_MS = 5 * 60 * 1000;
 
 const TEMPERATURE_CODES = ["va_temperature", "temp_current", "temperature"];
 const HUMIDITY_CODES = ["va_humidity", "humidity_value", "humidity_current", "humidity"];
@@ -288,7 +289,7 @@ export async function collectHomeSensor(env, triggerSource = "cron", { force = f
 
       // Windy istasyon başına en fazla 5 dakikada bir ölçüm kabul eder.
       const lastWindyAttempt = Date.parse((await getState(env, "windy_last_attempt_utc")) || "");
-      if (!Number.isFinite(lastWindyAttempt) || Date.now() - lastWindyAttempt >= 5 * 60 * 1000) {
+      if (!Number.isFinite(lastWindyAttempt) || Date.now() - lastWindyAttempt >= WINDY_MIN_INTERVAL_MS) {
         const balkonFields = await getWindyBalkonFields(env);
         const windyReading = { ...reading, ...(balkonFields || {}) };
         await setState(env, "windy_last_attempt_utc", new Date().toISOString());
