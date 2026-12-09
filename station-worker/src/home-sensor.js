@@ -224,7 +224,8 @@ export function windyFieldsFromBalkon(payload, nowMs = Date.now()) {
     fields.wind_speed_ms = Math.round((windKmh / 3.6) * 10) / 10;
   }
   if (windDirection !== null && windDirection >= 0 && windDirection <= 360) {
-    fields.wind_direction_degrees = Math.round(windDirection);
+    // Windy rejects winddir=360 (valid range 0..359); north is encoded as 0°.
+    fields.wind_direction_degrees = ((Math.round(windDirection) % 360) + 360) % 360;
   }
   // precip, Windy API v2'de son 60 dakikanın mm toplamıdır; günlük sayaç değildir.
   if (rain1h !== null && rain1h >= 0 && rain1h <= 1000) {
