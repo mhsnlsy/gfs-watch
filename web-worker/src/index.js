@@ -658,7 +658,7 @@ const BASIT_HOST = "basit.istanbulunhavasi.com";
 // cihazlar görür. Kalıcı link: /koy?k=<KOY_KEY> (ilk girişte çerez bırakır).
 // KOY_KEY tanımlı değilse kapı devre dışıdır (sayfa kesintisiz açık kalır).
 const KOY_COOKIE = "koy_access";
-const KOY_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
+const KOY_COOKIE_MAX_AGE = 60 * 60 * 24 * 365 * 20;
 
 async function sha256Hex(text) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
