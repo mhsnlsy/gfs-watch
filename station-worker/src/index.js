@@ -1291,6 +1291,7 @@ export default {
         }
         const station = buildBalkonCurrent(eyup, home, { feelsLike, feelsRange: feelsRange24 });
         if (!station) return json({ ok: false, error: "Balkon verisi yok (sensör bağlı değil ya da henüz ölçüm yok)" }, 404);
+        station.windy_last_delivery = home?.windy_last_delivery || null;
         return json({ ok: true, station });
       } catch (error) {
         return json({ ok: false, error: String(error && error.message || error) }, 503);
