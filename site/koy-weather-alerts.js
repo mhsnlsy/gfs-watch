@@ -3,10 +3,17 @@
   "use strict";
 
   const TABLE_EVENT = "koy-forecast-model-table-updated";
-  const EXPECTED_COORDINATES = {
-    latitude: 40.95568999978863,
-    longitude: 39.00662467093394
-  };
+  // Köy koordinatı depoda yoktur: sunucu, yetkili /koy sayfasına #kar-penceresi
+  // data-latitude / data-longitude olarak yazar. Yoksa NaN kalır ve panel Köy verisi kabul etmez.
+  const EXPECTED_COORDINATES = (() => {
+    const section = document.getElementById("kar-penceresi");
+    const lat = section ? section.dataset.latitude : "";
+    const lon = section ? section.dataset.longitude : "";
+    return {
+      latitude: lat === undefined || lat === "" ? NaN : Number(lat),
+      longitude: lon === undefined || lon === "" ? NaN : Number(lon)
+    };
+  })();
   const SST_URL = null; // Do not reuse Istanbul coastal SST for inland Çanakçı.
   const SEVEN_DAYS_MS = 168 * 3600000;
   const SST_MAX_AGE_MS = 48 * 3600000;

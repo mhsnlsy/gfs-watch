@@ -11,8 +11,11 @@
     const data = section && section.dataset ? section.dataset : {};
     const lat = Number(data.latitude), lon = Number(data.longitude);
     const custom = Number.isFinite(lat) && Number.isFinite(lon) && data.latitude !== "" && data.longitude !== "";
+    // data-latitude özniteliği var ama geçerli değilse (Köy koordinatı sunucudan gelmedi) İstanbul
+    // verisi Köy diye gösterilmesin: konum kullanılamaz sayılır.
+    const unavailable = !custom && Object.prototype.hasOwnProperty.call(data, "latitude");
     return {
-      lat: custom ? lat : DEFAULT_LAT, lon: custom ? lon : DEFAULT_LON,
+      lat: custom ? lat : DEFAULT_LAT, lon: custom ? lon : DEFAULT_LON, unavailable,
       place: data.place || "İstanbul", path: data.path || "",
     };
   }
@@ -227,6 +230,7 @@
 
   async function download() {
     const spot = location();
+    if (spot.unavailable) throw new Error("Konum kullanılamıyor");
     const cacheKey = CACHE_KEY + ":" + spot.lat.toFixed(3) + "," + spot.lon.toFixed(3);
     try {
       const cached = JSON.parse(sessionStorage.getItem(cacheKey) || "null");

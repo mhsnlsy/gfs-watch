@@ -5,7 +5,20 @@
   if (!root || root.getAttribute("data-forecast-model-table") !== "true") return;
 
   const locationName = root.getAttribute("data-model-table-location") === "koy" ? "koy" : "istanbul";
-  const KOY_TABLE_COORDINATES = { latitude: 40.95568999978863, longitude: 39.00662467093394 };
+  // Köy koordinatı depoda yoktur: sunucu, yetkili /koy sayfasına #kar-penceresi
+  // data-latitude / data-longitude olarak yazar. Yoksa NaN kalır (Köy uyarıları kapalı).
+  const KOY_TABLE_COORDINATES = (() => {
+    const section = document.getElementById("kar-penceresi");
+    const lat = section ? section.dataset.latitude : "";
+    const lon = section ? section.dataset.longitude : "";
+    return {
+      latitude: lat === undefined || lat === "" ? NaN : Number(lat),
+      longitude: lon === undefined || lon === "" ? NaN : Number(lon)
+    };
+  })();
+  const KOY_COORDINATE_TEXT = Number.isFinite(KOY_TABLE_COORDINATES.latitude) && Number.isFinite(KOY_TABLE_COORDINATES.longitude)
+    ? ": " + KOY_TABLE_COORDINATES.latitude + "°N, " + KOY_TABLE_COORDINATES.longitude + "°E"
+    : "";
   const MODELS = ["aifs", "aigfs", "gfs", "ecmwf"];
   const MODEL_NAMES = {
     aifs: "AIFS",
@@ -20,10 +33,10 @@
     ecmwf: "MeteoPT ECMWF IFS"
   };
   const COORDINATE_DETAILS = locationName === "koy" ? {
-    aifs: "Yüzey + üst seviye (850/500 hPa): 40.95568999978863°N, 39.00662467093394°E",
-    aigfs: "Yüzey + üst seviye (850/500 hPa): 40.95568999978863°N, 39.00662467093394°E",
-    gfs: "MeteoPT GFS istek noktası: 40.95568999978863°N, 39.00662467093394°E",
-    ecmwf: "MeteoPT ECMWF tahmin noktası: 40.95568999978863°N, 39.00662467093394°E"
+    aifs: "Yüzey + üst seviye (850/500 hPa)" + KOY_COORDINATE_TEXT,
+    aigfs: "Yüzey + üst seviye (850/500 hPa)" + KOY_COORDINATE_TEXT,
+    gfs: "MeteoPT GFS istek noktası" + KOY_COORDINATE_TEXT,
+    ecmwf: "MeteoPT ECMWF tahmin noktası" + KOY_COORDINATE_TEXT
   } : {
     aifs: "Yüzey + üst seviye (850/500 hPa): 41.09068801924453°N, 28.94343618192323°E",
     aigfs: "Yüzey + üst seviye (850/500 hPa): 41.09068801924453°N, 28.94343618192323°E",

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { applyKoyCoordinates } from "../shared/koy-config.js";
 import { aifsRefreshIntervalMinutes, isAifsRefreshDue, aiArchiveNeedsRefresh, aiCycleReadyAtF180, aiForceAllowed, viewAiRuns, readAiRuns, AI_RUNS_SCHEMA, AI_RUNS_KEY, AI_KOY_RUNS_KEY, AI_LOCATIONS, aiTableNeedsEnrichment, candidateCycles, refreshAiRuns, surfacePoints, tablePoints, upperPoints } from "../istanbul-gfs-worker/src/ai-models.js";
 
 const HOUR = 3600000;
@@ -367,8 +368,13 @@ assert.match(after.models.aifs.last_error, /429/);
 
 // The Köy must have its own archive and provider coordinates; never reuse Istanbul rows.
 assert.equal(AI_LOCATIONS.koy.key, AI_KOY_RUNS_KEY);
-assert.equal(AI_LOCATIONS.koy.latitude, 40.95568999978863);
-assert.equal(AI_LOCATIONS.koy.longitude, 39.00662467093394);
+// Köy koordinatı depoda yoktur; sahte test değerleri secret'ların yerini tutar.
+const TEST_KOY_LAT = 40.123456, TEST_KOY_LON = 39.654321;
+assert.equal(AI_LOCATIONS.koy.latitude, null, "Köy koordinatı secret gelmeden tanımsız olmalı");
+assert.equal(applyKoyCoordinates({ KOY_LATITUDE: String(TEST_KOY_LAT), KOY_LONGITUDE: String(TEST_KOY_LON) }, AI_LOCATIONS.koy), true);
+assert.equal(AI_LOCATIONS.koy.latitude, TEST_KOY_LAT);
+assert.equal(AI_LOCATIONS.koy.longitude, TEST_KOY_LON);
+assert.deepEqual(AI_LOCATIONS.koy.surfacePoint, [TEST_KOY_LAT, TEST_KOY_LON]);
 const koyEnv = { ECMWF_ARCHIVE: bucket() };
 const koyRequests = [];
 await refreshAiRuns(koyEnv, NOW, async url => {
@@ -378,14 +384,14 @@ await refreshAiRuns(koyEnv, NOW, async url => {
 }, { location: "koy" });
 const koyStored = JSON.parse(koyEnv.ECMWF_ARCHIVE.store.get(AI_KOY_RUNS_KEY));
 assert.equal(koyStored.location.name, "Giresun / Çanakçı");
-assert.equal(koyStored.location.latitude, 40.95568999978863);
-assert.equal(koyStored.location.longitude, 39.00662467093394);
+assert.equal(koyStored.location.latitude, TEST_KOY_LAT);
+assert.equal(koyStored.location.longitude, TEST_KOY_LON);
 assert.ok(!koyEnv.ECMWF_ARCHIVE.store.has(AI_RUNS_KEY),
   "the Köy collector must not write into the Istanbul AIFS archive");
 assert.ok(koyRequests.length > 0);
 assert.ok(koyRequests.every(url =>
-  url.searchParams.get("latitude") === "40.95568999978863" &&
-  url.searchParams.get("longitude") === "39.00662467093394"
+  url.searchParams.get("latitude") === String(TEST_KOY_LAT) &&
+  url.searchParams.get("longitude") === String(TEST_KOY_LON)
 ), "all Köy AIFS/AIGFS requests use the Çanakçı coordinates");
 
 // The two collectors must use the same points and provider model ids.
