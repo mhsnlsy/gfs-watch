@@ -122,3 +122,24 @@ console.log("home sensor tests passed");
   globalThis.fetch = realFetch;
   assert.equal(failed.ok, false);
 }
+
+// Windy PWS gönderimi
+{
+  const { buildWindyUrl, windyConfigured, pushToWindy } = await import("../station-worker/src/windy.js");
+  assert.equal(windyConfigured({}), false);
+  assert.equal(windyConfigured({ WINDY_API_KEY: "k" }), true);
+  const url = new URL(buildWindyUrl({ WINDY_API_KEY: "k" }, { temperature_c: 3.3, humidity_percent: 80 }));
+  assert.equal(url.origin + url.pathname, "https://stations.windy.com/pws/update/k");
+  assert.equal(url.searchParams.get("tempf"), "37.9");
+  assert.equal(url.searchParams.get("humidity"), "80");
+  assert.equal(url.searchParams.get("station"), null);
+  const multi = new URL(buildWindyUrl({ WINDY_API_KEY: "k", WINDY_STATION_ID: "1" }, { temperature_c: 3.3, humidity_percent: 80 }));
+  assert.equal(multi.searchParams.get("station"), "1");
+  assert.deepEqual(await pushToWindy({}, { temperature_c: 1, humidity_percent: 50 }), { ok: false, skipped: true });
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => { throw new Error("ağ yok"); };
+  const failed = await pushToWindy({ WINDY_API_KEY: "k" }, { temperature_c: 1, humidity_percent: 50 });
+  globalThis.fetch = realFetch;
+  assert.equal(failed.ok, false);
+  console.log("windy tests passed");
+}

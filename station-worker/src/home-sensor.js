@@ -9,6 +9,7 @@
 // jetonu ve ölçek bilgisi D1'de önbelleğe alınır (normal turda tek API çağrısı).
 
 import { pushToWstatmap } from "./wstatmap.js";
+import { pushToWindy } from "./windy.js";
 
 const TUYA_DEFAULT_ENDPOINT = "https://openapi.tuyaeu.com";
 const POLL_EVERY_MINUTES = 1; // Worker cron her 2 dakikada çalışır; her çalışmada okur
@@ -230,11 +231,13 @@ export async function collectHomeSensor(env, triggerSource = "cron", { force = f
     await setState(env, "last_error", "");
     // wstatmap.com'a ilet: yalnızca sensör taze ve çevrimiçiyse; hatası buradaki sonucu asla etkilemez.
     let wstatmap = { skipped: true };
+    let windy = { skipped: true };
     const ageMinutes = (Date.now() - Date.parse(observedAt)) / 60000;
     if (homeStatusFromAge(ageMinutes, device && device.online) === "live") {
       wstatmap = await pushToWstatmap(env, reading).catch(() => ({ ok: false }));
+      windy = await pushToWindy(env, reading).catch(() => ({ ok: false }));
     }
-    return { ok: true, configured: true, observed_at_utc: observedAt, wstatmap, duration_ms: Date.now() - startedAt };
+    return { ok: true, configured: true, observed_at_utc: observedAt, wstatmap, windy, duration_ms: Date.now() - startedAt };
   } catch (error) {
     const message = String(error && error.message || error);
     console.error("[HOME SENSOR " + triggerSource + "]", message);
