@@ -347,6 +347,7 @@ function stripStrayLiteralNewlineText(response, requestPath = "") {
     rewriter = rewriter.on("body", {
       element(element) {
         element.append('<script src="/analytics.js?v=2" defer></script>', { html: true });
+        element.append('<script data-goatcounter="https://muhsin.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>', { html: true });
       }
     });
   }
