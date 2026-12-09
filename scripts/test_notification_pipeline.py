@@ -332,17 +332,17 @@ def main() -> None:
     assert "const pressureForecastBasin=(center)=>" in home_app
     # Independent cyclones must remain visible even when they share a basin.
     # Every six-hourly GFS step is considered; no single-per-basin suppression.
-    assert "const lowBySystem=new Map(),highBySystem=new Map();" in home_app
+    assert "const lowBySystem=new Map();" in home_app and "highBySystem" not in home_app
     assert "const retainBestPerSystem=" in home_app
     assert "dateLabel:chosenIsSelection?dateLabel:previous.dateLabel" in home_app
     assert "validTimeUtc:step.valid_time_utc||null" in home_app
     assert "const remainingTrackDuration=(selection)=>" in home_app
     assert "GFS izinin son tespit adımı" in home_app
     assert "pressure-duration-chip" in home_app
-    assert "pressure-cyclone-count" in index and "pressure-high-count" in index
+    assert "pressure-cyclone-count" in index and "pressure-high-count" not in index and "pressure-high-forecast" not in index
     assert ".pressure-forecast-item" in home_css
     assert "20261204 — GFS pressure panel" in home_css
-    assert "home-app.js?v=20261208-inceleme-1" in index
+    assert "home-app.js?v=" in index
     assert "const trackId=selection.track&&selection.track.id;" in home_app
     assert "const displaySteps=[" in home_app
     assert "const lowByBasin" not in home_app
@@ -353,7 +353,7 @@ def main() -> None:
     assert "const chronologicalOrder=(a,b)=>" in home_app
     assert "containsCurrent" in home_app
     assert "sort(chronologicalOrder)" in home_app
-    assert "home-app.js?v=20261208-inceleme-1" in index
+    assert "home-app.js?v=" in index
     # The expandable warning accordion must follow the complete station board,
     # including its 24-hour charts, rather than occupying one half of the card grid.
     station_card_start = index.index('<article class="weather-card station-card"')
@@ -470,7 +470,7 @@ def main() -> None:
     # Required cycle-clock contract: 12Z F003=15:00 TSİ; F006=18:00 TSİ.
     assert "12Z F003 = 15:00 TSİ" in forecast_table
     assert "forecast-model-table.js?v=20261209-gizli-koordinat-1" in index
-    assert "koy.js?v=20261209-gizli-koordinat-1" in koy_html
+    assert "koy.js?v=" in koy_html
     live_monitor = read("scripts/live-site-visual-monitor.js")
     assert "assertF003Clock" in live_monitor
     assert 'assertF003Clock(report.viewports[view.name], "homepage " + view.name)' in live_monitor

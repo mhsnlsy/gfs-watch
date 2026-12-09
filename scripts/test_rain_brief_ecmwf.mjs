@@ -5,6 +5,7 @@ import fs from "node:fs";
 import vm from "node:vm";
 
 const app = fs.readFileSync(new URL("../site/home-app.js", import.meta.url), "utf8");
+const heavySrc = fs.readFileSync(new URL("../site/heavy-rain.js", import.meta.url), "utf8");
 const clock = app.slice(app.indexOf("const meteoptCanonicalDateLabel"), app.indexOf("const symbolFor"));
 const fmtDef = app.match(/const fmt=\(value,digits=1\)=>[^\n]+/)[0];
 const start = app.indexOf("let latestRainForecastPoints=[]");
@@ -25,6 +26,7 @@ function run(points, nowIso, seaEffect) {
   sandbox.window.addEventListener = () => {};
   if (seaEffect) sandbox.window.GFSWatchSeaEffect = seaEffect;
   vm.createContext(sandbox);
+  vm.runInContext(heavySrc, sandbox);
   vm.runInContext(
     "const numeric=v=>typeof v==='number'&&Number.isFinite(v);\n" + fmtDef + "\n" + clock + "\n" +
     app.slice(start, end) + "\nthis.__api={ecmwfRainPoints,renderRainWindow,setLoaded(){ecmwfRainLoaded=true}};",
@@ -103,9 +105,11 @@ ends.find(p => p.forecast_hour === 12).precipitation_interval_mm = 0.6;
 assert.match(run(ends, "2026-12-06T19:10:00Z").forecast.textContent, /^MeteoPT ECMWF tahminine göre Pazartesi · 03:00 TSİ itibarıyla yağış sona eriyor;/);
 
 // 6 h steps (after F144) use their real interval length, and the heavy-rain badge reports it.
-const six = [step(150, 0, 6), step(156, 0, 6), step(162, 3.1, 6), step(168, 0, 6)];
+// The 3-hour thresholds scale with the step length: 5.25 mm per 3 h = 10.5 mm per 6 h.
+const six = [step(150, 0, 6), step(156, 0, 6), step(162, 10.6, 6), step(168, 0, 6)];
 const sixOut = run(six, "2026-12-12T00:00:00Z");
-assert.match(sixOut.heavy.textContent, /mm \/ 6 saat/);
+assert.match(sixOut.heavy.textContent, /mm \/ 6 saat \(10,5 mm ve üzeri\)/);
+assert.equal(run([step(150, 0, 6), step(156, 0, 6), step(162, 10.4, 6), step(168, 0, 6)], "2026-12-12T00:00:00Z").heavy.hidden, true, "10.4 mm in 6 h is below the heavy threshold");
 
 // Table-row parity (screenshot case): every time in the sentence is a label of an ECMWF table row.
 // Rain through F048 (with 0.1 mm sea-effect slots), dry F051-F060, F063 0.1 mm (rule false, still dry), rain F066.

@@ -91,7 +91,7 @@
 
 
 
-  <link rel="stylesheet" href="./home.css?v=20261206-rozet-2&app=1.6.1">
+  <link rel="stylesheet" href="./home.css?v=20261209-siklon-1&app=1.6.1">
 <link rel="stylesheet" href="./snow-window.css?v=20261206-kar-1&app=1.6.1">
 <link rel="stylesheet" href="./air-quality.css?v=20261206-hava-2">
 <link rel="stylesheet" href="./sea-card.css?v=20261206-deniz-1">
@@ -662,11 +662,11 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
       </div>
     </section>
 
-                <aside class="section gfs-pressure-panel" id="basinc" aria-label="Basınç merkezleri analizi">
+                <aside class="section gfs-pressure-panel" id="basinc" aria-label="Siklon takibi">
               <div class="section-head">
                 <div>
-                  <div class="section-kicker">GFS · BASINÇ MERKEZİ ANALİZİ</div>
-                  <h2>Basınç merkezleri · 120 saat</h2>
+                  <div class="section-kicker">GFS · SİKLON TAKİBİ</div>
+                  <h2>Siklon takibi · 120 saat</h2>
                 </div>
                 <div class="section-note">Güncel GFS adımı + 120 saat tahmin<br><span id="pressure-forecast-date-range">30/11–05/12 burada görünecek</span></div>
               </div>
@@ -678,15 +678,9 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
                       <li>GFS 0–120 saat siklon tahmini yükleniyor…</li>
                     </ul>
                   </div>
-                  <div class="pressure-summary-block pressure-high-block">
-                    <div class="pressure-summary-title"><span>🔵 Yüksek basınç</span><span class="pressure-count" id="pressure-high-count">— merkez</span></div>
-                    <ul class="pressure-list pressure-forecast-list" id="pressure-high-forecast">
-                      <li>GFS 0–120 saat yüksek basınç tahmini yükleniyor…</li>
-                    </ul>
-                  </div>
                 </div>
                 <div class="pressure-current">
-                  <div class="pressure-summary-title">📍 Anlık GFS merkezleri</div>
+                  <div class="pressure-summary-title">📍 Anlık GFS siklonları</div>
                   <ul class="pressure-list" id="pressure-findings"><li class="loading">Analiz yükleniyor…</li></ul>
                 </div>
                 <div class="pressure-trend" id="pressure-trend"><strong>Hareket ve trend:</strong> GFS merkez hareketi ve basınç eğilimi hesaplanıyor…</div>
@@ -912,9 +906,11 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
   <script src="./gfs-comparison-tooltip.js?v=20261208-inceleme-1&app=1.6.1" defer></script>
     <script type="module" src="./istanbul-sky.js?v=20261111-station-weather-icons-1"></script>
     <script src="./desktop-layout.js?v=20261205-desktop-2&app=1.6.1" defer></script>
+    <script src="./heavy-rain.js?v=20261209-kuvvetli-1" defer></script>
     <script src="./day-summary.js?v=20261209-ozet-1" defer></script>
     <script src="./land-mask.js?v=20261209-kara-maske-1" defer></script>
-    <script src="./home-app.js?v=20261209-kara-siklon-1&app=1.6.1" defer></script>
+    <script src="./pressure-regions.js?v=20261209-bolge-1" defer></script>
+    <script src="./home-app.js?v=20261209-siklon-takibi-1&app=1.6.1" defer></script>
     <script src="./snow-window.js?v=20261209-gizli-koordinat-1" defer></script>
     <script src="./air-quality.js?v=20261209-gizli-koordinat-1" defer></script>
     <script src="./sea-card.js?v=20261206-deniz-1" defer></script>

@@ -49,4 +49,24 @@ assert.equal(ctx.brief(mk({ 6: 5 }), "none", now), "MeteoPT ECMWF tahmininde ön
 assert.equal(ctx.brief(null, "none", now), "MeteoPT ECMWF tahmini bekleniyor.");
 assert.equal(ctx.brief({ forecast_6_hourly: [] }, "none", now), "MeteoPT ECMWF verisi yeterli değil; yağış zamanı hesaplanamıyor.");
 assert.ok(!/MeteoPT GFS tahminine göre ilk/.test(src), "GFS wording removed from the Köy sentence");
+
+// Heavy warning on the Köy page: same ECMWF-only rule as the homepage (rain 5.25 mm / 3 h, snow 0.5 mm / 3 h).
+{
+  const wetBulbSrc = src.match(/function wetBulb\([^\n]+/)[0];
+  const heavyCtx = { Intl, Date, Number, Array, window: {} };
+  vm.createContext(heavyCtx);
+  vm.runInContext(fs.readFileSync(new URL("../site/precipitation-type.js", import.meta.url), "utf8"), heavyCtx);
+  vm.runInContext(fs.readFileSync(new URL("../site/heavy-rain.js", import.meta.url), "utf8"), heavyCtx);
+  vm.runInContext(num + wetBulbSrc + "\n" + src.slice(a, b) + "\nthis.heavy=koyEcmwfHeavyBrief;", heavyCtx);
+  const mkT = (rain, temp, rh) => {
+    const doc = mk(rain);
+    doc.forecast_6_hourly.forEach(p => { p.temperature_2m_c = temp; p.humidity_2m_percent = rh; });
+    return doc;
+  };
+  assert.equal(heavyCtx.heavy(mkT({ 27: 5.2 }, 9, 80), now), "", "5.2 mm in 3 h is below 5.25");
+  assert.match(heavyCtx.heavy(mkT({ 27: 5.4 }, 9, 80), now), /^Kuvvetli yağış uyarısı: Mon 7 Dec 15 TSİ itibarıyla 5,4 mm \/ 3 saat \(5,25 mm ve üzeri\) tahmin ediliyor\.$/);
+  assert.match(heavyCtx.heavy(mkT({ 27: 0.5 }, 0.5, 92), now), /^Kuvvetli kar uyarısı: /);
+  assert.equal(heavyCtx.heavy(mkT({ 27: 0.4 }, 0.5, 92), now), "");
+  assert.equal(heavyCtx.heavy(null, now), "");
+}
 console.log("Köy rain sentence: ECMWF source and ECMWF-table clock passed.");

@@ -7,6 +7,7 @@ import vm from "node:vm";
 
 const app = fs.readFileSync(new URL("../site/home-app.js", import.meta.url), "utf8");
 const rulesSrc = fs.readFileSync(new URL("../site/precipitation-type.js", import.meta.url), "utf8");
+const heavySrc = fs.readFileSync(new URL("../site/heavy-rain.js", import.meta.url), "utf8");
 const slice = (from, to) => {
   const a = app.indexOf(from), b = app.indexOf(to, a);
   assert.ok(a >= 0 && b > a, `missing source section ${from}`);
@@ -21,6 +22,7 @@ function context() {
   sandbox.window.addEventListener = () => {};
   vm.createContext(sandbox);
   vm.runInContext(rulesSrc, sandbox);
+  vm.runInContext(heavySrc, sandbox);
   return sandbox;
 }
 
@@ -91,25 +93,27 @@ assert.match(app, /stationWeatherSymbol\(rain1h,precipKind\)/, "station icon fol
     const node = el("rain-brief-heavy");
     return node.hidden ? "" : node.textContent;
   };
-  // Old behaviour (2 mm in 3 h = "kuvvetli") is gone: a light 2.3 mm step raises no heavy warning.
-  assert.equal(run(9, 80, { 36: 2.3 }), "");
-  assert.equal(run(0.5, 92, { 36: 2.3 }), "", "2.3 mm snow is below the 5 mm snow threshold");
-  // Snow / sleet reach "kuvvetli" at 5 mm in 12 hours.
-  assert.match(run(0.5, 92, { 36: 3, 39: 3 }), /^Kuvvetli kar uyarısı: .* 6,0 mm \/ 6 saat \(5 mm ve üzeri\) tahmin ediliyor\.$/);
-  assert.match(run(2, 95, { 36: 6 }), /^Kuvvetli sulu kar uyarısı: /);
-  // Rain: 20 mm in 12 h is not heavy; 21 mm is. Sums count across consecutive steps.
-  assert.equal(run(9, 80, { 36: 7, 39: 7, 42: 6 }), "");
-  assert.match(run(9, 80, { 36: 7, 39: 7, 42: 7 }), /^Kuvvetli yağış uyarısı: .* 21,0 mm \/ 9 saat \(21 mm ve üzeri\) tahmin ediliyor\.$/);
-  // Without humidity the type is unknown and the neutral wording stays (rain threshold applies).
-  assert.match(run(0.5, NaN, { 36: 8, 39: 8, 42: 8 }), /^Kuvvetli yağış uyarısı: /);
-  // A minor early shower must not replace the real event: the warning names the later heavy window.
+  // The 12-hour MGM class (rain 21 mm) is split into 3-hour slices: 5.25 mm per 3 h.
+  assert.equal(run(9, 80, { 36: 2.3 }), "", "2.3 mm rain in 3 h is not heavy");
+  assert.equal(run(9, 80, { 36: 5.2 }), "", "5.2 mm in 3 h is just below 5.25");
+  assert.match(run(9, 80, { 36: 5.3 }), /^Kuvvetli yağış uyarısı: .* 5,3 mm \/ 3 saat \(5,25 mm ve üzeri\) tahmin ediliyor\.$/);
+  // Slices are not summed: three 3.0 mm slices (9 mm in 9 h) raise nothing.
+  assert.equal(run(9, 80, { 36: 3, 39: 3, 42: 3 }), "");
+  // Snow / sleet: 0.5 mm per 3 h (sea-effect precipitation is light).
+  assert.equal(run(0.5, 92, { 36: 0.4 }), "", "0.4 mm snow is below 0.5 mm");
+  assert.match(run(0.5, 92, { 36: 0.5 }), /^Kuvvetli kar uyarısı: .* 0,5 mm \/ 3 saat \(0,5 mm ve üzeri\) tahmin ediliyor\.$/);
+  assert.match(run(2, 95, { 36: 0.6 }), /^Kuvvetli sulu kar uyarısı: /);
+  // Without humidity the type is unknown: the rain threshold applies.
+  assert.equal(run(0.5, NaN, { 36: 3 }), "");
+  assert.match(run(0.5, NaN, { 36: 6 }), /^Kuvvetli yağış uyarısı: /);
+  // A minor early shower must not replace the real event; the earliest qualifying slice is named.
   const early = run(9, 80, { 18: 2.5, 36: 0, 69: 12.9, 72: 12.8, 75: 4.7 });
   assert.match(early, /^Kuvvetli yağış uyarısı: /);
-  assert.match(early, /30,4 mm/);
+  assert.match(early, /12,9 mm \/ 3 saat/);
   assert.doesNotMatch(early, /Perşembe/, "the early 2.5 mm shower is not the warning event");
-  // Two separate qualifying events: the earlier one is reported first.
-  const two = run(9, 80, { 36: 11, 39: 11, 90: 12, 93: 12 });
-  assert.match(two, /22,0 mm/);
+  // Two qualifying events: the earlier one is reported.
+  const two = run(9, 80, { 36: 6, 90: 12 });
+  assert.match(two, /6 mm \/ 3 saat/);
 }
 
 // --- 3. Rain chart shares the temperature chart's hourly axis ----------------------------
