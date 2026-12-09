@@ -1,6 +1,6 @@
 {
   "schema": "istanbul-model-realization-scores.v1",
-  "updated_at_utc": "2026-12-09T05:56:18.488Z",
+  "updated_at_utc": "2026-12-09T21:21:51.657Z",
   "started_at_utc": "2026-12-08T15:00:00.000Z",
   "frozen_at_utc": "2026-12-08T15:51:10.681Z",
   "valid_until_utc": "2026-12-23T20:59:59.000Z",
@@ -9,8 +9,8 @@
     "id": "18101",
     "key": "eyupsultan",
     "name": "MGM Eyüpsultan",
-    "updated_at_utc": "2026-12-09T05:56:18.460Z",
-    "latest_observation_utc": "2026-12-09T05:49:00.000Z"
+    "updated_at_utc": "2026-12-09T21:21:51.571Z",
+    "latest_observation_utc": "2026-12-09T21:19:00.000Z"
   },
   "method": {
     "scoring_times": "Dört model yalnızca ortak 6 saatlik geçerlilik saatlerinde (00, 06, 12, 18 TSİ), aynı ölçümlerle puanlanır.",
@@ -24,21 +24,21 @@
     "overall": "Ağırlıklar: sıcaklık %25, yağış %25, 10 m rüzgâr %15, 850 hPa rüzgâr %10, 850 hPa sıcaklık %15, 500 hPa sıcaklık %10. Verisi olmayan bileşen çıkarılır, kalanlar oranlanır. 3 eşleşmeden azsa geçicidir."
   },
   "observations": {
-    "fetched_samples": 514,
-    "unique_observation_times": 204,
-    "last_station_score_time_utc": "2026-12-09T00:00:00.000Z",
-    "last_sounding_score_time_utc": null,
+    "fetched_samples": 1001,
+    "unique_observation_times": 393,
+    "last_station_score_time_utc": "2026-12-09T18:00:00.000Z",
+    "last_sounding_score_time_utc": "2026-12-09T12:00:00.000Z",
     "forecast_times_by_model": {
-      "gfs": 2,
-      "ecmwf": 2,
-      "aifs": 2,
-      "aigfs": 2
+      "gfs": 5,
+      "ecmwf": 5,
+      "aifs": 5,
+      "aigfs": 5
     },
     "matched_times_by_model": {
-      "gfs": 2,
-      "ecmwf": 2,
-      "aifs": 2,
-      "aigfs": 2
+      "gfs": 5,
+      "ecmwf": 5,
+      "aifs": 5,
+      "aigfs": 5
     },
     "unmatched_times_by_model": {
       "gfs": 0,
@@ -54,65 +54,107 @@
       "aigfs": "2026-12-08T18:00:00.000Z"
     },
     "last_matched_valid_time_utc": {
-      "gfs": "2026-12-09T00:00:00.000Z",
-      "ecmwf": "2026-12-09T00:00:00.000Z",
-      "aifs": "2026-12-09T00:00:00.000Z",
-      "aigfs": "2026-12-09T00:00:00.000Z"
+      "gfs": "2026-12-09T18:00:00.000Z",
+      "ecmwf": "2026-12-09T18:00:00.000Z",
+      "aifs": "2026-12-09T18:00:00.000Z",
+      "aigfs": "2026-12-09T18:00:00.000Z"
     }
   },
   "common_valid_times_utc": [
     "2026-12-08T18:00:00.000Z",
-    "2026-12-09T00:00:00.000Z"
+    "2026-12-09T00:00:00.000Z",
+    "2026-12-09T06:00:00.000Z",
+    "2026-12-09T12:00:00.000Z",
+    "2026-12-09T18:00:00.000Z"
   ],
   "matched_valid_times_by_model_utc": {
     "gfs": [
       "2026-12-08T18:00:00.000Z",
-      "2026-12-09T00:00:00.000Z"
+      "2026-12-09T00:00:00.000Z",
+      "2026-12-09T06:00:00.000Z",
+      "2026-12-09T12:00:00.000Z",
+      "2026-12-09T18:00:00.000Z"
     ],
     "ecmwf": [
       "2026-12-08T18:00:00.000Z",
-      "2026-12-09T00:00:00.000Z"
+      "2026-12-09T00:00:00.000Z",
+      "2026-12-09T06:00:00.000Z",
+      "2026-12-09T12:00:00.000Z",
+      "2026-12-09T18:00:00.000Z"
     ],
     "aifs": [
       "2026-12-08T18:00:00.000Z",
-      "2026-12-09T00:00:00.000Z"
+      "2026-12-09T00:00:00.000Z",
+      "2026-12-09T06:00:00.000Z",
+      "2026-12-09T12:00:00.000Z",
+      "2026-12-09T18:00:00.000Z"
     ],
     "aigfs": [
       "2026-12-08T18:00:00.000Z",
-      "2026-12-09T00:00:00.000Z"
+      "2026-12-09T00:00:00.000Z",
+      "2026-12-09T06:00:00.000Z",
+      "2026-12-09T12:00:00.000Z",
+      "2026-12-09T18:00:00.000Z"
     ]
   },
   "models": {
     "gfs": {
       "t": {
-        "score": 73.75,
-        "mae": 1.0500000000000003,
-        "rmse": 1.1067971810589332,
-        "bias": -1.0500000000000003,
+        "score": 59.49999999999999,
+        "mae": 1.6200000000000003,
+        "rmse": 1.803884696980381,
+        "bias": -0.4200000000000002,
+        "n": 5
+      },
+      "r": {
+        "score": 71.5,
+        "hitRate": 50,
+        "mae": 0.35,
+        "bias": 0.35,
         "n": 2
       },
-      "r": null,
       "w": {
-        "score": 80.72478560186536,
-        "speedScore": 70.30725806451615,
-        "directionScore": 91.14231313921456,
-        "speedMae": 2.969274193548385,
-        "directionMae": 4.4288434303927176,
+        "score": 75.471812408896,
+        "speedScore": 64.7508695652174,
+        "directionScore": 86.19275525257459,
+        "speedMae": 3.52491304347826,
+        "directionMae": 6.90362237371271,
+        "speedN": 5,
+        "directionN": 5,
+        "n": 5
+      },
+      "w850": {
+        "score": 42.250000000000014,
+        "speedScore": 7.500000000000028,
+        "directionScore": 77,
+        "speedMae": 9.249999999999996,
+        "directionMae": 11.5,
         "speedN": 2,
         "directionN": 2,
         "n": 2
       },
-      "w850": null,
-      "u850": null,
-      "u500": null,
-      "score": 76.36554460069951,
-      "n": 2,
-      "componentCount": 2,
+      "u850": {
+        "score": 58.75,
+        "mae": 1.65,
+        "rmse": 1.7392527130926085,
+        "bias": 0.5500000000000003,
+        "n": 2
+      },
+      "u500": {
+        "score": 75,
+        "mae": 1,
+        "rmse": 1.0049875621120892,
+        "bias": -1,
+        "n": 2
+      },
+      "score": 64.6082718613344,
+      "n": 5,
+      "componentCount": 6,
       "minimumSamples": 2,
-      "provisional": true,
+      "provisional": false,
       "daily": {
         "2026-12-08": 1,
-        "2026-12-09": 1
+        "2026-12-09": 4
       },
       "byDay": {
         "2026-12-08": {
@@ -125,11 +167,11 @@
           },
           "r": null,
           "w": {
-            "score": 93.07435997234649,
-            "speedScore": 88.86451612903227,
-            "directionScore": 97.2842038156607,
-            "speedMae": 1.113548387096774,
-            "directionMae": 1.3578980921696484,
+            "score": 90.08332720730836,
+            "speedScore": 85.50434782608696,
+            "directionScore": 94.66230658852976,
+            "speedMae": 1.4495652173913047,
+            "directionMae": 2.6688467057351204,
             "speedN": 1,
             "directionN": 1,
             "n": 1
@@ -137,67 +179,121 @@
           "w850": null,
           "u850": null,
           "u500": null,
-          "score": 75.52788498962994,
+          "score": 74.40624770274063,
           "componentCount": 2
         },
         "2026-12-09": {
           "t": {
-            "score": 82.5,
-            "mae": 0.7000000000000002,
-            "rmse": 0.7000000000000002,
-            "bias": -0.7000000000000002,
-            "n": 1
+            "score": 58.12499999999999,
+            "mae": 1.6750000000000003,
+            "rmse": 1.891428031937774,
+            "bias": -0.17500000000000016,
+            "n": 4
           },
-          "r": null,
+          "r": {
+            "score": 71.5,
+            "hitRate": 50,
+            "mae": 0.35,
+            "bias": 0.35,
+            "n": 2
+          },
           "w": {
-            "score": 68.37521123138424,
-            "speedScore": 51.75000000000004,
-            "directionScore": 85.00042246276843,
-            "speedMae": 4.824999999999996,
-            "directionMae": 7.499788768615787,
-            "speedN": 1,
-            "directionN": 1,
-            "n": 1
+            "score": 71.81893370929289,
+            "speedScore": 59.56250000000001,
+            "directionScore": 84.07536741858578,
+            "speedMae": 4.043749999999999,
+            "directionMae": 7.962316290707108,
+            "speedN": 4,
+            "directionN": 4,
+            "n": 4
           },
-          "w850": null,
-          "u850": null,
-          "u500": null,
-          "score": 77.20320421176909,
-          "componentCount": 2
+          "w850": {
+            "score": 42.250000000000014,
+            "speedScore": 7.500000000000028,
+            "directionScore": 77,
+            "speedMae": 9.249999999999996,
+            "directionMae": 11.5,
+            "speedN": 2,
+            "directionN": 2,
+            "n": 2
+          },
+          "u850": {
+            "score": 58.75,
+            "mae": 1.65,
+            "rmse": 1.7392527130926085,
+            "bias": 0.5500000000000003,
+            "n": 2
+          },
+          "u500": {
+            "score": 75,
+            "mae": 1,
+            "rmse": 1.0049875621120892,
+            "bias": -1,
+            "n": 2
+          },
+          "score": 63.71659005639393,
+          "componentCount": 6
         }
       },
-      "dailyAverage": 76.36554460069951
+      "dailyAverage": 69.06141887956728
     },
     "ecmwf": {
       "t": {
-        "score": 97.50000000000001,
-        "mae": 0.09999999999999964,
-        "rmse": 0.141421356237309,
-        "bias": 0.09999999999999964,
+        "score": 71,
+        "mae": 1.1600000000000001,
+        "rmse": 1.9809088823063015,
+        "bias": 0.6399999999999999,
+        "n": 5
+      },
+      "r": {
+        "score": 63,
+        "hitRate": 50,
+        "mae": 1.2,
+        "bias": 1.2,
         "n": 2
       },
-      "r": null,
       "w": {
-        "score": 83.37136969195954,
-        "speedScore": 80.05725806451616,
-        "directionScore": 86.68548131940292,
-        "speedMae": 1.9942741935483843,
-        "directionMae": 6.657259340298538,
+        "score": 69.0113410541079,
+        "speedScore": 80.41086956521742,
+        "directionScore": 57.61181254299838,
+        "speedMae": 1.9589130434782578,
+        "directionMae": 21.19409372850081,
+        "speedN": 5,
+        "directionN": 5,
+        "n": 5
+      },
+      "w850": {
+        "score": 47,
+        "speedScore": 0,
+        "directionScore": 94,
+        "speedMae": 12.95,
+        "directionMae": 3,
         "speedN": 2,
         "directionN": 2,
         "n": 2
       },
-      "w850": null,
-      "u850": null,
-      "u500": null,
-      "score": 92.20176363448483,
-      "n": 2,
-      "componentCount": 2,
+      "u850": {
+        "score": 75,
+        "mae": 1.0000000000000002,
+        "rmse": 1.28062484748657,
+        "bias": 1.0000000000000002,
+        "n": 2
+      },
+      "u500": {
+        "score": 78.75,
+        "mae": 0.8499999999999996,
+        "rmse": 0.9617692030835657,
+        "bias": -0.8499999999999996,
+        "n": 2
+      },
+      "score": 67.67670115811619,
+      "n": 5,
+      "componentCount": 6,
       "minimumSamples": 2,
-      "provisional": true,
+      "provisional": false,
       "daily": {
         "2026-12-08": 1,
-        "2026-12-09": 1
+        "2026-12-09": 4
       },
       "byDay": {
         "2026-12-08": {
@@ -210,11 +306,11 @@
           },
           "r": null,
           "w": {
-            "score": 90.89935191911076,
-            "speedScore": 97.36451612903225,
-            "directionScore": 84.43418770918925,
-            "speedMae": 0.2635483870967743,
-            "directionMae": 7.782906145405377,
+            "score": 87.90831915407263,
+            "speedScore": 94.00434782608696,
+            "directionScore": 81.8122904820583,
+            "speedMae": 0.5995652173913051,
+            "directionMae": 9.09385475897085,
             "speedN": 1,
             "directionN": 1,
             "n": 1
@@ -222,67 +318,121 @@
           "w850": null,
           "u850": null,
           "u500": null,
-          "score": 96.58725696966653,
+          "score": 95.46561968277724,
           "componentCount": 2
         },
         "2026-12-09": {
           "t": {
-            "score": 95.00000000000001,
-            "mae": 0.1999999999999993,
-            "rmse": 0.1999999999999993,
-            "bias": 0.1999999999999993,
-            "n": 1
+            "score": 63.74999999999999,
+            "mae": 1.4500000000000002,
+            "rmse": 2.2147234590350102,
+            "bias": 0.7999999999999998,
+            "n": 4
           },
-          "r": null,
+          "r": {
+            "score": 63,
+            "hitRate": 50,
+            "mae": 1.2,
+            "bias": 1.2,
+            "n": 2
+          },
           "w": {
-            "score": 75.84338746480833,
-            "speedScore": 62.75000000000006,
-            "directionScore": 88.9367749296166,
-            "speedMae": 3.7249999999999943,
-            "directionMae": 5.531612535191698,
-            "speedN": 1,
-            "directionN": 1,
-            "n": 1
+            "score": 64.28709652911672,
+            "speedScore": 77.01250000000005,
+            "directionScore": 51.5616930582334,
+            "speedMae": 2.298749999999996,
+            "directionMae": 24.2191534708833,
+            "speedN": 4,
+            "directionN": 4,
+            "n": 4
           },
-          "w850": null,
-          "u850": null,
-          "u500": null,
-          "score": 87.81627029930314,
-          "componentCount": 2
+          "w850": {
+            "score": 47,
+            "speedScore": 0,
+            "directionScore": 94,
+            "speedMae": 12.95,
+            "directionMae": 3,
+            "speedN": 2,
+            "directionN": 2,
+            "n": 2
+          },
+          "u850": {
+            "score": 75,
+            "mae": 1.0000000000000002,
+            "rmse": 1.28062484748657,
+            "bias": 1.0000000000000002,
+            "n": 2
+          },
+          "u500": {
+            "score": 78.75,
+            "mae": 0.8499999999999996,
+            "rmse": 0.9617692030835657,
+            "bias": -0.8499999999999996,
+            "n": 2
+          },
+          "score": 65.15556447936751,
+          "componentCount": 6
         }
       },
-      "dailyAverage": 92.20176363448483
+      "dailyAverage": 80.31059208107237
     },
     "aifs": {
       "t": {
-        "score": 86.25,
-        "mae": 0.5500000000000003,
-        "rmse": 0.6519202405202651,
-        "bias": -0.5500000000000003,
+        "score": 68.49999999999999,
+        "mae": 1.2600000000000005,
+        "rmse": 1.7058722109231983,
+        "bias": 0.13999999999999976,
+        "n": 5
+      },
+      "r": {
+        "score": 66,
+        "hitRate": 50,
+        "mae": 0.9,
+        "bias": 0.9,
         "n": 2
       },
-      "r": null,
       "w": {
-        "score": 80.27415270950209,
-        "speedScore": 70.5572580645161,
-        "directionScore": 89.99104735448807,
-        "speedMae": 2.94427419354839,
-        "directionMae": 5.004476322755963,
+        "score": 60.0513381938535,
+        "speedScore": 50.99086956521738,
+        "directionScore": 69.11180682248963,
+        "speedMae": 4.900913043478262,
+        "directionMae": 15.44409658875519,
+        "speedN": 5,
+        "directionN": 5,
+        "n": 5
+      },
+      "w850": {
+        "score": 49.5,
+        "speedScore": 0,
+        "directionScore": 99,
+        "speedMae": 11.3,
+        "directionMae": 0.5,
         "speedN": 2,
         "directionN": 2,
         "n": 2
       },
-      "w850": null,
-      "u850": null,
-      "u500": null,
-      "score": 84.0090572660633,
-      "n": 2,
-      "componentCount": 2,
+      "u850": {
+        "score": 77.5,
+        "mae": 0.9000000000000004,
+        "rmse": 1.1401754250991385,
+        "bias": 0.9000000000000004,
+        "n": 2
+      },
+      "u500": {
+        "score": 88.75000000000001,
+        "mae": 0.4499999999999993,
+        "rmse": 0.4743416490252558,
+        "bias": -0.14999999999999858,
+        "n": 2
+      },
+      "score": 68.08270072907803,
+      "n": 5,
+      "componentCount": 6,
       "minimumSamples": 2,
-      "provisional": true,
+      "provisional": false,
       "daily": {
         "2026-12-08": 1,
-        "2026-12-09": 1
+        "2026-12-09": 4
       },
       "byDay": {
         "2026-12-08": {
@@ -295,11 +445,11 @@
           },
           "r": null,
           "w": {
-            "score": 73.36200157394768,
-            "speedScore": 51.36451612903226,
-            "directionScore": 95.35948701886309,
-            "speedMae": 4.863548387096774,
-            "directionMae": 2.320256490568454,
+            "score": 72.9928660360405,
+            "speedScore": 48.004347826086956,
+            "directionScore": 97.98138424599404,
+            "speedMae": 5.199565217391305,
+            "directionMae": 1.009307877002982,
             "speedN": 1,
             "directionN": 1,
             "n": 1
@@ -307,67 +457,121 @@
           "w850": null,
           "u850": null,
           "u500": null,
-          "score": 75.94825059023037,
+          "score": 75.8098247635152,
           "componentCount": 2
         },
         "2026-12-09": {
           "t": {
-            "score": 95,
-            "mae": 0.20000000000000018,
-            "rmse": 0.20000000000000018,
-            "bias": -0.20000000000000018,
-            "n": 1
+            "score": 66.24999999999999,
+            "mae": 1.3500000000000005,
+            "rmse": 1.8533752992850643,
+            "bias": 0.3999999999999998,
+            "n": 4
           },
-          "r": null,
+          "r": {
+            "score": 66,
+            "hitRate": 50,
+            "mae": 0.9,
+            "bias": 0.9,
+            "n": 2
+          },
           "w": {
-            "score": 87.1863038450565,
-            "speedScore": 89.74999999999994,
-            "directionScore": 84.62260769011306,
-            "speedMae": 1.0250000000000057,
-            "directionMae": 7.688696154943472,
-            "speedN": 1,
-            "directionN": 1,
-            "n": 1
+            "score": 56.81595623330675,
+            "speedScore": 51.73749999999998,
+            "directionScore": 61.89441246661352,
+            "speedMae": 4.826250000000002,
+            "directionMae": 19.05279376669324,
+            "speedN": 4,
+            "directionN": 4,
+            "n": 4
           },
-          "w850": null,
-          "u850": null,
-          "u500": null,
-          "score": 92.06986394189619,
-          "componentCount": 2
+          "w850": {
+            "score": 49.5,
+            "speedScore": 0,
+            "directionScore": 99,
+            "speedMae": 11.3,
+            "directionMae": 0.5,
+            "speedN": 2,
+            "directionN": 2,
+            "n": 2
+          },
+          "u850": {
+            "score": 77.5,
+            "mae": 0.9000000000000004,
+            "rmse": 1.1401754250991385,
+            "bias": 0.9000000000000004,
+            "n": 2
+          },
+          "u500": {
+            "score": 88.75000000000001,
+            "mae": 0.4499999999999993,
+            "rmse": 0.4743416490252558,
+            "bias": -0.14999999999999858,
+            "n": 2
+          },
+          "score": 67.03489343499601,
+          "componentCount": 6
         }
       },
-      "dailyAverage": 84.00905726606328
+      "dailyAverage": 71.4223590992556
     },
     "aigfs": {
       "t": {
-        "score": 39.99999999999999,
-        "mae": 2.4000000000000004,
-        "rmse": 2.451530134426253,
-        "bias": -2.4000000000000004,
+        "score": 49,
+        "mae": 2.04,
+        "rmse": 2.0976176963403033,
+        "bias": -1.4400000000000002,
+        "n": 5
+      },
+      "r": {
+        "score": 97.9,
+        "hitRate": 100,
+        "mae": 0.21,
+        "bias": 0.21,
         "n": 2
       },
-      "r": null,
       "w": {
-        "score": 79.02693294552779,
-        "speedScore": 71.55725806451615,
-        "directionScore": 86.49660782653942,
-        "speedMae": 2.844274193548385,
-        "directionMae": 6.751696086730291,
+        "score": 65.09971552481142,
+        "speedScore": 66.7908695652174,
+        "directionScore": 63.408561484405425,
+        "speedMae": 3.32091304347826,
+        "directionMae": 18.295719257797288,
+        "speedN": 5,
+        "directionN": 5,
+        "n": 5
+      },
+      "w850": {
+        "score": 45,
+        "speedScore": 0,
+        "directionScore": 90,
+        "speedMae": 11.649999999999999,
+        "directionMae": 5,
         "speedN": 2,
         "directionN": 2,
         "n": 2
       },
-      "w850": null,
-      "u850": null,
-      "u500": null,
-      "score": 54.63509985457292,
-      "n": 2,
-      "componentCount": 2,
+      "u850": {
+        "score": 73.75,
+        "mae": 1.0500000000000003,
+        "rmse": 1.1853269591129703,
+        "bias": 0.5500000000000003,
+        "n": 2
+      },
+      "u500": {
+        "score": 83.75000000000003,
+        "mae": 0.6499999999999986,
+        "rmse": 0.6519202405202635,
+        "bias": 0.05000000000000071,
+        "n": 2
+      },
+      "score": 70.42745732872172,
+      "n": 5,
+      "componentCount": 6,
       "minimumSamples": 2,
-      "provisional": true,
+      "provisional": false,
       "daily": {
         "2026-12-08": 1,
-        "2026-12-09": 1
+        "2026-12-09": 4
       },
       "byDay": {
         "2026-12-08": {
@@ -380,11 +584,11 @@
           },
           "r": null,
           "w": {
-            "score": 77.4726124347867,
-            "speedScore": 63.86451612903226,
-            "directionScore": 91.08070874054113,
-            "speedMae": 3.613548387096774,
-            "directionMae": 4.459645629729437,
+            "score": 74.48157966974857,
+            "speedScore": 60.504347826086956,
+            "directionScore": 88.45881151341018,
+            "speedMae": 3.9495652173913047,
+            "directionMae": 5.770594243294909,
             "speedN": 1,
             "directionN": 1,
             "n": 1
@@ -392,36 +596,63 @@
           "w850": null,
           "u850": null,
           "u500": null,
-          "score": 46.239729663045,
+          "score": 45.11809237615571,
           "componentCount": 2
         },
         "2026-12-09": {
           "t": {
-            "score": 52.49999999999999,
-            "mae": 1.9000000000000004,
-            "rmse": 1.9000000000000004,
-            "bias": -1.9000000000000004,
-            "n": 1
+            "score": 54.37499999999999,
+            "mae": 1.8250000000000002,
+            "rmse": 1.8432308591166764,
+            "bias": -1.0750000000000002,
+            "n": 4
           },
-          "r": null,
+          "r": {
+            "score": 97.9,
+            "hitRate": 100,
+            "mae": 0.21,
+            "bias": 0.21,
+            "n": 2
+          },
           "w": {
-            "score": 80.58125345626888,
-            "speedScore": 79.25000000000004,
-            "directionScore": 81.91250691253771,
-            "speedMae": 2.0749999999999957,
-            "directionMae": 9.043746543731146,
-            "speedN": 1,
-            "directionN": 1,
-            "n": 1
+            "score": 62.75424948857712,
+            "speedScore": 68.36250000000001,
+            "directionScore": 57.145998977154235,
+            "speedMae": 3.163749999999999,
+            "directionMae": 21.427000511422882,
+            "speedN": 4,
+            "directionN": 4,
+            "n": 4
           },
-          "w850": null,
-          "u850": null,
-          "u500": null,
-          "score": 63.030470046100824,
-          "componentCount": 2
+          "w850": {
+            "score": 45,
+            "speedScore": 0,
+            "directionScore": 90,
+            "speedMae": 11.649999999999999,
+            "directionMae": 5,
+            "speedN": 2,
+            "directionN": 2,
+            "n": 2
+          },
+          "u850": {
+            "score": 73.75,
+            "mae": 1.0500000000000003,
+            "rmse": 1.1853269591129703,
+            "bias": 0.5500000000000003,
+            "n": 2
+          },
+          "u500": {
+            "score": 83.75000000000003,
+            "mae": 0.6499999999999986,
+            "rmse": 0.6519202405202635,
+            "bias": 0.05000000000000071,
+            "n": 2
+          },
+          "score": 71.41938742328657,
+          "componentCount": 6
         }
       },
-      "dailyAverage": 54.635099854572914
+      "dailyAverage": 58.26873989972114
     }
   }
 }
