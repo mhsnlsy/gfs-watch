@@ -101,8 +101,10 @@ assert.match(app, /stationWeatherSymbol\(rain1h,precipKind\)/, "station icon fol
   assert.equal(run(9, 80, { 36: 3, 39: 3, 42: 3 }), "");
   // Snow / sleet: 0.5 mm per 3 h (sea-effect precipitation is light).
   assert.equal(run(0.5, 92, { 36: 0.4 }), "", "0.4 mm snow is below 0.5 mm");
-  assert.match(run(0.5, 92, { 36: 0.5 }), /^Kuvvetli kar uyarısı: .* 0,5 mm \/ 3 saat \(0,5 mm ve üzeri\) tahmin ediliyor\.$/);
-  assert.match(run(2, 95, { 36: 0.6 }), /^Kuvvetli sulu kar uyarısı: /);
+  assert.match(run(0.5, 92, { 36: 0.5 }), /^Hafif kar uyarısı: .* 0,5 mm \/ 3 saat \(0,5 mm ve üzeri\) tahmin ediliyor\.$/);
+  assert.match(run(2, 95, { 36: 0.6 }), /^Hafif sulu kar uyarısı: /);
+  // A heavy fall of snow is never called light: 5.25 mm per 3 h is "kuvvetli" for snow as well.
+  assert.match(run(0.5, 92, { 36: 5.3 }), /^Kuvvetli kar uyarısı: .* \/ 3 saat \(5,25 mm ve üzeri\)/);
   // Without humidity the type is unknown: the rain threshold applies.
   assert.equal(run(0.5, NaN, { 36: 3 }), "");
   assert.match(run(0.5, NaN, { 36: 6 }), /^Kuvvetli yağış uyarısı: /);

@@ -50,7 +50,7 @@ assert.equal(ctx.brief(null, "none", now), "MeteoPT ECMWF tahmini bekleniyor.");
 assert.equal(ctx.brief({ forecast_6_hourly: [] }, "none", now), "MeteoPT ECMWF verisi yeterli değil; yağış zamanı hesaplanamıyor.");
 assert.ok(!/MeteoPT GFS tahminine göre ilk/.test(src), "GFS wording removed from the Köy sentence");
 
-// Heavy warning on the Köy page: same ECMWF-only rule as the homepage (rain 5.25 mm / 3 h, snow 0.5 mm / 3 h).
+// Heavy warning on the Köy page: same ECMWF-only rule as the homepage (rain 5.25 mm / 3 h, snow 0.5 mm / 3 h = hafif, 5.25 mm / 3 h = kuvvetli).
 {
   const wetBulbSrc = src.match(/function wetBulb\([^\n]+/)[0];
   const heavyCtx = { Intl, Date, Number, Array, window: {} };
@@ -65,7 +65,8 @@ assert.ok(!/MeteoPT GFS tahminine göre ilk/.test(src), "GFS wording removed fro
   };
   assert.equal(heavyCtx.heavy(mkT({ 27: 5.2 }, 9, 80), now), "", "5.2 mm in 3 h is below 5.25");
   assert.match(heavyCtx.heavy(mkT({ 27: 5.4 }, 9, 80), now), /^Kuvvetli yağış uyarısı: Mon 7 Dec 15 TSİ itibarıyla 5,4 mm \/ 3 saat \(5,25 mm ve üzeri\) tahmin ediliyor\.$/);
-  assert.match(heavyCtx.heavy(mkT({ 27: 0.5 }, 0.5, 92), now), /^Kuvvetli kar uyarısı: /);
+  assert.match(heavyCtx.heavy(mkT({ 27: 0.5 }, 0.5, 92), now), /^Hafif kar uyarısı: /);
+  assert.match(heavyCtx.heavy(mkT({ 27: 5.5 }, 0.5, 92), now), /^Kuvvetli kar uyarısı: /);
   assert.equal(heavyCtx.heavy(mkT({ 27: 0.4 }, 0.5, 92), now), "");
   assert.equal(heavyCtx.heavy(null, now), "");
 }

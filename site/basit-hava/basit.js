@@ -97,6 +97,11 @@
       const twilight = s ? Math.min(Math.abs(mid - s.rise), Math.abs(mid - s.set)) < 2700000 : false;
       hours.push({ ms, temp, rain, snow, cloud, rh, wb: wetBulb(temp, rh), wind, dir: num(a.wind_direction_10m?.[i]), feels: num(a.apparent_temperature?.[i]) ?? apparent(temp, rh, wind), isDay, twilight });
     });
+    // "Kuvvetli yağmur": sitenin ortak kuralı, 3 saatlik dilimde 5,25 mm (MGM'nin 12 saatte 21 mm sınırının dörtte biri).
+    // Saatlik değer ECMWF IFS'tir; etiket, o saati ortalayan 3 saatlik toplama bakar.
+    hours.forEach((h, i) => {
+      h.rain3 = [hours[i - 1], h, hours[i + 1]].reduce((sum, x) => sum + (x && x.rain !== null ? x.rain : 0), 0);
+    });
     const days = [];
     hours.forEach(h => {
       const key = dayKey(h.ms);
@@ -117,6 +122,7 @@
   }
 
   // ---- Hava tipi ve simgeler ---------------------------------------------
+  const HEAVY_RAIN_MM_PER_3H = (window.GFSHeavyRain && window.GFSHeavyRain.RAIN_MM_PER_3H) || 5.25;
   const isWet = h => h.rain !== null && h.rain >= 0.05;
   function kind(h) {
     if (isWet(h)) return phase(h.rain, h.temp, h.wb);
@@ -125,7 +131,7 @@
   }
   function label(h) {
     const k = kind(h);
-    if (k === "rain") return h.rain < 0.5 ? L.rainLight : h.rain < 4 ? L.rain : L.rainHeavy;
+    if (k === "rain") return h.rain < 0.5 ? L.rainLight : (Math.max(h.rain3 || 0, h.rain) >= HEAVY_RAIN_MM_PER_3H ? L.rainHeavy : L.rain);
     if (k === "mixed") return h.rain < 0.5 ? L.mixedLight : L.mixed;
     if (k === "snow") return h.rain < 0.5 ? L.snowLight : L.snow;
     if (k === "cloudy") return h.cloud >= 90 ? L.overcast : L.mostlyCloudy;

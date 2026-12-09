@@ -91,7 +91,7 @@
 
 
 
-  <link rel="stylesheet" href="./home.css?v=20261209-siklon-1&app=1.6.1">
+  <link rel="stylesheet" href="./home.css?v=20261209-siklon-2&app=1.6.1">
 <link rel="stylesheet" href="./snow-window.css?v=20261206-kar-1&app=1.6.1">
 <link rel="stylesheet" href="./air-quality.css?v=20261206-hava-2">
 <link rel="stylesheet" href="./sea-card.css?v=20261206-deniz-1">
@@ -541,7 +541,6 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
 </style>
 <link rel="stylesheet" href="./desktop-layout.css?v=20261205-desktop-3&app=1.6.1">
 <link rel="stylesheet" href="./site-fixes.css?v=20261208-inceleme-1">
-<link rel="stylesheet" href="./day-summary.css?v=20261209-ozet-1">
 </head>
 <body>
   <header class="shell topbar">
@@ -550,7 +549,6 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
     <div class="top-right"><div class="model-picker" role="group" aria-label="Tahmin modeli" hidden style="display:none!important"><button type="button" id="model-gfs-button" class="active" aria-pressed="true" aria-label="GFS · Anasayfanın varsayılan modeli" title="Anasayfa her açıldığında GFS seçilir">GFS</button></div><button type="button" id="push-toggle" class="push-top" hidden></button><span class="version" data-app-identity-source="./version.json"><span data-app-name>İstanbul Havası</span> <span data-app-version>1.6.1</span></span></div>
   </header>
   <main class="shell" data-ui-build="responsive-2026-11-22-istanbul-climatology-v1">
-    <section class="day-summary" id="day-summary" aria-label="Kısa özet: şimdi, bugün, yarın, hafta sonu" aria-live="off"></section>
     <section class="dashboard-top" aria-label="İstanbul canlı gözlem ve GFS tahmini">
   <div class="dashboard-left">
     <article class="weather-card station-card" id="balmumcu" role="region" aria-labelledby="station-card-title">
@@ -640,7 +638,7 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
       <div class="weather-alerts-panel" id="weather-alerts-panel" hidden>
         <section class="weather-alert-item weather-alert-snow" id="weather-alerts-snow" hidden>
           <div class="weather-alert-item-head">
-            <div class="weather-alert-heading-copy"><strong>7 gün · kar / karla karışık yağmur ihtimali</strong><span class="weather-alert-caption">GFS ve AIFS tahminleri ayrı ayrı gösterilir · saatler TSİ</span></div>
+            <div class="weather-alert-heading-copy"><strong>7 gün · kar / karla karışık yağmur ihtimali</strong><span class="weather-alert-caption">ECMWF ve AIFS tahminleri ayrı ayrı gösterilir · saatler TSİ</span></div>
             <button type="button" id="weather-alerts-share-button" class="briefing-share-button weather-alert-share-button" aria-label="7 günlük kar uyarısını görsel ve bağlantıyla paylaş" title="Uyarılar kutusunu görsel olarak paylaş">↗ Paylaş</button>
           </div>
           <div class="weather-alert-snow-list" id="weather-alerts-snow-days"></div>
@@ -657,7 +655,7 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
         </div>
         <div class="briefing-row" id="brief-temperature-trend-row">
           <div class="briefing-k">5 günlük sıcaklık</div>
-          <div class="briefing-v" id="brief-temperature-trend" aria-live="polite">Eyüpsultan ölçümü ve tahmin verisi bekleniyor…</div>
+          <div class="briefing-v" id="brief-temperature-trend" aria-live="polite">ECMWF sıcaklık tahmini bekleniyor…</div>
         </div>
       </div>
     </section>
@@ -906,11 +904,11 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
   <script src="./gfs-comparison-tooltip.js?v=20261208-inceleme-1&app=1.6.1" defer></script>
     <script type="module" src="./istanbul-sky.js?v=20261111-station-weather-icons-1"></script>
     <script src="./desktop-layout.js?v=20261205-desktop-2&app=1.6.1" defer></script>
-    <script src="./heavy-rain.js?v=20261209-kuvvetli-1" defer></script>
-    <script src="./day-summary.js?v=20261209-ozet-1" defer></script>
+    <script src="./heavy-rain.js?v=20261209-hafif-kar-1" defer></script>
+    <script src="./day-lines.js?v=20261209-gunluk-satir-1" defer></script>
     <script src="./land-mask.js?v=20261209-kara-maske-1" defer></script>
     <script src="./pressure-regions.js?v=20261209-bolge-1" defer></script>
-    <script src="./home-app.js?v=20261209-siklon-takibi-1&app=1.6.1" defer></script>
+    <script src="./home-app.js?v=20261209-ecmwf-yagis-2&app=1.6.1" defer></script>
     <script src="./snow-window.js?v=20261209-gizli-koordinat-1" defer></script>
     <script src="./air-quality.js?v=20261209-gizli-koordinat-1" defer></script>
     <script src="./sea-card.js?v=20261206-deniz-1" defer></script>
@@ -996,7 +994,7 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
 <script src="./sea-effect-badge.js?v=20261208-inceleme-1" defer></script>
 <script src="./precipitation-type.js?v=20261206-snow-rule-1" defer></script>
 <script src="./weather-alerts-share.js?v=20261204-alert-share-8-direct-og-preview" defer></script>
-<script src="./weather-alerts.js?v=20261208-inceleme-1&app=1.6.1" defer></script>
+<script src="./weather-alerts.js?v=20261209-ecmwf-1&app=1.6.1" defer></script>
 <script src="/analytics.js" defer></script>
 </body>
 </html>

@@ -1311,8 +1311,11 @@ function renderKoyBriefing(){
  if(!rain||!temp)return;
  const points=f180&&Array.isArray(f180.forecast_6_hourly)?homeGfsDocument(f180).forecast_6_hourly:[];
  const current=evObservation&&num(evObservation.temperature_2m_c);
- if(!points.length){rain.textContent="Köy GFS tahmini bekleniyor.";temp.textContent="Köy Ev ölçümü ve tahmin verisi bekleniyor.";return;}
- rain.replaceChildren(...briefingRainLines(points,Date.now()).map(t=>{const el=document.createElement("div");el.className="brief-spell";el.textContent=t;return el;}));
+ // Yağış saatleri yalnızca ECMWF'den (Köy noktası); sıcaklık özeti GFS tablosunda kalır.
+ const ecPoints=ecmwfKoy&&Array.isArray(ecmwfKoy.forecast_6_hourly)?ecmwfKoy.forecast_6_hourly:[];
+ if(!points.length){rain.textContent=ecPoints.length?"Köy sıcaklık tahmini bekleniyor.":"Köy ECMWF tahmini bekleniyor.";temp.textContent="Köy Ev ölçümü ve tahmin verisi bekleniyor.";return;}
+ if(!ecPoints.length)rain.textContent="Köy ECMWF tahmini bekleniyor.";
+ else rain.replaceChildren(...briefingRainLines(ecPoints,Date.now()).map(t=>{const el=document.createElement("div");el.className="brief-spell";el.textContent=t;return el;}));
  const tempSummary=briefingTempSummary(points,Date.now(),current==null?0:current)
   .replace(/\\b(Pazartesi|Salı|Çarşamba|Perşembe|Cuma|Cumartesi|Pazar) günleri\\b/g,"$1 günü");
  temp.innerHTML=tempSummary;

@@ -2,9 +2,11 @@
 (function () {
   "use strict";
 
-  const GFS_URLS = [
-    "/gfs/latest",
-    "https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev/gfs/latest"
+  // Precipitation type / amount comes from ECMWF only (the same MeteoPT ECMWF point as the model table);
+  // AIFS is shown beside it as a second opinion.
+  const ECMWF_URLS = [
+    "/api/ecmwf/latest",
+    "https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev/ecmwf/latest"
   ];
   const AIFS_URLS = [
     "/ai/verification?runs=4",
@@ -212,7 +214,7 @@
         bestDiff = diff;
       }
     }
-    // GFS alert steps are 6-hourly and AIFS is 3-hourly; they should align
+    // ECMWF alert steps are 3-hourly (6-hourly after F144) and AIFS is 3-hourly; they should align
     // exactly. Keep a small tolerance only for provider timestamp quirks.
     return best && bestDiff <= 90 * 60000 ? best : null;
   }
@@ -333,7 +335,7 @@
     const sorted = raw.map(point => ({ point, stamp: Date.parse(point?.valid_time_utc || "") }))
       .filter(item => Number.isFinite(item.stamp)).sort((a, b) => a.stamp - b.stamp);
     // Slices follow the model table: the row at 06:00 is the 06:00-09:00 slice. Its length is
-    // the gap to the next row (GFS is 3-hourly), else the declared interval, else 3 h.
+    // the gap to the next row (ECMWF is 3-hourly up to F144), else the declared interval, else 3 h.
     const points = sorted.map((item, index) => {
       const declared = num(item.point.precipitation_interval_hours);
       const gap = index + 1 < sorted.length ? (sorted[index + 1].stamp - item.stamp) / HOUR_MS : NaN;
@@ -363,7 +365,7 @@
     const snowy = step => isSnowyCategory(step.cat) || isSnowyCategory(step.aifsCat);
     const entries = [...stepsByDay.entries()].sort((a, b) => a[1][0].stamp - b[1][0].stamp);
     // Include a day when either model independently signals snow or sleet.
-    // Otherwise an AIFS-only snow scenario disappears whenever GFS says rain/dry.
+    // Otherwise an AIFS-only snow scenario disappears whenever ECMWF says rain/dry.
     const days = entries.filter(([, steps]) => steps.some(snowy)).map(([key, steps]) => ({ key, steps }));
     const aifsRun = latestAifsRun(window.__ISTANBUL_HAVASI_AIFS_DOC__);
     const aifsCheckedSteps = entries.reduce((count, [, steps]) =>
@@ -374,8 +376,9 @@
       forecastHorizonHours: num(doc?.forecast_horizon_hours),
       seaTemperature,
       aifsRunId: aifsRun?.run_id_utc || null,
-      aifsCheckedAt: doc?.checked_at_utc || null,
-      aifsRefreshError: doc?.aifs_refresh_error || doc?.models?.aifs?.last_error || null,
+      aifsCheckedAt: window.__ISTANBUL_HAVASI_AIFS_DOC__?.checked_at_utc || doc?.checked_at_utc || null,
+      aifsRefreshError: window.__ISTANBUL_HAVASI_AIFS_DOC__?.aifs_refresh_error ||
+        window.__ISTANBUL_HAVASI_AIFS_DOC__?.models?.aifs?.last_error || doc?.aifs_refresh_error || null,
       aifsCheckedSteps,
       snowAlerts: [...snowByDay.values()].sort((a, b) => a.stamp - b.stamp),
       days
@@ -604,11 +607,11 @@
     const gfs = gfsSnowLine(steps);
     const aifs = aifsSnowLine(steps);
     const rows = [
-      modelRow("GFS", gfs, !gfsSegments(steps).length),
+      modelRow("ECMWF", gfs, !gfsSegments(steps).length),
       modelRow("AIFS", aifs, !mergedAifsRuns(steps).length)
     ];
     const differences = modelDifferenceRuns(steps).slice(0, 2).map(item =>
-      spanLabel(item) + " GFS " + modelCategoryPhrase(item.gfsCat) +
+      spanLabel(item) + " ECMWF " + modelCategoryPhrase(item.gfsCat) +
       ", AIFS " + modelCategoryPhrase(item.aifsCat)
     );
     if (differences.length) {
@@ -634,7 +637,7 @@
       const aifsView = !best.aifsCat ? ""
         : best.aifsCat === best.cat ? " AIFS de aynı saatlerde " + kind + " veriyor."
         : " AIFS bu saatlerde " + KIND_SHORT[best.aifsCat] + " bekliyor.";
-      return '<p class="weather-alert-lead">En belirgin ihtimal (GFS): <b>' +
+      return '<p class="weather-alert-lead">En belirgin ihtimal (ECMWF): <b>' +
         localDayLabel(bestDay.key) + ' ' + rangeLabel(best, best) + ' ' + kind + '</b>, ' +
         best.level + ' olasılık' +
         (best.cat === "snow" ? (", " + stickText(settlingOf(best)) + ".") : ".") +
@@ -651,7 +654,7 @@
         return '<p class="weather-alert-lead">Yalnızca AIFS: <b>' + localDayLabel(day.key) + ' ' +
           rangeLabel(event, event) + ' ' + KIND_SHORT[step.aifsCat] + '</b>' +
           (step.aifsCat === "snow" ? (", " + stickText(settlingOf(step.aifs))) : "") +
-          '. GFS bu saatlerde kar göstermiyor.</p>';
+          '. ECMWF bu saatlerde kar göstermiyor.</p>';
       }
     }
     return "";
@@ -671,8 +674,8 @@
           host.innerHTML = leadSentence(result.days) + result.days.map(renderDay).join("");
         } else {
           const message = result.aifsCheckedSteps > 0
-            ? "Önümüzdeki 7 günde GFS ve AIFS kar veya sulu kar sinyali üretmiyor."
-            : "GFS kar sinyali üretmiyor; AIFS ile eşleşen veri alınamadığı için model karşılaştırması eksik.";
+            ? "Önümüzdeki 7 günde ECMWF ve AIFS kar veya sulu kar sinyali üretmiyor."
+            : "ECMWF kar sinyali üretmiyor; AIFS ile eşleşen veri alınamadığı için model karşılaştırması eksik.";
           host.innerHTML = '<p class="weather-alert-snow-day">' + message + '</p>';
         }
       }
@@ -702,9 +705,9 @@
           timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
         }).format(aifsCheckedDate) + " TSİ"
         : "—";
-      status.textContent = "GFS · MeteoPT" +
+      status.textContent = "ECMWF · MeteoPT" +
         (result.seaTemperature === null ? "" : " · Karadeniz SST " + fmt(result.seaTemperature) + "°C") +
-        " · GFS döngü " + runText + " · AIFS " + aifsRunText +
+        " · ECMWF döngü " + runText + " · AIFS " + aifsRunText +
         " · AIFS son kontrol " + aifsCheckedText +
         (result.aifsRefreshError ? " · AIFS yenileme hatası" : "") +
         " · AIFS ile karşılaştırılan saat " + result.aifsCheckedSteps;
@@ -751,7 +754,7 @@
     loading = true;
     let lastError = null;
     try {
-      for (const base of GFS_URLS) {
+      for (const base of ECMWF_URLS) {
         try {
           const url = base + (base.includes("?") ? "&" : "?") + "weather-alerts=" + Date.now();
           const response = await sharedFetchFor(base)(url, {
@@ -759,16 +762,15 @@
             mode: base.startsWith("/") ? "same-origin" : "cors"
           });
           if (!response.ok) {
-            lastError = new Error("GFS HTTP " + response.status);
+            lastError = new Error("ECMWF HTTP " + response.status);
             continue;
           }
           const doc = await response.json();
           const points = Array.isArray(doc?.forecast_6_hourly) ? doc.forecast_6_hourly : [];
           const maxLead = points.reduce((max, point) =>
             Math.max(max, Number(point?.forecast_hour) || 0), 0);
-          if (!doc || !["gfs-watch.forecast.v1", "gfs-watch.forecast.v2"].includes(doc.schema) ||
-              points.length < 2 || maxLead < 168) {
-            lastError = new Error("GFS F168+ tahmin paketi henüz hazır değil.");
+          if (!doc || doc.schema !== "gfs-watch.ecmwf-eps.v1" || points.length < 2 || maxLead < 168) {
+            lastError = new Error("ECMWF F168+ tahmin paketi henüz hazır değil.");
             continue;
           }
           const [seaDocument, aifsDocument] = await Promise.all([
@@ -788,13 +790,13 @@
         const status = $("weather-alerts-status");
         if (status) {
           status.hidden = false;
-          status.textContent = "GFS uzun vadeli tahmin özeti şu anda alınamıyor.";
+          status.textContent = "ECMWF uzun vadeli tahmin özeti şu anda alınamıyor.";
         }
       }
     } finally {
       loading = false;
     }
-    if (lastError) console.warn("UYARILAR GFS özeti:", lastError);
+    if (lastError) console.warn("UYARILAR ECMWF özeti:", lastError);
   }
 
   function init() {

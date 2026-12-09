@@ -1171,7 +1171,8 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       hit.addEventListener("keydown",e=>{if(!["ArrowLeft","ArrowRight"].includes(e.key))return;e.preventDefault();let i=coords.findIndex(p=>p.x===Number(dot.getAttribute("cx")));if(i<0)i=0;i=Math.max(0,Math.min(coords.length-1,i+(e.key==="ArrowRight"?1:-1)));show(coords[i],{clientX:window.innerWidth/2,clientY:Math.max(80,window.innerHeight/2)});});
     }
     function renderStationTemperatureTrend(samples,stationName){
-      if(window.GFSDaySummary)window.GFSDaySummary.setObserved(samples);
+      latestObservedSamples=Array.isArray(samples)?samples:[];
+      try{renderTemperatureTrend();}catch(error){console.warn("Temperature lines skipped:",error);}
       stationName=stationName||"İstasyon";const holder=$("station-temperature-trend"),meta=$("station-trend-meta");if(!holder)return;
       const now=Date.now(),windowMs=86400000,bucketMs=600000;
       // Standardize the station time axis: exact hour boundaries, shared by temperature and rain.
@@ -1767,7 +1768,12 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       }else if(gfsNow){
         lines.station="İstasyon ölçümü yok. GFS bu saatte "+num(gfsNow.temperature_2m_c)+"°.";
       }
-      const wet=gfs.filter(point=>(point.precipitation_6h_mm||0)>=0.2);
+      // Yağış saatleri yalnızca ECMWF'den: her adım, kendi aralığının (bitiş saatinde) yağışını taşır.
+      const ecRain=(state.ecPoints||[]).map(point=>({
+        stamp:new Date(point.valid_time_utc).getTime(),
+        mm:Number(point.precipitation_interval_mm!=null?point.precipitation_interval_mm:point.precipitation_6h_mm)
+      })).filter(point=>Number.isFinite(point.stamp)&&Number.isFinite(point.mm)&&point.stamp>=now-30*60000&&point.stamp<=horizon);
+      const wet=ecRain.filter(point=>point.mm>=0.2);
       const istHour=ms=>Number(new Intl.DateTimeFormat("en-GB",{timeZone:"UTC",hour:"2-digit",hourCycle:"h23"}).format(new Date(ms)));
       const istClock=ms=>forecastClockUTC(ms);
       const istDay=ms=>{
@@ -1803,15 +1809,15 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         const label=coverLabel(spell);
         return (label?label+" ":"")+(start===end?start:start+"–"+end)+", "+num(spell.sum)+" mm";
       };
-      if(!gfs.length)lines.rain="GFS yağış zamanı yok.";
+      if(!ecRain.length)lines.rain=state.ecPoints&&state.ecPoints.length?"ECMWF yağış zamanı yok.":"ECMWF yağış tahmini bekleniyor.";
       else if(!wet.length)lines.rain="Önümüzdeki 72 saatte 0,2 mm üstü yağış yok.";
       else{
         const groups=new Map();
         for(const point of wet){
-          const stamp=new Date(point.valid_time_utc).getTime();
+          const stamp=point.stamp;
           const key=istKey(stamp);
           if(!groups.has(key))groups.set(key,[]);
-          groups.get(key).push({stamp,mm:point.precipitation_6h_mm||0});
+          groups.get(key).push({stamp,mm:point.mm});
         }
         const parts=[];
         for(const items of groups.values()){
@@ -1838,9 +1844,8 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
             parts.push(day+" "+(afterText.length?afterText:beforeText).join(" ve ")+".");
           }
         }
-        const peak=wet.reduce((best,point)=>(point.precipitation_6h_mm||0)>(best.precipitation_6h_mm||0)?point:best,wet[0]);
-        const peakAt=new Date(peak.valid_time_utc).getTime();
-        lines.rain=parts.join(" ")+" En yoğun "+istDay(peakAt)+" "+istClock(peakAt)+", "+num(peak.precipitation_6h_mm)+" mm.";
+        const peak=wet.reduce((best,point)=>point.mm>best.mm?point:best,wet[0]);
+        lines.rain=parts.join(" ")+" En yoğun "+istDay(peak.stamp)+" "+istClock(peak.stamp)+", "+num(peak.mm)+" mm.";
       }
       if(gfsNow&&gfsNow.temperature_850hpa_c!=null){
         const later=nearest(gfs,new Date(gfsNow.valid_time_utc).getTime()+24*3600000,3*3600000);
@@ -1941,200 +1946,43 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       }
       return lines;
     }
+    // "5 günlük sıcaklık": gün gün satırlar (en düşük / en yüksek ve gökyüzü). Sıcaklık ve yağış ECMWF'den,
+    // bugünün aralığına seçili istasyonun ölçümü de katılır; bulut ECMWF IFS'ten (day-lines.js).
+    let latestObservedSamples=[],latestEcmwfDaily=[],dayLineCloud=null,dayLineCloudLoading=false,dayLineCloudFailedAt=0;
+    function loadDayLineCloud(){
+      if(dayLineCloud||dayLineCloudLoading||!window.GFSDayLines||Date.now()-dayLineCloudFailedAt<300000)return;
+      dayLineCloudLoading=true;
+      window.GFSDayLines.loadCloud(41.0907,28.9434).then(value=>{dayLineCloud=value;}).catch(error=>{
+        dayLineCloudFailedAt=Date.now();
+        console.warn("Bulut verisi alınamadı; günlük satırlar yağış durumunu gösterir:",error);
+      }).finally(()=>{
+        dayLineCloudLoading=false;
+        try{renderTemperatureTrend();}catch(_){}
+      });
+    }
     function renderTemperatureTrend(){
       const holder=$("brief-temperature-trend");
       if(!holder)return;
-
-      // Derive the sentence from the same five-day forecast series used by the
-      // temperature chart. Do not reuse a cached/server sentence that may
-      // describe an older run.
-      const station=eyupsultanStationObservation;
-      if(!stationObservationIsFresh(station)){
-        holder.textContent="Eyüpsultan istasyonunun güncel ölçümü bekleniyor; eski ölçümle sıcaklık eğilimi üretilmiyor.";
-        appendTemperatureSwings(holder);
+      const api=window.GFSDayLines;
+      if(!api||!Array.isArray(latestEcmwfDaily)||!latestEcmwfDaily.length){
+        holder.textContent="ECMWF sıcaklık tahmini bekleniyor…";
         return;
       }
-
-      const now=Date.now();
-      const windows=briefingDayMeans(briefingForecastPoints(),now).map(item=>({
-        day:item.day,
-        key:item.key,
-        stamp:Date.parse(item.key+"T12:00:00Z"),
-        mean:item.mean
-      }));
-      const current=Number(station.temperature_2m_c);
-
-      if(windows.length<3){
-        const horizon=forecastSeriesHorizon(window.__METEOPT_F180_DOCUMENT);
-        holder.textContent=horizon>0&&horizon<120
-          ? "Yeni çıktı yükleniyor, şu an "+horizon+". saate kadar. Eyüpsultan şu an "+fmt(current,1)+"°C."
-          : "Önümüzdeki 5 gün için yeterli sıcaklık tahmini henüz yayımlanmadı. Eyüpsultan şu an "+fmt(current,1)+"°C.";
-        appendTemperatureSwings(holder);
-        return;
-      }
-
-      const dayLabel=stamp=>{
-        const name=new Intl.DateTimeFormat("tr-TR",{timeZone:"UTC",weekday:"long"}).format(new Date(stamp));
-        return name.charAt(0).toLocaleUpperCase("tr-TR")+name.slice(1);
+      loadDayLineCloud();
+      const classify=(mm,tempC,humidity)=>{
+        const wb=typeof calculateWetBulb==="function"&&Number.isFinite(tempC)&&Number.isFinite(humidity)?calculateWetBulb(tempC,humidity):null;
+        return typeof precipitationKind!=="function"?"unknown":precipitationKind(mm,Number.isFinite(tempC)?tempC:null,wb);
       };
-      const magnitude=value=>fmt(Math.abs(value),1)+"°C";
-      const shownDelta=value=>Math.round(value*10)/10;
-      const points=briefingWindowPoints(briefingForecastPoints(),now);
-      const istanbulHour=stamp=>Number(new Intl.DateTimeFormat("en-GB",{timeZone:"UTC",hour:"2-digit",hourCycle:"h23"}).format(new Date(stamp)));
-      const istanbulDay=stamp=>new Intl.DateTimeFormat("en-CA",{timeZone:"UTC",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(stamp));
-      const holdingClimb=key=>{
-        const rows=points.filter(point=>istanbulDay(point.stamp)===key&&Number.isFinite(point.temp));
-        const morning=rows.filter(point=>istanbulHour(point.stamp)<=9).map(point=>point.temp);
-        const afternoon=rows.filter(point=>{const hour=istanbulHour(point.stamp);return hour>=12&&hour<=18;}).map(point=>point.temp);
-        const evening=rows.filter(point=>istanbulHour(point.stamp)>=18).map(point=>point.temp);
-        if(!morning.length||!afternoon.length)return false;
-        const low=Math.min(...morning);
-        const high=Math.max(...afternoon);
-        const eve=evening.length?evening[evening.length-1]:high;
-        return high-low>=2.5&&eve-low>=2;
-      };
-      const series=windows.map((item,index)=>({
-        ...item,
-        delta:index===0?null:item.mean-windows[index-1].mean,
-        trend:"stable"
-      }));
-      series.forEach(item=>{
-        if(item.delta!==null){
-          const delta=shownDelta(item.delta);
-          if(delta<=-1)item.trend="fall";
-          else if(delta>=1)item.trend="rise";
-        }
+      const lines=api.buildLines({
+        now:Date.now(),
+        daily:latestEcmwfDaily,
+        observed:latestObservedSamples,
+        points:ecmwfForecast&&ecmwfForecast.forecasts,
+        cloud:dayLineCloud,
+        classify
       });
-      const changeInto=items=>{
-        const start=series.findIndex(item=>item.stamp===items[0].stamp);
-        const baseline=start>0?series[start-1].mean:items[0].mean;
-        return items[items.length-1].mean-baseline;
-      };
-      const riseLead=(items,amount)=>{
-        const shown=shownDelta(amount);
-        if(!(shown>=1))return null;
-        const start=series.findIndex(item=>item.stamp===items[0].stamp);
-        const before=start>0?series[start-1]:null;
-        if(before&&before.trend!=="rise"&&holdingClimb(before.key)){
-          const when=before.day===0?"bugün "+dayLabel(before.stamp):dayLabel(before.stamp)+" günü";
-          return {day:before.day,text:"Sıcaklık "+when+" yükselmeye başlıyor. "+dayLabel(items[0].stamp)+" günü daha ılık; günlük ortalama yaklaşık "+magnitude(shown)+" artıyor."};
-        }
-        return {day:items[0].day,text:"Sıcaklık "+dayPhrase(items)+" yükseliyor; günlük ortalama yaklaşık "+magnitude(shown)+" artıyor."};
-      };
-
-      const dayPhrase=items=>{
-        const names=items.map(item=>dayLabel(item.stamp));
-        return names.length===1?names[0]+" günü":names[0]+"–"+names[names.length-1]+" günleri";
-      };
-      const windSectorName=deg=>{
-        const d=((deg%360)+360)%360;
-        if(d>=157.5&&d<247.5)return "lodos";
-        if(d>=281.25&&d<337.5)return "karayel"; // WNW + NW
-        if(d>=22.5&&d<78.75)return "poyraz"; // NE + ENE
-        if(d>=337.5||d<22.5)return "kuzey";
-        return null;
-      };
-      const WIND_LABEL={lodos:"Lodos",karayel:"Karayel",poyraz:"Poyraz",kuzey:"Kuzey rüzgârı"};
-      // Per day: the named wind (lodos/karayel/poyraz/kuzey) with the most samples above 12 km/h.
-      const windDays=series=>{
-        const days=new Map();
-        for(const item of series){
-          if(!Number.isFinite(item.wind)||!Number.isFinite(item.windDir)||item.wind<=12)continue;
-          const sector=windSectorName(item.windDir);
-          if(!sector)continue;
-          const key=istanbulCivilDayKeys(now,BRIEFING_DAY_COUNT).find(dayKey=>tableForecastDayKey(item.stamp)===dayKey);
-          if(!key)continue;
-          const day=days.get(key)||{key,stamp:item.stamp,bySector:{}};
-          const entry=day.bySector[sector]||(day.bySector[sector]={count:0,wind:0,stamp:item.stamp});
-          entry.count++;
-          if(item.wind>entry.wind){entry.wind=item.wind;entry.stamp=item.stamp;}
-          days.set(key,day);
-        }
-        return Array.from(days.values()).map(day=>{
-          const [sector,entry]=Object.entries(day.bySector).sort((x,y)=>y[1].count-x[1].count||y[1].wind-x[1].wind)[0];
-          return {key:day.key,stamp:day.stamp,sector,wind:entry.wind,peakStamp:entry.stamp};
-        }).sort((x,y)=>x.stamp-y.stamp);
-      };
-      const groups=[];
-      for(const item of series){
-        const last=groups[groups.length-1];
-        if(last&&last.trend===item.trend)last.items.push(item);
-        else groups.push({trend:item.trend,items:[item]});
-      }
-
-      const firstRise=groups.findIndex(group=>group.trend==="rise");
-      const firstFall=groups.findIndex(group=>group.trend==="fall");
-      // Every sentence carries the forecast day it is about (0 = today); the card is
-      // read in calendar order, so the sentences are sorted by that day at the end.
-      const parts=[{day:-1,text:"Eyüpsultan şu an "+fmt(current,1)+"°C."}];
-      const add=(day,text)=>{if(text)parts.push({day,text:text.trim()});};
-      const afterFall=fallIndex=>{
-        for(const group of groups.slice(fallIndex+1)){
-          const day=group.items[0].day;
-          if(group.trend==="fall")add(day,dayPhrase(group.items)+" düşüş devam ediyor.");
-          else if(group.trend==="rise")add(day,dayPhrase(group.items)+" yeniden ısınma görülüyor.");
-          else add(day,dayPhrase(group.items)+" sıcaklık daha stabil seyrediyor.");
-        }
-      };
-
-      if(firstRise>=0 && firstFall>=0 && firstRise<firstFall){
-        const riseItems=groups[firstRise].items;
-        const fallStart=groups[firstFall].items[0];
-        const lead=riseLead(riseItems,changeInto(riseItems));
-        if(lead)add(lead.day,lead.text);
-        for(const group of groups.slice(firstRise+1,firstFall)){
-          if(group.trend!=="stable")continue;
-          add(group.items[0].day,dayPhrase(group.items)+" ortalama neredeyse aynı.");
-        }
-        if(shownDelta(fallStart.delta)<=-1){
-          add(fallStart.day,dayLabel(fallStart.stamp)+" günü soğuma başlıyor; günlük ortalama yaklaşık "+magnitude(fallStart.delta)+" düşüyor.");
-        }
-        afterFall(firstFall);
-      }else if(firstRise>=0){
-        const riseItems=groups[firstRise].items;
-        const lead=riseLead(riseItems,changeInto(riseItems));
-        if(lead)add(lead.day,lead.text);
-        else add(riseItems[0].day,"Sıcaklık belirgin yükselmiyor.");
-        for(const group of groups.slice(firstRise+1)){
-          const day=group.items[0].day;
-          if(group.trend==="rise")add(day,dayPhrase(group.items)+" ısınma sürüyor.");
-          else if(group.trend==="fall")add(day,dayPhrase(group.items)+" sıcaklık yeniden düşüyor.");
-          else add(day,dayPhrase(group.items)+" sıcaklık daha stabil seyrediyor.");
-        }
-      }else if(firstFall>=0){
-        const fallStart=groups[firstFall].items[0];
-        add(fallStart.day,dayLabel(fallStart.stamp)+" günü soğumaya başlıyor; günlük ortalama yaklaşık "+magnitude(fallStart.delta)+" düşüyor.");
-        afterFall(firstFall);
-      }else{
-        add(0,"Önümüzdeki beş gün boyunca sıcaklık belirgin değişim göstermeden stabil seyrediyor.");
-      }
-      const dayIndex=stamp=>Math.round((Date.parse(istanbulDay(stamp)+"T00:00:00Z")-Date.parse(istanbulCivilDayKeys(now,1)[0]+"T00:00:00Z"))/86400000);
-      const winds=windDays(briefingWindowPoints(briefingForecastPoints(),now));
-      const periods=[];
-      for(const item of winds){
-        const previous=periods[periods.length-1];
-        if(previous&&previous.sector===item.sector&&
-          Date.parse(item.key+"T00:00:00Z")-Date.parse(previous.lastKey+"T00:00:00Z")===86400000){
-          previous.lastKey=item.key;
-          previous.days.push(item);
-        }else{
-          periods.push({sector:item.sector,first:item,lastKey:item.key,days:[item]});
-        }
-      }
-      for(const period of periods){
-        add(dayIndex(period.first.stamp),dayLabel(period.first.stamp)+" günü "+WIND_LABEL[period.sector]+" geliyor"+(period.days.length>1?" ve "+period.days.length+" gün sürecek":"")+".");
-        const strongDays=period.days.filter(item=>item.wind>20);
-        if(strongDays.length){
-          const peak=strongDays.reduce((best,item)=>item.wind>best.wind?item:best,strongDays[0]);
-          add(dayIndex(peak.peakStamp),dayLabel(peak.peakStamp)+" günü rüzgâr "+Math.round(peak.wind)+" km/sa hıza çıkacak; sıcaklık üzerinde etkili olacak.");
-        }
-      }
-      const summary=parts.map((part,index)=>({...part,index})).sort((x,y)=>x.day-y.day||x.index-y.index).map(part=>part.text).join(" ");
-      holder.replaceChildren();
-      const textNode=document.createElement("span");
-      textNode.textContent=summary;
-      holder.appendChild(textNode);
-      appendTemperatureSwings(holder);
+      if(!lines.length){holder.textContent="Önümüzdeki günler için ECMWF sıcaklık verisi yok.";return;}
+      api.render(holder,lines);
     }
     function tableForecastDayKey(ms){
       return new Intl.DateTimeFormat("en-CA",{timeZone:"UTC",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(ms));
@@ -2327,8 +2175,9 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       // Mobile share card: 9:16 so it fills a phone screen instead of sitting
       // as a short strip in a black story canvas. Labels stack above the body.
       const rainLines=briefingShareTextLines(rain);
+      const dayLines=Array.from(temp.querySelectorAll(".brief-day-line")).map(el=>el.dataset.plain||"").filter(Boolean);
       const tempText=(temp.textContent||"").replace(/\s+/g," ").trim();
-      const tempLines=briefingSvgTextLines(tempText,28);
+      const tempLines=dayLines.length?dayLines:briefingSvgTextLines(tempText,28);
 
       const width=1080, height=1920;
       const outerX=56, outerW=968;
@@ -3322,7 +3171,8 @@ if(typeof renderBriefing==="function")renderBriefing();
       $("ecmwf-updated-chip").textContent="Yayınlandı · "+timeTR(document.updated_at_utc);
       $("ecmwf-valid-until").textContent="Son geçerlilik: "+new Intl.DateTimeFormat("tr-TR",{timeZone:"UTC",day:"2-digit",month:"2-digit"}).format(new Date(document.forecast_valid_until_utc));
       renderDaily(viewData.daily_summary,"ecmwf-daily-grid");
-      if(window.GFSDaySummary)window.GFSDaySummary.setDaily(viewData.daily_summary);
+      latestEcmwfDaily=viewData.daily_summary;
+      try{renderTemperatureTrend();}catch(error){console.warn("Temperature lines skipped:",error);}
       renderEcmwfReportImages(document);
       renderFindings(viewData.regional_pressure_analysis&&viewData.regional_pressure_analysis.findings,first.mslp&&first.mslp.mean_hpa,"ecmwf-pressure-findings");
     }

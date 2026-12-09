@@ -18,9 +18,9 @@ assert.equal(windSector(78.75), "other");
 assert.equal(windSector(281.25), "karayel");
 assert.equal(windSector(281.24), "other");
 
-// The homepage summary and the publication text keep their own copies of the
-// sectors, and the station card works from compass names: all must agree.
-for (const file of ["site/home-app.js", "istanbul-gfs-worker/src/publication.js"]) {
+// The publication text keeps its own copy of the sectors (the homepage no longer writes a wind
+// sentence in the five-day temperature box), and the station card works from compass names: all must agree.
+for (const file of ["istanbul-gfs-worker/src/publication.js"]) {
   const source = fs.readFileSync(file, "utf8");
   assert.match(source, /d>=281\.25&&d<337\.5\) ?return "karayel"/, file);
   assert.match(source, /d>=22\.5&&d<78\.75\) ?return "poyraz"/, file);
