@@ -115,6 +115,13 @@ assert.equal(shouldPollNow(Date.parse("2026-12-06T20:59:00Z")), true);
   assert.equal(apiEnvelope.pressure_pa, 101440);
   assert.equal(apiEnvelope.wind_speed_ms, 0.7);
   assert.equal(apiEnvelope.precipitation_1h_mm, 0);
+  const slightlyFuture = windyFieldsFromBalkon({
+    status: "live", is_stale: false,
+    observed_at_utc: "2026-12-09T20:58:00.000Z",
+    pressure_hpa: 1014.4, wind_speed_10m_kmh: 2.52,
+    wind_direction_degrees: 24, precipitation_1h_mm: 0
+  }, now);
+  assert.equal(slightlyFuture.windy_ts, Math.floor(now / 1000));
 }
 
 // Homebridge düz çıktı.
