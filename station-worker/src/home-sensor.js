@@ -183,6 +183,54 @@ export function parseHomeStatus(statusList, scales = {}) {
   };
 }
 
+// Balkon API'sinin MGM Eyüpsultan bileşenini Windy API v2 birimlerine dönüştürür.
+// Windy: basınç Pa, rüzgâr m/s + derece, yağış son 60 dakika mm.
+export function windyFieldsFromBalkon(station, nowMs = Date.now()) {
+  if (!station || station.status !== "live" || station.is_stale === true) return null;
+  const observedAt = Date.parse(station.observed_at_utc || "");
+  if (!Number.isFinite(observedAt)) return null;
+  const ageMinutes = (nowMs - observedAt) / 60000;
+  if (ageMinutes < -5 || ageMinutes > 20) return null;
+
+  const numeric = value => value === null || value === undefined || value === ""
+    ? null : (Number.isFinite(Number(value)) ? Number(value) : null);
+  const fields = {};
+  const pressureHpa = numeric(
+    station.actual_station_pressure_hpa ?? station.station_pressure_hpa ?? station.pressure_hpa
+  );
+  const windKmh = numeric(station.wind_speed_10m_kmh);
+  const windDirection = numeric(station.wind_direction_degrees);
+  const rain1h = numeric(station.precipitation_1h_mm);
+
+  if (pressureHpa !== null && pressureHpa >= 800 && pressureHpa <= 1100) {
+    fields.pressure_pa = Math.round(pressureHpa * 100);
+  }
+  if (windKmh !== null && windKmh >= 0 && windKmh <= 250) {
+    fields.wind_speed_ms = Math.round((windKmh / 3.6) * 10) / 10;
+  }
+  if (windDirection !== null && windDirection >= 0 && windDirection <= 360) {
+    fields.wind_direction_degrees = Math.round(windDirection);
+  }
+  // precip, Windy API v2'de son 60 dakikanın mm toplamıdır; günlük sayaç değildir.
+  if (rain1h !== null && rain1h >= 0 && rain1h <= 1000) {
+    fields.precipitation_1h_mm = Math.round(rain1h * 10) / 10;
+  }
+  return Object.keys(fields).length ? fields : null;
+}
+
+async function getWindyBalkonFields(env) {
+  try {
+    const row = await env.STATIONS_DB.prepare(
+      "SELECT payload_json FROM station_current WHERE station_key = ?"
+    ).bind("eyupsultan").first();
+    if (!row?.payload_json) return null;
+    return windyFieldsFromBalkon(JSON.parse(row.payload_json));
+  } catch (error) {
+    console.warn("[WINDY BALKON SOURCE]", error && error.message || error);
+    return null;
+  }
+}
+
 export function homeStatusFromAge(ageMinutes, online) {
   if (ageMinutes === null || !Number.isFinite(ageMinutes)) return "unknown";
   if (ageMinutes <= LIVE_MAX_AGE_MINUTES && online !== false) return "live";
@@ -229,13 +277,23 @@ export async function collectHomeSensor(env, triggerSource = "cron", { force = f
     await setState(env, "battery_state", reading.battery_state || "");
     await setState(env, "last_success_utc", nowIso);
     await setState(env, "last_error", "");
-    // wstatmap.com'a ilet: yalnızca sensör taze ve çevrimiçiyse; hatası buradaki sonucu asla etkilemez.
+    // wstatmap.com'a mevcut Tuya sıcaklık/nem akışı devam eder.
+    // Windy'ye ise aynı istasyonda Tuya sıcaklık/nem + Balkon API'sinin MGM
+    // basınç/rüzgâr/son-1-saat yağış alanları gönderilir.
     let wstatmap = { skipped: true };
     let windy = { skipped: true };
     const ageMinutes = (Date.now() - Date.parse(observedAt)) / 60000;
     if (homeStatusFromAge(ageMinutes, device && device.online) === "live") {
       wstatmap = await pushToWstatmap(env, reading).catch(() => ({ ok: false }));
-      windy = await pushToWindy(env, reading).catch(() => ({ ok: false }));
+
+      // Windy istasyon başına en fazla 5 dakikada bir ölçüm kabul eder.
+      const lastWindyAttempt = Date.parse((await getState(env, "windy_last_attempt_utc")) || "");
+      if (!Number.isFinite(lastWindyAttempt) || Date.now() - lastWindyAttempt >= 5 * 60 * 1000) {
+        const balkonFields = await getWindyBalkonFields(env);
+        const windyReading = { ...reading, ...(balkonFields || {}) };
+        await setState(env, "windy_last_attempt_utc", new Date().toISOString());
+        windy = await pushToWindy(env, windyReading).catch(() => ({ ok: false }));
+      }
     }
     return { ok: true, configured: true, observed_at_utc: observedAt, wstatmap, windy, duration_ms: Date.now() - startedAt };
   } catch (error) {
