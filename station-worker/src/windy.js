@@ -35,7 +35,7 @@ export function buildWindyUrl(env, reading) {
     softwaretype: "gfs-watch-balkon-api"
   });
 
-  // Windy API v2 units: wind m/s, pressure Pa, last-hour precipitation mm.
+  // Windy API v2: wind m/s, pressure Pa, rh in percent, precip in last-hour mm.
   if (Number.isFinite(reading.wind_speed_ms)) params.set("wind", String(round1(reading.wind_speed_ms)));
   if (Number.isFinite(reading.wind_direction_degrees)) params.set("winddir", String(Math.round(reading.wind_direction_degrees)));
   if (Number.isFinite(reading.pressure_pa)) params.set("pressure", String(Math.round(reading.pressure_pa)));
