@@ -369,10 +369,12 @@ export async function collectHomeSensor(env, triggerSource = "cron", { force = f
       }
     }
     const windyCheckedAt = new Date().toISOString();
-    await setState(env, "windy_last_result_json", JSON.stringify({
-      checked_at_utc: windyCheckedAt,
-      ...windy
-    })).catch(() => {});
+    const windyCheckRecord = { checked_at_utc: windyCheckedAt, ...windy };
+    await setState(env, "windy_last_check_json", JSON.stringify(windyCheckRecord)).catch(() => {});
+    // Preserve the last real network attempt; cron rate-limit skips must not erase it.
+    if (!windy.skipped) {
+      await setState(env, "windy_last_result_json", JSON.stringify(windyCheckRecord)).catch(() => {});
+    }
     return { ok: true, configured: true, observed_at_utc: observedAt, wstatmap, windy, duration_ms: Date.now() - startedAt };
   } catch (error) {
     const message = String(error && error.message || error);
@@ -388,12 +390,15 @@ export async function getHomeCurrent(env, wetBulbC) {
     "SELECT observed_at_utc, fetched_at_utc, temperature_c, humidity_percent, battery_percent " +
     "FROM home_sensor_history ORDER BY observed_at_utc DESC LIMIT 1"
   ).first();
-  const [online, lastSuccess, lastError, batteryState, windyLastResult] = await Promise.all([
+  const [online, lastSuccess, lastError, batteryState, windyLastResult, windyLastCheck] = await Promise.all([
     getState(env, "online"), getState(env, "last_success_utc"), getState(env, "last_error"),
-    getState(env, "battery_state"), getState(env, "windy_last_result_json")
+    getState(env, "battery_state"), getState(env, "windy_last_result_json"),
+    getState(env, "windy_last_check_json")
   ]);
   let windyLastDelivery = null;
+  let windyLastCheckResult = null;
   try { windyLastDelivery = windyLastResult ? JSON.parse(windyLastResult) : null; } catch (_) {}
+  try { windyLastCheckResult = windyLastCheck ? JSON.parse(windyLastCheck) : null; } catch (_) {}
   if (!row) {
     return { configured: true, has_data: false, last_error: lastError || null };
   }
@@ -419,7 +424,8 @@ export async function getHomeCurrent(env, wetBulbC) {
     battery_state: batteryState || null,
     last_success_utc: lastSuccess || null,
     last_error: lastError || null,
-    windy_last_delivery: windyLastDelivery
+    windy_last_delivery: windyLastDelivery,
+    windy_last_check: windyLastCheckResult
   };
 }
 
