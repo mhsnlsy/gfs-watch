@@ -319,10 +319,10 @@ export async function collectHomeSensor(env, triggerSource = "cron", { force = f
     await setState(env, "last_success_utc", nowIso);
     await setState(env, "last_error", "");
     // wstatmap.com'a mevcut Tuya sıcaklık/nem akışı devam eder.
-    // Windy'ye ise aynı istasyonda Tuya sıcaklık/nem + Balkon API'sinin MGM
+    // Windy'ye aynı istasyonda Tuya sıcaklık/nem + Balkon API'sinin MGM
     // basınç/rüzgâr/son-1-saat yağış alanları gönderilir.
     let wstatmap = { skipped: true };
-    let windy = { skipped: true };
+    let windy = { skipped: true, reason: "home-sensor-not-live" };
     const ageMinutes = (Date.now() - Date.parse(observedAt)) / 60000;
     if (homeStatusFromAge(ageMinutes, device && device.online) === "live") {
       wstatmap = await pushToWstatmap(env, reading).catch(() => ({ ok: false }));
@@ -339,9 +339,13 @@ export async function collectHomeSensor(env, triggerSource = "cron", { force = f
       } else {
         const balkon = await getWindyBalkonData(env);
         if (!balkon.fields) {
-          windy = { skipped: true, reason: balkon.reason, source_status: balkon.source_status || null,
+          windy = {
+            skipped: true,
+            reason: balkon.reason,
+            source_status: balkon.source_status || null,
             source_observed_at_utc: balkon.source_observed_at_utc || null,
-            source_age_minutes: balkon.source_age_minutes ?? null };
+            source_age_minutes: balkon.source_age_minutes ?? null
+          };
         } else {
           const windyReading = { ...reading, ...balkon.fields };
           windy = await pushToWindy(env, windyReading).catch(error => ({ ok: false, error: String(error) }));
@@ -364,6 +368,11 @@ export async function collectHomeSensor(env, triggerSource = "cron", { force = f
         }
       }
     }
+    const windyCheckedAt = new Date().toISOString();
+    await setState(env, "windy_last_result_json", JSON.stringify({
+      checked_at_utc: windyCheckedAt,
+      ...windy
+    })).catch(() => {});
     return { ok: true, configured: true, observed_at_utc: observedAt, wstatmap, windy, duration_ms: Date.now() - startedAt };
   } catch (error) {
     const message = String(error && error.message || error);
@@ -379,9 +388,12 @@ export async function getHomeCurrent(env, wetBulbC) {
     "SELECT observed_at_utc, fetched_at_utc, temperature_c, humidity_percent, battery_percent " +
     "FROM home_sensor_history ORDER BY observed_at_utc DESC LIMIT 1"
   ).first();
-  const [online, lastSuccess, lastError, batteryState] = await Promise.all([
-    getState(env, "online"), getState(env, "last_success_utc"), getState(env, "last_error"), getState(env, "battery_state")
+  const [online, lastSuccess, lastError, batteryState, windyLastResult] = await Promise.all([
+    getState(env, "online"), getState(env, "last_success_utc"), getState(env, "last_error"),
+    getState(env, "battery_state"), getState(env, "windy_last_result_json")
   ]);
+  let windyLastDelivery = null;
+  try { windyLastDelivery = windyLastResult ? JSON.parse(windyLastResult) : null; } catch (_) {}
   if (!row) {
     return { configured: true, has_data: false, last_error: lastError || null };
   }
@@ -406,7 +418,8 @@ export async function getHomeCurrent(env, wetBulbC) {
     battery_percent: row.battery_percent,
     battery_state: batteryState || null,
     last_success_utc: lastSuccess || null,
-    last_error: lastError || null
+    last_error: lastError || null,
+    windy_last_delivery: windyLastDelivery
   };
 }
 
