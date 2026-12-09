@@ -672,12 +672,22 @@ async function safeEqual(a, b) {
   return diff === 0;
 }
 
-async function koyGate(request, env, url) {
+function koyCookieHeader(token) {
+  return `${KOY_COOKIE}=${token}; Path=/; Max-Age=${KOY_COOKIE_MAX_AGE}; HttpOnly; Secure; SameSite=Lax`;
+}
+
+async function koyHasValidCookie(request, env) {
   if (!env.KOY_KEY) return null;
   const token = await sha256Hex("koy-access:" + env.KOY_KEY);
   const cookies = request.headers.get("Cookie") || "";
   const match = cookies.match(new RegExp("(?:^|;\\s*)" + KOY_COOKIE + "=([a-f0-9]{64})"));
-  if (match && await safeEqual(match[1], token)) return null;
+  return match && await safeEqual(match[1], token) ? token : null;
+}
+
+async function koyGate(request, env, url) {
+  if (!env.KOY_KEY) return null;
+  const token = await sha256Hex("koy-access:" + env.KOY_KEY);
+  if (await koyHasValidCookie(request, env)) return null;
 
   const key = url.searchParams.get("k");
   if (key && await safeEqual(key, env.KOY_KEY)) {
@@ -688,7 +698,7 @@ async function koyGate(request, env, url) {
       status: 302,
       headers: {
         Location: clean.pathname + clean.search + clean.hash,
-        "Set-Cookie": `${KOY_COOKIE}=${token}; Path=/; Max-Age=${KOY_COOKIE_MAX_AGE}; HttpOnly; Secure; SameSite=Lax`,
+        "Set-Cookie": koyCookieHeader(token),
         "Cache-Control": "no-store",
         "X-Robots-Tag": "noindex, nofollow",
       },
@@ -706,7 +716,7 @@ async function koyGate(request, env, url) {
   });
 }
 
-export default {
+const worker = {
   async scheduled(controller, env, ctx) {
     const now = new Date(controller.scheduledTime || Date.now());
     const day = new Intl.DateTimeFormat("en-CA", {
@@ -719,7 +729,20 @@ export default {
     ctx.waitUntil(cleanupWeatherShareImages(env));
   },
 
+  // /koy çerezi her başarılı ziyarette yenilenir; düzenli kullanılan cihazlarda süre dolmaz.
   async fetch(request, env) {
+    const response = await worker.handle(request, env);
+    if (!env.KOY_KEY || response.status !== 200 || (request.method !== "GET" && request.method !== "HEAD")) return response;
+    const path = new URL(request.url).pathname.replace(/\/+$/, "") || "/";
+    if (path !== "/koy" && path !== "/koy.html") return response;
+    const token = await koyHasValidCookie(request, env);
+    if (!token) return response;
+    const headers = new Headers(response.headers);
+    headers.append("Set-Cookie", koyCookieHeader(token));
+    return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+  },
+
+  async handle(request, env) {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, "") || "/";
 
@@ -1111,3 +1134,5 @@ export default {
     return stripStrayLiteralNewlineText(assetResponse, path);
   },
 };
+
+export default worker;
