@@ -156,19 +156,19 @@ jobs:
           printf %s "$WSTATMAP_KEY" | wrangler secret put WSTATMAP_KEY --config wrangler.jsonc
           echo "wstatmap upload secret configured."
 
-      - name: Configure Windy PWS upload secret when provided
+      - name: Configure Windy PWS station password when provided
         working-directory: station-worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          WINDY_API_KEY: ${{ secrets.WINDY_API_KEY }}
+          WINDY_STATION_PASSWORD: ${{ secrets.WINDY_STATION_PASSWORD }}
         run: |
           set -euo pipefail
-          if [ -z "$WINDY_API_KEY" ]; then
-            echo "WINDY_API_KEY GitHub secret is not set; Windy upload stays disabled (not an error)."
+          if [ -z "$WINDY_STATION_PASSWORD" ]; then
+            echo "WINDY_STATION_PASSWORD GitHub secret is not set; Windy upload stays disabled (not an error)."
             exit 0
           fi
-          printf %s "$WINDY_API_KEY" | wrangler secret put WINDY_API_KEY --config wrangler.jsonc
+          printf %s "$WINDY_STATION_PASSWORD" | wrangler secret put WINDY_STATION_PASSWORD --config wrangler.jsonc
           echo "Windy upload secret configured."
 
       - name: Check home sensor (non-blocking)

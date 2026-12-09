@@ -8,7 +8,7 @@
   ],
   "workers_dev": true,
   "vars": {
-    "WINDY_STATION_ID": "1"
+    "WINDY_STATION_ID": "ZYb7ydS"
   },
   "observability": {
     "enabled": true

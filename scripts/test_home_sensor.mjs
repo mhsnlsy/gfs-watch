@@ -123,22 +123,27 @@ console.log("home sensor tests passed");
   assert.equal(failed.ok, false);
 }
 
-// Windy PWS gönderimi
+// Windy PWS gönderimi (API v2)
 {
   const { buildWindyUrl, windyConfigured, pushToWindy } = await import("../station-worker/src/windy.js");
   assert.equal(windyConfigured({}), false);
-  assert.equal(windyConfigured({ WINDY_API_KEY: "k" }), true);
-  const url = new URL(buildWindyUrl({ WINDY_API_KEY: "k" }, { temperature_c: 3.3, humidity_percent: 80 }));
-  assert.equal(url.origin + url.pathname, "https://stations.windy.com/pws/update/k");
-  assert.equal(url.searchParams.get("tempf"), "37.9");
+  assert.equal(windyConfigured({ WINDY_STATION_PASSWORD: "p" }), true);
+  const url = new URL(buildWindyUrl({ WINDY_STATION_PASSWORD: "secret" }, { temperature_c: 3.3, humidity_percent: 80 }));
+  assert.equal(url.origin + url.pathname, "https://stations.windy.com/api/v2/observation/update");
+  assert.equal(url.searchParams.get("id"), "ZYb7ydS");
+  assert.equal(url.searchParams.get("time"), "now");
+  assert.equal(url.searchParams.get("temp"), "3.3");
   assert.equal(url.searchParams.get("humidity"), "80");
-  assert.equal(url.searchParams.get("station"), null);
-  const multi = new URL(buildWindyUrl({ WINDY_API_KEY: "k", WINDY_STATION_ID: "1" }, { temperature_c: 3.3, humidity_percent: 80 }));
-  assert.equal(multi.searchParams.get("station"), "1");
+  assert.ok(!url.toString().includes("secret"), "şifre URL'de olmamalı");
   assert.deepEqual(await pushToWindy({}, { temperature_c: 1, humidity_percent: 50 }), { ok: false, skipped: true });
   const realFetch = globalThis.fetch;
+  let seen;
+  globalThis.fetch = async (u, o) => { seen = o; return new Response("ok", { status: 200 }); };
+  const good = await pushToWindy({ WINDY_STATION_PASSWORD: "secret" }, { temperature_c: 1, humidity_percent: 50 });
+  assert.equal(good.ok, true);
+  assert.equal(seen.headers.Authorization, "Bearer secret");
   globalThis.fetch = async () => { throw new Error("ağ yok"); };
-  const failed = await pushToWindy({ WINDY_API_KEY: "k" }, { temperature_c: 1, humidity_percent: 50 });
+  const failed = await pushToWindy({ WINDY_STATION_PASSWORD: "secret" }, { temperature_c: 1, humidity_percent: 50 });
   globalThis.fetch = realFetch;
   assert.equal(failed.ok, false);
   console.log("windy tests passed");
