@@ -171,7 +171,7 @@ console.log("home sensor tests passed");
   assert.equal(url.origin + url.pathname, "https://stations.windy.com/api/v2/observation/update");
   assert.equal(url.searchParams.get("id"), "ZYb7ydS");
   assert.equal(url.searchParams.get("time"), "now");
-  assert.match(url.searchParams.get("ts"), /^\\d{10}$/);
+  assert.match(url.searchParams.get("ts"), /^\d{10}$/);
   assert.equal(url.searchParams.get("temp"), "3.3");
   assert.equal(url.searchParams.get("humidity"), "80");
   assert.equal(url.searchParams.get("pressure"), "101440");
