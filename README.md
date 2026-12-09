@@ -60,7 +60,8 @@ Canlı web arayüzü, API geçidi ve veri toplama Cloudflare üzerinde çalış�
 - `shared/koy-redact.js`, Köy Worker'ının, İstanbul GFS Worker'ının ve web Worker'ının tüm yanıtlarından koordinatı siler (JSON'da `latitude`/`longitude` gibi alanlar `null`, metin ve SVG'de değer `—` olur). Tarayıcı kodu bu yüzden API'den dönen Köy koordinatını beklemez.
 - Koordinat yalnızca sunucu tarafından, geçerli çerezi olan `/koy` isteklerine ve geçerli `?share=` paylaşım bağlantılarına, `koy.html` içindeki `__KOY_LATITUDE__`, `__KOY_LONGITUDE__`, `__KOY_COORDS_TEXT__` yer tutucuları yerine yazılır. Güneş saati, hava kalitesi ve kar penceresi bu `data-latitude/longitude` değerlerini kullanır; değer yoksa bu kartlar Köy yerine İstanbul göstermez, kullanılamaz sayılır.
 - Dağıtım workflow'ları (`deploy-koy-gfs-worker.yml`, `deploy-istanbul-gfs-worker.yml`, `deploy-cloudflare-platform.yml`, `deploy-admin.yml`) secret'ları GitHub secret'larından Worker'a yazar. İkisi de tanımlı değilse ve Worker'da hazır secret yoksa dağıtım **bilerek başarısız olur**; çalışan sürüm yerinde kalır. Dağıtım sonrası doğrulama, genel yanıtlarda koordinatın bulunmadığını da denetler.
-- Not: önceki git commit'lerinde eski koordinat görünür; geçmişi yeniden yazmak veya depoyu özel yapmak ayrı bir karardır.
+- Git geçmişi 2026-12-09'da yeniden yazılarak eski Köy koordinatı tüm dallardan ve etiketlerden temizlendi. GitHub, kapanmış PR'ların `refs/pull/*` referanslarında eski nesneleri bir süre tutabilir; tamamen silinmesi için GitHub Support'a başvurulabilir.
+- `Live Site Visual Monitor`, opsiyonel `KOY_KEY` GitHub secret'ı tanımlıysa `/koy` sayfasını da denetler; tanımlı değilse gizli sayfayı atlar.
 
 ### İstatistik ve yönetim
 
