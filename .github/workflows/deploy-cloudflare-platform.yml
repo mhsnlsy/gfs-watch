@@ -418,7 +418,14 @@ jobs:
             console.log(JSON.stringify(doc));
           NODE
 
-          for path in / /koy.html /gfs-api-config.js /data/ecmwf/latest.json /data/igra-observations.json /data/radiosonde-observations.json; do
+          # /koy.html gizli anahtar kapısının arkasındadır: çerezsiz istek 404 almalıdır
+          # (KOY_KEY tanımlıysa); kapı kapalıyken 200 dönebilir. İkisi de sağlıklıdır.
+          koy_status="$(curl --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' "$WEB/koy.html")"
+          case "$koy_status" in
+            200|404) echo "OK /koy.html (HTTP $koy_status)" ;;
+            *) echo "::error::Unexpected /koy.html status $koy_status"; exit 1 ;;
+          esac
+          for path in / /gfs-api-config.js /data/ecmwf/latest.json /data/igra-observations.json /data/radiosonde-observations.json; do
             curl --silent --show-error --fail --max-time 20 "$WEB$path" -o /dev/null
             echo "OK $path"
           done
