@@ -213,7 +213,7 @@ export function windyFieldsFromBalkon(payload, nowMs = Date.now()) {
     station.station_pressure_hpa,
     station.pressure_hpa
   );
-  const windKmh = numeric(station.wind_speed_10m_kmh, station.wind_speed_kmh, station.wind_speed_kmh);
+  const windKmh = numeric(station.wind_speed_10m_kmh, station.wind_speed_kmh);
   const windDirection = numeric(station.wind_direction_degrees, station.wind_direction);
   const rain1h = numeric(station.precipitation_1h_mm, station.rain_1h_mm);
 
