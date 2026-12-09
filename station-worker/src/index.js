@@ -792,6 +792,7 @@ function buildLocalDailyRainAccounting(samples, firstDate = "0000-01-01") {
       fetched_at_utc: fetchedTime,
       local_date: localDate,
       daily_total_mm: bucket && bucket.complete ? roundOne(bucket.total_mm) : null,
+      increment_mm: increment === null ? null : increment,
       complete: Boolean(bucket && bucket.complete),
       invalid_reason: bucket?.invalid_reason || invalidReason || null
     });
@@ -1156,13 +1157,30 @@ async function getHistoryGraph(env, stationKey, hours, bucketMinutes) {
   const rainAccounting = buildLocalDailyRainAccounting(rainSamples, "0000-01-01");
   const rainByBucket = new Map();
   const bucketMs = bucketSeconds * 1000;
+  // MGM does not publish a usable 10-minute rainfall value for these stations
+  // (yagis10Dakika is empty), so derive it from verified counter increments:
+  // the rain that fell in the 10 minutes up to each poll, max per bucket.
+  const tenMinutesMs = 10 * 60 * 1000;
+  const recentIncrements = [];
   for (const point of rainAccounting.series) {
     const fetchedMs = Date.parse(point.fetched_at_utc || point.observed_at_utc || "");
     if (!Number.isFinite(fetchedMs)) continue;
     const bucketEpoch = Math.floor(fetchedMs / bucketMs) * bucketSeconds;
+    let rain10m = null;
+    if (point.increment_mm !== null && point.increment_mm !== undefined) {
+      recentIncrements.push({ ms: fetchedMs, mm: point.increment_mm });
+      while (recentIncrements.length && recentIncrements[0].ms <= fetchedMs - tenMinutesMs) recentIncrements.shift();
+      rain10m = recentIncrements.reduce((sum, item) => sum + item.mm, 0);
+    } else {
+      recentIncrements.length = 0;
+    }
+    const existing = rainByBucket.get(bucketEpoch);
+    const bestRain10m = rain10m === null ? (existing ? existing.rain_10m_mm : null)
+      : (existing && existing.rain_10m_mm !== null ? Math.max(existing.rain_10m_mm, rain10m) : rain10m);
     rainByBucket.set(bucketEpoch, {
       rain_day_mm: point.daily_total_mm,
-      rain_day_complete: point.complete
+      rain_day_complete: point.complete,
+      rain_10m_mm: bestRain10m
     });
   }
 
@@ -1180,7 +1198,7 @@ async function getHistoryGraph(env, stationKey, hours, bucketMinutes) {
       wind_speed_kmh: round(wind, 1),
       wind_direction: round(asNumber(row.wind_direction), 0),
       rain_1h_mm: round(asNumber(row.rain_1h_mm), 1),
-      rain_10m_mm: round(asNumber(row.rain_10m_mm), 1),
+      rain_10m_mm: round(asNumber(row.rain_10m_mm) ?? (rain ? rain.rain_10m_mm : null), 1),
       rain_6h_mm: round(asNumber(row.rain_6h_mm), 1),
       rain_12h_mm: round(asNumber(row.rain_12h_mm), 1),
       rain_24h_mm: round(asNumber(row.rain_24h_mm), 1),
