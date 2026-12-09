@@ -22,10 +22,13 @@ const round1 = n => Math.round(n * 10) / 10;
 
 // Saf fonksiyon: gönderilecek tam URL'yi üretir (test edilebilir). Şifre içermez.
 export function buildWindyUrl(env, reading) {
+  const timestamp = Number.isFinite(reading.windy_ts)
+    ? Math.floor(reading.windy_ts)
+    : Math.floor(Date.now() / 1000);
   const params = new URLSearchParams({
     id: env.WINDY_STATION_ID || DEFAULT_STATION_ID,
-    time: "now",
-    ts: String(Math.floor(Date.now() / 1000)),
+    // API v2 accepts either time=now or ts; use the measured observation timestamp only.
+    ts: String(timestamp),
     temp: String(round1(reading.temperature_c)),
     humidity: String(Math.round(reading.humidity_percent)),
     dewpoint: String(round1(dewPointC(reading.temperature_c, reading.humidity_percent))),
@@ -49,18 +52,34 @@ export async function pushToWindy(env, reading) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const response = await fetch(buildWindyUrl(env, reading), {
+    const requestUrl = buildWindyUrl(env, reading);
+    const response = await fetch(requestUrl, {
       method: "GET",
       headers: { Authorization: "Bearer " + env.WINDY_STATION_PASSWORD },
       signal: controller.signal
     });
     const raw = (await response.text()).trim();
-    const text = response.ok ? raw.slice(0, 120) : raw.slice(0, 500);
+    const text = response.ok ? raw.slice(0, 200) : raw.slice(0, 500);
+    const sentFields = [...new URL(requestUrl).searchParams.keys()].filter(key => key !== "id");
+    const result = {
+      ok: response.ok,
+      status: response.status,
+      response: text,
+      station_id: env.WINDY_STATION_ID || DEFAULT_STATION_ID,
+      sent_fields: sentFields,
+      timestamp: Number(new URL(requestUrl).searchParams.get("ts"))
+    };
     if (!response.ok) {
       console.error("[WINDY] HTTP " + response.status + " " + text);
-      return { ok: false, status: response.status, error: text };
+      return { ...result, error: text };
     }
-    return { ok: true, status: response.status, response: text };
+    console.log("[WINDY] accepted " + JSON.stringify({
+      station_id: result.station_id,
+      sent_fields: sentFields,
+      timestamp: result.timestamp,
+      response: text
+    }));
+    return result;
   } catch (error) {
     const message = String(error && error.message || error);
     console.error("[WINDY]", message);
