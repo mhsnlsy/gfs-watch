@@ -353,7 +353,7 @@ export async function collectHomeSensor(env, triggerSource = "cron", { force = f
           windy = {
             ...windy,
             station_id: env.WINDY_STATION_ID || "ZYb7ydS",
-            sent_fields: ["temp", "humidity", "dewpoint", "pressure", "wind", "winddir", "precip", "ts"],
+            sent_fields: ["temp", "rh", "dewpoint", "pressure", "wind", "winddir", "precip", "ts"],
             source_status: balkon.source_status,
             source_observed_at_utc: balkon.source_observed_at_utc,
             source_age_minutes: balkon.source_age_minutes,
