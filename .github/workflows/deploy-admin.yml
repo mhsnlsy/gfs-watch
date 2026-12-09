@@ -8,6 +8,8 @@ on:
       - "web-worker/src/index.js"
       - "web-worker/admin-assets/**"
       - "web-worker/wrangler.jsonc"
+      - "shared/koy-config.js"
+      - "shared/koy-redact.js"
       - "web-worker/migrations/**"
       - ".github/workflows/deploy-admin.yml"
   workflow_dispatch:
@@ -119,6 +121,28 @@ jobs:
           test -s web-worker/public/admin-panel.html
           test -s web-worker/public/admin/index.html
           test -s web-worker/public/analytics.js
+
+      - name: Configure Köy coordinate secrets (fail closed)
+        working-directory: web-worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          KOY_LATITUDE: ${{ secrets.KOY_LATITUDE }}
+          KOY_LONGITUDE: ${{ secrets.KOY_LONGITUDE }}
+        run: |
+          set -euo pipefail
+          if [ -n "$KOY_LATITUDE" ] && [ -n "$KOY_LONGITUDE" ]; then
+            printf '%s' "$KOY_LATITUDE" | wrangler secret put KOY_LATITUDE --config wrangler.jsonc
+            printf '%s' "$KOY_LONGITUDE" | wrangler secret put KOY_LONGITUDE --config wrangler.jsonc
+          else
+            SECRETS="$(wrangler secret list --config wrangler.jsonc)"
+            if echo "$SECRETS" | grep -q '"KOY_LATITUDE"' && echo "$SECRETS" | grep -q '"KOY_LONGITUDE"'; then
+              echo "KOY_LATITUDE / KOY_LONGITUDE GitHub secrets are not set; using the secrets already stored on the Worker."
+            else
+              echo "::error::KOY_LATITUDE / KOY_LONGITUDE are not configured (GitHub secrets or Worker secrets). Refusing to deploy a Worker that cannot serve Köy; the running version stays live."
+              exit 1
+            fi
+          fi
 
       - name: Deploy admin-capable Worker
         working-directory: web-worker

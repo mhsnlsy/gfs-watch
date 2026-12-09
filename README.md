@@ -53,6 +53,15 @@ Canlı web arayüzü, API geçidi ve veri toplama Cloudflare üzerinde çalış�
 - Ana sayfa, karşılaştırma ve model gerçekleşme menülerinden "Köy" bağlantısı kaldırılmıştır; `koy.html` `noindex,nofollow` içerir.
 - Kapsam: yalnızca sayfanın kendisi kapıdadır. `?share=` uyarı paylaşım bağlantıları, `/koy-data/gfs/*`, `/api/koy-gfs/*` ve ortak JavaScript dosyaları herkese açık kalır (ana sayfadaki köy uyarı kartları da bu uçları kullanır).
 
+### Köy koordinatı
+
+- Köy model noktası depoda, genel site dosyalarında ve herkese açık API yanıtlarında yoktur. Değer Worker secret'ları `KOY_LATITUDE` ve `KOY_LONGITUDE` ile gelir. GitHub Actions'ta aynı adlı GitHub secret'ları kullanılır (klimatoloji yenilemesi bunları okur).
+- `shared/koy-config.js` değerleri okur ve doğrular (`applyKoyCoordinates`); `shared/koy-climate-core.js` içindeki `LOCATIONS.koy` ve AI konumları her Worker girişinde bu secret'larla doldurulur. Secret yoksa Köy uçları `503 koy_location_not_configured` döner; İstanbul etkilenmez.
+- `shared/koy-redact.js`, Köy Worker'ının, İstanbul GFS Worker'ının ve web Worker'ının tüm yanıtlarından koordinatı siler (JSON'da `latitude`/`longitude` gibi alanlar `null`, metin ve SVG'de değer `—` olur). Tarayıcı kodu bu yüzden API'den dönen Köy koordinatını beklemez.
+- Koordinat yalnızca sunucu tarafından, geçerli çerezi olan `/koy` isteklerine ve geçerli `?share=` paylaşım bağlantılarına, `koy.html` içindeki `__KOY_LATITUDE__`, `__KOY_LONGITUDE__`, `__KOY_COORDS_TEXT__` yer tutucuları yerine yazılır. Güneş saati, hava kalitesi ve kar penceresi bu `data-latitude/longitude` değerlerini kullanır; değer yoksa bu kartlar Köy yerine İstanbul göstermez, kullanılamaz sayılır.
+- Dağıtım workflow'ları (`deploy-koy-gfs-worker.yml`, `deploy-istanbul-gfs-worker.yml`, `deploy-cloudflare-platform.yml`, `deploy-admin.yml`) secret'ları GitHub secret'larından Worker'a yazar. İkisi de tanımlı değilse ve Worker'da hazır secret yoksa dağıtım **bilerek başarısız olur**; çalışan sürüm yerinde kalır. Dağıtım sonrası doğrulama, genel yanıtlarda koordinatın bulunmadığını da denetler.
+- Not: önceki git commit'lerinde eski koordinat görünür; geçmişi yeniden yazmak veya depoyu özel yapmak ayrı bir karardır.
+
 ### İstatistik ve yönetim
 
 - Kendi ziyaretçi istatistiği: Worker, `/admin` dışındaki HTML sayfalarına `/analytics.js` ekler. Olaylar `POST /api/analytics/event` ile D1 `gfs-watch-web-analytics` (`ANALYTICS_DB`) içine yazılır. Günlük özet, web Worker'ın `0 0 * * *` Cron'uyla alınır; ham kayıtlar kısa süre tutulur.
@@ -86,7 +95,7 @@ Canlı web arayüzü, API geçidi ve veri toplama Cloudflare üzerinde çalış�
 - Worker: `gfs-watch-koy-gfs` (`koy-gfs-worker/`)
 - Cron: `*/10 * * * *`.
 - D1 binding `GFS_DB`, veritabanı `gfs-watch-koy-gfs`.
-- Konum: Giresun / Çanakçı, KOY_LAT_REMOVED°N / KOY_LON_REMOVED°E. Kaynak MeteoPT GFS.
+- Konum: Giresun / Çanakçı. Koordinat depoda tutulmaz; Worker secret'ları `KOY_LATITUDE` / `KOY_LONGITUDE` ile gelir (aşağıda "Köy koordinatı"). Kaynak MeteoPT GFS.
 - Genel site yolları: `/api/koy-gfs/f72`, `/api/koy-gfs/comparison`, `/api/koy-gfs/latest`, `/api/koy-gfs/health`. Worker içindeki karşılıkları `/api/f72`, `/api/comparison`, `/api/latest`, `/api/health`.
 - Dört döngü D1'e yazılır. Karşılaştırma eksikse Worker MeteoPT'ten doldurmayı dener.
 - Dört panelli SVG Worker içinde üretilir ve `gfs_publication_assets` tablosuna `media/koy-gfs-…-comparison.svg` anahtarıyla yazılır. Eksen kuralı İstanbul ile aynı `shared/gfs-chart-axis.js` dosyasıdır.
@@ -207,6 +216,7 @@ Değer yazılmaz; yalnızca adlar.
 - `ADMIN_PASSWORD`: `/admin` paneli (`deploy-admin.yml` Worker secret'ına yazar).
 - `TUYA_CLIENT_ID`, `TUYA_CLIENT_SECRET`, `TUYA_DEVICE_ID` (isteğe bağlı `TUYA_ENDPOINT`): Balkon sensörü.
 - `WSTATMAP_KEY`, `WINDY_STATION_PASSWORD`: Balkon sensörünün wstatmap.com ve Windy gönderimi. Tanımlı değilse gönderim kapalıdır.
+- `KOY_LATITUDE`, `KOY_LONGITUDE`: Köy model noktası. Deploy workflow'ları Worker'a yazar; klimatoloji yenilemesi doğrudan okur.
 - Yalnızca Cloudflare'de: `KOY_KEY` (Worker secret'ı). `/koy` kapısı içindir; GitHub'da tutulmaz, kaynak koda yazılmaz.
 
 ### GitHub variables
@@ -248,7 +258,7 @@ Köy ve ana sayfa aynı klimatoloji arayüzünü ve aynı hesaplama motorunu kul
 
 | Anahtar | Konum | Koordinat | Gerçekleşen istasyon |
 |---|---|---|---|
-| `koy` | Giresun / Çanakçı | KOY_LAT_REMOVED, KOY_LON_REMOVED | Mevcut MGM Çanakçı akışı |
+| `koy` | Giresun / Çanakçı | secret (`KOY_LATITUDE`, `KOY_LONGITUDE`) | Mevcut MGM Çanakçı akışı |
 | `istanbul` | İstanbul / Eyüpsultan | 41.090884, 28.943407 | MGM Eyüpsultan 18101 |
 
 Her iki konum için CERRA, ERA5 ve ERA5-Land aynı tarih/gün/model kurallarıyla hesaplanır. MGM ay içi ölçümleri yeniden analizden ayrı tutulur. ERA5-Land için desteklenmeyen yağış ve rüzgâr değerleri üretilmez.

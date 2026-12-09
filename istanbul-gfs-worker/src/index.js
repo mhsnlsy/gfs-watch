@@ -4,6 +4,8 @@ import { buildIstanbulInteractiveSvg, buildIstanbulAifsInteractiveSvg, buildIsta
 import { METEOPT_ECMWF_API, METEOPT_ECMWF_WEB, METEOPT_GFS_API, METEOPT_SOURCE_POLICY, meteoptSourceMetadata } from "../../shared/meteopt-source.js";
 import { AI_LOCATIONS, aifsRefreshIntervalMinutes, aiArchiveNeedsRefresh, aiCycleReadyAtF180, aiForceAllowed, aiTableNeedsEnrichment, isAifsRefreshDue, readAiRuns, refreshAiRuns, viewAiRuns } from "./ai-models.js";
 import { loadIstanbulTelegramFont, renderIstanbulPhotoPng, renderIstanbulBriefingPhotoPng } from "./photo.js";
+import { applyKoyCoordinates, koyNotConfiguredResponse } from "../../shared/koy-config.js";
+import { redactKoyResponse } from "../../shared/koy-redact.js";
 // Istanbul GFS Worker: canonical MeteoPT collector + D1 event dispatcher
 const SITE_HOME_URL = "https://istanbulunhavasi.com/";
 const API_BASE = METEOPT_GFS_API;
@@ -37,11 +39,20 @@ const RADIOSONDE_LOCATION = {
   name: "İstanbul ortak model noktası",
   ...ISTANBUL_MODEL_POINT,
 };
+// Köy koordinatı depoda tutulmaz; KOY_LATITUDE / KOY_LONGITUDE secret'larından gelir.
 const KOY_ECMWF_LOCATION = {
   name: "Giresun / Çanakçı",
-  latitude: KOY_LAT_REMOVED,
-  longitude: KOY_LON_REMOVED,
+  latitude: null,
+  longitude: null,
 };
+function syncKoyCoordinates(env) {
+  return applyKoyCoordinates(env, KOY_ECMWF_LOCATION, AI_LOCATIONS.koy);
+}
+function isKoyRequest(request) {
+  const url = new URL(request.url);
+  const path = url.pathname.replace(/\/+$/, "") || "/";
+  return path === "/ai/koy-verification" || url.searchParams.get("location") === "koy";
+}
 const ECMWF_SCHEMA = "gfs-watch.ecmwf-eps.v1";
 const ECMWF_MAX_FORECAST_HOURS = 360;
 
@@ -2370,10 +2381,13 @@ async function handleApi(request, env, ctx) {
 
 export default {
   async fetch(request, env, ctx) {
-    return handleApi(request, env, ctx);
+    const koyReady = syncKoyCoordinates(env);
+    if (!koyReady && isKoyRequest(request)) return koyNotConfiguredResponse();
+    return redactKoyResponse(await handleApi(request, env, ctx), env);
   },
 
   async scheduled(controller, env, ctx) {
+    const koyReady = syncKoyCoordinates(env);
     const scheduledAt = new Date(controller.scheduledTime);
     const utcMinute = scheduledAt.getUTCMinutes();
     const aifsDue = isAifsRefreshDue(controller.scheduledTime);
@@ -2427,7 +2441,7 @@ export default {
     }
 
     // Keep the Köy archive on its existing 15-minute cadence.
-    if (aigfsDue) {
+    if (aigfsDue && koyReady) {
       ctx.waitUntil(refreshAiRuns(env, controller.scheduledTime, fetch, { location: "koy" })
         .then(refreshed => console.log(JSON.stringify({
           event: "koy_ai_models_cron_check",

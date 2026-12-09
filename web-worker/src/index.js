@@ -1,3 +1,6 @@
+import { readKoyCoordinates } from "../../shared/koy-config.js";
+import { redactKoyResponse } from "../../shared/koy-redact.js";
+
 const STATION_SHARE_ROUTES = {
   "/enka": "enka",
   "/eyupsultan": "eyupsultan",
@@ -286,6 +289,7 @@ async function serveDirectAlertSharePage(request, env, url, id, target) {
   headers.delete("Content-Encoding");
   headers.delete("ETag");
   headers.delete("Last-Modified");
+  if (target === "koy") headers.set(KOY_INJECT_HEADER, "1");
   return new Response(request.method === "HEAD" ? null : patched, { status: 200, headers });
 }
 
@@ -660,6 +664,30 @@ const BASIT_HOST = "basit.istanbulunhavasi.com";
 const KOY_COOKIE = "koy_access";
 const KOY_COOKIE_MAX_AGE = 60 * 60 * 24 * 365 * 20;
 
+// Koordinat depoda ve herkese açık yanıtlarda yer almaz. Yalnızca geçerli çerezi olan
+// /koy isteklerine ve geçerli paylaşım bağlantılarına, koy.html içindeki yer tutucuların
+// yerine sunucu tarafından yazılır (yanıt redaksiyondan SONRA işlenir).
+const KOY_INJECT_HEADER = "X-Koy-Inject";
+
+async function injectKoyCoordinates(response, env) {
+  const headers = new Headers(response.headers);
+  headers.delete(KOY_INJECT_HEADER);
+  const coordinates = readKoyCoordinates(env);
+  if (!coordinates || response.body === null || !/html/i.test(headers.get("content-type") || "")) {
+    return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+  }
+  const text = (await response.text())
+    .replaceAll("__KOY_LATITUDE__", String(coordinates.latitude))
+    .replaceAll("__KOY_LONGITUDE__", String(coordinates.longitude))
+    .replaceAll("__KOY_COORDS_TEXT__", coordinates.latitude.toFixed(6) + "°N, " + coordinates.longitude.toFixed(6) + "°E");
+  headers.set("Cache-Control", "no-store, max-age=0");
+  headers.set("CDN-Cache-Control", "no-store");
+  headers.delete("content-length");
+  headers.delete("content-encoding");
+  headers.delete("etag");
+  return new Response(text, { status: response.status, statusText: response.statusText, headers });
+}
+
 async function sha256Hex(text) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, "0")).join("");
@@ -731,15 +759,30 @@ const worker = {
 
   // /koy çerezi her başarılı ziyarette yenilenir; düzenli kullanılan cihazlarda süre dolmaz.
   async fetch(request, env) {
-    const response = await worker.handle(request, env);
-    if (!env.KOY_KEY || response.status !== 200 || (request.method !== "GET" && request.method !== "HEAD")) return response;
+    let response = await worker.handle(request, env);
+    const isRead = request.method === "GET" || request.method === "HEAD";
     const path = new URL(request.url).pathname.replace(/\/+$/, "") || "/";
-    if (path !== "/koy" && path !== "/koy.html") return response;
-    const token = await koyHasValidCookie(request, env);
-    if (!token) return response;
-    const headers = new Headers(response.headers);
-    headers.append("Set-Cookie", koyCookieHeader(token));
-    return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+    const isKoyPage = isRead && (path === "/koy" || path === "/koy.html");
+    const shareInject = response.headers.get(KOY_INJECT_HEADER) === "1";
+
+    // Her yanıttan Köy koordinatı silinir; sonra yalnızca yetkili sayfaya yeniden yazılır.
+    response = await redactKoyResponse(response, env);
+
+    let renewToken = null;
+    let inject = shareInject;
+    if (isKoyPage && response.status === 200 && env.KOY_KEY) {
+      renewToken = await koyHasValidCookie(request, env);
+      if (renewToken) inject = true;
+    }
+    if (inject) response = await injectKoyCoordinates(response, env);
+    else if (shareInject) response.headers.delete(KOY_INJECT_HEADER);
+
+    if (renewToken) {
+      const headers = new Headers(response.headers);
+      headers.append("Set-Cookie", koyCookieHeader(renewToken));
+      response = new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+    }
+    return response;
   },
 
   async handle(request, env) {

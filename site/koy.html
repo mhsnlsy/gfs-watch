@@ -2277,20 +2277,20 @@ html.ipad-mobile-layout .footer{
     </div>
   </div>
 </section>  
-<section class="section" id="kar-penceresi" aria-label="10 günlük kar penceresi" data-latitude="KOY_LAT_REMOVED" data-longitude="KOY_LON_REMOVED" data-place="Köy" data-path="/koy">
+<section class="section" id="kar-penceresi" aria-label="10 günlük kar penceresi" data-latitude="__KOY_LATITUDE__" data-longitude="__KOY_LONGITUDE__" data-place="Köy" data-path="/koy">
       <div class="section-head">
         <div><div class="section-kicker">ECMWF · AIFS · GFS · 10 GÜN</div><h2>Kar penceresi</h2><p class="section-description">Üç modelin saatlik tahmininde kar veya karla karışık yağmur görünen saatler. Çok model aynı saatte uyuşuyorsa güven yüksektir.</p></div>
         <div class="section-note">Ortak ıslak termometre kuralı<br>Saatlik · Open-Meteo<br><button type="button" id="snow-window-share-button" class="briefing-share-button" aria-label="Kar penceresi görselini paylaş" title="Kar penceresini paylaş">↗ Paylaş</button></div>
       </div>
       <article class="snow-window-card"><div id="snow-window-body"><p class="sw-summary">Yükleniyor…</p></div><p class="sw-note">Faz kararı ıslak termometreyle verilir: 1°'nin altı kar, 3,5°'ye kadar karla karışık yağmur, üstü yağmur. Model tahmini kesin değildir; gün yaklaştıkça güncellenir.</p></article>
     </section>
-<section class="section koy-climate-section" id="koy-climate" data-climate-panel data-location-key="koy" data-station-key="canakci" data-station-label="MGM Çanakçı" data-coordinates="KOY_LAT_REMOVED°N, KOY_LON_REMOVED°E" data-latitude="KOY_LAT_REMOVED" data-longitude="KOY_LON_REMOVED" aria-label="Bu ay ve uzun dönem klimatoloji">
+<section class="section koy-climate-section" id="koy-climate" data-climate-panel data-location-key="koy" data-station-key="canakci" data-station-label="MGM Çanakçı" data-coordinates="__KOY_COORDS_TEXT__" data-latitude="__KOY_LATITUDE__" data-longitude="__KOY_LONGITUDE__" aria-label="Bu ay ve uzun dönem klimatoloji">
   <div class="koy-climate-panel">
     <div class="koy-climate-head">
       <div>
         <div class="section-kicker">BU AY & UZUN DÖNEM</div>
         <h2>Köy · Klimatoloji</h2>
-        <div class="koy-climate-sub" id="climate-period">MGM Çanakçı ölçümleri yükleniyor…<br>KOY_LAT_REMOVED°N, KOY_LON_REMOVED°E</div>
+        <div class="koy-climate-sub" id="climate-period">MGM Çanakçı ölçümleri yükleniyor…</div>
         <div class="koy-climate-source" id="climate-source-note">Bu ay: MGM istasyon gözlemleri · Long term: seçili yeniden analiz modeli</div>
       </div>
       <div class="koy-climate-status" id="climate-status">Veri yükleniyor…</div>
@@ -2359,7 +2359,7 @@ html.ipad-mobile-layout .footer{
     </div>
   </div>
 </section>
-<section class="section" id="hava-kalitesi" aria-label="Hava kalitesi ve UV" data-latitude="KOY_LAT_REMOVED" data-longitude="KOY_LON_REMOVED" data-place="Köy">
+<section class="section" id="hava-kalitesi" aria-label="Hava kalitesi ve UV" data-latitude="__KOY_LATITUDE__" data-longitude="__KOY_LONGITUDE__" data-place="Köy">
       <div class="section-head"><div><div class="section-kicker">CAMS · OPEN-METEO</div><h2>Hava kalitesi ve UV</h2></div><div class="section-note">Avrupa hava kalitesi endeksi<br>Saatlik · Köy noktası</div></div>
       <article class="air-quality-card"><div id="air-quality-body"><p class="aq-line">Yükleniyor…</p></div><p class="aq-note">Model tahminidir; ölçüm istasyonu verisi değildir. Kaynak: Copernicus CAMS ensemble, Open-Meteo.</p></article>
     </section>
@@ -2542,15 +2542,15 @@ html.ipad-mobile-layout .footer{
     <script src="./gfs-comparison-tooltip.js?v=20261208-inceleme-1&app=1.6.1"></script>
     <script src="./gfs-cycle-theme.js?v=20261111-theme-fix-1&app=1.6.1"></script>
     <script src="./gfs-api-config.js?v=20261111-api-config-1&app=1.6.1"></script>
-    <script src="./koy.js?v=20261208-paylas-1&app=1.6.1" defer></script>
-    <script src="./snow-window.js?v=20261208-koy-1" defer></script>
-    <script src="./air-quality.js?v=20261208-koy-1" defer></script>
+    <script src="./koy.js?v=20261209-gizli-koordinat-1&app=1.6.1" defer></script>
+    <script src="./snow-window.js?v=20261209-gizli-koordinat-1" defer></script>
+    <script src="./air-quality.js?v=20261209-gizli-koordinat-1" defer></script>
     <script src="./precipitation-type.js?v=20261206-snow-rule-1" defer></script>
     <script src="./weather-alerts-share.js?v=20261204-alert-share-8-direct-og-preview" defer></script>
-    <script src="./koy-weather-alerts.js?v=20261206-snow-rule-1" defer></script>
-    <script src="./forecast-model-table.js?v=20261208-inceleme-1&app=1.6.1" defer></script>
+    <script src="./koy-weather-alerts.js?v=20261209-gizli-koordinat-1" defer></script>
+    <script src="./forecast-model-table.js?v=20261209-gizli-koordinat-1&app=1.6.1" defer></script>
     <script src="./koy-observation-history.js?v=20261204-feels-1" defer></script>
-    <script src="./koy-climate.js?v=20261206-ins-1&app=1.6.1" defer></script>
+    <script src="./koy-climate.js?v=20261209-gizli-koordinat-1&app=1.6.1" defer></script>
 <link rel="stylesheet" href="./site-fixes.css?v=20261208-inceleme-1">
 <link rel="stylesheet" href="./snow-window.css?v=20261206-kar-1&app=1.6.1">
 <link rel="stylesheet" href="./air-quality.css?v=20261206-hava-2">

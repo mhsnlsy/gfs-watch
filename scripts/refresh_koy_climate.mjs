@@ -8,6 +8,7 @@ import {
   downloadHistoricalMonth,
   buildPayload,
 } from "../shared/koy-climate-core.js";
+import { applyKoyCoordinates } from "../shared/koy-config.js";
 
 // GitHub Actions fallback for the Cloudflare nightly path. Publish six independent rows.
 function sqlLiteral(value) {
@@ -20,6 +21,10 @@ function cacheKey(locationKey, model, periodDate) {
 }
 
 async function main() {
+  // Köy koordinatı depoda tutulmaz: GitHub secret'ları KOY_LATITUDE / KOY_LONGITUDE.
+  if (!applyKoyCoordinates(process.env, LOCATIONS.koy)) {
+    throw new Error("KOY_LATITUDE / KOY_LONGITUDE secret'ları tanımlı değil; Köy klimatoloji yenilemesi yapılamaz.");
+  }
   const parts = istanbulParts();
   const periodDate = dateKey(parts);
   console.log("Multi-location climate refresh: " + periodDate);

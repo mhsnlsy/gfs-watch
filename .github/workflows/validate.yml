@@ -156,6 +156,9 @@ jobs:
       - name: Test hosted weather share preview Worker
         run: node scripts/test_weather_share_worker.mjs
 
+      - name: Test Köy gate, coordinate injection and redaction
+        run: node scripts/test_koy_gate_and_redaction.mjs
+
       - name: Test tomorrow local wind phrase
         run: node scripts/test_tomorrow_local_wind.mjs
 
@@ -196,6 +199,8 @@ jobs:
           node --check koy-gfs-worker/src/index.js
           node --check koy-gfs-worker/src/climate-nightly.js
           node --check shared/koy-climate-core.js
+          node --check shared/koy-config.js
+          node --check shared/koy-redact.js
           node --check station-worker/src/index.js
           node --check scripts/refresh_koy_climate.mjs
           node --check site/koy-climate.js

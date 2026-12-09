@@ -410,16 +410,21 @@ def main() -> None:
     assert shared_lat in read("scripts/update_ai_models.py")
     assert shared_lon in read("scripts/update_ai_models.py")
     assert 'AI_KOY_RUNS_KEY = "data/ai/koy-model-runs.json"' in ai_models
-    assert 'latitude: KOY_LAT_REMOVED' in ai_models and 'longitude: KOY_LON_REMOVED' in ai_models
+    # Köy koordinatı depoda tutulmaz: Worker secret'ları KOY_LATITUDE / KOY_LONGITUDE.
     assert 'const KOY_ECMWF_LOCATION' in gfs_worker
-    assert 'latitude: KOY_LAT_REMOVED' in gfs_worker and 'longitude: KOY_LON_REMOVED' in gfs_worker
-    assert 'KOY_LAT_REMOVED' in read("shared/koy-climate-core.js")
-    assert 'KOY_LON_REMOVED' in read("shared/koy-climate-core.js")
+    assert 'applyKoyCoordinates' in gfs_worker and 'redactKoyResponse' in gfs_worker
+    assert 'applyKoyCoordinates' in read("koy-gfs-worker/src/index.js")
+    assert 'redactKoyResponse' in read("koy-gfs-worker/src/index.js")
+    assert 'latitude: null' in ai_models and 'longitude: null' in ai_models
+    assert 'latitude: null' in read("shared/koy-climate-core.js")
     assert 'const COORDINATE_DETAILS = locationName === "koy"' in forecast_table
-    assert 'aifs: "Yüzey + üst seviye (850/500 hPa): KOY_LAT_REMOVED°N, KOY_LON_REMOVED°E"' in forecast_table
-    assert 'aigfs: "Yüzey + üst seviye (850/500 hPa): KOY_LAT_REMOVED°N, KOY_LON_REMOVED°E"' in forecast_table
-    assert 'gfs: "MeteoPT GFS istek noktası: KOY_LAT_REMOVED°N, KOY_LON_REMOVED°E"' in forecast_table
-    assert 'ecmwf: "MeteoPT ECMWF tahmin noktası: KOY_LAT_REMOVED°N, KOY_LON_REMOVED°E"' in forecast_table
+    assert 'KOY_COORDINATE_TEXT' in forecast_table
+    import re as _re
+    for path in ["istanbul-gfs-worker/src/index.js", "istanbul-gfs-worker/src/ai-models.js",
+                 "shared/koy-climate-core.js", "site/forecast-model-table.js", "site/koy-weather-alerts.js",
+                 "site/koy.js", "site/koy.html", "site/koy-climate.js", "koy-gfs-worker/src/index.js",
+                 "web-worker/src/index.js"]:
+        assert not _re.search(r"\b40\.95\d|\b39\.00[6-7]\d", read(path)), path + " Köy koordinatı içermemeli"
     assert 'id="koy-aifs-four-cycle"' in koy_html
     assert 'id="koy-aifs-comparison-container"' in koy_html
     assert 'id="koy-chart-model-buttons"' in koy_html
@@ -464,8 +469,8 @@ def main() -> None:
     assert 'timeZone: "UTC"' in forecast_table
     # Required cycle-clock contract: 12Z F003=15:00 TSİ; F006=18:00 TSİ.
     assert "12Z F003 = 15:00 TSİ" in forecast_table
-    assert "forecast-model-table.js?v=20261208-inceleme-1" in index
-    assert "koy.js?v=20261208-mobil-1" in koy_html
+    assert "forecast-model-table.js?v=20261209-gizli-koordinat-1" in index
+    assert "koy.js?v=20261209-gizli-koordinat-1" in koy_html
     live_monitor = read("scripts/live-site-visual-monitor.js")
     assert "assertF003Clock" in live_monitor
     assert 'assertF003Clock(report.viewports[view.name], "homepage " + view.name)' in live_monitor

@@ -1,6 +1,9 @@
 import fs from "node:fs";
 import vm from "node:vm";
 import assert from "node:assert/strict";
+// Köy koordinatı depoda yoktur; sahte test değerleri sunucunun yazdığı data-latitude/longitude gibi gelir.
+const TEST_KOY = { latitude: "40.123456", longitude: "39.654321" };
+const koyPoint = id => id === "kar-penceresi" ? { dataset: TEST_KOY } : null;
 const plain = html => String(html).replace(/<span class="weather-alert-model">([^<]+)<\/span>/g, "$1: ").replace(/<\/span><\/span>/g, "\n").replace(/<[^>]+>/g, "");
 
 const rulesSource = fs.readFileSync("site/precipitation-type.js", "utf8");
@@ -19,7 +22,7 @@ const sandbox = {
   document: {
     readyState: "loading",
     addEventListener() {},
-    getElementById() { return null; }
+    getElementById(id) { return koyPoint(id); }
   },
   console: { warn() {} },
   CustomEvent: class CustomEvent {
@@ -33,7 +36,7 @@ assert.ok(api && typeof api.evaluateTableSnapshot === "function");
 
 const runId = "2026-12-04T00:00:00Z";
 const now = Date.parse(runId);
-const coordinates = { latitude: KOY_LAT_REMOVED, longitude: KOY_LON_REMOVED };
+const coordinates = { latitude: Number(TEST_KOY.latitude), longitude: Number(TEST_KOY.longitude) };
 const gfsRows = [];
 const aifsRows = [];
 for (let lead = 3; lead <= 180; lead += 3) {
@@ -160,7 +163,7 @@ assert.equal(api.evaluateTableSnapshot({ ...snapshot, locationName: "istanbul" }
       document: {
         readyState: "complete",
         addEventListener() {},
-        getElementById(id) { return elements[id] || null; }
+        getElementById(id) { return elements[id] || koyPoint(id); }
       },
       console: { warn() {} },
       CustomEvent: class CustomEvent {

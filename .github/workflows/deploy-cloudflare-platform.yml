@@ -15,6 +15,8 @@ on:
       - "web-worker/**"
       - "istanbul-gfs-worker/**"
       - "shared/meteopt-source.js"
+      - "shared/koy-config.js"
+      - "shared/koy-redact.js"
       - "gfs/notifications/**"
       - "gfs/**"
       - "!gfs/notifications/telegram-sent/**"
@@ -345,6 +347,28 @@ jobs:
           sed -i "s/__D1_DATABASE_ID__/$D1_ID/" wrangler.jsonc
           wrangler d1 migrations apply gfs-watch-web-analytics --remote --config wrangler.jsonc
           printf '%s' "$ADMIN_PASSWORD" | wrangler secret put ADMIN_PASSWORD --config wrangler.jsonc
+
+      - name: Configure Köy coordinate secrets (fail closed)
+        working-directory: source/web-worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          KOY_LATITUDE: ${{ secrets.KOY_LATITUDE }}
+          KOY_LONGITUDE: ${{ secrets.KOY_LONGITUDE }}
+        run: |
+          set -euo pipefail
+          if [ -n "$KOY_LATITUDE" ] && [ -n "$KOY_LONGITUDE" ]; then
+            printf '%s' "$KOY_LATITUDE" | wrangler secret put KOY_LATITUDE --config wrangler.jsonc
+            printf '%s' "$KOY_LONGITUDE" | wrangler secret put KOY_LONGITUDE --config wrangler.jsonc
+          else
+            SECRETS="$(wrangler secret list --config wrangler.jsonc)"
+            if echo "$SECRETS" | grep -q '"KOY_LATITUDE"' && echo "$SECRETS" | grep -q '"KOY_LONGITUDE"'; then
+              echo "KOY_LATITUDE / KOY_LONGITUDE GitHub secrets are not set; using the secrets already stored on the Worker."
+            else
+              echo "::error::KOY_LATITUDE / KOY_LONGITUDE are not configured (GitHub secrets or Worker secrets). Refusing to deploy a Worker that cannot serve Köy; the running version stays live."
+              exit 1
+            fi
+          fi
 
       - name: Deploy Cloudflare Worker + Static Assets
         working-directory: source/web-worker

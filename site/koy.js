@@ -199,7 +199,7 @@ function buildVirtualHomeHistory(source){
  return {...source,schema:"koy-mgm.virtual-home-history.v1",station_id:"KOY-EV-363M",station_name:"Köy Ev",source_station_name:"Çanakçı",source_station_elevation_m:MGM_STATION_ELEVATION_M,elevation_m:HOME_ELEVATION_M,elevation_delta_m:HOME_DELTA_M,adjustment_method:"6.5 K/km environmental lapse rate",feels_like_24h_min_c:feels.length?Number(Math.min(...feels).toFixed(1)):null,feels_like_24h_max_c:feels.length?Number(Math.max(...feels).toFixed(1)):null,samples};
 }
 // Köy GFS uses one canonical MeteoPT source point only.
-// Coordinate: KOY_LAT_REMOVED°N, KOY_LON_REMOVED°E.
+// Coordinate: not kept in the repository; the server writes it into the page (see KOY_POINT).
 // IMPORTANT: raw GFS values are passed through unchanged. No altitude,
 // temperature, pressure, humidity, wind, precipitation or other correction
 // is applied to the GFS dataset used by the table, charts or briefing.
@@ -261,10 +261,21 @@ function koyWindBadge(speedKmh,directionDeg){
  return "";
 }
 // Gün doğumu / batımı: Köy'ün kendi koordinatları (MeteoPT GFS noktası).
-const KOY_LATITUDE=KOY_LAT_REMOVED,KOY_LONGITUDE=KOY_LON_REMOVED;
+// Köy koordinatı depoda ve herkese açık dosyalarda yoktur: sunucu, yetkili /koy sayfasına
+// #kar-penceresi data-latitude / data-longitude olarak yazar. Yoksa null kalır.
+const KOY_POINT=(()=>{
+ const section=document.getElementById("kar-penceresi");
+ const lat=section&&section.dataset.latitude,lon=section&&section.dataset.longitude;
+ const latitude=lat===undefined||lat===""?NaN:Number(lat),longitude=lon===undefined||lon===""?NaN:Number(lon);
+ return Number.isFinite(latitude)&&Number.isFinite(longitude)?{latitude,longitude}:null;
+})();
+const KOY_LATITUDE=KOY_POINT?KOY_POINT.latitude:null,KOY_LONGITUDE=KOY_POINT?KOY_POINT.longitude:null;
+function koySourceUrl(){
+ return "https://www.meteopt.com/modelos/gfs"+(KOY_POINT?"?lat="+KOY_POINT.latitude+"&lon="+KOY_POINT.longitude:"");
+}
 function updateStationSky(){
  const line=$("station-sun-times"),api=window.IstanbulSky;
- if(!line||!api||typeof api.istanbulSky!=="function")return;
+ if(!line||!api||typeof api.istanbulSky!=="function"||!KOY_POINT)return;
  line.textContent=api.istanbulSky(new Date(),KOY_LATITUDE,KOY_LONGITUDE).text;
 }
 updateStationSky();
@@ -1001,7 +1012,7 @@ async function renderKoyAifsFourCycle(force=false){
  aifsComparisonBusy=true;
  aifsComparisonLastAt=Date.now();
  const status=$("koy-aifs-comparison-status");
- const expectedLat=KOY_LAT_REMOVED,expectedLon=KOY_LON_REMOVED;
+ const expectedLat=KOY_LATITUDE,expectedLon=KOY_LONGITUDE;
  let configured=String(window.ISTANBUL_GFS_API_BASE||window.GFS_WATCH_API_BASE||window.location.origin);
  while(configured.endsWith("/"))configured=configured.slice(0,-1);
  const bases=[configured,"https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev"]
@@ -1014,7 +1025,11 @@ async function renderKoyAifsFourCycle(force=false){
     if(!response.ok)throw Error("HTTP "+response.status);
     const doc=await response.json();
     if(doc.ok!==true)throw Error(doc.error||"AIFS verisi kullanılamıyor");
-    if(!Number.isFinite(Number(doc.location?.latitude))||!Number.isFinite(Number(doc.location?.longitude))||Math.abs(Number(doc.location.latitude)-expectedLat)>1e-10||Math.abs(Number(doc.location.longitude)-expectedLon)>1e-10){
+    // Genel API yanıtlarında Köy koordinatı silinir (null). Varsa ve Köy noktasıyla uyuşmuyorsa
+    // (ör. İstanbul verisi) reddedilir.
+    const docLat=doc.location?.latitude,docLon=doc.location?.longitude;
+    const docHasPoint=docLat!==null&&docLat!==undefined&&docLon!==null&&docLon!==undefined;
+    if(!doc.location||(docHasPoint&&(!KOY_POINT||Math.abs(Number(docLat)-expectedLat)>1e-10||Math.abs(Number(docLon)-expectedLon)>1e-10))){
       throw Error("AIFS koordinatı Köy için tanımlanan noktayla eşleşmiyor");
     }
     const runs=(doc.models?.aifs?.runs||[]).slice(-4);
@@ -1079,10 +1094,10 @@ async function refresh(){if(busy)return;busy=true;renderKoyAifsFourCycle();
   f180={
    ...results[2].value,
    source_mode:"meteopt-f72-fallback",
-   source_url:"https://www.meteopt.com/modelos/gfs?lat=KOY_LAT_REMOVED&lon=KOY_LON_REMOVED"
+   source_url:koySourceUrl()
   };
  }
- // Canonical Köy source: MeteoPT GFS at KOY_LAT_REMOVED, KOY_LON_REMOVED.
+ // Canonical Köy source: MeteoPT GFS at the Köy point (coordinate supplied by the server).
  // Prefer the live F180 endpoint. If it is temporarily unavailable, use the
  // newest completed MeteoPT run from the same comparison payload so the table
  // does not go blank. This fallback never switches to another source.
@@ -1095,7 +1110,7 @@ async function refresh(){if(busy)return;busy=true;renderKoyAifsFourCycle();
   if(completed.length)f180={
    ...completed[0],
    source_mode:"meteopt-archived-fallback",
-   source_url:"https://www.meteopt.com/modelos/gfs?lat=KOY_LAT_REMOVED&lon=KOY_LON_REMOVED"
+   source_url:koySourceUrl()
   };
  }
  if(f180){
