@@ -30,7 +30,7 @@ export function buildWindyUrl(env, reading) {
     // API v2 accepts either time=now or ts; use the measured observation timestamp only.
     ts: String(timestamp),
     temp: String(round1(reading.temperature_c)),
-    humidity: String(Math.round(reading.humidity_percent)),
+    rh: String(Math.round(reading.humidity_percent)),
     dewpoint: String(round1(dewPointC(reading.temperature_c, reading.humidity_percent))),
     softwaretype: "gfs-watch-balkon-api"
   });
