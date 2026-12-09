@@ -56,10 +56,11 @@ function context() {
 assert.match(app, /precipitationWord\(precipKind\)\+" · "\+fmt\(rain1h,1\)\+" mm \/ son 1 saat"/, "station badge uses the precipitation type word");
 assert.match(app, /stationWeatherSymbol\(rain1h,precipKind\)/, "station icon follows the precipitation type");
 
-// --- 2. Heavy ECMWF warning names the type ----------------------------------------------
+// --- 2. Heavy ECMWF warning: MGM 12-hour classes (rain 21 mm, snow/sleet 5 mm) and the type word ---
 {
   const run0 = Date.parse("2026-12-06T12:00:00Z");
-  const run = (temp, humidity) => {
+  // `mmByHour` maps a forecast hour to the 3-hour precipitation of that step.
+  const run = (temp, humidity, mmByHour) => {
     const nodes = {};
     const el = id => nodes[id] || (nodes[id] = { textContent: "", innerHTML: "", hidden: true, dataset: {} });
     const RealDate = Date, fixed = RealDate.parse("2026-12-07T05:00:00Z");
@@ -78,22 +79,37 @@ assert.match(app, /stationWeatherSymbol\(rain1h,precipKind\)/, "station icon fol
       sandbox
     );
     const points = [];
-    for (let h = 3; h <= 60; h += 3) {
+    for (let h = 3; h <= 120; h += 3) {
       points.push({
         forecast_hour: h, valid_time_utc: new Date(run0 + h * 3600000).toISOString(),
         temperature_2m_c: temp, humidity_2m_percent: humidity,
-        precipitation_interval_mm: h === 36 ? 2.3 : 0, precipitation_interval_hours: 3
+        precipitation_interval_mm: mmByHour[h] || 0, precipitation_interval_hours: 3
       });
     }
     sandbox.__api.setLoaded();
     sandbox.__api.renderRainWindow(sandbox.__api.ecmwfRainPoints({ forecasts: points }));
-    return el("rain-brief-heavy").textContent;
+    const node = el("rain-brief-heavy");
+    return node.hidden ? "" : node.textContent;
   };
-  assert.match(run(0.5, 92), /^Kuvvetli kar uyarısı: .* 2,30 mm \/ 3 saat \(2,00 mm üzeri\) tahmin ediliyor\.$/);
-  assert.match(run(2, 95), /^Kuvvetli sulu kar uyarısı: /);
-  assert.match(run(9, 80), /^Kuvvetli yağış uyarısı: /);
-  // Without humidity the type is unknown and the old neutral wording stays.
-  assert.match(run(0.5, NaN), /^Kuvvetli yağış uyarısı: /);
+  // Old behaviour (2 mm in 3 h = "kuvvetli") is gone: a light 2.3 mm step raises no heavy warning.
+  assert.equal(run(9, 80, { 36: 2.3 }), "");
+  assert.equal(run(0.5, 92, { 36: 2.3 }), "", "2.3 mm snow is below the 5 mm snow threshold");
+  // Snow / sleet reach "kuvvetli" at 5 mm in 12 hours.
+  assert.match(run(0.5, 92, { 36: 3, 39: 3 }), /^Kuvvetli kar uyarısı: .* 6,0 mm \/ 6 saat \(5 mm ve üzeri\) tahmin ediliyor\.$/);
+  assert.match(run(2, 95, { 36: 6 }), /^Kuvvetli sulu kar uyarısı: /);
+  // Rain: 20 mm in 12 h is not heavy; 21 mm is. Sums count across consecutive steps.
+  assert.equal(run(9, 80, { 36: 7, 39: 7, 42: 6 }), "");
+  assert.match(run(9, 80, { 36: 7, 39: 7, 42: 7 }), /^Kuvvetli yağış uyarısı: .* 21,0 mm \/ 9 saat \(21 mm ve üzeri\) tahmin ediliyor\.$/);
+  // Without humidity the type is unknown and the neutral wording stays (rain threshold applies).
+  assert.match(run(0.5, NaN, { 36: 8, 39: 8, 42: 8 }), /^Kuvvetli yağış uyarısı: /);
+  // A minor early shower must not replace the real event: the warning names the later heavy window.
+  const early = run(9, 80, { 18: 2.5, 36: 0, 69: 12.9, 72: 12.8, 75: 4.7 });
+  assert.match(early, /^Kuvvetli yağış uyarısı: /);
+  assert.match(early, /30,4 mm/);
+  assert.doesNotMatch(early, /Perşembe/, "the early 2.5 mm shower is not the warning event");
+  // Two separate qualifying events: the earlier one is reported first.
+  const two = run(9, 80, { 36: 11, 39: 11, 90: 12, 93: 12 });
+  assert.match(two, /22,0 mm/);
 }
 
 // --- 3. Rain chart shares the temperature chart's hourly axis ----------------------------

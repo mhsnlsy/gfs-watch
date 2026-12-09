@@ -541,6 +541,7 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
 </style>
 <link rel="stylesheet" href="./desktop-layout.css?v=20261205-desktop-3&app=1.6.1">
 <link rel="stylesheet" href="./site-fixes.css?v=20261208-inceleme-1">
+<link rel="stylesheet" href="./day-summary.css?v=20261209-ozet-1">
 </head>
 <body>
   <header class="shell topbar">
@@ -549,6 +550,7 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
     <div class="top-right"><div class="model-picker" role="group" aria-label="Tahmin modeli" hidden style="display:none!important"><button type="button" id="model-gfs-button" class="active" aria-pressed="true" aria-label="GFS · Anasayfanın varsayılan modeli" title="Anasayfa her açıldığında GFS seçilir">GFS</button></div><button type="button" id="push-toggle" class="push-top" hidden></button><span class="version" data-app-identity-source="./version.json"><span data-app-name>İstanbul Havası</span> <span data-app-version>1.6.1</span></span></div>
   </header>
   <main class="shell" data-ui-build="responsive-2026-11-22-istanbul-climatology-v1">
+    <section class="day-summary" id="day-summary" aria-label="Kısa özet: şimdi, bugün, yarın, hafta sonu" aria-live="off"></section>
     <section class="dashboard-top" aria-label="İstanbul canlı gözlem ve GFS tahmini">
   <div class="dashboard-left">
     <article class="weather-card station-card" id="balmumcu" role="region" aria-labelledby="station-card-title">
@@ -910,7 +912,9 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
   <script src="./gfs-comparison-tooltip.js?v=20261208-inceleme-1&app=1.6.1" defer></script>
     <script type="module" src="./istanbul-sky.js?v=20261111-station-weather-icons-1"></script>
     <script src="./desktop-layout.js?v=20261205-desktop-2&app=1.6.1" defer></script>
-    <script src="./home-app.js?v=20261208-inceleme-1&app=1.6.1" defer></script>
+    <script src="./day-summary.js?v=20261209-ozet-1" defer></script>
+    <script src="./land-mask.js?v=20261209-kara-maske-1" defer></script>
+    <script src="./home-app.js?v=20261209-kara-siklon-1&app=1.6.1" defer></script>
     <script src="./snow-window.js?v=20261209-gizli-koordinat-1" defer></script>
     <script src="./air-quality.js?v=20261209-gizli-koordinat-1" defer></script>
     <script src="./sea-card.js?v=20261206-deniz-1" defer></script>

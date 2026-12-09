@@ -1346,7 +1346,9 @@ async function loadGithubPressureCentersKoy(){
     const payload=await response.json();
     // Wind-confirmed "cyclones" above 1020 hPa are wind vortices inside a ridge, not cyclones.
     const centers=(payload&&payload.analysis&&Array.isArray(payload.analysis.centers)?payload.analysis.centers:[])
-      .filter(c=>!(c&&c.type==="low"&&c.classification==="surface_wind_confirmed_cyclonic_vortex"&&Number(c.pressure_hpa)>1020));
+      .filter(c=>!(c&&c.type==="low"&&c.classification==="surface_wind_confirmed_cyclonic_vortex"&&Number(c.pressure_hpa)>1020))
+      // Lows centred over land are not shown (same rule as the main page); unknown cells are kept.
+      .filter(c=>!(c&&c.type==="low"&&window.GFSLandMask&&window.GFSLandMask.isLand(c.latitude,c.longitude)===true));
     renderPressureTextKoy(centers);
   }catch(error){list.innerHTML='<li class="pressure-empty">GitHub Actions basınç analizi henüz hazır değil.</li>';}
 }

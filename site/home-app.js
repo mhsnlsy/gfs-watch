@@ -231,7 +231,13 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
     // Wind-confirmed "cyclones" above this MSLP are small wind vortices inside
     // a ridge (e.g. 1023 hPa over Libya), not cyclones.
     const PRESSURE_MAX_WIND_CYCLONE_HPA=1020;
-    const pressureVisibleCenters=centers=>(Array.isArray(centers)?centers:[]).filter(c=>!(c&&c.type==="low"&&c.classification==="surface_wind_confirmed_cyclonic_vortex"&&Number(c.pressure_hpa)>PRESSURE_MAX_WIND_CYCLONE_HPA));
+    // Cyclone (low) centres over land are not shown: only lows centred on the sea are listed. A centre
+    // outside the land mask (unknown) is kept so nothing disappears by accident.
+    const pressureLowOverLand=c=>{
+      const mask=window.GFSLandMask;
+      return !!(c&&c.type==="low"&&mask&&mask.isLand(c.latitude,c.longitude)===true);
+    };
+    const pressureVisibleCenters=centers=>(Array.isArray(centers)?centers:[]).filter(c=>!(c&&c.type==="low"&&c.classification==="surface_wind_confirmed_cyclonic_vortex"&&Number(c.pressure_hpa)>PRESSURE_MAX_WIND_CYCLONE_HPA)&&!pressureLowOverLand(c));
     function pressureRegionName(latitude,longitude){
       const lat=Number(latitude),lon=Number(longitude);
       if(!Number.isFinite(lat)||!Number.isFinite(lon))return "Konum belirlenemedi";
@@ -1105,18 +1111,36 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         forecast.textContent="MeteoPT ECMWF tahmininde mevcut zamandan sonra belirgin yağış görünmüyor.";
       }
       if(heavy){
-        const significant=intervals.filter(x=>x.mm>2.00);
-        const heavyActive=significant.filter(x=>x.start<=tableClockNow&&x.end>tableClockNow);
-        const heavyNext=significant.filter(x=>x.start>tableClockNow);
-        const target=heavyActive[0]||heavyNext[0];
+        // "Kuvvetli" follows the MGM intensity classes, which are defined on a 12-hour total:
+        // rain 21 mm and above; snow / sleet 5 mm water equivalent (about 5 cm, MGM "kuvvetli kar").
+        // A window starts at every clearly rainy step (>= 1 mm) and the earliest window that reaches
+        // the threshold is reported, so a minor early shower can never hide or replace the real event.
+        const HEAVY_WINDOW_MS=12*3600000,HEAVY_RAIN_MM=21,HEAVY_SNOW_MM=5;
+        const kindOfStep=x=>{
+          const wb=typeof calculateWetBulb==="function"&&Number.isFinite(x.tempC)&&Number.isFinite(x.humidity)?calculateWetBulb(x.tempC,x.humidity):null;
+          return typeof precipitationKind!=="function"?"unknown":precipitationKind(x.mm,Number.isFinite(x.tempC)?x.tempC:null,wb);
+        };
+        const ordered=intervals.slice().sort((a,b)=>a.start-b.start);
+        let target=null;
+        for(const first of ordered){
+          if(first.mm<1)continue;
+          const members=ordered.filter(x=>x.start>=first.start&&x.end<=first.start+HEAVY_WINDOW_MS);
+          const total=members.reduce((sum,x)=>sum+x.mm,0);
+          const peak=members.reduce((best,x)=>x.mm>best.mm?x:best,members[0]);
+          const kind=kindOfStep(peak);
+          const threshold=kind==="snow"||kind==="mixed"?HEAVY_SNOW_MM:HEAVY_RAIN_MM;
+          if(total>=threshold){
+            const last=members[members.length-1];
+            target={first,total,kind,threshold,hours:Math.max(1,Math.round((last.end-first.start)/3600000))};
+            break;
+          }
+        }
         if(target){
-          const when=target.start<=tableClockNow?"Şu anda":" "+dateTime(target.end)+" itibarıyla";
+          const when=target.first.start<=tableClockNow?"Şu anda":" "+dateTime(target.first.end)+" itibarıyla";
           heavy.hidden=false;
-          // Tür, tablo satırının kendi sıcaklığı ve nemiyle (ıslak termometre) belirlenir; veri yoksa "yağış" kalır.
-          const targetWetBulb=typeof calculateWetBulb==="function"&&Number.isFinite(target.tempC)&&Number.isFinite(target.humidity)?calculateWetBulb(target.tempC,target.humidity):null;
-          const targetKind=typeof precipitationKind!=="function"?"unknown":precipitationKind(target.mm,Number.isFinite(target.tempC)?target.tempC:null,targetWetBulb);
-          const heavyWord=targetKind==="snow"?"kar":targetKind==="mixed"?"sulu kar":"yağış";
-          heavy.textContent="Kuvvetli "+heavyWord+" uyarısı: "+when+" "+fmt(target.mm,2)+" mm / "+target.hours+" saat (2,00 mm üzeri) tahmin ediliyor.";
+          // Tür, penceredeki en yoğun tablo satırının sıcaklığı ve nemiyle (ıslak termometre) belirlenir; veri yoksa "yağış" kalır.
+          const heavyWord=target.kind==="snow"?"kar":target.kind==="mixed"?"sulu kar":"yağış";
+          heavy.textContent="Kuvvetli "+heavyWord+" uyarısı: "+when+" "+fmt(target.total,1)+" mm / "+target.hours+" saat ("+target.threshold+" mm ve üzeri) tahmin ediliyor.";
         }else{
           heavy.textContent="";
           heavy.hidden=true;
@@ -1185,6 +1209,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       hit.addEventListener("keydown",e=>{if(!["ArrowLeft","ArrowRight"].includes(e.key))return;e.preventDefault();let i=coords.findIndex(p=>p.x===Number(dot.getAttribute("cx")));if(i<0)i=0;i=Math.max(0,Math.min(coords.length-1,i+(e.key==="ArrowRight"?1:-1)));show(coords[i],{clientX:window.innerWidth/2,clientY:Math.max(80,window.innerHeight/2)});});
     }
     function renderStationTemperatureTrend(samples,stationName){
+      if(window.GFSDaySummary)window.GFSDaySummary.setObserved(samples);
       stationName=stationName||"İstasyon";const holder=$("station-temperature-trend"),meta=$("station-trend-meta");if(!holder)return;
       const now=Date.now(),windowMs=86400000,bucketMs=600000;
       // Standardize the station time axis: exact hour boundaries, shared by temperature and rain.
@@ -3335,6 +3360,7 @@ if(typeof renderBriefing==="function")renderBriefing();
       $("ecmwf-updated-chip").textContent="Yayınlandı · "+timeTR(document.updated_at_utc);
       $("ecmwf-valid-until").textContent="Son geçerlilik: "+new Intl.DateTimeFormat("tr-TR",{timeZone:"UTC",day:"2-digit",month:"2-digit"}).format(new Date(document.forecast_valid_until_utc));
       renderDaily(viewData.daily_summary,"ecmwf-daily-grid");
+      if(window.GFSDaySummary)window.GFSDaySummary.setDaily(viewData.daily_summary);
       renderEcmwfReportImages(document);
       renderFindings(viewData.regional_pressure_analysis&&viewData.regional_pressure_analysis.findings,first.mslp&&first.mslp.mean_hpa,"ecmwf-pressure-findings");
     }
