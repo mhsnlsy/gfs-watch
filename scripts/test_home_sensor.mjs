@@ -115,6 +115,13 @@ assert.equal(shouldPollNow(Date.parse("2026-12-06T20:59:00Z")), true);
   assert.equal(apiEnvelope.pressure_pa, 101440);
   assert.equal(apiEnvelope.wind_speed_ms, 0.7);
   assert.equal(apiEnvelope.precipitation_1h_mm, 0);
+  const northWind = windyFieldsFromBalkon({
+    status: "live", is_stale: false,
+    observed_at_utc: "2026-12-09T20:54:00.000Z",
+    pressure_hpa: 1014.4, wind_speed_10m_kmh: 2.52,
+    wind_direction_degrees: 360, precipitation_1h_mm: 0
+  }, now);
+  assert.equal(northWind.wind_direction_degrees, 0, "360° north must be sent as 0°");
   const slightlyFuture = windyFieldsFromBalkon({
     status: "live", is_stale: false,
     observed_at_utc: "2026-12-09T20:58:00.000Z",
@@ -168,7 +175,8 @@ console.log("home sensor tests passed");
   assert.equal(url.searchParams.get("action"), "updateraw");
   assert.equal(url.searchParams.get("dateutc"), "now");
   assert.equal(url.searchParams.get("tempf"), "37.9");
-  assert.equal(url.searchParams.get("humidity"), "80");
+  assert.equal(url.searchParams.get("rh"), "80");
+  assert.equal(url.searchParams.has("humidity"), false);
   assert.ok(Math.abs(dewPointC(20, 50) - 9.3) < 0.1);
   // Yapılandırma yoksa ağa hiç çıkılmaz ve fırlatılmaz.
   assert.deepEqual(await pushToWstatmap({}, { temperature_c: 1, humidity_percent: 50 }), { ok: false, skipped: true });
