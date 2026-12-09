@@ -654,6 +654,58 @@ async function snapshotAnalyticsDay(env, day) {
 
 const BASIT_HOST = "basit.istanbulunhavasi.com";
 
+// /koy sayfası gizlidir: yalnızca KOY_KEY secret'ı ile üretilen çerezi taşıyan
+// cihazlar görür. Kalıcı link: /koy?k=<KOY_KEY> (ilk girişte çerez bırakır).
+// KOY_KEY tanımlı değilse kapı devre dışıdır (sayfa kesintisiz açık kalır).
+const KOY_COOKIE = "koy_access";
+const KOY_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
+
+async function sha256Hex(text) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function safeEqual(a, b) {
+  const [ha, hb] = await Promise.all([sha256Hex(String(a)), sha256Hex(String(b))]);
+  let diff = 0;
+  for (let i = 0; i < ha.length; i++) diff |= ha.charCodeAt(i) ^ hb.charCodeAt(i);
+  return diff === 0;
+}
+
+async function koyGate(request, env, url) {
+  if (!env.KOY_KEY) return null;
+  const token = await sha256Hex("koy-access:" + env.KOY_KEY);
+  const cookies = request.headers.get("Cookie") || "";
+  const match = cookies.match(new RegExp("(?:^|;\\s*)" + KOY_COOKIE + "=([a-f0-9]{64})"));
+  if (match && await safeEqual(match[1], token)) return null;
+
+  const key = url.searchParams.get("k");
+  if (key && await safeEqual(key, env.KOY_KEY)) {
+    const clean = new URL(url);
+    clean.searchParams.delete("k");
+    clean.pathname = "/koy";
+    return new Response(null, {
+      status: 302,
+      headers: {
+        Location: clean.pathname + clean.search + clean.hash,
+        "Set-Cookie": `${KOY_COOKIE}=${token}; Path=/; Max-Age=${KOY_COOKIE_MAX_AGE}; HttpOnly; Secure; SameSite=Lax`,
+        "Cache-Control": "no-store",
+        "X-Robots-Tag": "noindex, nofollow",
+      },
+    });
+  }
+
+  return new Response("Not found", {
+    status: 404,
+    headers: {
+      "Content-Type": "text/plain; charset=utf-8",
+      "Cache-Control": "no-store",
+      "CDN-Cache-Control": "no-store",
+      "X-Robots-Tag": "noindex, nofollow",
+    },
+  });
+}
+
 export default {
   async scheduled(controller, env, ctx) {
     const now = new Date(controller.scheduledTime || Date.now());
@@ -710,6 +762,11 @@ export default {
       if (target && validWeatherShareId(shareId)) {
         return serveDirectAlertSharePage(request, env, url, shareId, target);
       }
+    }
+
+    if ((request.method === "GET" || request.method === "HEAD") && (path === "/koy" || path === "/koy.html")) {
+      const blocked = await koyGate(request, env, url);
+      if (blocked) return blocked;
     }
 
     const pageMatch = path.match(/^\/share\/([a-f0-9]{32})$/i);
