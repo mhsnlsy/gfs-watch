@@ -365,11 +365,15 @@
     });
     let sunny = null;
     for (const [key, list] of localForecastDays) {
-      const light = list.filter(h => h.isDay && h.cloud !== null);
-      const rains = list.map(h => h.rain).filter(v => v !== null);
-      const rainTotal = rains.reduce((sum, amount) => sum + amount, 0);
+      // Sadece gündüzü değerlendir: gece yağışı, gündüz güneşlenme ihtimalini iptal etmemeli.
+      const daylight = list.filter(h => h.isDay);
+      const light = daylight.filter(h => h.cloud !== null);
+      const daylightRains = daylight.map(h => h.rain).filter(v => v !== null);
+      const daylightRainTotal = daylightRains.reduce((sum, amount) => sum + amount, 0);
       const meanCloud = light.length ? light.reduce((sum, h) => sum + h.cloud, 0) / light.length : 100;
-      if (rains.length && rainTotal < 0.2 && light.length && meanCloud < 50) {
+      // Yeterli gündüz verisi yoksa o günü güneşli diye işaretleme.
+      const enoughDaylightData = daylight.length >= 4 && light.length >= 4 && daylightRains.length >= 4;
+      if (enoughDaylightData && daylightRainTotal < 0.2 && meanCloud < 50) {
         sunny = { key, ms: list[0].ms };
         break;
       }
