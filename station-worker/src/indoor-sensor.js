@@ -96,12 +96,27 @@ export async function ingestIndoor(env, request) {
   const parsed = parseIndoorPayload(payload);
   if (parsed.error) return { status: 400, body: { ok: false, error: parsed.error } };
   const r = parsed.record;
-  await env.STATIONS_DB.prepare(
+  const insertResult = await env.STATIONS_DB.prepare(
     "INSERT OR IGNORE INTO indoor_sensor_history " +
     "(observed_at_utc, received_at_utc, temperature_c, humidity_percent, battery_percent, battery_mv) " +
     "VALUES (?, ?, ?, ?, ?, ?)"
   ).bind(r.observed_at_utc, r.received_at_utc, r.temperature_c, r.humidity_percent, r.battery_percent, r.battery_mv).run();
-  return { status: 200, body: { ok: true, stored: r } };
+
+  // Publish only when D1 confirms a genuinely new row. Connected pages receive
+  // this event over WebSocket; no client-side polling is needed.
+  if (Number(insertResult?.meta?.changes || 0) > 0 && env.INDOOR_EVENTS) {
+    try {
+      const id = env.INDOOR_EVENTS.idFromName("indoor-sensor");
+      await env.INDOOR_EVENTS.get(id).fetch("https://indoor-events.internal/publish", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ observed_at_utc: r.observed_at_utc })
+      });
+    } catch (error) {
+      console.warn("[INDOOR EVENTS] publish failed:", error?.message || error);
+    }
+  }
+  return { status: 200, body: { ok: true, stored: r, new_record: Number(insertResult?.meta?.changes || 0) > 0 } };
 }
 
 export async function getIndoorCurrent(env, nowMs = Date.now()) {
