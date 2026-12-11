@@ -330,6 +330,23 @@
     return end < 0 ? L.allDay(word) : L.until(word, clock(next[end].ms));
   }
 
+  function showSummarySlide(index) {
+    const slides = [...$("slides").children];
+    const dots = [...$("dots").querySelectorAll("button[data-slide]")];
+    if (!slides.length || !dots.length) return;
+    const active = Math.max(0, Math.min(slides.length - 1, Number(index) || 0));
+    slides.forEach((slide, i) => {
+      const selected = i === active;
+      slide.classList.toggle("active", selected);
+      slide.setAttribute("aria-hidden", String(!selected));
+    });
+    dots.forEach((dot, i) => {
+      const selected = i === active;
+      dot.classList.toggle("on", selected);
+      dot.setAttribute("aria-pressed", String(selected));
+    });
+  }
+
   function renderSummary(todayIndex) {
     const lowest = Math.min(...shown.slice(0, 24).map(h => h.temp));
     $("lead").textContent = L.lead(rainSentence(), deg(lowest));
@@ -348,9 +365,12 @@
       [L.tomorrowTitle, diff === null ? L.noData : diff === 0 ? L.sameMax : L.diffText(dec(Math.abs(diff)), diff > 0)],
       [L.windTitle, L.windText(weekday(gust.ms), clock(gust.ms), Math.round(gust.wind || 0))],
     ];
-    $("slides").innerHTML = slides.map(([title, text]) => '<div class="slide"><h3>' + title + "</h3><p>" + text + "</p></div>").join("");
-    $("dots").innerHTML = slides.map((_, i) => '<i class="' + (i ? "" : "on") + '"></i>').join("");
-    $("slides").scrollLeft = 0;
+    $("slides").innerHTML = slides.map(([title, text], i) =>
+      '<article class="slide' + (i === 0 ? " active" : "") + '" data-slide="' + i + '" aria-hidden="' + (i !== 0) + '">' +
+      "<h3>" + title + "</h3><p>" + text + "</p></article>").join("");
+    $("dots").innerHTML = slides.map((_, i) =>
+      '<button type="button" class="dot' + (i === 0 ? " on" : "") + '" data-slide="' + i +
+      '" aria-label="' + (i + 1) + '. özeti göster" aria-pressed="' + (i === 0) + '"></button>').join("");
   }
 
   function dayKind(list) {
@@ -555,7 +575,6 @@
 
     enableHorizontalScroll(strip);
     enableHorizontalScroll($("rain"));
-    enableHorizontalScroll($("slides"));
 
     ["touchstart", "pointerdown", "wheel"].forEach(type =>
       strip.addEventListener(type, () => { touched = true; }, { passive: true })
@@ -576,10 +595,20 @@
       $("rain").scrollLeft = 0;
       showHour(0);
     });
-    $("slides").addEventListener("scroll", () => {
-      const at = Math.round($("slides").scrollLeft / $("slides").clientWidth);
-      [...$("dots").children].forEach((dot, i) => dot.classList.toggle("on", i === at));
-    }, { passive: true });
+    $("dots").addEventListener("click", event => {
+      const dot = event.target.closest("button[data-slide]");
+      if (dot) showSummarySlide(Number(dot.dataset.slide));
+    });
+    $("dots").addEventListener("keydown", event => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      const dots = [...$("dots").querySelectorAll("button[data-slide]")];
+      const current = dots.indexOf(document.activeElement);
+      if (current < 0 || !dots.length) return;
+      event.preventDefault();
+      const next = (current + (event.key === "ArrowRight" ? 1 : -1) + dots.length) % dots.length;
+      dots[next].focus();
+      showSummarySlide(next);
+    });
     window.addEventListener("resize", () => {
       if (shown[selected] && canvas.width !== canvas.clientWidth) showHour(selected);
     });
