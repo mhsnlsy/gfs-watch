@@ -1,0 +1,30 @@
+name: Check phone barometer (Balkon pressure)
+
+# Read-only check of what the site has received from the phone barometer.
+# Runs on demand; changes nothing.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      STATIONS_API: https://gfs-watch-stations.muhsin-ulusoy.workers.dev/api
+    steps:
+      - name: Phone pressure current and history
+        run: |
+          set -uo pipefail
+          for path in "pressure" "stations/balkon"; do
+            sep='?'; case "$path" in *\?*) sep='&';; esac
+            code="$(curl --silent --show-error --max-time 25 -o "$RUNNER_TEMP/out.json" -w '%{http_code}' "$STATIONS_API/$path${sep}check=$(date +%s)" || echo 000)"
+            echo "== /api/$path HTTP $code"
+            node -e '
+              const fs=require("fs"); let d; try{d=JSON.parse(fs.readFileSync(process.argv[1],"utf8"))}catch(e){console.log(fs.readFileSync(process.argv[1],"utf8").slice(0,2000));process.exit(0)}
+              if(d.station){const s=d.station;d={ok:d.ok,pressure_source:s.pressure_source,pressure_source_label:s.pressure_source_label,actual_station_pressure_hpa:s.actual_station_pressure_hpa,mgm_pressure_hpa:s.mgm_pressure_hpa,phone_pressure_observed_at_utc:s.phone_pressure_observed_at_utc,phone_pressure_age_minutes:s.phone_pressure_age_minutes,phone_pressure_raw_hpa:s.phone_pressure_raw_hpa,phone_pressure_offset_hpa:s.phone_pressure_offset_hpa,source:s.source,temperature_2m_c:s.temperature_2m_c}}
+              const t=JSON.stringify(d,null,1); console.log(t.length>4000?t.slice(0,4000)+"\n...":t);
+            ' "$RUNNER_TEMP/out.json"
+          done
