@@ -34,6 +34,7 @@ const stripHtml = s => String(s || "").replace(/<[^>]*>/g, " ").replace(/&amp;/g
   .replace(/&#0?39;/g, "'").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
 
 const buildings = loadBuildings();
+const problems = [];
 const titles = buildings.map(b => b.wiki);
 const pageImage = {};
 for (let i = 0; i < titles.length; i += 40) {
@@ -59,8 +60,21 @@ for (const t of titles.filter(t => !pageImage[t])) {
   if (name) pageImage[t] = "File:" + name;
 }
 
+// Hâlâ eksikse: Türkçe Vikipedi maddesinin ana görseli (trwiki), sonra Commons'ta dosya araması (ara).
+for (const b of buildings.filter(b => !pageImage[b.wiki])) {
+  if (b.trwiki) {
+    const doc = await api("tr.wikipedia.org", { action: "query", prop: "pageimages", piprop: "name", redirects: "1", titles: b.trwiki });
+    const page = doc.query.pages && doc.query.pages[0];
+    if (page && page.pageimage) { pageImage[b.wiki] = "File:" + page.pageimage; continue; }
+  }
+  if (b.ara) {
+    const doc = await api("commons.wikimedia.org", { action: "query", list: "search", srnamespace: "6", srlimit: "5", srsearch: b.ara + " filetype:bitmap" });
+    const hit = (doc.query.search || [])[0];
+    if (hit) { pageImage[b.wiki] = hit.title; problems.push(b.id + ": Commons aramasından seçildi, kontrol et (" + hit.title + ")"); }
+  }
+}
+
 const result = {};
-const problems = [];
 for (const b of buildings) {
   const file = OVERRIDES[b.id] || pageImage[b.wiki];
   if (!file) { problems.push(b.id + ": maddede ana görsel yok"); continue; }

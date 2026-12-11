@@ -134,6 +134,7 @@
       const doc = await r.json();
       if (doc && Array.isArray(doc.daily_summary) && Array.isArray(doc.forecasts)) { ecmwf = doc; ecmwfAt = Date.now(); }
     } catch (_) { /* son veriyle devam */ }
+    renderDays();
     try { if (window.GFSDayLines) cloud = await window.GFSDayLines.loadCloud(41.0907, 28.9434); } catch (_) { /* bulutsuz satırlar */ }
     renderDays();
   }

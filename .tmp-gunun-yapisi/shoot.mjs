@@ -9,7 +9,7 @@ const cases = [
   { name: "dikey-kariye", w: 540, h: 1170, q: "?gece=0&yapi=kariye" },
   { name: "gece", w: 1170, h: 540, q: "?saat=2" },
   { name: "yatay-mevlevihane", w: 1170, h: 540, q: "?gece=0&yapi=galata-mevlevihanesi" },
-  { name: "yatay-kizkulesi", w: 1170, h: 540, q: "?gece=0&yapi=kiz-kulesi" },
+  { name: "yatay-sokollu", w: 1170, h: 540, q: "?gece=0&yapi=sokollu-kadirga" },
 ];
 const errors = [];
 for (const c of cases) {

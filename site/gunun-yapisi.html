@@ -43,7 +43,7 @@ h1{font-family:"Noto Serif",Georgia,"Times New Roman",serif;font-weight:600;font
 #controls{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;gap:10px;opacity:0;pointer-events:none;transition:opacity .3s}
 #controls.show{opacity:1;pointer-events:auto}
 #controls button{font:inherit;font-size:clamp(14px,2.6vmin,24px);padding:.7em 1.1em;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.55);color:#fff;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
-#hint{position:fixed;left:50%;bottom:4vmin;transform:translateX(-50%);font-size:clamp(12px,2.2vmin,20px);background:rgba(0,0,0,.6);padding:.5em 1em;border-radius:999px;opacity:0;transition:opacity .4s;pointer-events:none}
+#hint{position:fixed;left:50%;top:max(3vmin,env(safe-area-inset-top));transform:translateX(-50%);font-size:clamp(12px,2.2vmin,20px);background:rgba(0,0,0,.6);padding:.5em 1em;border-radius:999px;opacity:0;transition:opacity .4s;pointer-events:none}
 #hint.show{opacity:1}
 /* Gece: ekran karartılır, fotoğraf neredeyse kapanır, yazılar soluklaşır. */
 body.night #photo{opacity:.18}

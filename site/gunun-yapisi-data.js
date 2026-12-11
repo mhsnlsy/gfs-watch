@@ -112,7 +112,7 @@
       metin: "Mısır'da Karnak'taki tapınak için III. Thutmose döneminde yontuldu. I. Theodosius 390'da Hipodrom'un ortasına diktirdi; dikilişini anlatan sahneler mermer kaidenin yüzlerinde görülür. Taşın yalnızca üst kısmının getirildiği düşünülür."
     },
     {
-      id: "galata-mevlevihanesi", ad: "Galata Mevlevihanesi", wiki: "Galata Mevlevi House Museum",
+      id: "galata-mevlevihanesi", ad: "Galata Mevlevihanesi", wiki: "Galata Mevlevi House Museum", trwiki: "Galata Mevlevihanesi", ara: "Galata Mevlevihanesi semahane",
       yil: "1491", semt: "Tünel",
       metin: "İstanbul'un ilk mevlevihanesi, II. Bayezid döneminde kuruldu. Ahşap semahane 18. yüzyılın sonunda III. Selim döneminde yenilendi. Divan şiirinin son büyük ustası Şeyh Galib, burada şeyhlik yaptı ve bahçedeki hazirede yatar."
     },
@@ -172,7 +172,7 @@
       metin: "Haliç kıyısındaki kilise, Viyana'da parçalar hâlinde dökme demirden üretildi ve gemilerle getirilip burada birleştirildi. Önceki ahşap kilisenin yerine yapıldı. Prefabrik demir kiliselerin dünyada ayakta kalan ender örneklerindendir."
     },
     {
-      id: "sokollu-kadirga", ad: "Sokollu Mehmed Paşa Camii (Kadırga)", wiki: "Sokollu Mehmed Pasha Mosque",
+      id: "sokollu-kadirga", ad: "Sokollu Mehmed Paşa Camii (Kadırga)", wiki: "Sokollu Mehmed Pasha Mosque", trwiki: "Sokullu Mehmed Paşa Camii", ara: "Sokollu Mehmed Pasha Mosque Kadirga",
       yil: "1571–1572", semt: "Kadırga",
       metin: "Sadrazam Sokollu Mehmed Paşa ve eşi II. Selim'in kızı Esmahan Sultan için Mimar Sinan yaptı. Eğimli bir arazide, medresesiyle birlikte avluyu çevreleyen ustaca bir yerleşime sahiptir. Mihrap ve minberin çevresinde Kâbe'den getirildiği söylenen taş parçaları vardır."
     },
