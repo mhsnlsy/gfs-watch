@@ -365,25 +365,40 @@
     });
     let sunny = null;
     for (const [key, list] of localForecastDays) {
-      // Sadece gündüzü değerlendir: gece yağışı, gündüz güneşlenme ihtimalini iptal etmemeli.
+      // "Güneşli gün", tüm günün kuru olması değil; gündüzde belirgin bir güneş aralığı bulunmasıdır.
+      // En az 3 kesintisiz gündüz saati boyunca bulutluluk ≤ %50 ve saatlik yağış ≤ 0,1 mm olmalı.
       const daylight = list.filter(h => h.isDay);
-      const light = daylight.filter(h => h.cloud !== null);
-      const daylightRains = daylight.map(h => h.rain).filter(v => v !== null);
-      const daylightRainTotal = daylightRains.reduce((sum, amount) => sum + amount, 0);
-      const meanCloud = light.length ? light.reduce((sum, h) => sum + h.cloud, 0) / light.length : 100;
-      // Yeterli gündüz verisi yoksa o günü güneşli diye işaretleme.
-      const enoughDaylightData = daylight.length >= 4 && light.length >= 4 && daylightRains.length >= 4;
-      if (enoughDaylightData && daylightRainTotal < 0.2 && meanCloud < 50) {
-        sunny = { key, ms: list[0].ms };
-        break;
+      let windowHours = [];
+      for (const h of daylight) {
+        const clearAndDry = h.cloud !== null && h.cloud <= 50 && h.rain !== null && h.rain <= 0.1;
+        if (!clearAndDry) {
+          windowHours = [];
+          continue;
+        }
+        if (windowHours.length && h.ms - windowHours[windowHours.length - 1].ms !== 3600000) {
+          windowHours = [];
+        }
+        windowHours.push(h);
+        if (windowHours.length >= 3) {
+          const first = windowHours[0];
+          const last = windowHours[windowHours.length - 1];
+          sunny = {
+            key,
+            ms: list[0].ms,
+            startMs: first.ms,
+            endMs: last.ms + 3600000
+          };
+          break;
+        }
       }
+      if (sunny) break;
     }
     const today = data.days[todayIndex], tomorrow = data.days[todayIndex + 1];
     const diff = tomorrow ? Math.round((tomorrow.max - today.max) * 10) / 10 : null;
     const gust = shown.slice(0, 24).reduce((best, h) => ((h.wind || 0) > (best.wind || 0) ? h : best));
     const slides = [
       [total >= 0.2 ? L.umbrellaYes : L.umbrellaNo, L.umbrellaText(mm(total))],
-      [L.sunnyTitle, sunny ? L.sunnyYes(weekday(sunny.ms), fmt(sunny.ms, { day: "numeric", month: "long" })) : L.sunnyNo],
+      [L.sunnyTitle, sunny ? L.sunnyYes(weekday(sunny.ms), fmt(sunny.ms, { day: "numeric", month: "long" }), clock(sunny.startMs), clock(sunny.endMs)) : L.sunnyNo],
       [L.tomorrowTitle, diff === null ? L.noData : diff === 0 ? L.sameMax : L.diffText(dec(Math.abs(diff)), diff > 0)],
       [L.windTitle, L.windText(weekday(gust.ms), clock(gust.ms), windName(gust.dir), Math.round(gust.wind || 0))],
     ];
