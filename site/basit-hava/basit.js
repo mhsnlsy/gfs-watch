@@ -384,7 +384,7 @@
       [total >= 0.2 ? L.umbrellaYes : L.umbrellaNo, L.umbrellaText(mm(total))],
       [L.sunnyTitle, sunny ? L.sunnyYes(weekdayLocal(sunny.ms)) : L.sunnyNo],
       [L.tomorrowTitle, diff === null ? L.noData : diff === 0 ? L.sameMax : L.diffText(dec(Math.abs(diff)), diff > 0)],
-      [L.windTitle, L.windText(weekday(gust.ms), clock(gust.ms), Math.round(gust.wind || 0))],
+      [L.windTitle, L.windText(weekday(gust.ms), clock(gust.ms), windName(gust.dir), Math.round(gust.wind || 0))],
     ];
     $("slides").innerHTML = slides.map(([title, text], i) =>
       '<article class="slide' + (i === 0 ? " active" : "") + '" data-slide="' + i + '" aria-hidden="' + (i !== 0) + '">' +
