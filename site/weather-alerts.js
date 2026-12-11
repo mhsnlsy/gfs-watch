@@ -178,7 +178,7 @@
     } else {
       reasons.push(
         "Yağış var; wet-bulb " + fmt(wet) + "°C ve 2 m sıcaklığı " + fmt(temp2) +
-        "°C. Wet-bulb 0,9°C'nin üzerinde ve 3,5°C'ye kadar olduğu için sulu kar bekleniyor."
+        "°C. Wet-bulb 0,9°C'nin üzerinde, 2 m sıcaklığı 3,2°C'nin altında olduğu için sulu kar bekleniyor."
       );
     }
     if (temp850 !== null && temp850 > -7) {

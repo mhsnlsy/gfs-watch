@@ -76,8 +76,21 @@ const mixed = api.evaluateForecast(doc([point(48, {
 assert.equal(mixed.snowAlerts.length, 1);
 assert.match(mixed.snowAlerts[0].type, /Deniz etkili sulu kar/);
 assert.equal(mixed.snowAlerts[0].level, "Düşük");
-assert.ok(mixed.snowAlerts[0].reasons.some(reason => reason.includes("Wet-bulb 0,9°C'nin üzerinde ve 3,5°C'ye kadar")));
+assert.ok(mixed.snowAlerts[0].reasons.some(reason => reason.includes("Wet-bulb 0,9°C'nin üzerinde, 2 m sıcaklığı 3,2°C'nin altında")));
 assert.ok(mixed.snowAlerts[0].reasons.some(reason => reason.includes("Deniz etkisi")));
+
+// User rule (2026-12-11): 2 m temperature 3.2 °C or above is rain, so no sleet alert
+// for the ECMWF 13 Dec 03 row (T2m 5.4 °C, RH 73 %, wet-bulb about 2.9 °C).
+const warmRow = api.evaluateForecast(doc([point(48, {
+  temperature_2m_c: 5.4,
+  humidity_2m_percent: 73,
+  temperature_850hpa_c: -5,
+  snowln: 250,
+  precipitation_6h_mm: 0.8,
+  wind_speed_10m_kmh: 16,
+  wind_direction_10m_deg: 176
+})]), now, sea);
+assert.equal(warmRow.snowAlerts.length, 0);
 
 // Marine support requires both wind layers >20 km/h and both directions northerly.
 {
@@ -141,9 +154,9 @@ assert.equal(api.isNortherly(270), false);
  assert.equal(warmRain.snowAlerts.length, 0);
 
 
-// 3.5 °C wet-bulb is the inclusive upper edge of the sleet range.
+// 2 m temperature 3.2 °C is rain (not below 3.2); 3.1 °C saturated is still sleet.
 const atLimit = api.evaluateForecast(doc([point(48, {
-  temperature_2m_c: 3.5,
+  temperature_2m_c: 3.2,
   humidity_2m_percent: 100,
   temperature_850hpa_c: -5,
   snowln: 300,
@@ -151,7 +164,17 @@ const atLimit = api.evaluateForecast(doc([point(48, {
   wind_speed_10m_kmh: 14,
   wind_direction_10m_deg: 35
 })]), now, sea);
-assert.equal(atLimit.snowAlerts.length, 1, "3.5 °C wet-bulb is inclusive for sleet");
+assert.equal(atLimit.snowAlerts.length, 0, "3.2 °C at 2 m is rain");
+const belowLimit = api.evaluateForecast(doc([point(48, {
+  temperature_2m_c: 3.1,
+  humidity_2m_percent: 100,
+  temperature_850hpa_c: -5,
+  snowln: 300,
+  precipitation_6h_mm: 1.0,
+  wind_speed_10m_kmh: 14,
+  wind_direction_10m_deg: 35
+})]), now, sea);
+assert.equal(belowLimit.snowAlerts.length, 1, "3.1 °C at 2 m with wet-bulb above 0.9 °C is sleet");
 
 // Any wet-bulb value above 3.5 °C must produce rain, even with a strong
 // northerly wind, warm sea and upper-air cold signal.
@@ -237,10 +260,10 @@ const aifsAtUpperSleetLimit = api.classifyAifsPoint({
   temperature_2m_c: 3.5, humidity_2m_percent: 100,
   precipitation_6h_mm: 0.5
 });
-assert.equal(aifsAtUpperSleetLimit.summary, "Sulu kar ihtimali");
+assert.equal(aifsAtUpperSleetLimit.summary, "Yağmur", "2 m temperature 3.2 °C or above is rain");
 
 
-// Wet-bulb is decisive for phase; 2 m temperature only controls accumulation.
+// Below 3.2 °C at 2 m, wet-bulb decides snow vs sleet; 2 m temperature also controls accumulation.
 assert.equal(api.classifyAifsPoint({
   temperature_2m_c: 3.0, humidity_2m_percent: 40,
   precipitation_6h_mm: 0.4

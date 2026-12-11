@@ -1,5 +1,5 @@
 // Kar penceresi: ECMWF IFS, AIFS ve GFS saatlik tahminlerinden 10 günlük kar / karla karışık yağmur şeridi.
-// Faz kararı sitedeki ortak ıslak termometre kuralıdır (< 1° kar, ≤ 3,5° karla karışık, üstü yağmur).
+// Faz kararı sitedeki ortak ıslak termometre kuralıdır (2 m sıcaklığı 3,2° ve üstü yağmur; altında ıslak termometre ≤ 0,9° kar, üstü karla karışık).
 (function (root) {
   "use strict";
 
@@ -56,7 +56,8 @@
       const c = rules.classify(mm, t, w).category;
       return c === "snow" || c === "mixed" ? c : "rain";
     }
-    return Math.round(w * 10) / 10 <= 0.9 ? "snow" : w <= 3.5 ? "mixed" : "rain";
+    if (t !== null && Math.round(t * 10) / 10 >= 3.2) return "rain";
+    return Math.round(w * 10) / 10 <= 0.9 ? "snow" : t !== null || w <= 3.5 ? "mixed" : "rain";
   }
 
   // nowMs tablo saatidir; tablo günü UTC gece yarısında başlar.

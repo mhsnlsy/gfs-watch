@@ -761,7 +761,7 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
         <div><div class="section-kicker">ECMWF · AIFS · GFS · 10 GÜN</div><h2>Kar penceresi</h2><p class="section-description">Üç modelin saatlik tahmininde kar veya karla karışık yağmur görünen saatler. Çok model aynı saatte uyuşuyorsa güven yüksektir.</p></div>
         <div class="section-note">Ortak ıslak termometre kuralı<br>Saatlik · Open-Meteo<br><button type="button" id="snow-window-share-button" class="briefing-share-button" aria-label="Kar penceresi görselini paylaş" title="Kar penceresini paylaş">↗ Paylaş</button></div>
       </div>
-      <article class="snow-window-card"><div id="snow-window-body"><p class="sw-summary">Yükleniyor…</p></div><p class="sw-note">Faz kararı ıslak termometreyle verilir: 1°'nin altı kar, 3,5°'ye kadar karla karışık yağmur, üstü yağmur. Model tahmini kesin değildir; gün yaklaştıkça güncellenir.</p></article>
+      <article class="snow-window-card"><div id="snow-window-body"><p class="sw-summary">Yükleniyor…</p></div><p class="sw-note">Faz kararı: 2 m sıcaklığı 3,2° ve üstündeyse yağmur; altında ıslak termometre 0,9° ve altıysa kar, üstüyse karla karışık yağmur. Model tahmini kesin değildir; gün yaklaştıkça güncellenir.</p></article>
     </section>
     <section class="section koy-climate-section" id="istanbul-climate" data-climate-panel data-location-key="istanbul" data-station-key="eyupsultan" data-station-id="18101" data-station-label="MGM Eyüpsultan 18101" data-coordinates="41.090884°N, 28.943407°E" data-latitude="41.090884" data-longitude="28.943407" aria-label="İstanbul için bu ay ve uzun dönem klimatoloji">
   <div class="koy-climate-layout">
@@ -909,7 +909,7 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
     <script src="./land-mask.js?v=20261209-kara-maske-1" defer></script>
     <script src="./pressure-regions.js?v=20261209-bolge-1" defer></script>
     <script src="./home-app.js?v=20261209-ecmwf-yagis-2&app=1.6.1" defer></script>
-    <script src="./snow-window.js?v=20261209-gizli-koordinat-1" defer></script>
+    <script src="./snow-window.js?v=20261211-rain-3-2" defer></script>
     <script src="./air-quality.js?v=20261209-gizli-koordinat-1" defer></script>
     <script src="./sea-card.js?v=20261206-deniz-1" defer></script>
     <script src="./push-subscribe.js?v=20261206-push-2" defer></script>
@@ -992,9 +992,9 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
 
 <script id="remove-stray-literal-newline">(()=>{const w=document.createTreeWalker(document,NodeFilter.SHOW_TEXT);const n=[];while(w.nextNode())if(w.currentNode.nodeValue.trim()==="\\n")n.push(w.currentNode);n.forEach(x=>x.remove())})();</script>
 <script src="./sea-effect-badge.js?v=20261208-inceleme-1" defer></script>
-<script src="./precipitation-type.js?v=20261206-snow-rule-1" defer></script>
+<script src="./precipitation-type.js?v=20261211-rain-3-2" defer></script>
 <script src="./weather-alerts-share.js?v=20261204-alert-share-8-direct-og-preview" defer></script>
-<script src="./weather-alerts.js?v=20261209-ecmwf-1&app=1.6.1" defer></script>
+<script src="./weather-alerts.js?v=20261211-rain-3-2&app=1.6.1" defer></script>
 <script src="/analytics.js" defer></script>
 </body>
 </html>
