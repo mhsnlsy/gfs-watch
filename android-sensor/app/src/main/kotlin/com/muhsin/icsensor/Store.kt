@@ -35,34 +35,45 @@ class Store(context: Context) {
         get() = prefs.getString("status", "Henüz ölçüm yok") ?: "Henüz ölçüm yok"
         set(v) = prefs.edit().putString("status", v).apply()
 
-    private fun readQueue(): JSONArray =
-        try { JSONArray(prefs.getString("queue", "[]")) } catch (_: Exception) { JSONArray() }
+    /** Son barometre okuması (ekranda göstermek için). */
+    var pressureStatus: String
+        get() = prefs.getString("pressure_status", "") ?: ""
+        set(v) = prefs.edit().putString("pressure_status", v).apply()
 
-    val pendingCount: Int get() = readQueue().length()
+    private fun readQueue(key: String): JSONArray =
+        try { JSONArray(prefs.getString(key, "[]")) } catch (_: Exception) { JSONArray() }
 
-    /** Kuyruğa ekler; en fazla 48 ölçüm (yaklaşık 1 gün) tutulur, en eskiler düşer. */
+    /** Bekleyen termometre + basınç ölçümlerinin toplamı. */
+    val pendingCount: Int get() = readQueue(QUEUE_INDOOR).length() + readQueue(QUEUE_PRESSURE).length()
+
+    fun pending(key: String): Int = readQueue(key).length()
+
+    /** Kuyruğa ekler; her kuyrukta en fazla 48 ölçüm (yaklaşık 1 gün) tutulur, en eskiler düşer. */
     @Synchronized
-    fun enqueue(item: JSONObject) {
-        val old = readQueue()
+    fun enqueue(item: JSONObject, key: String = QUEUE_INDOOR) {
+        val old = readQueue(key)
         val out = JSONArray()
         val start = maxOf(0, old.length() - 47)
         for (i in start until old.length()) out.put(old.get(i))
         out.put(item)
-        prefs.edit().putString("queue", out.toString()).apply()
+        prefs.edit().putString(key, out.toString()).apply()
     }
 
     @Synchronized
-    fun peek(): JSONObject? = readQueue().optJSONObject(0)
+    fun peek(key: String = QUEUE_INDOOR): JSONObject? = readQueue(key).optJSONObject(0)
 
     @Synchronized
-    fun dropFirst() {
-        val old = readQueue()
+    fun dropFirst(key: String = QUEUE_INDOOR) {
+        val old = readQueue(key)
         val out = JSONArray()
         for (i in 1 until old.length()) out.put(old.get(i))
-        prefs.edit().putString("queue", out.toString()).apply()
+        prefs.edit().putString(key, out.toString()).apply()
     }
 
     companion object {
         const val DEFAULT_URL = "https://gfs-watch-stations.muhsin-ulusoy.workers.dev/api/indoor/ingest"
+        /** Eski sürümle aynı anahtar: güncellemede bekleyen termometre ölçümleri kaybolmaz. */
+        const val QUEUE_INDOOR = "queue"
+        const val QUEUE_PRESSURE = "pressure_queue"
     }
 }

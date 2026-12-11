@@ -37,6 +37,8 @@ class MainActivity : Activity() {
     private lateinit var urlField: EditText
     private lateinit var tokenField: EditText
     private lateinit var sensorText: TextView
+    private lateinit var barometerText: TextView
+    private lateinit var barometer: Barometer
     private lateinit var statusText: TextView
     private lateinit var toggleButton: Button
     private val handler = Handler(Looper.getMainLooper())
@@ -47,6 +49,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = Store(this)
+        barometer = Barometer(this)
         setContentView(buildUi())
         refresh()
     }
@@ -83,8 +86,8 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(24), dp(18), dp(24))
         }
-        column.addView(label("İç Sensör Köprüsü", bold = true, size = 22f))
-        column.addView(label("Xiaomi LYWSD03MMC sıcaklık/nem sensörünü Bluetooth ile okur, yaklaşık 30 dakikada bir siteye gönderir. Telefon sensörün yakınında, şarjda ve internete bağlı kalmalı."))
+        column.addView(label("Sensör Köprüsü", bold = true, size = 22f))
+        column.addView(label("Yaklaşık 30 dakikada bir Xiaomi LYWSD03MMC termometresini (seçildiyse) Bluetooth ile, telefonun kendi barometresini (varsa) de doğrudan okur ve siteye gönderir. Basınç, sitedeki Balkon istasyonunda görünür. Telefon şarjda ve internete bağlı kalmalı."))
 
         column.addView(label("Gönderim adresi", bold = true))
         urlField = EditText(this).apply {
@@ -103,7 +106,11 @@ class MainActivity : Activity() {
         }
         column.addView(tokenField)
 
-        column.addView(label("Sensör", bold = true))
+        column.addView(label("Barometre (Balkon basıncı)", bold = true))
+        barometerText = TextView(this).apply { textSize = 15f }
+        column.addView(barometerText)
+
+        column.addView(label("Termometre (isteğe bağlı)", bold = true))
         sensorText = TextView(this).apply { textSize = 15f }
         column.addView(sensorText)
         column.addView(button("1. İzinleri ver") { requestPermissionsIfNeeded() })
@@ -127,7 +134,9 @@ class MainActivity : Activity() {
     }
 
     private fun refresh() {
-        sensorText.text = if (store.address.isEmpty()) "Seçilmedi"
+        barometerText.text = if (!barometer.available) "Bu telefonda barometre yok; basınç gönderilemez."
+        else "Var: ${barometer.sensorName}" + store.pressureStatus.let { if (it.isEmpty()) "" else "\nSon okuma: $it" }
+        sensorText.text = if (store.address.isEmpty()) "Seçilmedi" + (if (barometer.available) " (yalnızca basınç gönderilir)" else "")
         else "${store.deviceName.ifEmpty { "Sensör" }} (${store.address})"
         val pending = store.pendingCount
         statusText.text = store.status + if (pending > 0) "\nGönderilmeyi bekleyen ölçüm: $pending" else ""
@@ -279,8 +288,16 @@ class MainActivity : Activity() {
             return false
         }
         if (store.address.isEmpty()) {
-            toast("Önce sensörü seçin")
-            return false
+            if (!barometer.available) {
+                toast("Önce termometreyi seçin; bu telefonda barometre yok")
+                return false
+            }
+            // Yalnızca basınç: Bluetooth izni gerekmez; bildirim izni varsa iyi olur.
+            if (Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_PERMISSIONS)
+            }
+            return true
         }
         if (!bluetoothPermissionsGranted()) {
             requestPermissionsIfNeeded()
