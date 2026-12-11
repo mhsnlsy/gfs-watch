@@ -1,11 +1,11 @@
 yatay {"name":"Eyüp Sultan Camii","temp":"10,8°","sub":"Balkon · Hissedilen 7° · Nem %67","days":"🌧️ Bugün 5° / 11° · 19,9 mm\n🌧️ Yarın 3° / 6° · 5,2 mm\n☁️ Pazartesi 2° / 7° · Kapalı","credit":"Fotoğraf: User:Darwinek · CC BY-SA 3.0 · Wikimedia Commons","photo":true}
 dikey {"name":"Eyüp Sultan Camii","temp":"10,8°","sub":"Balkon · Hissedilen 7° · Nem %67","days":"🌧️ Bugün 5° / 11° · 19,9 mm\n🌧️ Yarın 3° / 6° · 5,2 mm","credit":"Fotoğraf: User:Darwinek · CC BY-SA 3.0 · Wikimedia Commons","photo":true}
 yatay-sultanahmet {"name":"Sultanahmet Camii","temp":"10,8°","sub":"Balkon · Hissedilen 7° · Nem %67","days":"🌧️ Bugün 5° / 11° · 19,9 mm\n🌧️ Yarın 3° / 6° · 5,2 mm\nPazartesi 2° / 7°","credit":"Fotoğraf: Pedro Szekely from Los Angeles, USA · CC BY-SA 2.0 · Wikimedia Commons","photo":true}
-yatay-uzun-metin {"name":"Haydarpaşa Garı","temp":"10,8°","sub":"Balkon · Hissedilen 7° · Nem %67","days":"🌧️ Bugün 5° / 11° · 19,9 mm\n🌧️ Yarın 3° / 6° · 5,2 mm\n☁️ Pazartesi 2° / 7° · Kapalı","credit":"Fotoğraf: A.Cihan CÖMERTEL · CC BY-SA 3.0 · Wikimedia Commons","photo":true}
+yatay-uzun-metin {"name":"Haydarpaşa Garı","temp":"10,8°","sub":"Balkon · Hissedilen 7° · Nem %67","days":"🌧️ Bugün 5° / 11° · 19,9 mm\n🌧️ Yarın 3° / 6° · 5,2 mm\nPazartesi 2° / 7°","credit":"Fotoğraf: A.Cihan CÖMERTEL · CC BY-SA 3.0 · Wikimedia Commons","photo":true}
 dikey-kariye {"name":"Kariye (Khora Manastırı)","temp":"10,8°","sub":"Balkon · Hissedilen 7° · Nem %67","days":"🌧️ Bugün 5° / 11° · 19,9 mm\n🌧️ Yarın 3° / 6° · 5,2 mm","credit":"Fotoğraf: Tadam · CC0 · Wikimedia Commons","photo":true}
 gece {"name":"Eyüp Sultan Camii","temp":"10,8°","sub":"Balkon · Hissedilen 7° · Nem %67","days":"🌧️ Bugün 5° / 11° · 19,9 mm\n🌧️ Yarın 3° / 6° · 5,2 mm\n☁️ Pazartesi 2° / 7° · Kapalı","credit":"Fotoğraf: User:Darwinek · CC BY-SA 3.0 · Wikimedia Commons","photo":true}
 yatay-mevlevihane {"name":"Galata Mevlevihanesi","temp":"10,8°","sub":"Balkon · Hissedilen 7° · Nem %67","days":"🌧️ Bugün 5° / 11° · 19,9 mm\n🌧️ Yarın 3° / 6° · 5,2 mm\nPazartesi 2° / 7°","credit":"Fotoğraf: VikiPicture · CC BY-SA 3.0 · Wikimedia Commons","photo":true}
-yatay-sokollu {"name":"Sokollu Mehmed Paşa Camii (Kadırga)","temp":"10,8°","sub":"Balkon · Hissedilen 7° · Nem %67","days":"🌧️ Bugün 5° / 11° · 19,9 mm\n🌧️ Yarın 3° / 6° · 5,2 mm\nPazartesi 2° / 7°","credit":"Fotoğraf: Cornelius Gurlitt (1850-1938) · Public domain · Wikimedia Commons","photo":true}
+yatay-sokollu {"name":"Sokollu Mehmed Paşa Camii (Kadırga)","temp":"10,8°","sub":"Balkon · Hissedilen 7° · Nem %67","days":"🌧️ Bugün 5° / 11° · 19,9 mm\n🌧️ Yarın 3° / 6° · 5,2 mm\nPazartesi 2° / 7°","credit":"","photo":false}
 foto ayasofya 200 1920x1161 File:Hagia Sophia (228968325).jpeg
 foto rumeli-hisari 200 1920x1280 File:Istanbul, Turkey - 53686764072.jpg
 foto kariye 200 1920x1080 File:Chora Church 2024.jpg
@@ -39,7 +39,6 @@ foto yilanli-sutun 200 1920x1280 File:The Serpent Column.jpg
 foto eyup-sultan 200 1920x2560 File:İstanbul 5999.jpg
 foto topkapi 200 1920x960 File:Topkapı - 01.jpg
 foto bulgar-kilisesi 200 1920x1600 File:Istanbul asv2021-11 img13 StStephen Church.jpg
-foto sokollu-kadirga 200 1920x2237 File:Sokollu Mehmed Pasha Mosque Kadirga plan Gurlitt 1912.jpg
 foto cemberlitas 200 1920x3840 File:Coluna de Constantino 01-2.jpg
 foto yildiz 200 1920x1440 File:İstanbul 5717.jpg
 foto pammakaristos 200 1920x1440 File:Fethiye Camii 2.jpg
