@@ -21,10 +21,7 @@
   const dayKey = ms => fmt(ms, { year: "numeric", month: "2-digit", day: "2-digit" });
   const dayKeyLocal = ms => fmtLocal(ms, { year: "numeric", month: "2-digit", day: "2-digit" });
   const weekday = ms => fmt(ms, { weekday: "long" });
-  const weekdayLocal = ms => fmtLocal(ms, { weekday: "long" });
   const TABLE_CLOCK_OFFSET_MS = 3 * 3600000;
-  // İstanbul TSİ günü (UTC+3); saatlik model noktalarını yerel takvim gününe toplar.
-  const istanbulDayKey = ms => new Date(ms + TABLE_CLOCK_OFFSET_MS).toISOString().slice(0, 10);
   const tableNow = () => Date.now() + TABLE_CLOCK_OFFSET_MS;
 
   // ---- Veri ---------------------------------------------------------------
@@ -354,15 +351,15 @@
     const lowest = Math.min(...shown.slice(0, 24).map(h => h.temp));
     $("lead").textContent = L.lead(rainSentence(), deg(lowest));
     const total = shown.slice(0, 24).reduce((sum, h) => sum + (h.rain || 0), 0);
-    // Saat TSİ 16:00 veya sonrasındaysa bugünün gündüzü artık "sıradaki" sayılmaz.
-    // Saatlik tahminleri İstanbul takvim gününe göre grupla; UTC gece yarısı gün adını kaydırmasın.
-    const nowMs = Date.now();
-    const todayLocalKey = istanbulDayKey(nowMs);
-    const afterSunsetCutoff = Number(clockLocal(nowMs).slice(0, 2)) >= 16;
+    // Bu sayfanın tahmin saatleri UTC saat tabanını TSİ olarak gösterir.
+    // Bu nedenle gün anahtarı ve 16:00 eşiği de dayKey/clock + tableNow ile hesaplanır.
+    const forecastNow = tableNow();
+    const todayKey = dayKey(forecastNow);
+    const afterSunsetCutoff = Number(clock(forecastNow).slice(0, 2)) >= 16;
     const localForecastDays = new Map();
     data.hours.forEach(h => {
-      const key = istanbulDayKey(h.ms);
-      if (key < todayLocalKey || (afterSunsetCutoff && key === todayLocalKey)) return;
+      const key = dayKey(h.ms);
+      if (h.ms < forecastNow || key < todayKey || (afterSunsetCutoff && key === todayKey)) return;
       if (!localForecastDays.has(key)) localForecastDays.set(key, []);
       localForecastDays.get(key).push(h);
     });
@@ -382,7 +379,7 @@
     const gust = shown.slice(0, 24).reduce((best, h) => ((h.wind || 0) > (best.wind || 0) ? h : best));
     const slides = [
       [total >= 0.2 ? L.umbrellaYes : L.umbrellaNo, L.umbrellaText(mm(total))],
-      [L.sunnyTitle, sunny ? L.sunnyYes(weekdayLocal(sunny.ms)) : L.sunnyNo],
+      [L.sunnyTitle, sunny ? L.sunnyYes(weekday(sunny.ms), fmt(sunny.ms, { day: "numeric", month: "long" })) : L.sunnyNo],
       [L.tomorrowTitle, diff === null ? L.noData : diff === 0 ? L.sameMax : L.diffText(dec(Math.abs(diff)), diff > 0)],
       [L.windTitle, L.windText(weekday(gust.ms), clock(gust.ms), windName(gust.dir), Math.round(gust.wind || 0))],
     ];
