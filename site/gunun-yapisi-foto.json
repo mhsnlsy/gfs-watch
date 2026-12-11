@@ -212,6 +212,16 @@
    "license": "CC BY-SA 4.0",
    "license_url": "https://creativecommons.org/licenses/by-sa/4.0"
   },
+  "galata-mevlevihanesi": {
+   "file": "File:Galata Mevlevihanesi Müzesi 1.JPG",
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a6/Galata_Mevlevihanesi_M%C3%BCzesi_1.JPG/1920px-Galata_Mevlevihanesi_M%C3%BCzesi_1.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1920,
+   "height": 1440,
+   "page": "https://commons.wikimedia.org/wiki/File:Galata_Mevlevihanesi_M%C3%BCzesi_1.JPG",
+   "artist": "VikiPicture",
+   "license": "CC BY-SA 3.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
   "yeni-cami": {
    "file": "File:New Mosque in 2025 (54504109092) (cropped).jpg",
    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/13/New_Mosque_in_2025_%2854504109092%29_%28cropped%29.jpg/1920px-New_Mosque_in_2025_%2854504109092%29_%28cropped%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
@@ -321,6 +331,16 @@
    "artist": "A.Savin",
    "license": "FAL",
    "license_url": "http://artlibre.org/licence/lal/en"
+  },
+  "sokollu-kadirga": {
+   "file": "File:Sokollu Mehmed Pasha Mosque Kadirga plan Gurlitt 1912.jpg",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/8/82/Sokollu_Mehmed_Pasha_Mosque_Kadirga_plan_Gurlitt_1912.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 1920,
+   "height": 2237,
+   "page": "https://commons.wikimedia.org/wiki/File:Sokollu_Mehmed_Pasha_Mosque_Kadirga_plan_Gurlitt_1912.jpg",
+   "artist": "Cornelius Gurlitt (1850-1938)",
+   "license": "Public domain",
+   "license_url": null
   },
   "cemberlitas": {
    "file": "File:Coluna de Constantino 01-2.jpg",
