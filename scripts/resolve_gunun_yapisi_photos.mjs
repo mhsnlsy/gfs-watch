@@ -68,8 +68,10 @@ for (const b of buildings.filter(b => !pageImage[b.wiki])) {
     if (page && page.pageimage) { pageImage[b.wiki] = "File:" + page.pageimage; continue; }
   }
   if (b.ara) {
-    const doc = await api("commons.wikimedia.org", { action: "query", list: "search", srnamespace: "6", srlimit: "5", srsearch: b.ara + " filetype:bitmap" });
-    const hit = (doc.query.search || [])[0];
+    const doc = await api("commons.wikimedia.org", { action: "query", list: "search", srnamespace: "6", srlimit: "15", srsearch: b.ara + " filetype:bitmap" });
+    const hits = (doc.query.search || []).filter(h => /\.jpe?g$/i.test(h.title) && !/plan|gurlitt|drawing|map|çizim|engraving|gravür|interior|iç/i.test(h.title));
+    console.log(b.id + " adayları: " + hits.map(h => h.title).join(" | "));
+    const hit = hits[0];
     if (hit) { pageImage[b.wiki] = hit.title; problems.push(b.id + ": Commons aramasından seçildi, kontrol et (" + hit.title + ")"); }
   }
 }

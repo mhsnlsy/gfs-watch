@@ -30,5 +30,10 @@ for (const [id, p] of Object.entries(photos)) {
   const r = await page.request.get(p.url, { headers: { "User-Agent": "gunun-yapisi-test/1.0 (https://istanbulunhavasi.com)" } });
   console.log("foto", id, r.status(), p.width + "x" + p.height, p.file);
 }
+const items = Object.entries(photos).map(([id, p]) => `<figure><img src="${p.url}"><figcaption>${id}</figcaption></figure>`).join("");
+await page.setViewportSize({ width: 1400, height: 1800 });
+await page.setContent(`<style>body{margin:0;display:grid;grid-template-columns:repeat(6,1fr);gap:4px;font:12px sans-serif}figure{margin:0}img{width:100%;height:150px;object-fit:cover;display:block}</style>${items}`, { waitUntil: "load", timeout: 90000 }).catch(e => errors.push("sheet " + e.message.split("\n")[0]));
+await page.waitForTimeout(3000);
+await page.screenshot({ path: out + "/toplu.png", fullPage: true });
 console.log("HATALAR", JSON.stringify(errors, null, 1));
 await browser.close();
