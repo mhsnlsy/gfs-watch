@@ -16,7 +16,7 @@ import {
   shouldPollNow,
   homeFlatPayload
 } from "./home-sensor.js";
-import { ingestIndoor, getIndoorCurrent, getIndoorHistory } from "./indoor-sensor.js";
+import { ingestIndoor, getIndoorCurrent, getIndoorHistory, getIndoorSummary, isIndoorBucket } from "./indoor-sensor.js";
 
 const STATION_DEFS = {
   enka: {
@@ -1380,7 +1380,13 @@ export default {
     if (path === "/api/indoor/history") {
       const requested = Number(url.searchParams.get("hours") || 24);
       const hours = Math.max(1, Math.min(MAX_HISTORY_HOURS, Number.isFinite(requested) ? requested : 24));
+      const bucket = url.searchParams.get("bucket");
       try {
+        if (bucket) {
+          if (!isIndoorBucket(bucket)) return json({ ok: false, error: "bucket: hour, day, week veya month olmalı" }, 400);
+          const buckets = await getIndoorSummary(env, hours, bucket);
+          return json({ ok: true, hours, bucket, count: buckets.length, buckets, updated_at_utc: new Date().toISOString() });
+        }
         const samples = await getIndoorHistory(env, hours);
         return json({ ok: true, hours, count: samples.length, samples, updated_at_utc: new Date().toISOString() });
       } catch (error) {

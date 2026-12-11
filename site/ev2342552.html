@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="color-scheme" content="light dark">
+<title>Ev · iç mekân</title>
+<style>
+:root{
+  --bg:#f5f7f8; --card:#ffffff; --ink:#14202b; --muted:#5b6b78; --line:#dde3e8; --grid:#e8edf1;
+  --temp:#c2410c; --hum:#1d4ed8; --accent:#0f766e; --bad:#b91c1c; --ok:#15803d; --chip:#eef2f5;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0e1419; --card:#161e25; --ink:#e8eef3; --muted:#9db0bf; --line:#2a3641; --grid:#222d37;
+    --temp:#fb923c; --hum:#7cb7ff; --accent:#2dd4bf; --bad:#f87171; --ok:#4ade80; --chip:#1e2a34;
+  }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+main{max-width:960px;margin:0 auto}
+h1{font-size:1.35rem;margin:6px 0 2px}
+h2{font-size:1.05rem;margin:0 0 10px}
+.sub{color:var(--muted);font-size:.9rem;margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 14px}
+.now{display:flex;flex-wrap:wrap;gap:18px 32px;align-items:flex-end}
+.big{font-size:2.6rem;font-weight:650;line-height:1;font-variant-numeric:tabular-nums}
+.big small{font-size:1.1rem;font-weight:500;color:var(--muted);margin-left:2px}
+.lbl{color:var(--muted);font-size:.82rem;margin-bottom:4px}
+.t .big{color:var(--temp)} .h .big{color:var(--hum)}
+.chip{display:inline-block;padding:2px 10px;border-radius:999px;background:var(--chip);font-size:.82rem;color:var(--muted)}
+.chip.live{color:var(--ok)} .chip.stale{color:var(--bad)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+button.pill{font:inherit;font-size:.9rem;padding:7px 13px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;min-height:38px}
+button.pill[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+button.pill:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.toggles{display:flex;flex-wrap:wrap;gap:14px;margin-left:auto}
+.toggles label{display:flex;gap:6px;align-items:center;font-size:.92rem;cursor:pointer;min-height:38px}
+.toggles input{width:18px;height:18px}
+.chartwrap{position:relative}
+.chartwrap svg{display:block;width:100%;height:auto;touch-action:pan-y;overflow:visible}
+.tip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 9px;font-size:.82rem;
+  box-shadow:0 4px 14px rgba(0,0,0,.18);white-space:nowrap;display:none;z-index:2;font-variant-numeric:tabular-nums}
+.stats{display:flex;flex-wrap:wrap;gap:6px 18px;color:var(--muted);font-size:.85rem;margin-top:6px;font-variant-numeric:tabular-nums}
+.stats b{color:var(--ink);font-weight:600}
+.empty{color:var(--muted);padding:26px 4px;text-align:center}
+table{width:100%;border-collapse:collapse;font-size:.88rem;font-variant-numeric:tabular-nums;margin-top:6px}
+th,td{padding:7px 6px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--muted);font-weight:500;font-size:.78rem;position:sticky;top:0;background:var(--card)}
+td.n{color:var(--muted)}
+.tablewrap{overflow-x:auto;max-height:420px;overflow-y:auto}
+.axis text{fill:var(--muted);font-size:11px}
+.note{color:var(--muted);font-size:.8rem;margin:8px 0 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>Ev · iç mekân</h1>
+  <p class="sub" id="sub">Yükleniyor…</p>
+
+  <section class="card" id="nowCard" aria-live="polite">
+    <div class="now">
+      <div class="t"><div class="lbl">Sıcaklık</div><div class="big" id="nowT">–</div></div>
+      <div class="h"><div class="lbl">Nem</div><div class="big" id="nowH">–</div></div>
+      <div><div class="lbl">Son ölçüm</div><div><span class="chip" id="nowChip">–</span></div><div class="lbl" id="nowBat" style="margin-top:6px"></div></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Değişim grafikleri</h2>
+    <div class="bar">
+      <div class="seg" id="ranges" role="group" aria-label="Zaman aralığı"></div>
+      <div class="toggles" role="group" aria-label="Gösterilecek grafikler">
+        <label><input type="checkbox" id="showTemp" checked> Sıcaklık</label>
+        <label><input type="checkbox" id="showHum" checked> Nem</label>
+      </div>
+    </div>
+    <div id="chartTemp"></div>
+    <div id="chartHum"></div>
+    <p class="empty" id="noneShown" hidden>Gösterilecek grafik seçilmedi.</p>
+    <p class="note" id="rangeNote"></p>
+  </section>
+
+  <section class="card">
+    <h2>Ortalamalar</h2>
+    <div class="bar">
+      <div class="seg" id="avgTabs" role="group" aria-label="Ortalama türü"></div>
+    </div>
+    <div id="avgCharts"></div>
+    <div class="tablewrap" id="avgTable"></div>
+    <p class="note">Gün, hafta (Pazartesi başlar) ve ay sınırları Türkiye saatine göredir. Ortalamalar ölçümlerin aritmetik ortalamasıdır; eksik veri olan dönemlerde ölçüm sayısı daha düşük görünür.</p>
+  </section>
+</main>
+<div class="tip" id="tip" role="status"></div>
+
+<script>
+(() => {
+"use strict";
+
+const PROD_API = "https://gfs-watch-stations.muhsin-ulusoy.workers.dev/api/indoor";
+// Yerel geliştirme: yalnızca localhost'ta ?api=... ile uç değiştirilebilir.
+const API = (location.hostname === "localhost" && new URLSearchParams(location.search).get("api")) || PROD_API;
+const TZ = "Europe/Istanbul";
+const TSI_MS = 3 * 3600000;
+const HOUR = 3600000, DAY = 24 * HOUR;
+
+const RANGES = [
+  { key: "6",    label: "6 saat",  hours: 6,    mode: "raw"  },
+  { key: "12",   label: "12 saat", hours: 12,   mode: "raw"  },
+  { key: "24",   label: "24 saat", hours: 24,   mode: "raw"  },
+  { key: "72",   label: "72 saat", hours: 72,   mode: "raw"  },
+  { key: "168",  label: "1 hafta", hours: 168,  mode: "hour" },
+  { key: "720",  label: "1 ay",    hours: 720,  mode: "hour" },
+  { key: "8760", label: "1 yıl",   hours: 8760, mode: "day"  }
+];
+const AVG_TABS = [
+  { key: "day",   label: "Günlük",   keep: 30, hours: 31 * 24 },
+  { key: "week",  label: "Haftalık", keep: 12, hours: 13 * 7 * 24 },
+  { key: "month", label: "Aylık",    keep: 12, hours: 8760 }
+];
+const SERIES = {
+  temp: { key: "temp", name: "Sıcaklık", unit: "°C", color: "var(--temp)", val: "temp", min: "tmin", max: "tmax" },
+  hum:  { key: "hum",  name: "Nem",      unit: "%",  color: "var(--hum)",  val: "hum",  min: "hmin", max: "hmax" }
+};
+
+const $ = id => document.getElementById(id);
+const nf1 = new Intl.NumberFormat("tr-TR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const fmt1 = v => (v === null || v === undefined || !Number.isFinite(v)) ? "–" : nf1.format(v);
+const fTime = new Intl.DateTimeFormat("tr-TR", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false });
+const fDay = new Intl.DateTimeFormat("tr-TR", { timeZone: TZ, day: "numeric", month: "short" });
+const fDayLong = new Intl.DateTimeFormat("tr-TR", { timeZone: TZ, day: "numeric", month: "long", weekday: "short" });
+const fFull = new Intl.DateTimeFormat("tr-TR", { timeZone: TZ, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
+const fMonth = new Intl.DateTimeFormat("tr-TR", { timeZone: TZ, month: "short" });
+const fMonthYear = new Intl.DateTimeFormat("tr-TR", { timeZone: "UTC", month: "long", year: "numeric" });
+const fUtcDay = new Intl.DateTimeFormat("tr-TR", { timeZone: "UTC", day: "numeric", month: "short", weekday: "short" });
+const fUtcDayShort = new Intl.DateTimeFormat("tr-TR", { timeZone: "UTC", day: "2-digit", month: "short" });
+
+const state = { range: "24", showTemp: true, showHum: true, avg: "day" };
+const cache = new Map();   // aralık verisi önbelleği (anahtar → {at, points})
+try {
+  const saved = JSON.parse(localStorage.getItem("ev-prefs") || "{}");
+  if (RANGES.some(r => r.key === saved.range)) state.range = saved.range;
+  if (AVG_TABS.some(a => a.key === saved.avg)) state.avg = saved.avg;
+  if (typeof saved.showTemp === "boolean") state.showTemp = saved.showTemp;
+  if (typeof saved.showHum === "boolean") state.showHum = saved.showHum;
+} catch (_) { /* depolama kapalı olabilir */ }
+function savePrefs() { try { localStorage.setItem("ev-prefs", JSON.stringify(state)); } catch (_) {} }
+
+async function getJson(url) {
+  const response = await fetch(url, { cache: "no-store" });
+  let doc = null;
+  try { doc = await response.json(); } catch (_) {}
+  return { status: response.status, doc };
+}
+
+// ---------- Veri ----------
+function rawToPoints(samples) {
+  return samples.map(s => {
+    const t = Date.parse(s.observed_at_utc);
+    return { t, temp: s.temperature_c, tmin: s.temperature_c, tmax: s.temperature_c,
+             hum: s.humidity_percent, hmin: s.humidity_percent, hmax: s.humidity_percent, n: 1 };
+  }).filter(p => Number.isFinite(p.t));
+}
+function bucketsToPoints(buckets, bucketMode) {
+  // Kovanın ortası: saatlik/günlük kovalarda başlangıç + yarım kova; çizgi gerçek zamana oturur.
+  const span = bucketMode === "hour" ? HOUR : DAY;
+  return buckets.map(b => ({
+    t: Date.parse(b.start_utc) + span / 2, label: b.bucket, start: Date.parse(b.start_utc),
+    temp: b.temp_avg, tmin: b.temp_min, tmax: b.temp_max,
+    hum: b.hum_avg, hmin: b.hum_min, hmax: b.hum_max, n: b.n
+  })).filter(p => Number.isFinite(p.t));
+}
+async function loadRange(range) {
+  const hit = cache.get(range.key);
+  if (hit && Date.now() - hit.at < 4 * 60000) return hit.points;
+  const url = range.mode === "raw"
+    ? API + "/history?hours=" + range.hours
+    : API + "/history?hours=" + range.hours + "&bucket=" + range.mode;
+  const res = await getJson(url);
+  const doc = res.doc;
+  if (!doc || !doc.ok) throw new Error("HTTP " + res.status);
+  const points = range.mode === "raw" ? rawToPoints(doc.samples || []) : bucketsToPoints(doc.buckets || [], range.mode);
+  cache.set(range.key, { at: Date.now(), points });
+  return points;
+}
+
+// ---------- Eksen yardımcıları ----------
+function niceStep(raw) {
+  const pow = Math.pow(10, Math.floor(Math.log10(raw)));
+  const f = raw / pow;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * pow;
+}
+function yTicks(lo, hi, target = 4) {
+  if (!(hi > lo)) { lo -= 1; hi += 1; }
+  const step = niceStep((hi - lo) / target);
+  const start = Math.floor(lo / step) * step, end = Math.ceil(hi / step) * step;
+  const ticks = [];
+  for (let v = start; v <= end + step / 2; v += step) ticks.push(Math.round(v * 1e6) / 1e6);
+  return { ticks, lo: start, hi: end, step };
+}
+function localMs(t) { return t + TSI_MS; }
+function xTicks(t0, t1) {
+  const span = t1 - t0;
+  const ticks = [];
+  if (span > 100 * DAY) {
+    // Ay başları (TSİ), en fazla ~7 etiket
+    const stepMonths = span > 300 * DAY ? 2 : 1;
+    const d = new Date(localMs(t0));
+    let y = d.getUTCFullYear(), m = d.getUTCMonth() + 1;
+    for (let i = 0; i < 40; i++) {
+      const t = Date.UTC(y, m, 1) - TSI_MS;
+      if (t > t1) break;
+      if (t >= t0) ticks.push({ t, label: fMonth.format(new Date(t)) });
+      m += stepMonths; y += Math.floor(m / 12); m %= 12;
+    }
+    return ticks;
+  }
+  const steps = [30 * 60000, HOUR, 2 * HOUR, 3 * HOUR, 6 * HOUR, 12 * HOUR, DAY, 2 * DAY, 7 * DAY, 14 * DAY];
+  const step = steps.find(s => span / s <= 7) || 14 * DAY;
+  const first = Math.ceil(localMs(t0) / step) * step - TSI_MS;
+  for (let t = first; t <= t1; t += step) {
+    ticks.push({ t, label: step < DAY ? fTime.format(new Date(t)) : fDay.format(new Date(t)) });
+  }
+  return ticks;
+}
+
+// ---------- Grafik ----------
+const svgNS = "http://www.w3.org/2000/svg";
+function el(name, attrs = {}, text) {
+  const node = document.createElementNS(svgNS, name);
+  Object.keys(attrs).forEach(k => node.setAttribute(k, attrs[k]));
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+/**
+ * opts: { series, points, domain:[t0,t1], gapMs, tipLabel(p) }
+ * Min–maks bandı yalnızca kovalanmış (ortalama) verilerde çizilir.
+ */
+function drawChart(host, opts) {
+  host.textContent = "";
+  const s = opts.series, pts = opts.points.filter(p => Number.isFinite(p[s.val]));
+  const block = document.createElement("div");
+  const title = document.createElement("div");
+  title.className = "lbl";
+  title.style.cssText = "font-weight:600;color:var(--ink);margin:6px 0 2px";
+  title.textContent = s.name + " (" + s.unit + ")";
+  block.appendChild(title);
+  if (!pts.length) {
+    const p = document.createElement("p");
+    p.className = "empty";
+    p.textContent = "Bu aralıkta veri yok.";
+    block.appendChild(p);
+    host.appendChild(block);
+    return;
+  }
+  const wrap = document.createElement("div");
+  wrap.className = "chartwrap";
+  block.appendChild(wrap);
+  host.appendChild(block);
+
+  const W = Math.max(280, Math.round(wrap.clientWidth || host.clientWidth || 600));
+  const H = W < 480 ? 210 : 250;
+  const m = { l: 42, r: 10, t: 10, b: 24 };
+  const t0 = opts.domain[0], t1 = opts.domain[1];
+  const banded = opts.band;
+  let lo = Infinity, hi = -Infinity;
+  for (const p of pts) {
+    lo = Math.min(lo, banded ? p[s.min] : p[s.val]);
+    hi = Math.max(hi, banded ? p[s.max] : p[s.val]);
+  }
+  const pad = Math.max((hi - lo) * 0.12, s.key === "temp" ? 0.5 : 2);
+  const ya = yTicks(lo - pad, hi + pad);
+  const x = t => m.l + (t - t0) / Math.max(1, t1 - t0) * (W - m.l - m.r);
+  const y = v => H - m.b - (v - ya.lo) / Math.max(1e-9, ya.hi - ya.lo) * (H - m.t - m.b);
+
+  const svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": s.name + " grafiği" });
+  const axis = el("g", { class: "axis" });
+  for (const v of ya.ticks) {
+    axis.appendChild(el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), stroke: "var(--grid)", "stroke-width": 1 }));
+    axis.appendChild(el("text", { x: m.l - 6, y: y(v) + 4, "text-anchor": "end" }, nf1.format(v).replace(",0", "")));
+  }
+  for (const tk of xTicks(t0, t1)) {
+    axis.appendChild(el("line", { x1: x(tk.t), x2: x(tk.t), y1: H - m.b, y2: H - m.b + 4, stroke: "var(--line)" }));
+    axis.appendChild(el("text", { x: x(tk.t), y: H - 6, "text-anchor": "middle" }, tk.label));
+  }
+  svg.appendChild(axis);
+
+  // Boşluklarla bölünmüş parçalar
+  const segs = [];
+  let cur = [];
+  for (const p of pts) {
+    if (cur.length && p.t - cur[cur.length - 1].t > opts.gapMs) { segs.push(cur); cur = []; }
+    cur.push(p);
+  }
+  if (cur.length) segs.push(cur);
+
+  for (const seg of segs) {
+    if (banded && seg.length > 1) {
+      const up = seg.map(p => x(p.t).toFixed(1) + "," + y(p[s.max]).toFixed(1));
+      const down = seg.slice().reverse().map(p => x(p.t).toFixed(1) + "," + y(p[s.min]).toFixed(1));
+      svg.appendChild(el("polygon", { points: up.concat(down).join(" "), fill: s.color, opacity: 0.16 }));
+    }
+    if (seg.length === 1) {
+      svg.appendChild(el("circle", { cx: x(seg[0].t), cy: y(seg[0][s.val]), r: 3, fill: s.color }));
+    } else {
+      const d = seg.map((p, i) => (i ? "L" : "M") + x(p.t).toFixed(1) + " " + y(p[s.val]).toFixed(1)).join(" ");
+      svg.appendChild(el("path", { d, fill: "none", stroke: s.color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+    }
+  }
+
+  const cursor = el("line", { y1: m.t, y2: H - m.b, stroke: "var(--muted)", "stroke-width": 1, "stroke-dasharray": "3 3", visibility: "hidden" });
+  const dot = el("circle", { r: 4.5, fill: s.color, stroke: "var(--card)", "stroke-width": 2, visibility: "hidden" });
+  svg.appendChild(cursor);
+  svg.appendChild(dot);
+  wrap.appendChild(svg);
+
+  const tip = $("tip");
+  function show(clientX) {
+    const box = svg.getBoundingClientRect();
+    const px = (clientX - box.left) * (W / box.width);
+    let best = pts[0], bestD = Infinity;
+    for (const p of pts) { const d = Math.abs(x(p.t) - px); if (d < bestD) { bestD = d; best = p; } }
+    cursor.setAttribute("x1", x(best.t)); cursor.setAttribute("x2", x(best.t));
+    dot.setAttribute("cx", x(best.t)); dot.setAttribute("cy", y(best[s.val]));
+    cursor.setAttribute("visibility", "visible"); dot.setAttribute("visibility", "visible");
+    let html = "<b>" + fmt1(best[s.val]) + " " + s.unit + "</b> · " + opts.tipLabel(best);
+    if (banded) html += "<br>en düşük " + fmt1(best[s.min]) + " · en yüksek " + fmt1(best[s.max]) + " · " + best.n + " ölçüm";
+    tip.innerHTML = html;
+    tip.style.display = "block";
+    const rect = wrap.getBoundingClientRect();
+    const tw = tip.offsetWidth;
+    let left = (x(best.t) / W) * box.width + (box.left - rect.left) - tw / 2;
+    left = Math.max(0, Math.min(rect.width - tw, left));
+    const wrapTop = rect.top + window.scrollY;
+    tip.style.left = (rect.left + window.scrollX + left) + "px";
+    tip.style.top = (wrapTop + 4) + "px";
+  }
+  function hide() {
+    cursor.setAttribute("visibility", "hidden"); dot.setAttribute("visibility", "hidden");
+    tip.style.display = "none";
+  }
+  svg.addEventListener("pointermove", e => show(e.clientX));
+  svg.addEventListener("pointerdown", e => show(e.clientX));
+  svg.addEventListener("pointerleave", hide);
+  svg.addEventListener("pointercancel", hide);
+
+  if (opts.stats) {
+    const vals = pts.map(p => p[s.val]);
+    const mins = pts.map(p => p[s.min]), maxs = pts.map(p => p[s.max]);
+    const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+    const st = document.createElement("div");
+    st.className = "stats";
+    st.innerHTML = "<span>En düşük <b>" + fmt1(Math.min(...mins)) + " " + s.unit + "</b></span>" +
+      "<span>Ortalama <b>" + fmt1(avg) + " " + s.unit + "</b></span>" +
+      "<span>En yüksek <b>" + fmt1(Math.max(...maxs)) + " " + s.unit + "</b></span>";
+    block.appendChild(st);
+  }
+}
+
+// ---------- Sayfa parçaları ----------
+async function refreshNow() {
+  try {
+    const res = await getJson(API);
+    const doc = res.doc;
+    if (res.status === 404 || !doc || !doc.station) {
+      $("sub").textContent = "Henüz veri yok. Telefon uygulaması ilk ölçümü gönderince burada görünecek.";
+      $("nowT").textContent = "–"; $("nowH").textContent = "–";
+      $("nowChip").textContent = "veri yok"; $("nowChip").className = "chip";
+      return;
+    }
+    const st = doc.station;
+    $("nowT").innerHTML = fmt1(st.temperature_c) + "<small>°C</small>";
+    $("nowH").innerHTML = fmt1(st.humidity_percent) + "<small>%</small>";
+    const age = Math.round(st.age_minutes);
+    const ageText = age < 1 ? "az önce" : age < 90 ? age + " dk önce" : Math.round(age / 60) + " sa önce";
+    const chip = $("nowChip");
+    chip.textContent = fFull.format(new Date(st.observed_at_utc)) + " · " + ageText;
+    chip.className = "chip " + (st.status === "live" ? "live" : "stale");
+    $("nowBat").textContent = st.battery_percent !== null && st.battery_percent !== undefined
+      ? "Sensör pili %" + st.battery_percent + (st.status === "stale" ? " · veri gecikti" : "") : (st.status === "stale" ? "Veri gecikti" : "");
+    $("sub").textContent = "Xiaomi sensörü, telefon köprüsüyle yaklaşık 30 dakikada bir güncellenir.";
+  } catch (_) {
+    $("sub").textContent = "Veri alınamadı; bağlantıyı kontrol edin.";
+  }
+}
+
+let drawToken = 0;
+async function refreshCharts() {
+  const token = ++drawToken;
+  const range = RANGES.find(r => r.key === state.range);
+  $("noneShown").hidden = state.showTemp || state.showHum;
+  $("chartTemp").hidden = !state.showTemp;
+  $("chartHum").hidden = !state.showHum;
+  if (!state.showTemp && !state.showHum) return;
+  let points;
+  try {
+    points = await loadRange(range);
+  } catch (_) {
+    for (const id of ["chartTemp", "chartHum"]) $(id).innerHTML = '<p class="empty">Grafik verisi alınamadı.</p>';
+    return;
+  }
+  if (token !== drawToken) return;
+  const now = Date.now();
+  const rangeStart = now - range.hours * HOUR;
+  // Veri aralıktan kısaysa eksen veriye sığar (ilk günlerde çizgi köşeye sıkışmasın).
+  const first = points.length ? (points[0].start || points[0].t) : rangeStart;
+  const t0 = Math.max(rangeStart, first - (range.mode === "raw" ? 10 * 60000 : 0));
+  const gapMs = range.mode === "raw" ? 100 * 60000 : range.mode === "hour" ? 3.5 * HOUR : 2.5 * DAY;
+  const tipLabel = p => range.mode === "day" ? fDayLong.format(new Date(p.t))
+    : range.mode === "hour" ? fFull.format(new Date(p.start)) + "–" + fTime.format(new Date(p.start + HOUR))
+    : fFull.format(new Date(p.t));
+  for (const key of ["temp", "hum"]) {
+    if (key === "temp" && !state.showTemp) continue;
+    if (key === "hum" && !state.showHum) continue;
+    drawChart($(key === "temp" ? "chartTemp" : "chartHum"), {
+      series: SERIES[key], points, domain: [t0, now], gapMs, tipLabel, band: range.mode !== "raw", stats: true
+    });
+  }
+  const days = points.length ? Math.max(1, Math.round((now - first) / DAY)) : 0;
+  $("rangeNote").textContent = range.mode === "raw"
+    ? "Her nokta bir sensör ölçümüdür."
+    : "Çizgi " + (range.mode === "hour" ? "saatlik" : "günlük") + " ortalamadır; açık renkli bant o dönemin en düşük–en yüksek değerini gösterir."
+      + (days && days * DAY < range.hours * HOUR * 0.8 ? " Elde yaklaşık " + days + " günlük veri var." : "");
+}
+
+function periodLabel(tab, p) {
+  const label = p.label || p.bucket; // grafik noktalarında "label", API kovalarında "bucket"
+  if (tab === "day") return fUtcDay.format(new Date(label + "T00:00:00Z"));
+  if (tab === "week") {
+    const a = new Date(label + "T00:00:00Z"), b = new Date(a.getTime() + 6 * DAY);
+    return fUtcDayShort.format(a) + " – " + fUtcDayShort.format(b);
+  }
+  return fMonthYear.format(new Date(label + "-01T00:00:00Z"));
+}
+
+async function refreshAverages() {
+  const tab = AVG_TABS.find(a => a.key === state.avg);
+  const table = $("avgTable"), charts = $("avgCharts");
+  let doc;
+  try {
+    const r = await getJson(API + "/history?hours=" + tab.hours + "&bucket=" + tab.key);
+    if (!r.doc || !r.doc.ok) throw new Error("HTTP " + r.status);
+    doc = r.doc;
+  } catch (_) {
+    table.innerHTML = '<p class="empty">Ortalamalar alınamadı.</p>'; charts.textContent = "";
+    return;
+  }
+  const buckets = (doc.buckets || []).slice(-tab.keep);
+  if (!buckets.length) {
+    table.innerHTML = '<p class="empty">Henüz veri yok.</p>'; charts.textContent = "";
+    return;
+  }
+  const span = tab.key === "day" ? DAY : tab.key === "week" ? 7 * DAY : 30 * DAY;
+  const points = bucketsToPoints(buckets, tab.key === "day" ? "day" : "hour").map((p, i) => {
+    const b = buckets[i];
+    return Object.assign({}, p, { t: Date.parse(b.start_utc) + span / 2, start: Date.parse(b.start_utc), label: b.bucket });
+  });
+  const now = Date.now();
+  const domain = [Math.min(...points.map(p => p.start)), Math.max(now, ...points.map(p => p.start + span))];
+  charts.textContent = "";
+  for (const key of ["temp", "hum"]) {
+    if (key === "temp" && !state.showTemp) continue;
+    if (key === "hum" && !state.showHum) continue;
+    const host = document.createElement("div");
+    charts.appendChild(host);
+    drawChart(host, {
+      series: SERIES[key], points, domain, gapMs: span * 2.5, band: true, stats: false,
+      tipLabel: p => periodLabel(tab.key, p)
+    });
+  }
+  const rows = buckets.slice().reverse().map(b =>
+    "<tr><td>" + periodLabel(tab.key, b) + "</td><td>" + fmt1(b.temp_avg) + "</td><td>" + fmt1(b.temp_min) + " / " + fmt1(b.temp_max) +
+    "</td><td>" + fmt1(b.hum_avg) + "</td><td>" + fmt1(b.hum_min) + " / " + fmt1(b.hum_max) + '</td><td class="n">' + b.n + "</td></tr>").join("");
+  table.innerHTML = "<table><thead><tr><th>Dönem</th><th>Ort. °C</th><th>Min / Maks °C</th><th>Ort. nem %</th><th>Min / Maks %</th><th>Ölçüm</th></tr></thead><tbody>" + rows + "</tbody></table>";
+}
+
+function buildControls() {
+  const ranges = $("ranges");
+  for (const r of RANGES) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "pill"; b.textContent = r.label; b.dataset.key = r.key;
+    b.addEventListener("click", () => { state.range = r.key; savePrefs(); syncControls(); refreshCharts(); });
+    ranges.appendChild(b);
+  }
+  const tabs = $("avgTabs");
+  for (const a of AVG_TABS) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "pill"; b.textContent = a.label; b.dataset.key = a.key;
+    b.addEventListener("click", () => { state.avg = a.key; savePrefs(); syncControls(); refreshAverages(); });
+    tabs.appendChild(b);
+  }
+  $("showTemp").addEventListener("change", e => { state.showTemp = e.target.checked; savePrefs(); refreshCharts(); refreshAverages(); });
+  $("showHum").addEventListener("change", e => { state.showHum = e.target.checked; savePrefs(); refreshCharts(); refreshAverages(); });
+}
+function syncControls() {
+  for (const b of $("ranges").children) b.setAttribute("aria-pressed", String(b.dataset.key === state.range));
+  for (const b of $("avgTabs").children) b.setAttribute("aria-pressed", String(b.dataset.key === state.avg));
+  $("showTemp").checked = state.showTemp;
+  $("showHum").checked = state.showHum;
+}
+
+buildControls();
+syncControls();
+refreshNow();
+refreshCharts();
+refreshAverages();
+
+setInterval(() => { if (!document.hidden) refreshNow(); }, 60000);
+setInterval(() => { if (!document.hidden) { cache.clear(); refreshCharts(); refreshAverages(); } }, 5 * 60000);
+let resizeTimer = 0, lastWidth = window.innerWidth;
+window.addEventListener("resize", () => {
+  if (window.innerWidth === lastWidth) return; // mobilde adres çubuğu kaymasında yeniden çizme
+  lastWidth = window.innerWidth;
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => { refreshCharts(); refreshAverages(); }, 200);
+});
+})();
+</script>
+</body>
+</html>

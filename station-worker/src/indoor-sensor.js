@@ -139,3 +139,46 @@ export async function getIndoorHistory(env, hours) {
   ).bind(since).all();
   return (rows && rows.results) || [];
 }
+
+// Türkiye yıl boyu UTC+3 (yaz saati uygulaması yok); gün/hafta/ay sınırları TSİ'ye göredir.
+const TSI_OFFSET_HOURS = 3;
+const BUCKET_SQL = {
+  hour: "strftime('%Y-%m-%d %H:00', observed_at_utc, '+3 hours')",
+  day: "strftime('%Y-%m-%d', observed_at_utc, '+3 hours')",
+  // Haftanın Pazartesisi: sonraki (veya aynı) Pazar'a git, 6 gün geri dön.
+  week: "date(observed_at_utc, '+3 hours', 'weekday 0', '-6 days')",
+  month: "strftime('%Y-%m', observed_at_utc, '+3 hours')"
+};
+
+export function isIndoorBucket(value) {
+  return Object.prototype.hasOwnProperty.call(BUCKET_SQL, value);
+}
+
+// Kova etiketi (TSİ yerel zaman) → kovanın başlangıcı, UTC ISO.
+export function bucketStartUtc(bucket, label) {
+  const local = bucket === "hour" ? label.replace(" ", "T") + ":00"
+    : bucket === "month" ? label + "-01T00:00:00" : label + "T00:00:00";
+  const ms = Date.parse(local + "Z") - TSI_OFFSET_HOURS * 3600000;
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
+}
+
+// Saatlik/günlük/haftalık/aylık ortalama, en düşük ve en yüksek değerler.
+export async function getIndoorSummary(env, hours, bucket) {
+  if (!isIndoorBucket(bucket)) throw new Error("Geçersiz kova: " + bucket);
+  const since = new Date(Date.now() - hours * 3600000).toISOString();
+  const rows = await env.STATIONS_DB.prepare(
+    "SELECT bucket, COUNT(*) AS n, " +
+    "AVG(temperature_c) AS temp_avg, MIN(temperature_c) AS temp_min, MAX(temperature_c) AS temp_max, " +
+    "AVG(humidity_percent) AS hum_avg, MIN(humidity_percent) AS hum_min, MAX(humidity_percent) AS hum_max " +
+    "FROM (SELECT temperature_c, humidity_percent, " + BUCKET_SQL[bucket] + " AS bucket " +
+    "FROM indoor_sensor_history WHERE observed_at_utc >= ?) GROUP BY bucket ORDER BY bucket ASC"
+  ).bind(since).all();
+  const round = value => (value === null || value === undefined ? null : Math.round(value * 10) / 10);
+  return ((rows && rows.results) || []).map(row => ({
+    bucket: row.bucket,
+    start_utc: bucketStartUtc(bucket, row.bucket),
+    n: row.n,
+    temp_avg: round(row.temp_avg), temp_min: round(row.temp_min), temp_max: round(row.temp_max),
+    hum_avg: round(row.hum_avg), hum_min: round(row.hum_min), hum_max: round(row.hum_max)
+  }));
+}

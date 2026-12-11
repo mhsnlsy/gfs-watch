@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
-  parseIndoorPayload, indoorStatusFromAge, tokenMatches, bearerToken, ingestIndoor, getIndoorCurrent
+  parseIndoorPayload, indoorStatusFromAge, tokenMatches, bearerToken, ingestIndoor, getIndoorCurrent,
+  bucketStartUtc, isIndoorBucket
 } from "../station-worker/src/indoor-sensor.js";
 
 const now = Date.parse("2026-12-11T14:00:00.000Z");
@@ -88,4 +89,13 @@ const cur = await getIndoorCurrent(env);
 assert.equal(cur.has_data, true);
 assert.equal(cur.temperature_c, 21.5);
 assert.equal(cur.status, "live");
+
+// Kova başlangıçları TSİ (UTC+3) yerel gece yarısına göre UTC'ye çevrilir
+assert.equal(bucketStartUtc("day", "2026-12-11"), "2026-12-10T21:00:00.000Z");
+assert.equal(bucketStartUtc("week", "2026-12-07"), "2026-12-06T21:00:00.000Z");
+assert.equal(bucketStartUtc("month", "2026-12"), "2026-11-30T21:00:00.000Z");
+assert.equal(bucketStartUtc("hour", "2026-12-11 14:00"), "2026-12-11T11:00:00.000Z");
+assert.equal(isIndoorBucket("day"), true);
+assert.equal(isIndoorBucket("year"), false);
+assert.equal(isIndoorBucket("constructor"), false);
 console.log("indoor sensor tests passed");
