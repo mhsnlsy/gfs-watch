@@ -25,7 +25,7 @@
     ]
   },
   "migrations": [
-    { "tag": "v1-indoor-events", "new_classes": ["IndoorEvents"] }
+    { "tag": "v1-indoor-events", "new_sqlite_classes": ["IndoorEvents"] }
   ],
   "d1_databases": [
     {
