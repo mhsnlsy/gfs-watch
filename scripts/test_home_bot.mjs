@@ -181,6 +181,33 @@ const statusData = async () => ({ indoor: null, balkon: null, home: null });
 }
 
 {
+  // Grup sohbeti: sıradan yazıya karışmaz, komutlara konu (topic) içinde yanıt verir
+  const { env, kv } = makeEnv();
+  const tg = makeFetch();
+  const g = (text, extra = {}) => hook({ message: { chat: { id: 555, type: "supergroup" }, from: { id: 1, is_bot: false }, text, ...extra } });
+  let r = await handleTelegramWebhook(env, g("akşam yemeği ne?"), { getStatusData: statusData, fetchFn: tg.fn, nowMs: now });
+  assert.equal(r.body.ignored, "chatter");
+  assert.equal(tg.calls.length, 0);
+  r = await handleTelegramWebhook(env, hook({ message: { chat: { id: 555, type: "supergroup" }, from: { id: 2, is_bot: true }, text: "ev" } }), { getStatusData: statusData, fetchFn: tg.fn, nowMs: now });
+  assert.equal(r.body.ignored, "bot");
+  assert.equal(tg.calls.length, 0);
+  r = await handleTelegramWebhook(env, g("/bilmem"), { getStatusData: statusData, fetchFn: tg.fn, nowMs: now });
+  assert.match(JSON.parse(tg.calls[0].init.body).text, /Bunu anlamadım/);
+  tg.calls.length = 0;
+  r = await handleTelegramWebhook(env, g("ev", { is_topic_message: true, message_thread_id: 42 }), { getStatusData: statusData, fetchFn: tg.fn, nowMs: now });
+  assert.equal(r.body.command, "status");
+  assert.equal(JSON.parse(tg.calls[0].init.body).message_thread_id, 42);
+  tg.calls.length = 0;
+  await handleTelegramWebhook(env, g("foto", { is_topic_message: true, message_thread_id: 42 }), { getStatusData: statusData, fetchFn: tg.fn, nowMs: now });
+  assert.equal(JSON.parse(kv.get("photo_request")).thread_id, 42);
+  assert.equal(JSON.parse(tg.calls[0].init.body).message_thread_id, 42);
+  // Konusuz grupta konu numarası gönderilmez
+  tg.calls.length = 0;
+  await handleTelegramWebhook(env, g("ev"), { getStatusData: statusData, fetchFn: tg.fn, nowMs: now });
+  assert.equal(JSON.parse(tg.calls[0].init.body).message_thread_id, undefined);
+}
+
+{
   // Yapılandırma yoksa uçlar kapalı; sağlık ucu evin durumunu göstermez
   const r = await handlePhonePoll({}, new Request("https://x", { method: "POST" }));
   assert.equal(r.status, 404);
