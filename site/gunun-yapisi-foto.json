@@ -82,6 +82,16 @@
    "license": "CC BY 2.0",
    "license_url": "https://creativecommons.org/licenses/by/2.0"
   },
+  "galata-kulesi": {
+   "file": "File:Istanbul asv2020-02 img48 Galata Tower.jpg",
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f7/Istanbul_asv2020-02_img48_Galata_Tower.jpg/1920px-Istanbul_asv2020-02_img48_Galata_Tower.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1920,
+   "height": 2880,
+   "page": "https://commons.wikimedia.org/wiki/File:Istanbul_asv2020-02_img48_Galata_Tower.jpg",
+   "artist": "A.Savin",
+   "license": "FAL",
+   "license_url": "http://artlibre.org/licence/lal/en"
+  },
   "fatih-camii": {
    "file": "File:Sultan Muhammet Fatih camii (cropped).jpg",
    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/13/Sultan_Muhammet_Fatih_camii_%28cropped%29.jpg/1920px-Sultan_Muhammet_Fatih_camii_%28cropped%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
@@ -142,6 +152,16 @@
    "license": "CC BY-SA 4.0",
    "license_url": "https://creativecommons.org/licenses/by-sa/4.0"
   },
+  "ortakoy": {
+   "file": "File:Istanbul asv2020-02 img60 Ortaköy Mosque.jpg",
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d8/Istanbul_asv2020-02_img60_Ortak%C3%B6y_Mosque.jpg/1920px-Istanbul_asv2020-02_img60_Ortak%C3%B6y_Mosque.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1920,
+   "height": 2400,
+   "page": "https://commons.wikimedia.org/wiki/File:Istanbul_asv2020-02_img60_Ortak%C3%B6y_Mosque.jpg",
+   "artist": "A.Savin",
+   "license": "FAL",
+   "license_url": "http://artlibre.org/licence/lal/en"
+  },
   "aya-irini": {
    "file": "File:Hagia Irene, Istanbul (52112279404) (cropped).jpg",
    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/42/Hagia_Irene%2C_Istanbul_%2852112279404%29_%28cropped%29.jpg/1920px-Hagia_Irene%2C_Istanbul_%2852112279404%29_%28cropped%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
@@ -151,6 +171,16 @@
    "artist": "Ninara",
    "license": "CC BY 2.0",
    "license_url": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "kapalicarsi": {
+   "file": "File:Istanbul asv2021-11 img41 Grand Bazaar.jpg",
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/de/Istanbul_asv2021-11_img41_Grand_Bazaar.jpg/1920px-Istanbul_asv2021-11_img41_Grand_Bazaar.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1920,
+   "height": 2880,
+   "page": "https://commons.wikimedia.org/wiki/File:Istanbul_asv2021-11_img41_Grand_Bazaar.jpg",
+   "artist": "A.Savin",
+   "license": "FAL",
+   "license_url": "http://artlibre.org/licence/lal/en"
   },
   "beylerbeyi": {
    "file": "File:Beylerbeyi Palace (cropped).jpg",
@@ -191,6 +221,16 @@
    "artist": "Jorge Franganillo",
    "license": "CC BY 2.0",
    "license_url": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "yedikule": {
+   "file": "File:Istanbul asv2021-11 img61 Yedikule.jpg",
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/24/Istanbul_asv2021-11_img61_Yedikule.jpg/1920px-Istanbul_asv2021-11_img61_Yedikule.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1920,
+   "height": 1280,
+   "page": "https://commons.wikimedia.org/wiki/File:Istanbul_asv2021-11_img61_Yedikule.jpg",
+   "artist": "A.Savin",
+   "license": "FAL",
+   "license_url": "http://artlibre.org/licence/lal/en"
   },
   "nuruosmaniye": {
    "file": "File:Nuruosmaniye Camii.jpg",
@@ -272,6 +312,16 @@
    "license": "CC BY-SA 3.0",
    "license_url": "https://creativecommons.org/licenses/by-sa/3.0"
   },
+  "bulgar-kilisesi": {
+   "file": "File:Istanbul asv2021-11 img13 StStephen Church.jpg",
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Istanbul_asv2021-11_img13_StStephen_Church.jpg/1920px-Istanbul_asv2021-11_img13_StStephen_Church.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1920,
+   "height": 1600,
+   "page": "https://commons.wikimedia.org/wiki/File:Istanbul_asv2021-11_img13_StStephen_Church.jpg",
+   "artist": "A.Savin",
+   "license": "FAL",
+   "license_url": "http://artlibre.org/licence/lal/en"
+  },
   "cemberlitas": {
    "file": "File:Coluna de Constantino 01-2.jpg",
    "url": "https://upload.wikimedia.org/wikipedia/commons/6/6c/Coluna_de_Constantino_01-2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
@@ -351,6 +401,16 @@
    "artist": "R Prazeres",
    "license": "CC BY-SA 4.0",
    "license_url": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "cumhuriyet-aniti": {
+   "file": "File:Istanbul asv2021-10 img07 Taksim Monument.jpg",
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f4/Istanbul_asv2021-10_img07_Taksim_Monument.jpg/1920px-Istanbul_asv2021-10_img07_Taksim_Monument.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1920,
+   "height": 2400,
+   "page": "https://commons.wikimedia.org/wiki/File:Istanbul_asv2021-10_img07_Taksim_Monument.jpg",
+   "artist": "A.Savin",
+   "license": "FAL",
+   "license_url": "http://artlibre.org/licence/lal/en"
   }
  }
 }

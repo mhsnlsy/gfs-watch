@@ -1,15 +1,50 @@
 yatay {"name":"Eyüp Sultan Camii","temp":"10,8°","sub":"Balkon · Hissedilen 6° · Nem %67","days":"🌧️ Bugün 5° / 11° · 19,9 mm\n🌧️ Yarın 3° / 6° · 5,2 mm\n☁️ Pazartesi 2° / 7° · Kapalı","credit":"Fotoğraf: User:Darwinek · CC BY-SA 3.0 · Wikimedia Commons","photo":true}
 dikey {"name":"Eyüp Sultan Camii","temp":"10,8°","sub":"Balkon · Hissedilen 6° · Nem %67","days":"🌧️ Bugün 5° / 11° · 19,9 mm\n🌧️ Yarın 3° / 6° · 5,2 mm","credit":"Fotoğraf: User:Darwinek · CC BY-SA 3.0 · Wikimedia Commons","photo":true}
-node:internal/modules/run_main:123
-    triggerUncaughtException(
-    ^
-
-page.goto: Timeout 30000ms exceeded.
-Call log:
-  - navigating to "http://localhost:8080/gunun-yapisi?yapi=sultanahmet", waiting until "networkidle"
-
-    at /home/runner/work/gfs-watch/gfs-watch/.tmp-gunun-yapisi/pw/shoot.mjs:17:14 {
-  name: 'TimeoutError'
-}
-
-Node.js v22.23.5
+yatay-sultanahmet {"name":"Sultanahmet Camii","temp":"10,8°","sub":"Balkon · Hissedilen 6° · Nem %67","days":"","credit":"Fotoğraf: Pedro Szekely from Los Angeles, USA · CC BY-SA 2.0 · Wikimedia Commons","photo":true}
+yatay-uzun-metin {"name":"Haydarpaşa Garı","temp":"10,8°","sub":"Balkon · Hissedilen 6° · Nem %67","days":"","credit":"Fotoğraf: A.Cihan CÖMERTEL · CC BY-SA 3.0 · Wikimedia Commons","photo":true}
+dikey-kariye {"name":"Kariye (Khora Manastırı)","temp":"10,8°","sub":"Balkon · Hissedilen 6° · Nem %67","days":"🌧️ Bugün 5° / 11° · 19,9 mm\n🌧️ Yarın 3° / 6° · 5,2 mm","credit":"Fotoğraf: Tadam · CC0 · Wikimedia Commons","photo":true}
+gece {"name":"Eyüp Sultan Camii","temp":"10,8°","sub":"Balkon · Hissedilen 6° · Nem %67","days":"🌧️ Bugün 5° / 11° · 19,9 mm\n🌧️ Yarın 3° / 6° · 5,2 mm\n☁️ Pazartesi 2° / 7° · Kapalı","credit":"Fotoğraf: User:Darwinek · CC BY-SA 3.0 · Wikimedia Commons","photo":true}
+yatay-mevlevihane {"name":"Galata Mevlevihanesi","temp":"10,8°","sub":"Balkon · Hissedilen 6° · Nem %67","days":"","credit":"","photo":false}
+yatay-kizkulesi {"name":"Kız Kulesi","temp":"10,8°","sub":"Balkon · Hissedilen 6° · Nem %67","days":"","credit":"Fotoğraf: Jorge Franganillo · CC BY 2.0 · Wikimedia Commons","photo":true}
+foto ayasofya 200 1920x1161 File:Hagia Sophia (228968325).jpeg
+foto rumeli-hisari 200 1920x1280 File:Istanbul, Turkey - 53686764072.jpg
+foto kariye 200 1920x1080 File:Chora Church 2024.jpg
+foto dolmabahce 200 1920x1049 File:Dolmabahce Istanbul Turkey.jpg
+foto yerebatan 200 1920x2972 File:Cisterna Basílica, Estambul, Turquía, 2024-09-28, DD 58-60 HDR.jpg
+foto suleymaniye 200 1920x1436 File:SüleymaniyeMosqueIstanbul (cropped).jpg
+foto haydarpasa 200 1920x1285 File:Rasimpaşa, Haydarpaşa İskelesi, Haydarpaşa Gar Binası Yanı, 34716 Kadıköy-İstanbul, Turkey - panoramio.jpg
+foto kucuk-ayasofya 200 1920x1275 File:Sergius and Bacchus.jpg
+foto galata-kulesi 200 1920x2880 File:Istanbul asv2020-02 img48 Galata Tower.jpg
+foto fatih-camii 200 1920x1598 File:Sultan Muhammet Fatih camii (cropped).jpg
+foto valens 200 1920x1283 File:Bozdoģan Kemeri - panoramio.jpg
+foto sultanahmet 200 1920x1618 File:Istanbul (34223582516) (cropped).jpg
+foto kiz-kulesi 200 1920x2155 File:Istanbul Kız Kulesi (54511155871) (cropped).jpg
+foto rustem-pasa 200 1920x2560 File:Rustem Pasha Mosque.JPG
+foto theodosius-surlari 200 1920x1280 File:Theodosian Walls of Constantinople.jpg
+foto ortakoy 200 1920x2400 File:Istanbul asv2020-02 img60 Ortaköy Mosque.jpg
+foto aya-irini 200 1920x1344 File:Hagia Irene, Istanbul (52112279404) (cropped).jpg
+foto kapalicarsi 200 1920x2880 File:Istanbul asv2021-11 img41 Grand Bazaar.jpg
+foto beylerbeyi 200 1920x1055 File:Beylerbeyi Palace (cropped).jpg
+foto sehzade 200 1920x1380 File:Sehzade camisi.jpg
+foto dikilitas 200 1920x2880 File:Obelisk of Theodosius I.jpg
+foto yeni-cami 200 1920x1455 File:New Mosque in 2025 (54504109092) (cropped).jpg
+foto yedikule 200 1920x1280 File:Istanbul asv2021-11 img61 Yedikule.jpg
+foto nuruosmaniye 200 1920x1280 File:Nuruosmaniye Camii.jpg
+foto pantokrator 200 1920x1280 File:Istanbul Zeyrek Mosque (54523853532).jpg
+foto hurrem-hamami 200 1920x1282 File:Bath of Roxelane Istanbul 2007.jpg
+foto sirkeci 200 1920x705 File:Bahnhofsfront-Istanbul-Sirkeci retouched.jpg
+foto mihrimah-edirnekapi 200 1920x1276 File:Istanbul - Mesquita de Mihrimah.JPG
+foto yilanli-sutun 200 1920x1280 File:The Serpent Column.jpg
+foto eyup-sultan 200 1920x2560 File:İstanbul 5999.jpg
+foto topkapi 200 1920x960 File:Topkapı - 01.jpg
+foto bulgar-kilisesi 200 1920x1600 File:Istanbul asv2021-11 img13 StStephen Church.jpg
+foto cemberlitas 200 1920x3840 File:Coluna de Constantino 01-2.jpg
+foto yildiz 200 1920x1440 File:İstanbul 5717.jpg
+foto pammakaristos 200 1920x1440 File:Fethiye Camii 2.jpg
+foto ahmet3-cesmesi 200 1920x1080 File:Sultan Ahmet III Fountain (48985208178).jpg
+foto kilic-ali-pasa 200 1920x1440 File:Kılıç Ali Pasha Complex.jpg
+foto binbirdirek 200 1920x2560 File:Binbirdirek (Filoksenos) Sarnıcı.jpg
+foto arkeoloji-muzesi 200 1920x1080 File:Istanbularcheology.jpg
+foto mihrimah-uskudar 200 1920x1440 File:Iskele Mosque DSCF1117.jpg
+foto cumhuriyet-aniti 200 1920x2400 File:Istanbul asv2021-10 img07 Taksim Monument.jpg
+HATALAR []
