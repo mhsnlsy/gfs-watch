@@ -19,6 +19,14 @@
       "59 20 * * *"
     ]
   },
+  "durable_objects": {
+    "bindings": [
+      { "name": "INDOOR_EVENTS", "class_name": "IndoorEvents" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1-indoor-events", "new_classes": ["IndoorEvents"] }
+  ],
   "d1_databases": [
     {
       "binding": "STATIONS_DB",
