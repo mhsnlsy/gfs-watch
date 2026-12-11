@@ -1,0 +1,15 @@
+yatay {"name":"Eyüp Sultan Camii","temp":"10,8°","sub":"Balkon · Hissedilen 6° · Nem %67","days":"🌧️ Bugün 5° / 11° · 19,9 mm\n🌧️ Yarın 3° / 6° · 5,2 mm\n☁️ Pazartesi 2° / 7° · Kapalı","credit":"Fotoğraf: User:Darwinek · CC BY-SA 3.0 · Wikimedia Commons","photo":true}
+dikey {"name":"Eyüp Sultan Camii","temp":"10,8°","sub":"Balkon · Hissedilen 6° · Nem %67","days":"🌧️ Bugün 5° / 11° · 19,9 mm\n🌧️ Yarın 3° / 6° · 5,2 mm","credit":"Fotoğraf: User:Darwinek · CC BY-SA 3.0 · Wikimedia Commons","photo":true}
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+page.goto: Timeout 30000ms exceeded.
+Call log:
+  - navigating to "http://localhost:8080/gunun-yapisi?yapi=sultanahmet", waiting until "networkidle"
+
+    at /home/runner/work/gfs-watch/gfs-watch/.tmp-gunun-yapisi/pw/shoot.mjs:17:14 {
+  name: 'TimeoutError'
+}
+
+Node.js v22.23.5

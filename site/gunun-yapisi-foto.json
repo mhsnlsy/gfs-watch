@@ -1,1 +1,356 @@
-{"schema":"istanbul-havasi.gunun-yapisi-foto.v1","source":"Wikimedia Commons","photos":{}}
+{
+ "schema": "istanbul-havasi.gunun-yapisi-foto.v1",
+ "source": "Wikimedia Commons",
+ "photos": {
+  "ayasofya": {
+   "file": "File:Hagia Sophia (228968325).jpeg",
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4a/Hagia_Sophia_%28228968325%29.jpeg/1920px-Hagia_Sophia_%28228968325%29.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1920,
+   "height": 1161,
+   "page": "https://commons.wikimedia.org/wiki/File:Hagia_Sophia_(228968325).jpeg",
+   "artist": "Adli Wahid",
+   "license": "CC BY-SA 3.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "rumeli-hisari": {
+   "file": "File:Istanbul, Turkey - 53686764072.jpg",
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/47/Istanbul%2C_Turkey_-_53686764072.jpg/1920px-Istanbul%2C_Turkey_-_53686764072.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1920,
+   "height": 1280,
+   "page": "https://commons.wikimedia.org/wiki/File:Istanbul,_Turkey_-_53686764072.jpg",
+   "artist": "flowcomm",
+   "license": "CC BY 2.0",
+   "license_url": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "kariye": {
+   "file": "File:Chora Church 2024.jpg",
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e0/Chora_Church_2024.jpg/1920px-Chora_Church_2024.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1920,
+   "height": 1080,
+   "page": "https://commons.wikimedia.org/wiki/File:Chora_Church_2024.jpg",
+   "artist": "Tadam",
+   "license": "CC0",
+   "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+  },
+  "dolmabahce": {
+   "file": "File:Dolmabahce Istanbul Turkey.jpg",
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/85/Dolmabahce_Istanbul_Turkey.jpg/1920px-Dolmabahce_Istanbul_Turkey.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1920,
+   "height": 1049,
+   "page": "https://commons.wikimedia.org/wiki/File:Dolmabahce_Istanbul_Turkey.jpg",
+   "artist": "flowcomm",
+   "license": "CC BY 2.0",
+   "license_url": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "yerebatan": {
+   "file": "File:Cisterna Basílica, Estambul, Turquía, 2024-09-28, DD 58-60 HDR.jpg",
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ae/Cisterna_Bas%C3%ADlica%2C_Estambul%2C_Turqu%C3%ADa%2C_2024-09-28%2C_DD_58-60_HDR.jpg/1920px-Cisterna_Bas%C3%ADlica%2C_Estambul%2C_Turqu%C3%ADa%2C_2024-09-28%2C_DD_58-60_HDR.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1920,
+   "height": 2972,
+   "page": "https://commons.wikimedia.org/wiki/File:Cisterna_Bas%C3%ADlica,_Estambul,_Turqu%C3%ADa,_2024-09-28,_DD_58-60_HDR.jpg",
+   "artist": "Diego Delso",
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "suleymaniye": {
+   "file": "File:SüleymaniyeMosqueIstanbul (cropped).jpg",
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/38/S%C3%BCleymaniyeMosqueIstanbul_%28cropped%29.jpg/1920px-S%C3%BCleymaniyeMosqueIstanbul_%28cropped%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1920,
+   "height": 1436,
+   "page": "https://commons.wikimedia.org/wiki/File:S%C3%BCleymaniyeMosqueIstanbul_(cropped).jpg",
+   "artist": "Hunanuk",
+   "license": "CC0",
+   "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+  },
+  "haydarpasa": {
+   "file": "File:Rasimpaşa, Haydarpaşa İskelesi, Haydarpaşa Gar Binası Yanı, 34716 Kadıköy-İstanbul, Turkey - panoramio.jpg",
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/97/Rasimpa%C5%9Fa%2C_Haydarpa%C5%9Fa_%C4%B0skelesi%2C_Haydarpa%C5%9Fa_Gar_Binas%C4%B1_Yan%C4%B1%2C_34716_Kad%C4%B1k%C3%B6y-%C4%B0stanbul%2C_Turkey_-_panoramio.jpg/1920px-Rasimpa%C5%9Fa%2C_Haydarpa%C5%9Fa_%C4%B0skelesi%2C_Haydarpa%C5%9Fa_Gar_Binas%C4%B1_Yan%C4%B1%2C_34716_Kad%C4%B1k%C3%B6y-%C4%B0stanbul%2C_Turkey_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1920,
+   "height": 1285,
+   "page": "https://commons.wikimedia.org/wiki/File:Rasimpa%C5%9Fa,_Haydarpa%C5%9Fa_%C4%B0skelesi,_Haydarpa%C5%9Fa_Gar_Binas%C4%B1_Yan%C4%B1,_34716_Kad%C4%B1k%C3%B6y-%C4%B0stanbul,_Turkey_-_panoramio.jpg",
+   "artist": "A.Cihan CÖMERTEL",
+   "license": "CC BY-SA 3.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "kucuk-ayasofya": {
+   "file": "File:Sergius and Bacchus.jpg",
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/df/Sergius_and_Bacchus.jpg/1920px-Sergius_and_Bacchus.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1920,
+   "height": 1275,
+   "page": "https://commons.wikimedia.org/wiki/File:Sergius_and_Bacchus.jpg",
+   "artist": "fusion-of-horizons",
+   "license": "CC BY 2.0",
+   "license_url": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "fatih-camii": {
+   "file": "File:Sultan Muhammet Fatih camii (cropped).jpg",
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/13/Sultan_Muhammet_Fatih_camii_%28cropped%29.jpg/1920px-Sultan_Muhammet_Fatih_camii_%28cropped%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1920,
+   "height": 1598,
+   "page": "https://commons.wikimedia.org/wiki/File:Sultan_Muhammet_Fatih_camii_(cropped).jpg",
+   "artist": "Ezzeldin.Elbaksawy",
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "valens": {
+   "file": "File:Bozdoģan Kemeri - panoramio.jpg",
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8c/Bozdo%C4%A3an_Kemeri_-_panoramio.jpg/1920px-Bozdo%C4%A3an_Kemeri_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1920,
+   "height": 1283,
+   "page": "https://commons.wikimedia.org/wiki/File:Bozdo%C4%A3an_Kemeri_-_panoramio.jpg",
+   "artist": "Laima Gūtmane (simka…",
+   "license": "CC BY-SA 3.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "sultanahmet": {
+   "file": "File:Istanbul (34223582516) (cropped).jpg",
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/03/Istanbul_%2834223582516%29_%28cropped%29.jpg/1920px-Istanbul_%2834223582516%29_%28cropped%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1920,
+   "height": 1618,
+   "page": "https://commons.wikimedia.org/wiki/File:Istanbul_(34223582516)_(cropped).jpg",
+   "artist": "Pedro Szekely from Los Angeles, USA",
+   "license": "CC BY-SA 2.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/2.0"
+  },
+  "kiz-kulesi": {
+   "file": "File:Istanbul Kız Kulesi (54511155871) (cropped).jpg",
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a8/Istanbul_K%C4%B1z_Kulesi_%2854511155871%29_%28cropped%29.jpg/1920px-Istanbul_K%C4%B1z_Kulesi_%2854511155871%29_%28cropped%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1920,
+   "height": 2155,
+   "page": "https://commons.wikimedia.org/wiki/File:Istanbul_K%C4%B1z_Kulesi_(54511155871)_(cropped).jpg",
+   "artist": "Jorge Franganillo",
+   "license": "CC BY 2.0",
+   "license_url": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "rustem-pasa": {
+   "file": "File:Rustem Pasha Mosque.JPG",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/f/f5/Rustem_Pasha_Mosque.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 1920,
+   "height": 2560,
+   "page": "https://commons.wikimedia.org/wiki/File:Rustem_Pasha_Mosque.JPG",
+   "artist": "User:Simm",
+   "license": "CC BY-SA 2.5",
+   "license_url": "https://creativecommons.org/licenses/by-sa/2.5"
+  },
+  "theodosius-surlari": {
+   "file": "File:Theodosian Walls of Constantinople.jpg",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/b/b9/Theodosian_Walls_of_Constantinople.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 1920,
+   "height": 1280,
+   "page": "https://commons.wikimedia.org/wiki/File:Theodosian_Walls_of_Constantinople.jpg",
+   "artist": "Apaleutos25",
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "aya-irini": {
+   "file": "File:Hagia Irene, Istanbul (52112279404) (cropped).jpg",
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/42/Hagia_Irene%2C_Istanbul_%2852112279404%29_%28cropped%29.jpg/1920px-Hagia_Irene%2C_Istanbul_%2852112279404%29_%28cropped%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1920,
+   "height": 1344,
+   "page": "https://commons.wikimedia.org/wiki/File:Hagia_Irene,_Istanbul_(52112279404)_(cropped).jpg",
+   "artist": "Ninara",
+   "license": "CC BY 2.0",
+   "license_url": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "beylerbeyi": {
+   "file": "File:Beylerbeyi Palace (cropped).jpg",
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9a/Beylerbeyi_Palace_%28cropped%29.jpg/1920px-Beylerbeyi_Palace_%28cropped%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1920,
+   "height": 1055,
+   "page": "https://commons.wikimedia.org/wiki/File:Beylerbeyi_Palace_(cropped).jpg",
+   "artist": "mayanming",
+   "license": "CC BY-SA 3.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "sehzade": {
+   "file": "File:Sehzade camisi.jpg",
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f9/Sehzade_camisi.jpg/1920px-Sehzade_camisi.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1920,
+   "height": 1380,
+   "page": "https://commons.wikimedia.org/wiki/File:Sehzade_camisi.jpg",
+   "artist": "Viceskeeni2",
+   "license": "CC0",
+   "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+  },
+  "dikilitas": {
+   "file": "File:Obelisk of Theodosius I.jpg",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/f/f1/Obelisk_of_Theodosius_I.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 1920,
+   "height": 2880,
+   "page": "https://commons.wikimedia.org/wiki/File:Obelisk_of_Theodosius_I.jpg",
+   "artist": "Apaleutos25",
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "yeni-cami": {
+   "file": "File:New Mosque in 2025 (54504109092) (cropped).jpg",
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/13/New_Mosque_in_2025_%2854504109092%29_%28cropped%29.jpg/1920px-New_Mosque_in_2025_%2854504109092%29_%28cropped%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1920,
+   "height": 1455,
+   "page": "https://commons.wikimedia.org/wiki/File:New_Mosque_in_2025_(54504109092)_(cropped).jpg",
+   "artist": "Jorge Franganillo",
+   "license": "CC BY 2.0",
+   "license_url": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "nuruosmaniye": {
+   "file": "File:Nuruosmaniye Camii.jpg",
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/74/Nuruosmaniye_Camii.jpg/1920px-Nuruosmaniye_Camii.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1920,
+   "height": 1280,
+   "page": "https://commons.wikimedia.org/wiki/File:Nuruosmaniye_Camii.jpg",
+   "artist": "Dmitry A. Mottl",
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "pantokrator": {
+   "file": "File:Istanbul Zeyrek Mosque (54523853532).jpg",
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d6/Istanbul_Zeyrek_Mosque_%2854523853532%29.jpg/1920px-Istanbul_Zeyrek_Mosque_%2854523853532%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1920,
+   "height": 1280,
+   "page": "https://commons.wikimedia.org/wiki/File:Istanbul_Zeyrek_Mosque_(54523853532).jpg",
+   "artist": "Jorge Franganillo",
+   "license": "CC BY 2.0",
+   "license_url": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "hurrem-hamami": {
+   "file": "File:Bath of Roxelane Istanbul 2007.jpg",
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/45/Bath_of_Roxelane_Istanbul_2007.jpg/1920px-Bath_of_Roxelane_Istanbul_2007.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1920,
+   "height": 1282,
+   "page": "https://commons.wikimedia.org/wiki/File:Bath_of_Roxelane_Istanbul_2007.jpg",
+   "artist": "Gryffindor This panoramic image was created with Autostitch (stitched images may differ from reality) .",
+   "license": "Public domain",
+   "license_url": null
+  },
+  "sirkeci": {
+   "file": "File:Bahnhofsfront-Istanbul-Sirkeci retouched.jpg",
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/22/Bahnhofsfront-Istanbul-Sirkeci_retouched.jpg/1920px-Bahnhofsfront-Istanbul-Sirkeci_retouched.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1920,
+   "height": 705,
+   "page": "https://commons.wikimedia.org/wiki/File:Bahnhofsfront-Istanbul-Sirkeci_retouched.jpg",
+   "artist": "Bahnhofsfront-Istanbul-Sirkeci.jpg : Martin Dürrschnabel derivative work: Dha ( talk )",
+   "license": "CC BY-SA 2.5",
+   "license_url": "https://creativecommons.org/licenses/by-sa/2.5"
+  },
+  "mihrimah-edirnekapi": {
+   "file": "File:Istanbul - Mesquita de Mihrimah.JPG",
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7a/Istanbul_-_Mesquita_de_Mihrimah.JPG/1920px-Istanbul_-_Mesquita_de_Mihrimah.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1920,
+   "height": 1276,
+   "page": "https://commons.wikimedia.org/wiki/File:Istanbul_-_Mesquita_de_Mihrimah.JPG",
+   "artist": "Josep Renalias",
+   "license": "CC BY-SA 3.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "yilanli-sutun": {
+   "file": "File:The Serpent Column.jpg",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/9/92/The_Serpent_Column.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 1920,
+   "height": 1280,
+   "page": "https://commons.wikimedia.org/wiki/File:The_Serpent_Column.jpg",
+   "artist": "Apaleutos25",
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "eyup-sultan": {
+   "file": "File:İstanbul 5999.jpg",
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/eb/%C4%B0stanbul_5999.jpg/1920px-%C4%B0stanbul_5999.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1920,
+   "height": 2560,
+   "page": "https://commons.wikimedia.org/wiki/File:%C4%B0stanbul_5999.jpg",
+   "artist": "User:Darwinek",
+   "license": "CC BY-SA 3.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "topkapi": {
+   "file": "File:Topkapı - 01.jpg",
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/06/Topkap%C4%B1_-_01.jpg/1920px-Topkap%C4%B1_-_01.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1920,
+   "height": 960,
+   "page": "https://commons.wikimedia.org/wiki/File:Topkap%C4%B1_-_01.jpg",
+   "artist": "Carlos Delgado",
+   "license": "CC BY-SA 3.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "cemberlitas": {
+   "file": "File:Coluna de Constantino 01-2.jpg",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/6/6c/Coluna_de_Constantino_01-2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 1920,
+   "height": 3840,
+   "page": "https://commons.wikimedia.org/wiki/File:Coluna_de_Constantino_01-2.jpg",
+   "artist": "Stegop",
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "yildiz": {
+   "file": "File:İstanbul 5717.jpg",
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ed/%C4%B0stanbul_5717.jpg/1920px-%C4%B0stanbul_5717.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1920,
+   "height": 1440,
+   "page": "https://commons.wikimedia.org/wiki/File:%C4%B0stanbul_5717.jpg",
+   "artist": "User:Darwinek",
+   "license": "CC BY-SA 3.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "pammakaristos": {
+   "file": "File:Fethiye Camii 2.jpg",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/7/72/Fethiye_Camii_2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 1920,
+   "height": 1440,
+   "page": "https://commons.wikimedia.org/wiki/File:Fethiye_Camii_2.jpg",
+   "artist": "İlaydaozcan",
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "ahmet3-cesmesi": {
+   "file": "File:Sultan Ahmet III Fountain (48985208178).jpg",
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/27/Sultan_Ahmet_III_Fountain_%2848985208178%29.jpg/1920px-Sultan_Ahmet_III_Fountain_%2848985208178%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1920,
+   "height": 1080,
+   "page": "https://commons.wikimedia.org/wiki/File:Sultan_Ahmet_III_Fountain_(48985208178).jpg",
+   "artist": "Julien Maury",
+   "license": "Public domain",
+   "license_url": null
+  },
+  "kilic-ali-pasa": {
+   "file": "File:Kılıç Ali Pasha Complex.jpg",
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9f/K%C4%B1l%C4%B1%C3%A7_Ali_Pasha_Complex.jpg/1920px-K%C4%B1l%C4%B1%C3%A7_Ali_Pasha_Complex.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1920,
+   "height": 1440,
+   "page": "https://commons.wikimedia.org/wiki/File:K%C4%B1l%C4%B1%C3%A7_Ali_Pasha_Complex.jpg",
+   "artist": "Metuboy",
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "binbirdirek": {
+   "file": "File:Binbirdirek (Filoksenos) Sarnıcı.jpg",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/b/bd/Binbirdirek_%28Filoksenos%29_Sarn%C4%B1c%C4%B1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 1920,
+   "height": 2560,
+   "page": "https://commons.wikimedia.org/wiki/File:Binbirdirek_(Filoksenos)_Sarn%C4%B1c%C4%B1.jpg",
+   "artist": "Afurkanakin",
+   "license": "CC BY 4.0",
+   "license_url": "https://creativecommons.org/licenses/by/4.0"
+  },
+  "arkeoloji-muzesi": {
+   "file": "File:Istanbularcheology.jpg",
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/76/Istanbularcheology.jpg/1920px-Istanbularcheology.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1920,
+   "height": 1080,
+   "page": "https://commons.wikimedia.org/wiki/File:Istanbularcheology.jpg",
+   "artist": "Metuboy",
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "mihrimah-uskudar": {
+   "file": "File:Iskele Mosque DSCF1117.jpg",
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f3/Iskele_Mosque_DSCF1117.jpg/1920px-Iskele_Mosque_DSCF1117.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1920,
+   "height": 1440,
+   "page": "https://commons.wikimedia.org/wiki/File:Iskele_Mosque_DSCF1117.jpg",
+   "artist": "R Prazeres",
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0"
+  }
+ }
+}
