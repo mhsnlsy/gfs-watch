@@ -6,6 +6,10 @@ on:
     paths:
       - "android-sensor/**"
       - ".github/workflows/android-sensor-apk.yml"
+  pull_request:
+    paths:
+      - "android-sensor/**"
+      - ".github/workflows/android-sensor-apk.yml"
   workflow_dispatch:
 
 permissions:
@@ -55,6 +59,8 @@ jobs:
       # Sabit indirme bağlantısı: telefondan GitHub'a giriş yapmadan indirilebilir.
       # APK içinde gizli anahtar yoktur; gönderim anahtarı uygulamada elle girilir.
       - name: Publish latest APK as a release
+        # Pull request'ler yalnızca derlenip test edilir; kurulum bağlantısı yalnızca main'den güncellenir.
+        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -64,5 +70,5 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "İç Sensör Köprüsü (son sürüm)" \
-            --notes "Xiaomi LYWSD03MMC sıcaklık/nem sensörünü Bluetooth ile okuyup siteye gönderen Android uygulaması. Kurulum: android-sensor/README.md"
+            --notes "Xiaomi LYWSD03MMC sıcaklık/nem sensörünü Bluetooth ile, telefonun barometresini de doğrudan okuyup siteye gönderen Android uygulaması (basınç Balkon istasyonunda görünür). Kurulum: android-sensor/README.md"
           echo "APK: https://github.com/$GITHUB_REPOSITORY/releases/download/ic-sensor-latest/Ic-Sensor.apk"

@@ -21,7 +21,8 @@ import java.util.Locale
 import java.util.concurrent.Executors
 
 /**
- * Ön plan servisi: her ~30 dakikada bir sensörü okur ve siteye gönderir.
+ * Ön plan servisi: her ~30 dakikada bir Bluetooth termometresini (seçildiyse) ve telefonun
+ * barometresini (varsa) okur, siteye gönderir.
  * Zamanlama AlarmManager ile yapılır (Handler, telefon uykudayken çalışmaz).
  */
 class SensorService : Service() {
@@ -71,26 +72,49 @@ class SensorService : Service() {
         try {
             if (initialDelayMs > 0) Thread.sleep(initialDelayMs)
             val address = store.address
-            if (address.isEmpty()) {
-                setStatus("Önce sensörü seçin")
+            val barometer = Barometer(this)
+            if (address.isEmpty() && !barometer.available) {
+                setStatus("Önce sensörü seçin (bu telefonda barometre de yok)")
                 return
             }
-            var readText: String
-            var readOk = false
-            try {
-                val reading = BleReader(this).readOnce(address)
-                store.enqueue(toJson(reading))
-                readText = format(reading)
-                readOk = true
-            } catch (e: IOException) {
-                readText = "Okunamadı: ${e.message}"
-            } catch (e: SecurityException) {
-                readText = "Bluetooth izni eksik"
+            val parts = ArrayList<String>()
+            var readOk = true
+            // 1) Bluetooth termometresi (seçildiyse)
+            if (address.isNotEmpty()) {
+                try {
+                    val reading = BleReader(this).readOnce(address)
+                    store.enqueue(toJson(reading), Store.QUEUE_INDOOR)
+                    parts += format(reading)
+                } catch (e: IOException) {
+                    parts += "Termometre okunamadı: ${e.message}"
+                    readOk = false
+                } catch (e: SecurityException) {
+                    parts += "Bluetooth izni eksik"
+                    readOk = false
+                }
             }
-            val sendText = flush()
+            // 2) Telefonun barometresi (varsa) → Balkon basıncı
+            if (barometer.available) {
+                try {
+                    val p = barometer.readOnce()
+                    store.enqueue(pressureJson(p), Store.QUEUE_PRESSURE)
+                    val text = String.format(Locale.US, "basınç %.1f hPa (ham)", p.pressureHpa)
+                    store.pressureStatus = "${LocalTime.now().format(CLOCK)} · $text"
+                    parts += text
+                } catch (e: IOException) {
+                    parts += "Basınç okunamadı: ${e.message}"
+                    readOk = false
+                }
+            }
+            val sendParts = ArrayList<String>()
+            if (store.pending(Store.QUEUE_INDOOR) > 0) sendParts += "termometre " + flush(Store.QUEUE_INDOOR, store.url)
+            if (store.pending(Store.QUEUE_PRESSURE) > 0) {
+                sendParts += "basınç " + flush(Store.QUEUE_PRESSURE, PressureMath.pressureUrl(store.url))
+            }
+            val sendText = if (sendParts.isEmpty()) "gönderilecek veri yok" else sendParts.joinToString(", ")
             // Okuma ya da gönderim başarısızsa 30 dakika beklemeden birkaç kez daha dene.
             retrySoon = !readOk || store.pendingCount > 0
-            setStatus("${LocalTime.now().format(CLOCK)} · $readText — $sendText")
+            setStatus("${LocalTime.now().format(CLOCK)} · ${parts.joinToString(" · ")} — $sendText")
         } catch (e: Exception) {
             retrySoon = true
             setStatus("Hata: ${e.message}")
@@ -100,26 +124,32 @@ class SensorService : Service() {
         }
     }
 
-    /** Kuyruktaki ölçümleri sırayla gönderir; ilk başarısızlıkta durur. */
-    private fun flush(): String {
-        if (store.pendingCount == 0) return "gönderilecek veri yok"
+    /** Bir kuyruktaki ölçümleri sırayla gönderir; ilk başarısızlıkta durur. */
+    private fun flush(key: String, url: String): String {
+        if (store.pending(key) == 0) return "gönderilecek veri yok"
         var sent = 0
         while (true) {
-            val item = store.peek() ?: break
+            val item = store.peek(key) ?: break
             val code = try {
-                Uploader.post(store.url, store.token, item.toString())
+                Uploader.post(url, store.token, item.toString())
             } catch (e: IOException) {
-                return "gönderilemedi (${e.message ?: "ağ hatası"}); bekleyen: ${store.pendingCount}"
+                return "gönderilemedi (${e.message ?: "ağ hatası"}); bekleyen: ${store.pending(key)}"
             }
             when {
-                code in 200..299 -> { store.dropFirst(); sent++ }
-                code == 400 -> store.dropFirst() // sunucu bu ölçümü reddetti; tekrar denemenin anlamı yok
-                code == 401 -> return "anahtar reddedildi (401); bekleyen: ${store.pendingCount}"
-                code == 404 -> return "sunucuda iç sensör kapalı (404); bekleyen: ${store.pendingCount}"
-                else -> return "sunucu hatası ($code); bekleyen: ${store.pendingCount}"
+                code in 200..299 -> { store.dropFirst(key); sent++ }
+                code == 400 -> store.dropFirst(key) // sunucu bu ölçümü reddetti; tekrar denemenin anlamı yok
+                code == 401 -> return "anahtar reddedildi (401); bekleyen: ${store.pending(key)}"
+                code == 404 -> return "sunucuda kapalı (404); bekleyen: ${store.pending(key)}"
+                else -> return "sunucu hatası ($code); bekleyen: ${store.pending(key)}"
             }
         }
         return if (sent > 0) "gönderildi" else "gönderilecek veri yok"
+    }
+
+    private fun pressureJson(p: PressureReading): JSONObject = JSONObject().apply {
+        put("pressure_hpa", Math.round(p.pressureHpa * 100.0) / 100.0)
+        put("sample_count", p.sampleCount)
+        put("observed_at_utc", Instant.now().toString())
     }
 
     private fun toJson(r: Reading): JSONObject = JSONObject().apply {
@@ -186,7 +216,7 @@ class SensorService : Service() {
         )
         return Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat)
-            .setContentTitle("İç sensör köprüsü çalışıyor")
+            .setContentTitle("Sensör köprüsü çalışıyor")
             .setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(text))
             .setContentIntent(open)

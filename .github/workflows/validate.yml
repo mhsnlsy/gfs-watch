@@ -123,6 +123,9 @@ jobs:
       - name: Indoor sensor ingest contract
         run: node scripts/test_indoor_sensor.mjs
 
+      - name: Phone barometer (Balkon pressure) contract
+        run: node scripts/test_phone_pressure.mjs
+
       - name: Sea temperature and sea-effect badge contracts
         run: |
           python3 -m unittest discover -s scripts -p "test_istanbul_sst.py"

@@ -199,6 +199,42 @@ jobs:
           echo
           echo "::notice::Home sensor check is informational; it never fails the deploy."
 
+      - name: Verify Balkon station and phone barometer endpoints
+        env:
+          STATIONS_API: https://gfs-watch-stations.muhsin-ulusoy.workers.dev/api
+        run: |
+          set -euo pipefail
+          sleep 5
+          code="$(curl --silent --show-error --max-time 25 -o "$RUNNER_TEMP/balkon.json" -w '%{http_code}' "$STATIONS_API/stations/balkon?verify=$(date +%s)" || echo 000)"
+          echo "Balkon HTTP $code"
+          if [ "$code" = "404" ]; then
+            echo "::warning::Balkon has no Tuya data right now (404); pressure wiring not exercised."
+          else
+            node - "$RUNNER_TEMP/balkon.json" <<'NODE'
+          const fs = require("fs");
+          const doc = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+          const s = doc.station || {};
+          const p = Number(s.actual_station_pressure_hpa);
+          if (doc.ok !== true || !Number.isFinite(p) || p < 900 || p > 1100 || !["phone", "mgm"].includes(s.pressure_source)) {
+            throw new Error("Balkon pressure contract failed: " + JSON.stringify({ ok: doc.ok, error: doc.error, pressure: s.actual_station_pressure_hpa, source: s.pressure_source }));
+          }
+          console.log("Balkon pressure:", JSON.stringify({ pressure_hpa: p, source: s.pressure_source, mgm_pressure_hpa: s.mgm_pressure_hpa ?? null,
+            phone_age_minutes: s.phone_pressure_age_minutes ?? null, temperature_c: s.temperature_2m_c }));
+          NODE
+          fi
+          code="$(curl --silent --show-error --max-time 25 -o "$RUNNER_TEMP/phone-pressure.json" -w '%{http_code}' "$STATIONS_API/pressure?verify=$(date +%s)" || echo 000)"
+          echo "Phone pressure HTTP $code"; cat "$RUNNER_TEMP/phone-pressure.json"; echo
+          case "$code" in
+            200|404) ;;
+            *) echo "::error::Phone pressure endpoint failed (HTTP $code)"; exit 1 ;;
+          esac
+          code="$(curl --silent --show-error --max-time 25 -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{"pressure_hpa":1000}' "$STATIONS_API/pressure/ingest" || echo 000)"
+          echo "Unauthenticated ingest HTTP $code (expected 401 or 404)"
+          case "$code" in 401|404) ;; *) echo "::error::Phone pressure ingest is not protected (HTTP $code)"; exit 1 ;; esac
+          code="$(curl --silent --show-error --max-time 25 -o "$RUNNER_TEMP/balkon-history.json" -w '%{http_code}' "$STATIONS_API/history/balkon?hours=24&verify=$(date +%s)" || echo 000)"
+          echo "Balkon history HTTP $code"
+          test "$code" = "200" || { echo "::error::Balkon history endpoint failed (HTTP $code)"; exit 1; }
+
       - name: Bootstrap collection and verify live station data + D1 history
         env:
           STATIONS_API: https://gfs-watch-stations.muhsin-ulusoy.workers.dev/api

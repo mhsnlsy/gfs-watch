@@ -17,6 +17,21 @@ import {
   homeFlatPayload
 } from "./home-sensor.js";
 import { ingestIndoor, getIndoorCurrent, getIndoorHistory, getIndoorSummary, isIndoorBucket } from "./indoor-sensor.js";
+import { ingestPhonePressure, getPhonePressureCurrent, getPhonePressureHistory } from "./phone-barometer.js";
+
+// Telefon barometresi isteğe bağlıdır: tablosu yoksa ya da okuma hata verirse Balkon MGM basıncıyla sürer.
+async function safePhonePressureCurrent(env) {
+  try { return await getPhonePressureCurrent(env); } catch (error) {
+    console.warn("[PHONE PRESSURE] current read failed:", error?.message || error);
+    return null;
+  }
+}
+async function safePhonePressureHistory(env, hours) {
+  try { return await getPhonePressureHistory(env, hours); } catch (error) {
+    console.warn("[PHONE PRESSURE] history read failed:", error?.message || error);
+    return [];
+  }
+}
 
 const STATION_DEFS = {
   enka: {
@@ -1327,13 +1342,15 @@ export default {
     // Balkon: türetilmiş istasyon (sensör sıcaklık/nem + MGM Eyüpsultan diğer veriler). Salt okunur.
     if (path === "/api/stations/balkon" || path === "/balkon") {
       try {
-        const [eyup, home] = await Promise.all([getCurrent(env, "eyupsultan"), getHomeCurrent(env, wetBulbC)]);
+        const [eyup, home, phonePressure] = await Promise.all([
+          getCurrent(env, "eyupsultan"), getHomeCurrent(env, wetBulbC), safePhonePressureCurrent(env)
+        ]);
         let feelsRange24 = null;
         if (eyup && home && home.has_data) {
           const day = buildBalkonHistory(await getHistory(env, "eyupsultan", 24), await getHomeHistory(env, 30), { feelsLike });
           feelsRange24 = feelsRange(day);
         }
-        const station = buildBalkonCurrent(eyup, home, { feelsLike, feelsRange: feelsRange24 });
+        const station = buildBalkonCurrent(eyup, home, { feelsLike, feelsRange: feelsRange24, phonePressure });
         if (!station) return json({ ok: false, error: "Balkon verisi yok (sensör bağlı değil ya da henüz ölçüm yok)" }, 404);
         station.windy_last_delivery = home?.windy_last_delivery || null;
         station.windy_last_check = home?.windy_last_check || null;
@@ -1371,7 +1388,9 @@ export default {
       const requested = Number(url.searchParams.get("hours") || 72);
       const hours = Math.max(1, Math.min(MAX_HISTORY_HOURS, Number.isFinite(requested) ? requested : 72));
       try {
-        const samples = buildBalkonHistory(await getHistory(env, "eyupsultan", hours), await getHomeHistory(env, hours + 2), { feelsLike });
+        const samples = buildBalkonHistory(await getHistory(env, "eyupsultan", hours), await getHomeHistory(env, hours + 2), {
+          feelsLike, pressureSamples: await safePhonePressureHistory(env, hours + 2)
+        });
         const feels = hours === 24 ? feelsRange(samples) : { min: null, max: null };
         return json({
           ok: true, station_key: "balkon", hours, count: samples.length,
@@ -1412,6 +1431,25 @@ export default {
       try {
         const result = await ingestIndoor(env, request);
         return json(result.body, result.status);
+      } catch (error) {
+        return json({ ok: false, error: String(error && error.message || error) }, 503);
+      }
+    }
+    // Telefon barometresi (İç Sensör uygulaması): kendi tablosu, hata yalıtımlı; Balkon basıncını besler.
+    if (path === "/api/pressure/ingest") {
+      if (request.method !== "POST") return json({ ok: false, error: "POST gerekli" }, 405);
+      try {
+        const result = await ingestPhonePressure(env, request);
+        return json(result.body, result.status);
+      } catch (error) {
+        return json({ ok: false, error: String(error && error.message || error) }, 503);
+      }
+    }
+    if (path === "/api/pressure" || path === "/pressure") {
+      try {
+        const phone = await getPhonePressureCurrent(env);
+        if (!phone.has_data) return json({ ok: false, ...phone, error: "Henüz telefon basıncı yok" }, 404);
+        return json({ ok: true, pressure: phone, updated_at_utc: new Date().toISOString() });
       } catch (error) {
         return json({ ok: false, error: String(error && error.message || error) }, 503);
       }

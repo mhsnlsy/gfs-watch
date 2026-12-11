@@ -1365,7 +1365,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       $("history-source-note").hidden=false;
       const enkaCamera=activeStation==="enka"&&enkaStationObservation&&enkaStationObservation.observation_method==="enka-camera-overlay";
       $("history-source-note").textContent=activeStation==="enka"?(enkaCamera?"Sıcaklık, nem, basınç ve rüzgâr: ENKA kamera yedek kaynak. Yağış: MGM Şişli ölçümleri.":"Sıcaklık, nem, basınç ve rüzgâr: ENKA WeatherLink. Yağış: MGM Şişli ölçümleri."):activeStation==="eyupsultan"?"Sıcaklık ve yağış: MGM Eyüpsultan ölçümleri.":"Sıcaklık ve yağış: MGM Şişli ölçümleri.";
-      if(balkonMode)$("history-source-note").textContent="Sıcaklık ve nem: balkon sensörü. Yağış, rüzgâr ve basınç: MGM Eyüpsultan ölçümleri.";
+      if(balkonMode)$("history-source-note").textContent=balkonObservation&&balkonObservation.pressure_source==="phone"?"Sıcaklık ve nem: balkon sensörü. Anlık basınç: evdeki telefonun barometresi (MGM'ye göre ayarlı). Yağış ve rüzgâr: MGM Eyüpsultan ölçümleri.":"Sıcaklık ve nem: balkon sensörü. Yağış, rüzgâr ve basınç: MGM Eyüpsultan ölçümleri.";
       renderStationTemperatureTrend(samples,stationName);
       // Balmumcu rainfall intentionally uses the Şişli MGM archive.
       // Eyüpsultan and Şişli keep their own rainfall archives.
@@ -1648,7 +1648,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         const observedText=observedValid?new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",dateStyle:"short",timeStyle:"short"}).format(observed):"zaman bilinmiyor";
         const ageText=ageMinutes===null?"":ageMinutes<60?Math.round(ageMinutes)+" dk önce":(ageMinutes/60).toFixed(1).replace(".",",")+" saat önce";
         const enkaWaitingForOcr=activeStation==="enka"&&stale&&station.observation_method!=="enka-camera-overlay";
-        const sourceLabel=station.observation_method==="enka-camera-overlay"?"ENKA · OCR":station.station_id==="BALKON-NOVATO-SHT40"?"Balkon sensörü + MGM 18101"+(station.sensor_battery_state==="low"?" · SENSÖR PİLİ DÜŞÜK":""):station.station_id==="18101"?"MGM 18101":station.station_id==="18401"?"MGM 18401":station.station_id==="ENKA-BALMUMCU-WEATHERLINK"||station.observation_method==="weatherlink-currentvalues-html"?"ENKA WeatherLink":(station.source||"İstasyon");
+        const sourceLabel=station.observation_method==="enka-camera-overlay"?"ENKA · OCR":station.station_id==="BALKON-NOVATO-SHT40"?"Balkon sensörü + "+(station.pressure_source==="phone"?"telefon barometresi + ":"")+"MGM 18101"+(station.sensor_battery_state==="low"?" · SENSÖR PİLİ DÜŞÜK":""):station.station_id==="18101"?"MGM 18101":station.station_id==="18401"?"MGM 18401":station.station_id==="ENKA-BALMUMCU-WEATHERLINK"||station.observation_method==="weatherlink-currentvalues-html"?"ENKA WeatherLink":(station.source||"İstasyon");
         const displaySourceLabel=enkaWaitingForOcr?"ENKA · OCR bekleniyor":sourceLabel;
         $("station-observation-meta").textContent=enkaWaitingForOcr?"Güncel ölçüm bekleniyor · kamera OCR devreye alınıyor":(stale?"Gecikmeli ölçüm":"Son ölçüm")+" · "+observedText+" TSİ · "+ageText+" · "+displaySourceLabel;
         updateStationLiveRanges(isFresh&&!enkaWaitingForOcr?station:null);

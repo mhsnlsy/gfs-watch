@@ -4,6 +4,20 @@ Xiaomi **LYWSD03MMC** sıcaklık/nem sensörünü Bluetooth ile okuyup yaklaşı
 istanbulunhavasi.com'un Worker'ına gönderen küçük Android uygulaması. Sensörün kendi Wi-Fi'ı yoktur;
 bu telefon köprü görevi görür.
 
+Telefonda **barometre** varsa (ör. Galaxy S21 FE) aynı turda basıncı da okur ve `/api/pressure/ingest`
+ucuna gönderir; bu değer sitedeki **Balkon** istasyonunun basıncı olur. Termometre seçmek zorunlu değildir:
+seçilmezse uygulama yalnızca basınç gönderir.
+
+```
+telefon barometresi --HTTPS POST--> /api/pressure/ingest --> D1 (phone_pressure_history)
+                                   ayar: son 7 günde MGM Eyüpsultan deniz seviyesi basıncıyla eşleşen
+                                   ölçümlerin farklarının ortancası eklenir (yükseklik + sensör sapması)
+                                   okuma: /api/pressure, /api/stations/balkon
+```
+
+Ayar için en az 6 eşleşme (yaklaşık 3 saat) gerekir; o zamana kadar, telefon 75 dakikadan uzun
+sessiz kalırsa ya da ayar tutarsızlaşırsa Balkon eskisi gibi MGM Eyüpsultan basıncını gösterir.
+
 ```
 LYWSD03MMC --Bluetooth--> bu uygulama --HTTPS POST--> /api/indoor/ingest --> D1 (indoor_sensor_history)
                                                                    okuma:  /api/indoor, /api/indoor/history
@@ -15,6 +29,7 @@ LYWSD03MMC --Bluetooth--> bu uygulama --HTTPS POST--> /api/indoor/ingest --> D1 
    ("Bilinmeyen kaynaklardan yükleme" izni istenirse verin.)
 2. Uygulamada: gönderim anahtarını (`INDOOR_INGEST_TOKEN`) yapıştırın.
 3. **1. İzinleri ver** → **2. Sensörü ara ve seç** → **3. Pil kısıtlamasını kaldır** → **4. Başlat**.
+   Yalnızca basınç için 1. ve 2. adımlar atlanabilir.
 4. Telefon sensörün yakınında (birkaç metre), şarjda ve internete bağlı kalmalı.
 
 Sunucu tarafında `INDOOR_INGEST_TOKEN` GitHub secret'ı tanımlı olmalı; `deploy-stations-worker.yml`
