@@ -1163,6 +1163,18 @@ const worker = {
       );
     }
 
+    // Telegram ev botu webhook'u: Telegram workers.dev adını çözemediği için
+    // istek sitenin kendi alan adından istasyon Worker'ına aktarılır.
+    // Gizli başlık ve sohbet kontrolü istasyon Worker'ında yapılır.
+    if (path === "/api/home-bot/telegram") {
+      return callService(
+        env.STATIONS,
+        request,
+        path,
+        "https://gfs-watch-stations.muhsin-ulusoy.workers.dev"
+      );
+    }
+
     if (path.startsWith("/api/")) {
       return responseJson({ ok: false, error: "Unknown API route", path }, 404);
     }
