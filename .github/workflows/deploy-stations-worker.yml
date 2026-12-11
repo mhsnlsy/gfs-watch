@@ -229,6 +229,13 @@ jobs:
           tg_field() { node -e 'let s="";const f=process.argv[1];process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);console.log(f==="ok"?String(j.ok):(j[f]||""))}catch(e){console.log(f==="ok"?"false":"unreadable response")}})' "$1"; }
           me="$(curl --silent --max-time 20 "https://api.telegram.org/bot$TELEGRAM_TOKEN/getMe" || true)"
           echo "Bot token check (getMe ok): $(printf '%s' "$me" | tg_field ok) $(printf '%s' "$me" | tg_field description)"
+          # Grupta düz "ev" yazısını görebilir mi? (gizlilik modu kapalıysa ya da bot yöneticiyse görür; yoksa yalnızca /ev)
+          BOT_ID="$(printf '%s' "$me" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const r=JSON.parse(s).result||{};console.log(r.id||"")}catch(e){console.log("")}})')"
+          printf '%s' "$me" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const r=JSON.parse(s).result||{};console.log("Bot reads all group messages:",String(r.can_read_all_group_messages))}catch(e){console.log("Bot reads all group messages: unknown")}})'
+          if [ -n "$BOT_ID" ]; then
+            curl --silent --max-time 20 "https://api.telegram.org/bot$TELEGRAM_TOKEN/getChatMember" --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" --data-urlencode "user_id=$BOT_ID" \
+              | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);console.log("Bot role in chat:",j.ok?j.result.status:"unknown ("+(j.description||"")+")")}catch(e){console.log("Bot role in chat: unreadable")}})'
+          fi
           before="$(curl --silent --max-time 20 "https://api.telegram.org/bot$TELEGRAM_TOKEN/getWebhookInfo" || true)"
           printf '%s' "$before" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const r=JSON.parse(s).result||{};console.log("Webhook before:",JSON.stringify({url:r.url||"",pending:r.pending_update_count,last_error:r.last_error_message||null}))}catch(e){console.log("Webhook before: unreadable")}})'
           # Telegram workers.dev adını çözemeyebiliyor; önce sitenin alan adı (aynı uca aktarılır), sonra workers.dev.

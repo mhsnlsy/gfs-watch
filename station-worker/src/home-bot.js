@@ -190,15 +190,22 @@ async function tg(env, method, payload, fetchFn = fetch) {
 
 const STATUS_KEYBOARD = { inline_keyboard: [[{ text: "📷 Fotoğraf çek", callback_data: "photo" }, { text: "🔄 Yenile", callback_data: "status" }]] };
 
-export async function sendText(env, text, { keyboard = false, fetchFn = fetch } = {}) {
+function threadIdOf(value) {
+  const n = Number(value);
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+
+export async function sendText(env, text, { keyboard = false, fetchFn = fetch, threadId = null } = {}) {
   const payload = { chat_id: String(env.CHAT_ID).trim(), text, disable_web_page_preview: true };
   if (keyboard) payload.reply_markup = STATUS_KEYBOARD;
+  if (threadIdOf(threadId)) payload.message_thread_id = threadIdOf(threadId);
   return tg(env, "sendMessage", payload, fetchFn);
 }
 
-async function sendPhoto(env, bytes, caption, fetchFn = fetch) {
+async function sendPhoto(env, bytes, caption, fetchFn = fetch, threadId = null) {
   const fd = new FormData();
   fd.append("chat_id", String(env.CHAT_ID).trim());
+  if (threadIdOf(threadId)) fd.append("message_thread_id", String(threadIdOf(threadId)));
   fd.append("caption", caption);
   fd.append("photo", new Blob([bytes], { type: "image/jpeg" }), "ev.jpg");
   const r = await fetchFn(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendPhoto`, { method: "POST", body: fd });
@@ -212,12 +219,13 @@ function isOwnChat(env, chat) {
 
 // ---- Fotoğraf isteği ----
 
-export async function requestPhoto(env, nowMs = Date.now()) {
+export async function requestPhoto(env, nowMs = Date.now(), threadId = null) {
   const existing = await readState(env, "photo_request");
   if (existing && existing.status === "pending" && (ageSec(existing.requested_at_utc, nowMs) ?? 1e9) < PHOTO_DEDUP_SEC) {
     return { request: existing, text: "📷 Fotoğraf zaten istendi, telefonun göndermesi bekleniyor." };
   }
   const request = { id: crypto.randomUUID(), requested_at_utc: new Date(nowMs).toISOString(), status: "pending" };
+  if (threadIdOf(threadId)) request.thread_id = threadIdOf(threadId);
   await writeState(env, "photo_request", request, nowMs);
   const hb = await readState(env, "heartbeat");
   const hbAge = hb ? ageSec(hb.seen_at_utc, nowMs) : null;
@@ -253,9 +261,18 @@ export async function handleTelegramWebhook(env, request, { getStatusData, fetch
 
   let command = null;
   let callbackId = null;
+  let threadId = null;
   if (update && update.message && typeof update.message.text === "string") {
-    if (!isOwnChat(env, update.message.chat)) return { status: 200, body: { ok: true, ignored: "chat" } };
-    command = parseCommand(update.message.text);
+    const msg = update.message;
+    if (!isOwnChat(env, msg.chat)) return { status: 200, body: { ok: true, ignored: "chat" } };
+    if (msg.from && msg.from.is_bot) return { status: 200, body: { ok: true, ignored: "bot" } };
+    command = parseCommand(msg.text);
+    threadId = msg.is_topic_message ? threadIdOf(msg.message_thread_id) : null;
+    // Grupta sıradan sohbete karışma: tanınmayan yazıya yalnızca "/" ile başlıyorsa yanıt ver.
+    const isGroup = msg.chat && (msg.chat.type === "group" || msg.chat.type === "supergroup");
+    if (isGroup && command === "unknown" && !String(msg.text).trim().startsWith("/")) {
+      return { status: 200, body: { ok: true, ignored: "chatter" } };
+    }
   } else if (update && update.callback_query) {
     const cq = update.callback_query;
     callbackId = cq.id;
@@ -265,6 +282,7 @@ export async function handleTelegramWebhook(env, request, { getStatusData, fetch
       return { status: 200, body: { ok: true, ignored: "chat" } };
     }
     command = cq.data === "photo" ? "photo" : cq.data === "status" ? "status" : "unknown";
+    threadId = cq.message && cq.message.is_topic_message ? threadIdOf(cq.message.message_thread_id) : null;
   } else {
     return { status: 200, body: { ok: true, ignored: "type" } };
   }
@@ -273,18 +291,18 @@ export async function handleTelegramWebhook(env, request, { getStatusData, fetch
     if (callbackId) await tg(env, "answerCallbackQuery", { callback_query_id: callbackId }, fetchFn).catch(() => {});
     if (command === "status") {
       const [data, heartbeat] = await Promise.all([getStatusData(), readState(env, "heartbeat")]);
-      await sendText(env, buildStatusText({ ...data, heartbeat }, nowMs), { keyboard: true, fetchFn });
+      await sendText(env, buildStatusText({ ...data, heartbeat }, nowMs), { keyboard: true, fetchFn, threadId });
     } else if (command === "photo") {
-      const { text } = await requestPhoto(env, nowMs);
-      await sendText(env, text, { fetchFn });
+      const { text } = await requestPhoto(env, nowMs, threadId);
+      await sendText(env, text, { fetchFn, threadId });
     } else if (command === "help") {
-      await sendText(env, HELP_TEXT, { fetchFn });
+      await sendText(env, HELP_TEXT, { fetchFn, threadId });
     } else {
-      await sendText(env, "Bunu anlamadım. " + HELP_TEXT, { fetchFn });
+      await sendText(env, "Bunu anlamadım. " + HELP_TEXT, { fetchFn, threadId });
     }
   } catch (error) {
     console.error("[HOME BOT] command failed:", error?.message || error);
-    try { await sendText(env, "Ev durumu şu an okunamadı, birazdan tekrar dener misin?", { fetchFn }); } catch (_) {}
+    try { await sendText(env, "Ev durumu şu an okunamadı, birazdan tekrar dener misin?", { fetchFn, threadId }); } catch (_) {}
   }
   // Telegram'a her durumda 200: aksi halde aynı mesajı tekrar tekrar gönderir.
   return { status: 200, body: { ok: true, command } };
@@ -327,7 +345,7 @@ export async function handlePhonePhoto(env, request, { fetchFn = fetch, nowMs = 
     try { payload = await request.json(); } catch (_) {}
     const reason = String(payload && payload.error || "bilinmeyen hata").replace(/\s+/g, " ").slice(0, 200);
     await writeState(env, "photo_request", { ...current, status: "failed", finished_at_utc: new Date(nowMs).toISOString() }, nowMs);
-    const sent = await sendText(env, "📷 Fotoğraf çekilemedi: " + reason, { fetchFn });
+    const sent = await sendText(env, "📷 Fotoğraf çekilemedi: " + reason, { fetchFn, threadId: current.thread_id });
     return { status: 200, body: { ok: true, reported: true, telegram_ok: sent.ok } };
   }
   if (!type.startsWith("image/jpeg")) return { status: 400, body: { ok: false, error: "image/jpeg gerekli" } };
@@ -335,7 +353,7 @@ export async function handlePhonePhoto(env, request, { fetchFn = fetch, nowMs = 
   if (bytes.length < 1000 || bytes.length > MAX_PHOTO_BYTES || bytes[0] !== 0xff || bytes[1] !== 0xd8) {
     return { status: 400, body: { ok: false, error: "Geçersiz JPEG" } };
   }
-  const sent = await sendPhoto(env, bytes, `🏠 Ev · ${clockTr(nowMs)}`, fetchFn);
+  const sent = await sendPhoto(env, bytes, `🏠 Ev · ${clockTr(nowMs)}`, fetchFn, current.thread_id);
   if (!sent.ok) return { status: 502, body: { ok: false, error: "Telegram fotoğrafı kabul etmedi (HTTP " + sent.status + ")" } };
   await writeState(env, "photo_request", { ...current, status: "done", finished_at_utc: new Date(nowMs).toISOString() }, nowMs);
   return { status: 200, body: { ok: true, sent: true } };
@@ -349,7 +367,7 @@ export async function checkLatePhoto(env, { fetchFn = fetch, nowMs = Date.now() 
   const age = ageSec(current.requested_at_utc, nowMs);
   if (age === null || age < PHOTO_LATE_SEC) return { checked: true, late: false };
   await writeState(env, "photo_request", { ...current, status: "late" }, nowMs);
-  await sendText(env, "📷 Evdeki telefon fotoğraf isteğine 3 dakikadır yanıt vermedi. Telefon kapalı, internetsiz ya da uygulama durmuş olabilir. Bağlanırsa 10 dakika içinde yine gönderir.", { fetchFn });
+  await sendText(env, "📷 Evdeki telefon fotoğraf isteğine 3 dakikadır yanıt vermedi. Telefon kapalı, internetsiz ya da uygulama durmuş olabilir. Bağlanırsa 10 dakika içinde yine gönderir.", { fetchFn, threadId: current.thread_id });
   return { checked: true, late: true };
 }
 
