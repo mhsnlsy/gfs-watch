@@ -468,15 +468,98 @@
     showHour(Math.max(0, shown.findIndex(h => h.ms === keep)));
   }
 
-  // Dokunma seçer; saat şeridini kaydırınca sahne soldaki saate göre değişir.
+  // Saatlik tahmin, yağış ve özet kartları: dokunmatik kaydırma + masaüstü fare kontrolü.
   function bind() {
     ["hours", "rain"].forEach(id => $(id).addEventListener("click", event => {
       const button = event.target.closest("[data-i]");
       if (button) showHour(Number(button.dataset.i));
     }));
+
     let timer = 0, touched = false;
     const strip = $("hours");
-    ["touchstart", "pointerdown", "wheel"].forEach(type => strip.addEventListener(type, () => { touched = true; }, { passive: true }));
+
+    function enableHorizontalScroll(element) {
+      let drag = null, suppressClick = false, suppressTimer = 0;
+
+      // Masaüstünde fareyle basılı tutup sürükle.
+      element.addEventListener("pointerdown", event => {
+        if (event.pointerType !== "mouse" || event.button !== 0) return;
+        drag = {
+          pointerId: event.pointerId,
+          startX: event.clientX,
+          startY: event.clientY,
+          startScroll: element.scrollLeft,
+          active: false
+        };
+      });
+
+      document.addEventListener("pointermove", event => {
+        if (!drag || event.pointerId !== drag.pointerId) return;
+        const dx = event.clientX - drag.startX;
+        const dy = event.clientY - drag.startY;
+        if (!drag.active && Math.abs(dx) > 5 && Math.abs(dx) > Math.abs(dy)) {
+          drag.active = true;
+          element.classList.add("is-dragging");
+          if (element === strip) touched = true;
+        }
+        if (!drag.active) return;
+        event.preventDefault();
+        element.scrollLeft = drag.startScroll - dx;
+      }, { passive: false });
+
+      const finishDrag = event => {
+        if (!drag || event.pointerId !== drag.pointerId) return;
+        if (drag.active) {
+          suppressClick = true;
+          clearTimeout(suppressTimer);
+          suppressTimer = setTimeout(() => { suppressClick = false; }, 250);
+        }
+        element.classList.remove("is-dragging");
+        drag = null;
+      };
+      document.addEventListener("pointerup", finishDrag);
+      document.addEventListener("pointercancel", finishDrag);
+
+      // Sürükleme sonunda altındaki saat düğmesine yanlışlıkla tıklanmasını önle.
+      element.addEventListener("click", event => {
+        if (!suppressClick) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        suppressClick = false;
+        clearTimeout(suppressTimer);
+      }, true);
+
+      // Normal fare tekerleğini yatay kaydırmaya çevir; kenardayken sayfa kayabilir.
+      element.addEventListener("wheel", event => {
+        if (event.ctrlKey || element.scrollWidth <= element.clientWidth + 1) return;
+        const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+        if (Math.abs(delta) < 1) return;
+        const max = element.scrollWidth - element.clientWidth;
+        const canMove = delta > 0 ? element.scrollLeft < max - 1 : element.scrollLeft > 1;
+        if (!canMove) return;
+        element.scrollLeft += delta;
+        event.preventDefault();
+        if (element === strip) touched = true;
+      }, { passive: false });
+
+      // Klavye ile erişim: Tab ile alana gel, ardından ← / → kullan.
+      element.addEventListener("keydown", event => {
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
+        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+        if (element.scrollWidth <= element.clientWidth + 1) return;
+        event.preventDefault();
+        element.scrollBy({ left: event.key === "ArrowRight" ? 220 : -220, behavior: "smooth" });
+        if (element === strip) touched = true;
+      });
+    }
+
+    enableHorizontalScroll(strip);
+    enableHorizontalScroll($("rain"));
+    enableHorizontalScroll($("slides"));
+
+    ["touchstart", "pointerdown", "wheel"].forEach(type =>
+      strip.addEventListener(type, () => { touched = true; }, { passive: true })
+    );
     strip.addEventListener("scroll", () => {
       if (!touched) return;
       clearTimeout(timer);
@@ -486,12 +569,20 @@
         if (shown[index] && index !== selected) showHour(index);
       }, 90);
     }, { passive: true });
-    $("back").addEventListener("click", () => { touched = false; strip.scrollLeft = 0; $("rain").scrollLeft = 0; showHour(0); });
+
+    $("back").addEventListener("click", () => {
+      touched = false;
+      strip.scrollLeft = 0;
+      $("rain").scrollLeft = 0;
+      showHour(0);
+    });
     $("slides").addEventListener("scroll", () => {
       const at = Math.round($("slides").scrollLeft / $("slides").clientWidth);
       [...$("dots").children].forEach((dot, i) => dot.classList.toggle("on", i === at));
     }, { passive: true });
-    window.addEventListener("resize", () => { if (shown[selected] && canvas.width !== canvas.clientWidth) showHour(selected); });
+    window.addEventListener("resize", () => {
+      if (shown[selected] && canvas.width !== canvas.clientWidth) showHour(selected);
+    });
   }
 
   function cached() {
