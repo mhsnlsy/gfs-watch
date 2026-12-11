@@ -226,10 +226,21 @@ jobs:
           echo "Unauthenticated phone poll: HTTP $code (expected 401)"
           test "$code" = "401" || { echo "::error::Home bot phone poll is not protected (HTTP $code)"; exit 1; }
           # 2) Webhook'u kaydet. Bot başka hiçbir yerde getUpdates kullanmıyor; uyarılar sendMessage ile sürer.
-          curl --silent --show-error --fail --max-time 20 "https://api.telegram.org/bot$TELEGRAM_TOKEN/setWebhook" \
-            --data-urlencode "url=$HOOK_URL" --data-urlencode "secret_token=$HOOK_SECRET" \
-            --data-urlencode 'allowed_updates=["message","callback_query"]' --data-urlencode "drop_pending_updates=true" > "$RUNNER_TEMP/setwebhook.json"
-          cat "$RUNNER_TEMP/setwebhook.json"; echo
+          tg_field() { node -e 'let s="";const f=process.argv[1];process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);console.log(f==="ok"?String(j.ok):(j[f]||""))}catch(e){console.log(f==="ok"?"false":"unreadable response")}})' "$1"; }
+          me="$(curl --silent --max-time 20 "https://api.telegram.org/bot$TELEGRAM_TOKEN/getMe" || true)"
+          echo "Bot token check (getMe ok): $(printf '%s' "$me" | tg_field ok) $(printf '%s' "$me" | tg_field description)"
+          before="$(curl --silent --max-time 20 "https://api.telegram.org/bot$TELEGRAM_TOKEN/getWebhookInfo" || true)"
+          printf '%s' "$before" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const r=JSON.parse(s).result||{};console.log("Webhook before:",JSON.stringify({url:r.url||"",pending:r.pending_update_count,last_error:r.last_error_message||null}))}catch(e){console.log("Webhook before: unreadable")}})'
+          set_ok=false
+          for attempt in 1 2 3; do
+            resp="$(curl --silent --max-time 20 "https://api.telegram.org/bot$TELEGRAM_TOKEN/setWebhook" \
+              --data-urlencode "url=$HOOK_URL" --data-urlencode "secret_token=$HOOK_SECRET" \
+              --data-urlencode 'allowed_updates=["message","callback_query"]' --data-urlencode "drop_pending_updates=true" || true)"
+            echo "setWebhook attempt $attempt: ok=$(printf '%s' "$resp" | tg_field ok) $(printf '%s' "$resp" | tg_field description)"
+            if [ "$(printf '%s' "$resp" | tg_field ok)" = "true" ]; then set_ok=true; break; fi
+            sleep 10
+          done
+          test "$set_ok" = "true" || { echo "::error::Telegram setWebhook failed"; exit 1; }
           curl --silent --show-error --fail --max-time 20 "https://api.telegram.org/bot$TELEGRAM_TOKEN/setMyCommands" \
             -H 'Content-Type: application/json' \
             -d '{"commands":[{"command":"ev","description":"Evin durumu"},{"command":"foto","description":"Evden fotoğraf"},{"command":"yardim","description":"Komutlar"}]}' > /dev/null || true
