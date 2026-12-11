@@ -40,6 +40,24 @@ class Store(context: Context) {
         get() = prefs.getString("pressure_status", "") ?: ""
         set(v) = prefs.edit().putString("pressure_status", v).apply()
 
+    /** Sesli sabah bülteni ayarları (basınç gönderiminden bağımsız). */
+    var bulletinEnabled: Boolean
+        get() = prefs.getBoolean("bulletin_enabled", true)
+        set(v) = prefs.edit().putBoolean("bulletin_enabled", v).apply()
+    var bulletinHour: Int
+        get() = prefs.getInt("bulletin_hour", 8)
+        set(v) = prefs.edit().putInt("bulletin_hour", v).apply()
+    var bulletinMinute: Int
+        get() = prefs.getInt("bulletin_minute", 0)
+        set(v) = prefs.edit().putInt("bulletin_minute", v).apply()
+    var bulletinStatus: String
+        get() = prefs.getString("bulletin_status", "") ?: ""
+        set(v) = prefs.edit().putString("bulletin_status", v).apply()
+    /** Bir sonraki çalma zamanı (epoch ms); 0 = kapalı. */
+    var bulletinNext: Long
+        get() = prefs.getLong("bulletin_next", 0L)
+        set(v) = prefs.edit().putLong("bulletin_next", v).apply()
+
     private fun readQueue(key: String): JSONArray =
         try { JSONArray(prefs.getString(key, "[]")) } catch (_: Exception) { JSONArray() }
 

@@ -645,3 +645,27 @@ jobs:
             sleep 10
           done
           test "$svg_ok" -eq 1 || { echo "::error::Köy AIFS four-cycle SVG validation failed."; cat "$RUNNER_TEMP/koy-aifs-four-cycle.svg" 2>/dev/null || true; exit 1; }
+
+      - name: Verify spoken morning bulletin endpoint
+        env:
+          ISTANBUL_GFS_API: https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev
+        run: |
+          set -euo pipefail
+          ok=0
+          for attempt in $(seq 1 4); do
+            if curl --silent --show-error --fail --max-time 30 "$ISTANBUL_GFS_API/api/bulletin?check=$(date +%s)" -o "$RUNNER_TEMP/bulletin.json"; then
+              if node - "$RUNNER_TEMP/bulletin.json" <<'NODE'
+          const fs = require("fs");
+          const doc = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+          if (doc.ok !== true || doc.schema !== "istanbul-havasi.morning-bulletin.v1" || typeof doc.text !== "string" ||
+              doc.text.length < 60 || /undefined|null|NaN|°|km\/sa/.test(doc.text)) {
+            throw new Error("Morning bulletin contract failed");
+          }
+          console.log(doc.text);
+          console.log(JSON.stringify(doc.sources));
+          NODE
+              then ok=1; break; fi
+            fi
+            sleep 10
+          done
+          test "$ok" -eq 1 || { echo "::error::Morning bulletin endpoint check failed."; cat "$RUNNER_TEMP/bulletin.json" 2>/dev/null || true; exit 1; }
