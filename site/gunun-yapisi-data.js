@@ -172,7 +172,7 @@
       metin: "Haliç kıyısındaki kilise, Viyana'da parçalar hâlinde dökme demirden üretildi ve gemilerle getirilip burada birleştirildi. Önceki ahşap kilisenin yerine yapıldı. Prefabrik demir kiliselerin dünyada ayakta kalan ender örneklerindendir."
     },
     {
-      id: "sokollu-kadirga", ad: "Sokollu Mehmed Paşa Camii (Kadırga)", wiki: "Sokollu Mehmed Pasha Mosque", trwiki: "Sokullu Mehmed Paşa Camii", ara: "Sokollu Mehmet Pasha Mosque Kadirga exterior",
+      id: "sokollu-kadirga", ad: "Sokollu Mehmed Paşa Camii (Kadırga)", wiki: "Sokollu Mehmed Pasha Mosque", trwiki: "Sokullu Mehmed Paşa Camii", ara: "Sokollu Mehmed Pasha Mosque",
       yil: "1571–1572", semt: "Kadırga",
       metin: "Sadrazam Sokollu Mehmed Paşa ve eşi II. Selim'in kızı Esmahan Sultan için Mimar Sinan yaptı. Eğimli bir arazide, medresesiyle birlikte avluyu çevreleyen ustaca bir yerleşime sahiptir. Mihrap ve minberin çevresinde Kâbe'den getirildiği söylenen taş parçaları vardır."
     },
