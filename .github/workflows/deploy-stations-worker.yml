@@ -231,14 +231,27 @@ jobs:
           echo "Bot token check (getMe ok): $(printf '%s' "$me" | tg_field ok) $(printf '%s' "$me" | tg_field description)"
           before="$(curl --silent --max-time 20 "https://api.telegram.org/bot$TELEGRAM_TOKEN/getWebhookInfo" || true)"
           printf '%s' "$before" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const r=JSON.parse(s).result||{};console.log("Webhook before:",JSON.stringify({url:r.url||"",pending:r.pending_update_count,last_error:r.last_error_message||null}))}catch(e){console.log("Webhook before: unreadable")}})'
+          # Telegram workers.dev adını çözemeyebiliyor; önce sitenin alan adı (aynı uca aktarılır), sonra workers.dev.
+          SITE_HOOK_URL="https://istanbulunhavasi.com/api/home-bot/telegram"
+          # Site aynı anda yayına alınıyor olabilir; aktarım hazır olana kadar en çok ~4 dakika bekle.
+          for wait in $(seq 1 16); do
+            code="$(curl --silent --max-time 20 -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H 'X-Telegram-Bot-Api-Secret-Token: wrong' -d '{}' "$SITE_HOOK_URL" || echo 000)"
+            echo "Site-domain webhook with wrong secret: HTTP $code (expected 401)"
+            [ "$code" = "401" ] && break
+            sleep 15
+          done
+          CANDIDATES="$HOOK_URL"
+          if [ "$code" = "401" ]; then CANDIDATES="$SITE_HOOK_URL $HOOK_URL"; fi
           set_ok=false
-          for attempt in 1 2 3; do
-            resp="$(curl --silent --max-time 20 "https://api.telegram.org/bot$TELEGRAM_TOKEN/setWebhook" \
-              --data-urlencode "url=$HOOK_URL" --data-urlencode "secret_token=$HOOK_SECRET" \
-              --data-urlencode 'allowed_updates=["message","callback_query"]' --data-urlencode "drop_pending_updates=true" || true)"
-            echo "setWebhook attempt $attempt: ok=$(printf '%s' "$resp" | tg_field ok) $(printf '%s' "$resp" | tg_field description)"
-            if [ "$(printf '%s' "$resp" | tg_field ok)" = "true" ]; then set_ok=true; break; fi
-            sleep 10
+          for candidate in $CANDIDATES; do
+            for attempt in 1 2; do
+              resp="$(curl --silent --max-time 20 "https://api.telegram.org/bot$TELEGRAM_TOKEN/setWebhook" \
+                --data-urlencode "url=$candidate" --data-urlencode "secret_token=$HOOK_SECRET" \
+                --data-urlencode 'allowed_updates=["message","callback_query"]' --data-urlencode "drop_pending_updates=true" || true)"
+              echo "setWebhook $candidate attempt $attempt: ok=$(printf '%s' "$resp" | tg_field ok) $(printf '%s' "$resp" | tg_field description)"
+              if [ "$(printf '%s' "$resp" | tg_field ok)" = "true" ]; then set_ok=true; HOOK_URL="$candidate"; break 2; fi
+              sleep 8
+            done
           done
           test "$set_ok" = "true" || { echo "::error::Telegram setWebhook failed"; exit 1; }
           curl --silent --show-error --fail --max-time 20 "https://api.telegram.org/bot$TELEGRAM_TOKEN/setMyCommands" \
