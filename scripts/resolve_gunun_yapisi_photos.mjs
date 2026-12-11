@@ -48,6 +48,17 @@ for (let i = 0; i < titles.length; i += 40) {
   }
 }
 
+// Ana görseli olmayan maddelerde Wikidata'daki "görsel" (P18) kullanılır.
+for (const t of titles.filter(t => !pageImage[t])) {
+  const doc = await api("en.wikipedia.org", { action: "query", prop: "pageprops", ppprop: "wikibase_item", redirects: "1", titles: t });
+  const qid = doc.query.pages && doc.query.pages[0] && doc.query.pages[0].pageprops && doc.query.pages[0].pageprops.wikibase_item;
+  if (!qid) continue;
+  const wd = await api("www.wikidata.org", { action: "wbgetclaims", entity: qid, property: "P18" });
+  const claim = wd.claims && wd.claims.P18 && wd.claims.P18[0];
+  const name = claim && claim.mainsnak && claim.mainsnak.datavalue && claim.mainsnak.datavalue.value;
+  if (name) pageImage[t] = "File:" + name;
+}
+
 const result = {};
 const problems = [];
 for (const b of buildings) {
@@ -60,7 +71,7 @@ for (const b of buildings) {
   const meta = info.extmetadata || {};
   const license = stripHtml(meta.LicenseShortName && meta.LicenseShortName.value);
   const nonFree = String(meta.NonFree && meta.NonFree.value || "").toLowerCase() === "true";
-  const free = !nonFree && /^(cc[ -]|public domain|pd|attribution|gfdl|cc0|no restrictions)/i.test(license);
+  const free = !nonFree && /^(cc[ -]|public domain|pd|attribution|gfdl|cc0|fal|free art|no restrictions)/i.test(license);
   if (!free) { problems.push(b.id + ": lisans uygun değil (" + license + ")"); continue; }
   result[b.id] = {
     file: page.title,
