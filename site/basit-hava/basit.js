@@ -21,7 +21,10 @@
   const dayKey = ms => fmt(ms, { year: "numeric", month: "2-digit", day: "2-digit" });
   const dayKeyLocal = ms => fmtLocal(ms, { year: "numeric", month: "2-digit", day: "2-digit" });
   const weekday = ms => fmt(ms, { weekday: "long" });
+  const weekdayLocal = ms => fmtLocal(ms, { weekday: "long" });
   const TABLE_CLOCK_OFFSET_MS = 3 * 3600000;
+  // İstanbul TSİ günü (UTC+3); saatlik model noktalarını yerel takvim gününe toplar.
+  const istanbulDayKey = ms => new Date(ms + TABLE_CLOCK_OFFSET_MS).toISOString().slice(0, 10);
   const tableNow = () => Date.now() + TABLE_CLOCK_OFFSET_MS;
 
   // ---- Veri ---------------------------------------------------------------
@@ -351,17 +354,35 @@
     const lowest = Math.min(...shown.slice(0, 24).map(h => h.temp));
     $("lead").textContent = L.lead(rainSentence(), deg(lowest));
     const total = shown.slice(0, 24).reduce((sum, h) => sum + (h.rain || 0), 0);
-    const ahead = data.days.slice(todayIndex + 1);
-    const sunny = ahead.find(d => {
-      const light = d.list.filter(h => h.isDay && h.cloud !== null);
-      return d.rain !== null && d.rain < 0.2 && light.length && light.reduce((s, h) => s + h.cloud, 0) / light.length < 50;
+    // Saat TSİ 16:00 veya sonrasındaysa bugünün gündüzü artık "sıradaki" sayılmaz.
+    // Saatlik tahminleri İstanbul takvim gününe göre grupla; UTC gece yarısı gün adını kaydırmasın.
+    const nowMs = Date.now();
+    const todayLocalKey = istanbulDayKey(nowMs);
+    const afterSunsetCutoff = Number(clockLocal(nowMs).slice(0, 2)) >= 16;
+    const localForecastDays = new Map();
+    data.hours.forEach(h => {
+      const key = istanbulDayKey(h.ms);
+      if (key < todayLocalKey || (afterSunsetCutoff && key === todayLocalKey)) return;
+      if (!localForecastDays.has(key)) localForecastDays.set(key, []);
+      localForecastDays.get(key).push(h);
     });
+    let sunny = null;
+    for (const [key, list] of localForecastDays) {
+      const light = list.filter(h => h.isDay && h.cloud !== null);
+      const rains = list.map(h => h.rain).filter(v => v !== null);
+      const rainTotal = rains.reduce((sum, amount) => sum + amount, 0);
+      const meanCloud = light.length ? light.reduce((sum, h) => sum + h.cloud, 0) / light.length : 100;
+      if (rains.length && rainTotal < 0.2 && light.length && meanCloud < 50) {
+        sunny = { key, ms: list[0].ms };
+        break;
+      }
+    }
     const today = data.days[todayIndex], tomorrow = data.days[todayIndex + 1];
     const diff = tomorrow ? Math.round((tomorrow.max - today.max) * 10) / 10 : null;
     const gust = shown.slice(0, 24).reduce((best, h) => ((h.wind || 0) > (best.wind || 0) ? h : best));
     const slides = [
       [total >= 0.2 ? L.umbrellaYes : L.umbrellaNo, L.umbrellaText(mm(total))],
-      [L.sunnyTitle, sunny ? L.sunnyYes(weekday(sunny.ms)) : L.sunnyNo],
+      [L.sunnyTitle, sunny ? L.sunnyYes(weekdayLocal(sunny.ms)) : L.sunnyNo],
       [L.tomorrowTitle, diff === null ? L.noData : diff === 0 ? L.sameMax : L.diffText(dec(Math.abs(diff)), diff > 0)],
       [L.windTitle, L.windText(weekday(gust.ms), clock(gust.ms), Math.round(gust.wind || 0))],
     ];
