@@ -86,4 +86,21 @@ assert.ok(ch.includes("Amerikan modeli Pazar için 4 derece daha soğuk."), ch.j
 
 assert.equal(spokenInt(-2.4), "eksi 2");
 assert.equal(spokenInt(-0.3), "0");
+
+// 7) Sıcaklık değişimi bir önceki güne göre: 11 → 6 → 7 yalnızca Pazar için soğuma der.
+const cooling = ecmwfDoc(run, d => {
+  const day = d.getUTCDate();
+  if (day === 12) return { temperature_2m_c: d.getUTCHours() === 12 ? 11 : 9 };
+  if (day === 13) return { temperature_2m_c: 6 };
+  if (day === 14) return { temperature_2m_c: 7 };
+  return { temperature_2m_c: 7 };
+});
+const coolingText = buildMorningBulletin({ now, ecmwf: cooling }).text;
+assert.match(coolingText, /Pazar belirgin soğuma var, en yüksek 6 derece\./);
+assert.doesNotMatch(coolingText, /Pazartesi belirgin soğuma/);
+
+// 8) Gece saatinde kapanış "İyi geceler", akşam "İyi akşamlar".
+assert.match(buildMorningBulletin({ now: new Date("2026-12-11T22:30:00Z") }).text, /İyi geceler\.$/);
+assert.match(buildMorningBulletin({ now: new Date("2026-12-12T16:30:00Z") }).text, /İyi akşamlar\.$/);
+
 console.log("morning bulletin OK");

@@ -254,6 +254,8 @@ function comingDaysSentences(ecmwfSlots, todayKey, todaySummary) {
   const out = [];
   const keys = [...new Set(ecmwfSlots.map(s => s.day))].filter(k => k > todayKey).slice(0, 3);
   const flags = { snowSoon: false, sticksSoon: false };
+  // Sıcaklık değişimi bir önceki güne göre söylenir; aynı soğuma art arda iki kez okunmaz.
+  let referenceMax = todaySummary && todaySummary.max !== null ? todaySummary.max : null;
   for (const key of keys) {
     const s = daySummary(ecmwfSlots, key);
     if (!s) continue;
@@ -267,11 +269,12 @@ function comingDaysSentences(ecmwfSlots, todayKey, todaySummary) {
     } else if (s.wetCount && s.rain >= 1) {
       out.push(name + " " + (s.rain >= 15 ? "kuvvetli " : "") + "yağmur var, toplam " + spokenMm(s.rain) + ".");
     }
-    if (todaySummary && todaySummary.max !== null && s.max !== null) {
-      const delta = s.max - todaySummary.max;
+    if (referenceMax !== null && s.max !== null) {
+      const delta = s.max - referenceMax;
       if (delta <= -4) out.push(name + " belirgin soğuma var, en yüksek " + spokenInt(s.max) + " derece.");
       else if (delta >= 4) out.push(name + " hava ısınıyor, en yüksek " + spokenInt(s.max) + " derece.");
     }
+    if (s.max !== null) referenceMax = s.max;
   }
   return { out: out.slice(0, 4), flags };
 }
@@ -338,7 +341,8 @@ export function buildMorningBulletin({ now = new Date(), balkon = null, balkonHi
   const modelLines = changes.length ? ["Son model çıktılarında öne çıkanlar.", ...changes]
     : (ecmwfPrevSlots.length || gfsPrevSlots.length ? ["Son model çıktılarında belirgin bir değişiklik yok."] : []);
   const advice = adviceSentences(today.summary, coming.flags);
-  const closing = [hourOfWall(nowWall) >= 18 || hourOfWall(nowWall) < 5 ? "İyi akşamlar." : "İyi günler."];
+  const closingHour = hourOfWall(nowWall);
+  const closing = [closingHour >= 22 || closingHour < 5 ? "İyi geceler." : closingHour >= 18 ? "İyi akşamlar." : "İyi günler."];
 
   const sections = [
     { id: "intro", lines: intro },
