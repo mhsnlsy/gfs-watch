@@ -367,13 +367,23 @@
     });
     let sunny = null;
     for (const [key, list] of localForecastDays) {
-      // Kapalı günlerde kısa ışık aralıkları "güneşli" sayılmasın:
-      // 3 kesintisiz gündüz saatinin her birinde ≥30 dk güneşlenme, bulut ≤%40 ve yağış ≤0,1 mm gerekir.
+      // Kapalı gün içindeki kısa açılmalar yetmez: gün geneli de güneşli olmalı.
       const daylight = list.filter(h => h.isDay);
+      const cloudSamples = daylight.map(h => h.cloud).filter(v => v !== null);
+      const meanDaylightCloud = cloudSamples.length
+        ? cloudSamples.reduce((sum, value) => sum + value, 0) / cloudSamples.length
+        : 100;
+      const totalSunshineHours = daylight.reduce(
+        (sum, h) => sum + (h.sunshineSeconds === null ? 0 : h.sunshineSeconds), 0
+      ) / 3600;
+      // Gün ortalaması bulutluluk ≤%55 ve toplam güneşlenme ≥3 saat değilse bu günü atla.
+      if (daylight.length < 6 || meanDaylightCloud > 55 || totalSunshineHours < 3) continue;
+
+      // Ayrıca en az 3 ardışık gündüz saatinde ≥20 dk güneş, bulut ≤%55 ve yağış ≤0,1 mm ara.
       let windowHours = [];
       for (const h of daylight) {
-        const sunnyEnough = h.sunshineSeconds !== null && h.sunshineSeconds >= 1800 &&
-          h.cloud !== null && h.cloud <= 40;
+        const sunnyEnough = h.sunshineSeconds !== null && h.sunshineSeconds >= 1200 &&
+          h.cloud !== null && h.cloud <= 55;
         const dryEnough = h.rain !== null && h.rain <= 0.1;
         if (!sunnyEnough || !dryEnough) {
           windowHours = [];
