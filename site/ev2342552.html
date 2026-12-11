@@ -511,8 +511,45 @@ refreshNow();
 refreshCharts();
 refreshAverages();
 
-setInterval(() => { if (!document.hidden) refreshNow(); }, 60000);
-setInterval(() => { if (!document.hidden) { cache.clear(); refreshCharts(); refreshAverages(); } }, 5 * 60000);
+// Push-only updates: the server emits an event after a genuinely new D1 row.
+let indoorSocket = null;
+let reconnectDelay = 1000;
+let reconnectTimer = null;
+function connectIndoorEvents() {
+  if (document.hidden) return;
+  const wsUrl = new URL(API + "/events");
+  wsUrl.protocol = wsUrl.protocol === "https:" ? "wss:" : "ws:";
+  const socket = new WebSocket(wsUrl.toString());
+  indoorSocket = socket;
+  socket.addEventListener("open", () => { reconnectDelay = 1000; });
+  socket.addEventListener("message", event => {
+    let message;
+    try { message = JSON.parse(event.data); } catch (_) { return; }
+    if (message.type !== "indoor:update") return;
+    cache.clear();
+    refreshNow();
+    refreshCharts();
+    refreshAverages();
+  });
+  socket.addEventListener("close", () => {
+    if (indoorSocket === socket) indoorSocket = null;
+    if (!document.hidden) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = setTimeout(connectIndoorEvents, reconnectDelay);
+      reconnectDelay = Math.min(30000, reconnectDelay * 2);
+    }
+  });
+  socket.addEventListener("error", () => { try { socket.close(); } catch (_) {} });
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    clearTimeout(reconnectTimer);
+    if (indoorSocket) { try { indoorSocket.close(); } catch (_) {} }
+  } else if (!indoorSocket) {
+    connectIndoorEvents();
+  }
+});
+connectIndoorEvents();
 let resizeTimer = 0, lastWidth = window.innerWidth;
 window.addEventListener("resize", () => {
   if (window.innerWidth === lastWidth) return; // mobilde adres çubuğu kaymasında yeniden çizme
