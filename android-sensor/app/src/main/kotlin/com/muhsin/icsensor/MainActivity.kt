@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.TimePickerDialog
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.bluetooth.le.ScanCallback
@@ -20,12 +21,14 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
+import android.speech.tts.TextToSpeech
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.Switch
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -41,6 +44,9 @@ class MainActivity : Activity() {
     private lateinit var barometer: Barometer
     private lateinit var statusText: TextView
     private lateinit var toggleButton: Button
+    private lateinit var bulletinSwitch: Switch
+    private lateinit var bulletinTimeButton: Button
+    private lateinit var bulletinText: TextView
     private val handler = Handler(Looper.getMainLooper())
     private var scanning = false
 
@@ -51,7 +57,21 @@ class MainActivity : Activity() {
         store = Store(this)
         barometer = Barometer(this)
         setContentView(buildUi())
+        Bulletin.schedule(this)
         refresh()
+        handleListenIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleListenIntent(intent)
+    }
+
+    /** "Dinlemek için dokunun" bildiriminden gelindiyse bülteni hemen okut. */
+    private fun handleListenIntent(intent: Intent?) {
+        if (intent?.action != ACTION_LISTEN) return
+        intent.action = null
+        listenNow()
     }
 
     override fun onResume() {
@@ -87,7 +107,7 @@ class MainActivity : Activity() {
             setPadding(dp(18), dp(24), dp(18), dp(24))
         }
         column.addView(label("Sensör Köprüsü", bold = true, size = 22f))
-        column.addView(label("Yaklaşık 30 dakikada bir Xiaomi LYWSD03MMC termometresini (seçildiyse) Bluetooth ile, telefonun kendi barometresini (varsa) de doğrudan okur ve siteye gönderir. Basınç, sitedeki Balkon istasyonunda görünür. Telefon şarjda ve internete bağlı kalmalı."))
+        column.addView(label("Yaklaşık 30 dakikada bir Xiaomi LYWSD03MMC termometresini (seçildiyse) Bluetooth ile, telefonun kendi barometresini (varsa) de doğrudan okur ve siteye gönderir. Basınç, sitedeki Balkon istasyonunda görünür. Telefon şarjda ve internete bağlı kalmalı. Ayrıca her sabah hava bültenini sesli okuyabilir (aşağıda)."))
 
         column.addView(label("Gönderim adresi", bold = true))
         urlField = EditText(this).apply {
@@ -124,6 +144,27 @@ class MainActivity : Activity() {
         statusText = TextView(this).apply { textSize = 15f }
         column.addView(statusText)
 
+        column.addView(label("Sesli sabah bülteni", bold = true, size = 18f))
+        column.addView(label("Her gün seçtiğiniz saatte sitedeki İstanbul hava bültenini (Balkon ölçümü, bugünün yağışı, model değişiklikleri, uyarılar) telefonun Türkçe sesiyle okur. Basınç gönderiminden bağımsızdır."))
+        bulletinSwitch = Switch(this).apply {
+            text = "Her sabah oku"
+            textSize = 15f
+            setOnCheckedChangeListener { _, checked ->
+                if (checked == store.bulletinEnabled) return@setOnCheckedChangeListener
+                store.bulletinEnabled = checked
+                Bulletin.schedule(this@MainActivity)
+                if (checked) askNotificationPermission()
+                refresh()
+            }
+        }
+        column.addView(bulletinSwitch)
+        bulletinTimeButton = button("Saat") { pickBulletinTime() }
+        column.addView(bulletinTimeButton)
+        column.addView(button("Şimdi dinle") { listenNow() })
+        column.addView(button("Türkçe sesi kontrol et") { openTtsSettings() })
+        bulletinText = TextView(this).apply { textSize = 15f }
+        column.addView(bulletinText)
+
         return ScrollView(this).apply { addView(column) }
     }
 
@@ -141,6 +182,59 @@ class MainActivity : Activity() {
         val pending = store.pendingCount
         statusText.text = store.status + if (pending > 0) "\nGönderilmeyi bekleyen ölçüm: $pending" else ""
         toggleButton.text = if (store.running) "4. Durdur" else "4. Başlat"
+        bulletinSwitch.isChecked = store.bulletinEnabled
+        bulletinTimeButton.text = "Okuma saati: ${Bulletin.clockLabel(store.bulletinHour, store.bulletinMinute)} (değiştir)"
+        val next = store.bulletinNext
+        val lines = ArrayList<String>()
+        lines += if (store.bulletinEnabled && next > 0) "Sonraki okuma: ${Bulletin.stampLabel(next)}" else "Kapalı"
+        if (store.bulletinStatus.isNotEmpty()) lines += "Son durum: ${store.bulletinStatus}"
+        bulletinText.text = lines.joinToString("\n")
+    }
+
+    // ---- Sesli bülten ----
+
+    private fun pickBulletinTime() {
+        TimePickerDialog(this, { _, hour, minute ->
+            store.bulletinHour = hour
+            store.bulletinMinute = minute
+            store.bulletinEnabled = true
+            Bulletin.schedule(this)
+            toast("Bülten her gün ${Bulletin.clockLabel(hour, minute)} saatinde okunacak")
+            refresh()
+        }, store.bulletinHour, store.bulletinMinute, true).show()
+    }
+
+    private fun listenNow() {
+        try {
+            startForegroundService(Intent(this, BulletinService::class.java).setAction(BulletinService.ACTION_SPEAK))
+            toast("Bülten alınıyor, birazdan okunacak")
+        } catch (e: Exception) {
+            toast("Bülten başlatılamadı: ${e.message}")
+        }
+    }
+
+    private fun openTtsSettings() {
+        // Önce Türkçe ses verisini kurma ekranı; yoksa metin okuma ayarları.
+        val attempts = listOf(
+            Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA).setPackage("com.google.android.tts"),
+            Intent("com.android.settings.TTS_SETTINGS"),
+            Intent(Settings.ACTION_SETTINGS)
+        )
+        for (attempt in attempts) {
+            try {
+                startActivity(attempt.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                toast("Türkçe sesin indirili olduğundan emin olun")
+                return
+            } catch (_: Exception) {}
+        }
+        toast("Ayarlar açılamadı")
+    }
+
+    private fun askNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_PERMISSIONS)
+        }
     }
 
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
@@ -307,6 +401,7 @@ class MainActivity : Activity() {
     }
 
     companion object {
+        const val ACTION_LISTEN = "com.muhsin.icsensor.BULLETIN_LISTEN"
         private const val REQUEST_PERMISSIONS = 42
     }
 }

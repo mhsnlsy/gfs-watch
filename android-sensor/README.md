@@ -45,6 +45,18 @@ bunu Cloudflare'e secret olarak aktarır. Secret yoksa uç kapalı kalır (404).
 Gönderilemeyen ölçümler telefonda (en fazla 48 adet) saklanır ve bir sonraki turda sırayla gönderilir;
 sunucu en fazla 6 saat öncesine kadar damgayı kabul eder.
 
+## Sesli sabah bülteni (1.2.0)
+
+Uygulama her gün seçilen saatte (varsayılan 08:00) `https://istanbulunhavasi.com/api/bulletin?format=text`
+adresinden İstanbul hava bültenini alır ve telefonun Türkçe metin okuma sesiyle (önce Google sesi) okur.
+Metni `istanbul-gfs-worker` kural tabanlı üretir: Balkon ölçümü ve basınç eğilimi, bugünün yağışı (ECMWF),
+önümüzdeki günlerin kar/yağmur uyarıları ve son GFS/ECMWF çıktılarındaki değişiklikler.
+
+- Ayrı alarm ve kısa ömürlü `mediaPlayback` servisiyle çalışır; basınç/termometre gönderimine dokunmaz.
+- Saat ve aç/kapa uygulamadaki **Sesli sabah bülteni** bölümündedir; **Şimdi dinle** hemen okur.
+- Türkçe ses yoksa **Türkçe sesi kontrol et** ses verisi ekranını açar.
+- Yeniden başlatma, güncelleme ve saat dilimi değişiminde alarm kendiliğinden yeniden kurulur.
+
 ## Geliştirme
 
 ```bash

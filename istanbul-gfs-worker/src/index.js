@@ -6,6 +6,7 @@ import { AI_LOCATIONS, aifsRefreshIntervalMinutes, aiArchiveNeedsRefresh, aiCycl
 import { loadIstanbulTelegramFont, renderIstanbulPhotoPng, renderIstanbulBriefingPhotoPng } from "./photo.js";
 import { applyKoyCoordinates, koyNotConfiguredResponse } from "../../shared/koy-config.js";
 import { redactKoyResponse } from "../../shared/koy-redact.js";
+import { buildMorningBulletin } from "./morning-bulletin.js";
 // Istanbul GFS Worker: canonical MeteoPT collector + D1 event dispatcher
 const SITE_HOME_URL = "https://istanbulunhavasi.com/";
 const API_BASE = METEOPT_GFS_API;
@@ -2376,7 +2377,72 @@ async function handleApi(request, env, ctx) {
     }
   }
 
+  // Sesli sabah bülteni (Sensör Köprüsü uygulaması okur). Yalnızca okuma yapar; hiçbir şey yazmaz,
+  // model toplamayı tetiklemez. Her kaynak ayrı ayrı yalıtılır: biri yoksa bülten onsuz çıkar.
+  if (path === "/bulletin" || path === "/api/bulletin") {
+    try {
+      const bulletin = await buildBulletinResponse(env);
+      if (url.searchParams.get("format") === "text") {
+        return new Response(bulletin.text, { headers: {
+          "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store, max-age=0",
+          "Access-Control-Allow-Origin": "*",
+        } });
+      }
+      return json(bulletin);
+    } catch (error) {
+      return json({ ok: false, error: String(error?.message || error) }, 503);
+    }
+  }
+
   return json({ ok: false, error: "Not found" }, 404);
+}
+
+async function safeStationJson(env, path) {
+  try {
+    if (!env.STATIONS?.fetch) return null;
+    const response = await env.STATIONS.fetch("https://internal" + path, { signal: AbortSignal.timeout(8000) });
+    if (!response.ok) return null;
+    return await response.json();
+  } catch (error) {
+    console.warn(JSON.stringify({ event: "bulletin_station_unavailable", path, message: String(error?.message || error).slice(0, 180) }));
+    return null;
+  }
+}
+
+async function safeBulletinQuery(label, run) {
+  try { return await run(); } catch (error) {
+    console.warn(JSON.stringify({ event: "bulletin_source_unavailable", source: label, message: String(error?.message || error).slice(0, 180) }));
+    return null;
+  }
+}
+
+async function buildBulletinResponse(env) {
+  const [balkonDoc, historyDoc, gfsRuns, ecmwfRows] = await Promise.all([
+    safeStationJson(env, "/api/stations/balkon"),
+    safeStationJson(env, "/api/history/balkon?hours=5"),
+    safeBulletinQuery("gfs", async () => {
+      const current = await getCurrent(env, "latest");
+      const latest = current && sameModelPoint(current.payload?.location, LOCATION) ? current.payload : null;
+      const older = (await listRuns(env, 6)).filter(run => sameModelPoint(run?.location, LOCATION) &&
+        (!latest || run.run_id_utc < latest.run_id_utc));
+      return { latest, previous: older[0] || null };
+    }),
+    safeBulletinQuery("ecmwf", async () => {
+      const rows = await env.GFS_DB.prepare("SELECT run_id_utc, payload_json FROM ecmwf_runs ORDER BY run_id_utc DESC LIMIT 4").all();
+      const runs = (rows.results || []).map(row => JSON.parse(row.payload_json))
+        .filter(run => sameModelPoint(run?.location, ECMWF_LOCATION) && Array.isArray(run?.forecasts) && run.forecasts.length);
+      return { latest: runs[0] || null, previous: runs[1] || null };
+    }),
+  ]);
+  return buildMorningBulletin({
+    now: new Date(),
+    balkon: balkonDoc?.station || null,
+    balkonHistory: Array.isArray(historyDoc?.samples) ? historyDoc.samples : [],
+    gfs: gfsRuns?.latest || null,
+    gfsPrevious: gfsRuns?.previous || null,
+    ecmwf: ecmwfRows?.latest || null,
+    ecmwfPrevious: ecmwfRows?.previous || null,
+  });
 }
 
 export default {
