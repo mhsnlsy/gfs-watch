@@ -37,7 +37,7 @@
   }
 
   async function download() {
-    const aifs = await request("ecmwf_aifs025_single", "temperature_2m,relative_humidity_2m,apparent_temperature,cloud_cover,wind_speed_10m,wind_direction_10m", "sunrise,sunset");
+    const aifs = await request("ecmwf_aifs025_single", "temperature_2m,relative_humidity_2m,apparent_temperature,cloud_cover,shortwave_radiation,wind_speed_10m,wind_direction_10m", "sunrise,sunset");
     // Yüksek çözünürlüklü saatlik IFS; alınamazsa 0,25° açık veri.
     const rainFields = "precipitation,snowfall,cloud_cover";
     let ifs;
@@ -91,12 +91,13 @@
       const rain = next === undefined ? null : num(r.precipitation?.[next]);
       const snow = next === undefined ? 0 : num(r.snowfall?.[next]) || 0;
       const cloud = num(a.cloud_cover?.[i]) ?? (here === undefined ? null : num(r.cloud_cover?.[here]));
+      const solar = num(a.shortwave_radiation?.[i]);
       const rh = num(a.relative_humidity_2m?.[i]), wind = num(a.wind_speed_10m?.[i]);
       const s = sunByKey.get(dayKeyLocal(ms));
       const mid = ms + 1800000;
       const isDay = s ? mid > s.rise && mid < s.set : true;
       const twilight = s ? Math.min(Math.abs(mid - s.rise), Math.abs(mid - s.set)) < 2700000 : false;
-      hours.push({ ms, temp, rain, snow, cloud, rh, wb: wetBulb(temp, rh), wind, dir: num(a.wind_direction_10m?.[i]), feels: num(a.apparent_temperature?.[i]) ?? apparent(temp, rh, wind), isDay, twilight });
+      hours.push({ ms, temp, rain, snow, cloud, solar, rh, wb: wetBulb(temp, rh), wind, dir: num(a.wind_direction_10m?.[i]), feels: num(a.apparent_temperature?.[i]) ?? apparent(temp, rh, wind), isDay, twilight });
     });
     // "Kuvvetli yağmur": sitenin ortak kuralı, 3 saatlik dilimde 5,25 mm (MGM'nin 12 saatte 21 mm sınırının dörtte biri).
     // Saatlik değer ECMWF IFS'tir; etiket, o saati ortalayan 3 saatlik toplama bakar.
@@ -366,13 +367,14 @@
     });
     let sunny = null;
     for (const [key, list] of localForecastDays) {
-      // "Güneşli gün", tüm günün kuru olması değil; gündüzde belirgin bir güneş aralığı bulunmasıdır.
-      // En az 3 kesintisiz gündüz saati boyunca bulutluluk ≤ %50 ve saatlik yağış ≤ 0,1 mm olmalı.
+      // Güneşlenmeyi bulut yüzdesi yerine AIFS kısa dalga radyasyonuyla ölç.
+      // En az 120 W/m² radyasyon ve en fazla 0,2 mm saatlik yağış olan 3 kesintisiz gündüz saati ara.
       const daylight = list.filter(h => h.isDay);
       let windowHours = [];
       for (const h of daylight) {
-        const clearAndDry = h.cloud !== null && h.cloud <= 50 && h.rain !== null && h.rain <= 0.1;
-        if (!clearAndDry) {
+        const sunnyEnough = h.solar !== null ? h.solar >= 120 : h.cloud !== null && h.cloud <= 35;
+        const dryEnough = h.rain !== null && h.rain <= 0.2;
+        if (!sunnyEnough || !dryEnough) {
           windowHours = [];
           continue;
         }
