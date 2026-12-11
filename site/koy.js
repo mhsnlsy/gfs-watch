@@ -315,7 +315,7 @@ function renderMgmObservation(o,history,f180){
  // For Köy Ev, use the displayed elevation-corrected temperature to choose rain vs snow.
  const mgmObservation=window.__koyMgmObservation||o;
  const mgmRain=num((mgmObservation && mgmObservation.precipitation_1h_mm != null ? mgmObservation.precipitation_1h_mm : (mgmObservation && mgmObservation.rain_1h_mm != null ? mgmObservation.rain_1h_mm : rain)));
- // Site genelindeki ortak kural (precipitation-type.js): ıslak termometre <= 0,9 °C kar, <= 3,5 °C sulu kar.
+ // Site genelindeki ortak kural (precipitation-type.js): 2 m sıcaklığı >= 3,2 °C ise yağmur; altında ıslak termometre <= 0,9 °C kar, üstü sulu kar.
  // Kural yüklenmemişse eski sıcaklık eşiği (2 °C) yedek olarak kalır.
  let precipitationPhase="none";
  if(mgmRain!=null&&mgmRain>0){

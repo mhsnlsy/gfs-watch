@@ -56,7 +56,7 @@
     return Number.isFinite(v) ? Math.min(t, v) : null;
   }
 
-  // Kar / karla karışık / yağmur: sitedeki ortak kural (ıslak termometre < 1° kar, ≤ 3,5° karla karışık).
+  // Kar / karla karışık / yağmur: sitedeki ortak kural (2 m sıcaklığı 3,2° ve üstü yağmur; altında ıslak termometre ≤ 0,9° kar, üstü karla karışık).
   function phase(mmValue, temp, wb) {
     const w = wb === null ? temp : wb;
     const rules = window.IstanbulHavasiPrecipitationRules;
@@ -64,7 +64,8 @@
       const c = rules.classify(mmValue, temp, w).category;
       return c === "snow" || c === "mixed" ? c : "rain";
     }
-    return Math.round(w * 10) / 10 <= 0.9 ? "snow" : w <= 3.5 ? "mixed" : "rain";
+    if (temp !== null && Math.round(temp * 10) / 10 >= 3.2) return "rain";
+    return Math.round(w * 10) / 10 <= 0.9 ? "snow" : temp !== null || w <= 3.5 ? "mixed" : "rain";
   }
 
   // Hissedilen: kaynak vermezse Steadman görünür sıcaklık formülü.

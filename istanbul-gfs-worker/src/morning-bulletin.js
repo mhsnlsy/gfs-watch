@@ -2,8 +2,8 @@
 // kısa, doğal Türkçe metin. Kural tabanlıdır; yapay zekâ kullanmaz, sayı uydurmaz.
 //
 // Site kurallarıyla aynı:
-//  - Yağış türü tek kuraldan gelir (site/precipitation-type.js): ıslak termometre ≤ 0,9 °C kar,
-//    ≤ 3,5 °C karla karışık, üstü yağmur. Zeminde tutma 2 m sıcaklığa bağlı.
+//  - Yağış türü tek kuraldan gelir (site/precipitation-type.js): 2 m sıcaklığı ≥ 3,2 °C ise yağmur;
+//    altında ıslak termometre ≤ 0,9 °C kar, üstü karla karışık. Zeminde tutma 2 m sıcaklığa bağlı.
 //  - Yağış zamanı ve miktarı ECMWF'den gelir (anasayfa yağış cümlesiyle aynı kaynak).
 //  - Saatler model tablolarının saatidir: yayımlanan geçerlilik zamanı − 3 saat, TSİ olarak
 //    yazılır (yani geçerlilik zamanının UTC saati). Satır etiketi aralığın BAŞLANGICIDIR.

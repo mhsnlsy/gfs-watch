@@ -10,15 +10,23 @@ const classify = sandbox.window.IstanbulHavasiPrecipitationRules.classify;
 assert.equal(classify(0, 0, 0).category, "none");
 assert.equal(classify(null, -1, -1).category, "unknown");
 
-// Wet-bulb alone determines the type: 0.9 °C and below is snow; above 0.9 up to
-// 3.5 °C inclusive is sleet; above 3.5 °C is rain.
+// 2 m temperature 3.2 °C or above is always rain (user rule, 2026-12-11). Below it,
+// wet-bulb 0.9 °C and below is snow, above 0.9 °C is sleet.
 assert.equal(classify(0.1, 0.4, 0.9).category, "snow");
 assert.equal(classify(0.1, 3.0, 0.9).category, "snow");
 assert.equal(classify(0.1, 0.4, -2).category, "snow");
 assert.equal(classify(0.1, 1.0, 1.0).category, "mixed");
 assert.equal(classify(0.1, 3.0, 2.0).category, "mixed");
-assert.equal(classify(0.1, 3.5, 3.5).category, "mixed");
-assert.equal(classify(0.1, 3.5, 3.51).category, "rain");
+assert.equal(classify(0.1, 3.1, 2.9).category, "mixed");
+assert.equal(classify(0.1, 3.2, 2.9).category, "rain", "3.2 °C is not below 3.2");
+assert.equal(classify(0.1, 3.15, 0.5).category, "rain", "compared at 0.1 °C precision");
+assert.equal(classify(0.1, 3.5, 3.5).category, "rain");
+assert.equal(classify(0.1, 5.4, 2.9).category, "rain", "ECMWF 13 Dec 03 row: T2m 5.4, wet-bulb 2.9");
+assert.equal(classify(0.1, 4.0, 0.5).category, "rain", "dry air: T2m rule wins over the wet-bulb snow rule");
+assert.equal(classify(0.1, 4.0, null).category, "rain", "warm surface needs no wet-bulb");
+assert.equal(classify(0.1, null, 2.0).category, "mixed", "no 2 m temperature: legacy wet-bulb band");
+assert.equal(classify(0.1, null, 3.6).category, "rain");
+assert.equal(sandbox.window.IstanbulHavasiPrecipitationRules.rainSurfaceMinC, 3.2);
 
 // Ground settling is a separate 2 m temperature rule: snow sticks at 0.7 °C and below,
 // and does not above 0.7 °C.
@@ -60,4 +68,4 @@ assert.equal(classify(0.1, 0.5, null).category, "unknown");
 assert.equal(classify(0.1, null, 0.5).category, "snow");
 assert.equal(classify(0.1, null, 0.5).sticks, false);
 
-console.log("Shared precipitation rules: precipitation gate, 0.9 °C snow limit, 0.9–3.5 °C sleet band and 0.7 °C settling rule passed.");
+console.log("Shared precipitation rules: precipitation gate, 0.9 °C snow limit, 3.2 °C rain rule, sleet below it and 0.7 °C settling rule passed.");
