@@ -62,10 +62,14 @@ main{max-width:520px;margin:0 auto;padding:0 12px calc(32px + env(safe-area-inse
 .bar i{display:block;width:56px;border-radius:3px 3px 0 0;border-top:2px solid #b9f2ff;background:linear-gradient(#7fc4ea,rgba(70,130,200,.15))}
 .bar i.zero{height:0;border-top-color:rgba(255,255,255,.2)}
 .bar b{margin:6px 0 4px;font-weight:600}.bar span{opacity:.7}
-.slides{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}.slides::-webkit-scrollbar{display:none}
-.slide{flex:0 0 100%;scroll-snap-align:start;padding:2px 24px;min-height:84px}
+.slides{display:block;overflow:hidden}
+.slide{display:none;padding:2px 24px;min-height:84px}
+.slide.active{display:block}
 .slide h3{font-size:14px;font-weight:400;opacity:.85;margin-bottom:16px}.slide p{font-size:16px;font-weight:600;line-height:1.4}
-.dots{display:flex;justify-content:center}.dots i{width:8px;height:8px;margin:6px 5px 0;border-radius:50%;background:rgba(255,255,255,.35)}.dots i.on{background:#fff}
+.dots{display:flex;justify-content:center;align-items:center;gap:10px}
+.dots button{appearance:none;width:9px;height:9px;margin:6px 0 0;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.35);cursor:pointer;transition:background .18s,transform .18s}
+.dots button.on{background:#fff;transform:scale(1.12)}
+.dots button:focus-visible{outline:2px solid #fff;outline-offset:4px}
 .days{padding:6px 14px}
 .days details+details{border-top:1px solid rgba(255,255,255,.08)}
 .days summary{list-style:none;cursor:pointer}.days summary::-webkit-details-marker{display:none}
@@ -99,30 +103,30 @@ footer{margin:18px 8px 0;font-size:11px;line-height:1.6;opacity:.65}footer a{col
 
 /* Masaüstü: saatlik tahmin, yağış ve özet şeridini fareyle sürükleyerek kaydır. */
 @media (hover:hover) and (pointer:fine){
-  .scroll,.slides{
+  .scroll{
     cursor:grab;
     scrollbar-width:thin;
     scrollbar-color:rgba(255,255,255,.38) rgba(255,255,255,.09);
   }
-  .scroll::-webkit-scrollbar,.slides::-webkit-scrollbar{
+  .scroll::-webkit-scrollbar{
     display:block;
     height:8px;
   }
-  .scroll::-webkit-scrollbar-track,.slides::-webkit-scrollbar-track{
+  .scroll::-webkit-scrollbar-track{
     border-radius:8px;
     background:rgba(255,255,255,.08);
   }
-  .scroll::-webkit-scrollbar-thumb,.slides::-webkit-scrollbar-thumb{
+  .scroll::-webkit-scrollbar-thumb{
     border:2px solid transparent;
     border-radius:8px;
     background:rgba(255,255,255,.38);
     background-clip:padding-box;
   }
-  .scroll.is-dragging,.slides.is-dragging{
+  .scroll.is-dragging{
     cursor:grabbing;
     user-select:none;
   }
-  .scroll.is-dragging *,.slides.is-dragging *{
+  .scroll.is-dragging *{
     user-select:none;
   }
 }
