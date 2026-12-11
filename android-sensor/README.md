@@ -1,0 +1,41 @@
+# İç Sensör Köprüsü (Android)
+
+Xiaomi **LYWSD03MMC** sıcaklık/nem sensörünü Bluetooth ile okuyup yaklaşık **30 dakikada bir**
+istanbulunhavasi.com'un Worker'ına gönderen küçük Android uygulaması. Sensörün kendi Wi-Fi'ı yoktur;
+bu telefon köprü görevi görür.
+
+```
+LYWSD03MMC --Bluetooth--> bu uygulama --HTTPS POST--> /api/indoor/ingest --> D1 (indoor_sensor_history)
+                                                                   okuma:  /api/indoor, /api/indoor/history
+```
+
+## Kurulum (telefonda)
+
+1. APK'yı indirip kurun: https://github.com/mhsnlsy/gfs-watch/releases/download/ic-sensor-latest/Ic-Sensor.apk
+   ("Bilinmeyen kaynaklardan yükleme" izni istenirse verin.)
+2. Uygulamada: gönderim anahtarını (`INDOOR_INGEST_TOKEN`) yapıştırın.
+3. **1. İzinleri ver** → **2. Sensörü ara ve seç** → **3. Pil kısıtlamasını kaldır** → **4. Başlat**.
+4. Telefon sensörün yakınında (birkaç metre), şarjda ve internete bağlı kalmalı.
+
+Sunucu tarafında `INDOOR_INGEST_TOKEN` GitHub secret'ı tanımlı olmalı; `deploy-stations-worker.yml`
+bunu Cloudflare'e secret olarak aktarır. Secret yoksa uç kapalı kalır (404).
+
+## Nasıl okur
+
+- **Orijinal Xiaomi yazılımı:** GATT bağlantısıyla (EBE0CCB0 servisi) tek ölçüm alır ve bağlantıyı keser.
+  Ek ayar gerekmez.
+- **Özel yazılım (ATC1441 / pvvx):** bağlantı kurmadan reklam paketindeki (0x181A) ölçümü okur.
+  Orijinal yazılım yanıt vermezse otomatik denenir.
+
+Gönderilemeyen ölçümler telefonda (en fazla 48 adet) saklanır ve bir sonraki turda sırayla gönderilir;
+sunucu en fazla 6 saat öncesine kadar damgayı kabul eder.
+
+## Geliştirme
+
+```bash
+cd android-sensor
+gradle :app:testDebugUnitTest :app:assembleDebug   # Android SDK 36 + JDK 17
+```
+
+`debug.keystore` bilerek depoda tutulur: her derleme aynı imzayı taşır, böylece yeni sürüm eskisinin
+üstüne ayarlar silinmeden kurulabilir. Bu anahtar yalnızca bu kişisel yan yüklemeli uygulama içindir.

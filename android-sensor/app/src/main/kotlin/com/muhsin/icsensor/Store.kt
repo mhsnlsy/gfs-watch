@@ -1,0 +1,64 @@
+package com.muhsin.icsensor
+
+import android.content.Context
+import android.content.SharedPreferences
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Ayarlar, son durum ve gönderilemeyen ölçümlerin kuyruğu (SharedPreferences). */
+class Store(context: Context) {
+    val prefs: SharedPreferences = context.applicationContext.getSharedPreferences("ic_sensor", Context.MODE_PRIVATE)
+
+    var url: String
+        get() = prefs.getString("url", DEFAULT_URL) ?: DEFAULT_URL
+        set(v) = prefs.edit().putString("url", v).apply()
+    var token: String
+        get() = prefs.getString("token", "") ?: ""
+        set(v) = prefs.edit().putString("token", v).apply()
+    var address: String
+        get() = prefs.getString("address", "") ?: ""
+        set(v) = prefs.edit().putString("address", v).apply()
+    var deviceName: String
+        get() = prefs.getString("device_name", "") ?: ""
+        set(v) = prefs.edit().putString("device_name", v).apply()
+    var intervalMinutes: Int
+        get() = prefs.getInt("interval_min", 30)
+        set(v) = prefs.edit().putInt("interval_min", v).apply()
+    var running: Boolean
+        get() = prefs.getBoolean("running", false)
+        set(v) = prefs.edit().putBoolean("running", v).apply()
+    var status: String
+        get() = prefs.getString("status", "Henüz ölçüm yok") ?: "Henüz ölçüm yok"
+        set(v) = prefs.edit().putString("status", v).apply()
+
+    private fun readQueue(): JSONArray =
+        try { JSONArray(prefs.getString("queue", "[]")) } catch (_: Exception) { JSONArray() }
+
+    val pendingCount: Int get() = readQueue().length()
+
+    /** Kuyruğa ekler; en fazla 48 ölçüm (yaklaşık 1 gün) tutulur, en eskiler düşer. */
+    @Synchronized
+    fun enqueue(item: JSONObject) {
+        val old = readQueue()
+        val out = JSONArray()
+        val start = maxOf(0, old.length() - 47)
+        for (i in start until old.length()) out.put(old.get(i))
+        out.put(item)
+        prefs.edit().putString("queue", out.toString()).apply()
+    }
+
+    @Synchronized
+    fun peek(): JSONObject? = readQueue().optJSONObject(0)
+
+    @Synchronized
+    fun dropFirst() {
+        val old = readQueue()
+        val out = JSONArray()
+        for (i in 1 until old.length()) out.put(old.get(i))
+        prefs.edit().putString("queue", out.toString()).apply()
+    }
+
+    companion object {
+        const val DEFAULT_URL = "https://gfs-watch-stations.muhsin-ulusoy.workers.dev/api/indoor/ingest"
+    }
+}

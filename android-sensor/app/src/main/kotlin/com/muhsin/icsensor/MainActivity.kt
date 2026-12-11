@@ -1,0 +1,295 @@
+package com.muhsin.icsensor
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.app.AlertDialog
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothManager
+import android.bluetooth.le.ScanCallback
+import android.bluetooth.le.ScanResult
+import android.content.Context
+import android.content.Intent
+import android.content.SharedPreferences
+import android.content.pm.PackageManager
+import android.graphics.Typeface
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+import android.provider.Settings
+import android.text.InputType
+import android.view.Gravity
+import android.view.View
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+
+/** Tek ekranlı ayar ve durum arayüzü (bilerek kod ile kurulur; XML düzeni ve ek bağımlılık yok). */
+@SuppressLint("MissingPermission")
+class MainActivity : Activity() {
+    private lateinit var store: Store
+    private lateinit var urlField: EditText
+    private lateinit var tokenField: EditText
+    private lateinit var sensorText: TextView
+    private lateinit var statusText: TextView
+    private lateinit var toggleButton: Button
+    private val handler = Handler(Looper.getMainLooper())
+    private var scanning = false
+
+    private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> runOnUiThread { refresh() } }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        store = Store(this)
+        setContentView(buildUi())
+        refresh()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        store.prefs.registerOnSharedPreferenceChangeListener(prefsListener)
+        refresh()
+    }
+
+    override fun onPause() {
+        store.prefs.unregisterOnSharedPreferenceChangeListener(prefsListener)
+        saveFields()
+        super.onPause()
+    }
+
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+
+    private fun label(text: String, bold: Boolean = false, size: Float = 14f) = TextView(this).apply {
+        this.text = text
+        textSize = size
+        if (bold) setTypeface(typeface, Typeface.BOLD)
+        setPadding(0, dp(10), 0, dp(4))
+    }
+
+    private fun button(text: String, onClick: () -> Unit) = Button(this).apply {
+        this.text = text
+        isAllCaps = false
+        setOnClickListener { onClick() }
+    }
+
+    private fun buildUi(): View {
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(24), dp(18), dp(24))
+        }
+        column.addView(label("İç Sensör Köprüsü", bold = true, size = 22f))
+        column.addView(label("Xiaomi LYWSD03MMC sıcaklık/nem sensörünü Bluetooth ile okur, yaklaşık 30 dakikada bir siteye gönderir. Telefon sensörün yakınında, şarjda ve internete bağlı kalmalı."))
+
+        column.addView(label("Gönderim adresi", bold = true))
+        urlField = EditText(this).apply {
+            setText(store.url)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            setSingleLine(true)
+        }
+        column.addView(urlField)
+
+        column.addView(label("Gönderim anahtarı", bold = true))
+        tokenField = EditText(this).apply {
+            setText(store.token)
+            hint = "Size verilen anahtarı yapıştırın"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setSingleLine(true)
+        }
+        column.addView(tokenField)
+
+        column.addView(label("Sensör", bold = true))
+        sensorText = TextView(this).apply { textSize = 15f }
+        column.addView(sensorText)
+        column.addView(button("1. İzinleri ver") { requestPermissionsIfNeeded() })
+        column.addView(button("2. Sensörü ara ve seç") { startScan() })
+        column.addView(button("3. Pil kısıtlamasını kaldır (önerilir)") { requestBatteryExemption() })
+        toggleButton = button("4. Başlat") { toggleRunning() }
+        column.addView(toggleButton)
+        column.addView(button("Şimdi oku ve gönder") { runNow() })
+
+        column.addView(label("Durum", bold = true))
+        statusText = TextView(this).apply { textSize = 15f }
+        column.addView(statusText)
+
+        return ScrollView(this).apply { addView(column) }
+    }
+
+    private fun saveFields() {
+        if (!::urlField.isInitialized) return
+        store.url = urlField.text.toString().trim()
+        store.token = tokenField.text.toString().trim()
+    }
+
+    private fun refresh() {
+        sensorText.text = if (store.address.isEmpty()) "Seçilmedi"
+        else "${store.deviceName.ifEmpty { "Sensör" }} (${store.address})"
+        val pending = store.pendingCount
+        statusText.text = store.status + if (pending > 0) "\nGönderilmeyi bekleyen ölçüm: $pending" else ""
+        toggleButton.text = if (store.running) "4. Durdur" else "4. Başlat"
+    }
+
+    private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+
+    // ---- İzinler ----
+
+    private fun missingPermissions(): Array<String> {
+        val wanted = mutableListOf<String>()
+        if (Build.VERSION.SDK_INT >= 31) {
+            wanted += Manifest.permission.BLUETOOTH_SCAN
+            wanted += Manifest.permission.BLUETOOTH_CONNECT
+        } else {
+            wanted += Manifest.permission.ACCESS_FINE_LOCATION
+        }
+        if (Build.VERSION.SDK_INT >= 33) wanted += Manifest.permission.POST_NOTIFICATIONS
+        return wanted.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }.toTypedArray()
+    }
+
+    private fun requestPermissionsIfNeeded(): Boolean {
+        val missing = missingPermissions()
+        if (missing.isEmpty()) {
+            toast("Gerekli izinler zaten verilmiş")
+            return true
+        }
+        requestPermissions(missing, REQUEST_PERMISSIONS)
+        return false
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != REQUEST_PERMISSIONS) return
+        // Bildirim izni isteğe bağlıdır; Bluetooth izinleri zorunludur.
+        val bluetoothDenied = permissions.indices.any {
+            grantResults.getOrNull(it) != PackageManager.PERMISSION_GRANTED &&
+                permissions[it] != Manifest.permission.POST_NOTIFICATIONS
+        }
+        toast(if (bluetoothDenied) "Bluetooth izni verilmedi; sensörü okuyamam" else "İzinler verildi")
+    }
+
+    private fun bluetoothPermissionsGranted(): Boolean =
+        missingPermissions().none { it != Manifest.permission.POST_NOTIFICATIONS }
+
+    private fun requestBatteryExemption() {
+        val power = getSystemService(Context.POWER_SERVICE) as PowerManager
+        if (power.isIgnoringBatteryOptimizations(packageName)) {
+            toast("Pil kısıtlaması zaten kapalı")
+            return
+        }
+        try {
+            startActivity(
+                Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))
+            )
+        } catch (_: Exception) {
+            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        }
+    }
+
+    // ---- Sensör arama ----
+
+    private fun startScan() {
+        if (!bluetoothPermissionsGranted()) {
+            requestPermissionsIfNeeded()
+            return
+        }
+        val adapter: BluetoothAdapter? = (getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
+        if (adapter == null || !adapter.isEnabled) {
+            toast("Bluetooth kapalı; açıp tekrar deneyin")
+            return
+        }
+        val scanner = adapter.bluetoothLeScanner
+        if (scanner == null || scanning) return
+        scanning = true
+        val found = LinkedHashMap<String, ScanResult>()
+        val callback = object : ScanCallback() {
+            override fun onScanResult(callbackType: Int, result: ScanResult) {
+                found[result.device.address] = result
+            }
+        }
+        statusText.text = "Sensör aranıyor (8 saniye)…"
+        scanner.startScan(callback)
+        handler.postDelayed({
+            try { scanner.stopScan(callback) } catch (_: Exception) {}
+            scanning = false
+            showScanResults(found.values.toList())
+            refresh()
+        }, 8000)
+    }
+
+    private fun showScanResults(results: List<ScanResult>) {
+        fun nameOf(r: ScanResult) = r.scanRecord?.deviceName ?: r.device.name ?: ""
+        val named = results.filter { nameOf(it).isNotEmpty() }
+        val likely = named.filter {
+            val n = nameOf(it)
+            n.contains("LYWSD03MMC", ignoreCase = true) || n.startsWith("ATC_") || n.startsWith("MJ_")
+        }
+        val list = (if (likely.isNotEmpty()) likely else named).sortedByDescending { it.rssi }
+        if (list.isEmpty()) {
+            toast("Sensör bulunamadı. Termometreyi telefona yaklaştırıp tekrar deneyin.")
+            return
+        }
+        val items = list.map { "${nameOf(it)} · ${it.device.address} · ${it.rssi} dBm" }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle(if (likely.isNotEmpty()) "Sensörü seçin" else "Sensör adıyla eşleşen yok; listeden seçin")
+            .setItems(items) { _, which ->
+                store.address = list[which].device.address
+                store.deviceName = nameOf(list[which])
+                refresh()
+            }
+            .setNegativeButton("Vazgeç", null)
+            .show()
+    }
+
+    // ---- Başlat / durdur ----
+
+    private fun toggleRunning() {
+        saveFields()
+        if (store.running) {
+            startService(Intent(this, SensorService::class.java).setAction(SensorService.ACTION_STOP))
+            store.status = "Durduruldu"
+            refresh()
+            return
+        }
+        if (!readyToRun()) return
+        startForegroundService(Intent(this, SensorService::class.java).setAction(SensorService.ACTION_READ))
+        store.running = true
+        store.status = "Başlatıldı; ilk ölçüm alınıyor…"
+        refresh()
+    }
+
+    private fun runNow() {
+        saveFields()
+        if (!readyToRun()) return
+        store.status = "Ölçüm alınıyor…"
+        startForegroundService(Intent(this, SensorService::class.java).setAction(SensorService.ACTION_READ))
+    }
+
+    private fun readyToRun(): Boolean {
+        if (!store.url.startsWith("https://")) {
+            toast("Gönderim adresi https:// ile başlamalı")
+            return false
+        }
+        if (store.token.isEmpty()) {
+            toast("Önce gönderim anahtarını girin")
+            return false
+        }
+        if (store.address.isEmpty()) {
+            toast("Önce sensörü seçin")
+            return false
+        }
+        if (!bluetoothPermissionsGranted()) {
+            requestPermissionsIfNeeded()
+            return false
+        }
+        return true
+    }
+
+    companion object {
+        private const val REQUEST_PERMISSIONS = 42
+    }
+}

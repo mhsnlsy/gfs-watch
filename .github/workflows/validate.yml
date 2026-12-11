@@ -120,6 +120,9 @@ jobs:
           node scripts/test_station_daily_rainfall.mjs
           node scripts/test_station_month_selection.mjs
 
+      - name: Indoor sensor ingest contract
+        run: node scripts/test_indoor_sensor.mjs
+
       - name: Sea temperature and sea-effect badge contracts
         run: |
           python3 -m unittest discover -s scripts -p "test_istanbul_sst.py"

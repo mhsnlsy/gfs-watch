@@ -16,6 +16,7 @@ import {
   shouldPollNow,
   homeFlatPayload
 } from "./home-sensor.js";
+import { ingestIndoor, getIndoorCurrent, getIndoorHistory } from "./indoor-sensor.js";
 
 const STATION_DEFS = {
   enka: {
@@ -1355,6 +1356,36 @@ export default {
         samples,
         updated_at_utc: new Date().toISOString()
       });
+    }
+
+    // İç mekân sensörü (Xiaomi LYWSD03MMC, telefon köprüsü): kendi tablosu, hata yalıtımlı.
+    if (path === "/api/indoor/ingest") {
+      if (request.method !== "POST") return json({ ok: false, error: "POST gerekli" }, 405);
+      try {
+        const result = await ingestIndoor(env, request);
+        return json(result.body, result.status);
+      } catch (error) {
+        return json({ ok: false, error: String(error && error.message || error) }, 503);
+      }
+    }
+    if (path === "/api/indoor" || path === "/indoor") {
+      try {
+        const indoor = await getIndoorCurrent(env);
+        if (!indoor.has_data) return json({ ok: false, ...indoor, error: "Henüz iç mekân verisi yok" }, 404);
+        return json({ ok: true, station: indoor, updated_at_utc: new Date().toISOString() });
+      } catch (error) {
+        return json({ ok: false, error: String(error && error.message || error) }, 503);
+      }
+    }
+    if (path === "/api/indoor/history") {
+      const requested = Number(url.searchParams.get("hours") || 24);
+      const hours = Math.max(1, Math.min(MAX_HISTORY_HOURS, Number.isFinite(requested) ? requested : 24));
+      try {
+        const samples = await getIndoorHistory(env, hours);
+        return json({ ok: true, hours, count: samples.length, samples, updated_at_utc: new Date().toISOString() });
+      } catch (error) {
+        return json({ ok: false, error: String(error && error.message || error) }, 503);
+      }
     }
 
     // Ev istasyonu (Tuya sensörü): STATION_DEFS/collectAll'dan bağımsız, hata yalıtımlı.
