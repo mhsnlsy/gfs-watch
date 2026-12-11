@@ -18,6 +18,7 @@ import {
 } from "./home-sensor.js";
 import { ingestIndoor, getIndoorCurrent, getIndoorHistory, getIndoorSummary, isIndoorBucket } from "./indoor-sensor.js";
 import { ingestPhonePressure, getPhonePressureCurrent, getPhonePressureHistory } from "./phone-barometer.js";
+import { handleTelegramWebhook, handlePhonePoll, handlePhonePhoto, checkLatePhoto, homeBotHealth } from "./home-bot.js";
 
 // Telefon barometresi isteğe bağlıdır: tablosu yoksa ya da okuma hata verirse Balkon MGM basıncıyla sürer.
 async function safePhonePressureCurrent(env) {
@@ -31,6 +32,25 @@ async function safePhonePressureHistory(env, hours) {
     console.warn("[PHONE PRESSURE] history read failed:", error?.message || error);
     return [];
   }
+}
+
+// Telegram ev botu için durum verileri; her parça ayrı ayrı hata yalıtımlı.
+async function homeBotStatusData(env) {
+  const safe = async (label, fn) => {
+    try { return await fn(); } catch (error) {
+      console.warn("[HOME BOT] " + label + " read failed:", error?.message || error);
+      return null;
+    }
+  };
+  const [indoor, home, eyup, phonePressure] = await Promise.all([
+    safe("indoor", () => getIndoorCurrent(env)),
+    safe("home", () => getHomeCurrent(env, wetBulbC)),
+    safe("eyupsultan", () => getCurrent(env, "eyupsultan")),
+    safePhonePressureCurrent(env)
+  ]);
+  let balkon = null;
+  try { balkon = buildBalkonCurrent(eyup, home, { feelsLike, phonePressure }); } catch (_) { balkon = null; }
+  return { indoor, home, balkon };
 }
 
 const STATION_DEFS = {
@@ -1420,6 +1440,28 @@ export default {
       });
     }
 
+    // Telegram ev botu: kendi tablosu, hata yalıtımlı; evin durumunu yalnızca CHAT_ID sohbetine yazar.
+    if (path === "/api/home-bot/telegram") {
+      if (request.method !== "POST") return json({ ok: false, error: "POST gerekli" }, 405);
+      try {
+        const result = await handleTelegramWebhook(env, request, { getStatusData: () => homeBotStatusData(env) });
+        return json(result.body, result.status);
+      } catch (error) {
+        console.error("[HOME BOT] webhook failed:", error?.message || error);
+        return json({ ok: true, error: "internal" }, 200);
+      }
+    }
+    if (path === "/api/home-bot/poll" || path === "/api/home-bot/photo") {
+      if (request.method !== "POST") return json({ ok: false, error: "POST gerekli" }, 405);
+      try {
+        const result = path.endsWith("/poll") ? await handlePhonePoll(env, request) : await handlePhonePhoto(env, request);
+        return json(result.body, result.status);
+      } catch (error) {
+        return json({ ok: false, error: String(error && error.message || error) }, 503);
+      }
+    }
+    if (path === "/api/home-bot/health") return json(await homeBotHealth(env));
+
     // İç mekân sensörü (Xiaomi LYWSD03MMC, telefon köprüsü): kendi tablosu, hata yalıtımlı.
     if (path === "/api/indoor/events") {
       if (!env.INDOOR_EVENTS) return json({ ok: false, error: "Indoor events are not configured" }, 503);
@@ -1590,6 +1632,11 @@ export default {
           console.error("[HOME SENSOR SCHEDULED]", error && error.message || error);
         });
       }
+
+      // Telegram ev botu: gecikmiş fotoğraf isteği bildirimi; hatası diğer işleri etkilemez.
+      await checkLatePhoto(env).catch(error => {
+        console.error("[HOME BOT LATE PHOTO]", error && error.message || error);
+      });
 
       if (event.cron !== MONTH_END_SNAPSHOT_CRON) return;
       const target = getLocalMonthSnapshotTarget(event.scheduledTime);

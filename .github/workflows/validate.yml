@@ -126,6 +126,9 @@ jobs:
       - name: Phone barometer (Balkon pressure) contract
         run: node scripts/test_phone_pressure.mjs
 
+      - name: Telegram home bot contract
+        run: node scripts/test_home_bot.mjs
+
       - name: Spoken morning bulletin contract
         run: node scripts/test_morning_bulletin.mjs
 

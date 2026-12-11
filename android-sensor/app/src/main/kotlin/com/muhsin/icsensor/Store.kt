@@ -58,6 +58,28 @@ class Store(context: Context) {
         get() = prefs.getLong("bulletin_next", 0L)
         set(v) = prefs.edit().putLong("bulletin_next", v).apply()
 
+    /** Telegram ev botu: 30 sn'de bir yoklama (elektrik bilgisi + fotoğraf istekleri). */
+    var homeBotEnabled: Boolean
+        get() = prefs.getBoolean("home_bot_enabled", true)
+        set(v) = prefs.edit().putBoolean("home_bot_enabled", v).apply()
+    var photoFront: Boolean
+        get() = prefs.getBoolean("photo_front", false)
+        set(v) = prefs.edit().putBoolean("photo_front", v).apply()
+    /** Fotoğrafa eklenen döndürme: 0, 90, 180, 270. */
+    var photoRotation: Int
+        get() = prefs.getInt("photo_rotation", 0)
+        set(v) = prefs.edit().putInt("photo_rotation", v).apply()
+    var botStatus: String
+        get() = prefs.getString("bot_status", "") ?: ""
+        set(v) = prefs.edit().putString("bot_status", v).apply()
+    var photoStatus: String
+        get() = prefs.getString("photo_status", "") ?: ""
+        set(v) = prefs.edit().putString("photo_status", v).apply()
+    /** Son karşılanan fotoğraf isteği (aynı isteğe iki kez çekilmesin). */
+    var lastPhotoId: String
+        get() = prefs.getString("last_photo_id", "") ?: ""
+        set(v) = prefs.edit().putString("last_photo_id", v).apply()
+
     private fun readQueue(key: String): JSONArray =
         try { JSONArray(prefs.getString(key, "[]")) } catch (_: Exception) { JSONArray() }
 

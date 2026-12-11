@@ -186,6 +186,73 @@ jobs:
           printf %s "$INDOOR_INGEST_TOKEN" | wrangler secret put INDOOR_INGEST_TOKEN --config wrangler.jsonc
           echo "Indoor sensor ingest token configured."
 
+      - name: Configure Telegram home bot secrets when provided
+        working-directory: station-worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.CHAT_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "$TELEGRAM_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
+            echo "TELEGRAM_TOKEN / CHAT_ID GitHub secrets are not set; the home bot stays disabled (not an error)."
+            exit 0
+          fi
+          printf %s "$TELEGRAM_TOKEN" | wrangler secret put TELEGRAM_TOKEN --config wrangler.jsonc
+          printf %s "$TELEGRAM_CHAT_ID" | wrangler secret put CHAT_ID --config wrangler.jsonc
+          echo "Home bot secrets configured."
+
+      - name: Register and verify the Telegram home bot webhook
+        env:
+          STATIONS_API: https://gfs-watch-stations.muhsin-ulusoy.workers.dev/api
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.CHAT_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "$TELEGRAM_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then echo "Home bot not configured; skipping."; exit 0; fi
+          HOOK_SECRET="$(printf '%s' "gfs-watch-home-bot:$TELEGRAM_TOKEN" | sha256sum | cut -d' ' -f1)"
+          echo "::add-mask::$HOOK_SECRET"
+          HOOK_URL="$STATIONS_API/home-bot/telegram"
+          sleep 5
+          # 1) Uç kapalı mı? Yanlış gizli başlık 401, yabancı sohbet 200 + yok sayılır (Telegram'a mesaj gitmez).
+          code="$(curl --silent --max-time 20 -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H 'X-Telegram-Bot-Api-Secret-Token: wrong' -d '{"message":{"chat":{"id":1},"text":"ev"}}' "$HOOK_URL" || echo 000)"
+          echo "Webhook with wrong secret: HTTP $code (expected 401)"
+          test "$code" = "401" || { echo "::error::Home bot webhook is not protected (HTTP $code)"; exit 1; }
+          resp="$(curl --silent --max-time 20 -X POST -H 'Content-Type: application/json' -H "X-Telegram-Bot-Api-Secret-Token: $HOOK_SECRET" -d '{"update_id":1,"message":{"chat":{"id":1},"text":"ev"}}' "$HOOK_URL" || true)"
+          echo "Webhook from a foreign chat: $resp"
+          echo "$resp" | grep -q '"ignored":"chat"' || { echo "::error::Home bot did not ignore a foreign chat"; exit 1; }
+          code="$(curl --silent --max-time 20 -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{}' "$STATIONS_API/home-bot/poll" || echo 000)"
+          echo "Unauthenticated phone poll: HTTP $code (expected 401)"
+          test "$code" = "401" || { echo "::error::Home bot phone poll is not protected (HTTP $code)"; exit 1; }
+          # 2) Webhook'u kaydet. Bot başka hiçbir yerde getUpdates kullanmıyor; uyarılar sendMessage ile sürer.
+          curl --silent --show-error --fail --max-time 20 "https://api.telegram.org/bot$TELEGRAM_TOKEN/setWebhook" \
+            --data-urlencode "url=$HOOK_URL" --data-urlencode "secret_token=$HOOK_SECRET" \
+            --data-urlencode 'allowed_updates=["message","callback_query"]' --data-urlencode "drop_pending_updates=true" > "$RUNNER_TEMP/setwebhook.json"
+          cat "$RUNNER_TEMP/setwebhook.json"; echo
+          curl --silent --show-error --fail --max-time 20 "https://api.telegram.org/bot$TELEGRAM_TOKEN/setMyCommands" \
+            -H 'Content-Type: application/json' \
+            -d '{"commands":[{"command":"ev","description":"Evin durumu"},{"command":"foto","description":"Evden fotoğraf"},{"command":"yardim","description":"Komutlar"}]}' > /dev/null || true
+          curl --silent --show-error --fail --max-time 20 "https://api.telegram.org/bot$TELEGRAM_TOKEN/getWebhookInfo" > "$RUNNER_TEMP/webhookinfo.json"
+          node - "$RUNNER_TEMP/webhookinfo.json" "$HOOK_URL" <<'NODE'
+          const fs = require("fs");
+          const info = JSON.parse(fs.readFileSync(process.argv[2], "utf8")).result || {};
+          console.log("Webhook:", JSON.stringify({ url: info.url, pending: info.pending_update_count, last_error: info.last_error_message || null, allowed: info.allowed_updates }));
+          if (info.url !== process.argv[3]) throw new Error("Telegram webhook is not registered to the home bot URL");
+          NODE
+          # 3) Sohbet türü (yalnızca tür; ad ya da numara yazılmaz). Özel sohbet ya da grup olmalı.
+          curl --silent --max-time 20 "https://api.telegram.org/bot$TELEGRAM_TOKEN/getChat" --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" \
+            | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);console.log("Chat type:",j.ok?j.result.type:"unknown ("+(j.description||"")+")")}catch(e){console.log("Chat type: unreadable")}})'
+          curl --silent --max-time 15 "$STATIONS_API/home-bot/health"; echo
+
+      - name: Report indoor sensor status (non-blocking)
+        env:
+          STATIONS_API: https://gfs-watch-stations.muhsin-ulusoy.workers.dev/api
+        run: |
+          code="$(curl --silent --max-time 20 -o "$RUNNER_TEMP/indoor.json" -w '%{http_code}' "$STATIONS_API/indoor?verify=$(date +%s)" || echo 000)"
+          echo "Indoor HTTP $code"
+          node -e 'try{const d=require(process.argv[1]);const s=d.station||d;console.log(JSON.stringify({ok:d.ok,has_data:s.has_data??null,status:s.status??null,age_minutes:s.age_minutes??null,error:d.error??null}))}catch(e){console.log("unreadable")}' "$RUNNER_TEMP/indoor.json" || true
+
       - name: Check home sensor (non-blocking)
         env:
           STATIONS_API: https://gfs-watch-stations.muhsin-ulusoy.workers.dev/api
