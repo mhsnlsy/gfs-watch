@@ -367,13 +367,14 @@
     });
     let sunny = null;
     for (const [key, list] of localForecastDays) {
-      // AIFS sunshine_duration, doğrudan normal ışınımın WMO 120 W/m² eşiğini aştığı saniyeleri verir.
-      // Saat başına en az 10 dakika gerçek güneşlenme ve en fazla 0,2 mm yağış olan 3 kesintisiz gündüz saati ara.
+      // Kapalı günlerde kısa ışık aralıkları "güneşli" sayılmasın:
+      // 3 kesintisiz gündüz saatinin her birinde ≥30 dk güneşlenme, bulut ≤%40 ve yağış ≤0,1 mm gerekir.
       const daylight = list.filter(h => h.isDay);
       let windowHours = [];
       for (const h of daylight) {
-        const sunnyEnough = h.sunshineSeconds !== null && h.sunshineSeconds >= 600;
-        const dryEnough = h.rain !== null && h.rain <= 0.2;
+        const sunnyEnough = h.sunshineSeconds !== null && h.sunshineSeconds >= 1800 &&
+          h.cloud !== null && h.cloud <= 40;
+        const dryEnough = h.rain !== null && h.rain <= 0.1;
         if (!sunnyEnough || !dryEnough) {
           windowHours = [];
           continue;
