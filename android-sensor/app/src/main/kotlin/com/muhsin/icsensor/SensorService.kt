@@ -8,6 +8,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
@@ -27,7 +28,11 @@ import java.util.concurrent.Executors
  */
 class SensorService : Service() {
     private val executor = Executors.newSingleThreadExecutor()
+    // Telegram ev botu yoklaması ayrı iş parçacığında: uzun Bluetooth okuması fotoğrafı geciktirmesin.
+    private val pollExecutor = Executors.newSingleThreadExecutor()
     private lateinit var store: Store
+    // Bu süreçte startForeground çağrıldı mı (alarm turlarında tekrar çağırmamak için).
+    private var foregroundActive = false
 
     override fun onCreate() {
         super.onCreate()
@@ -40,27 +45,44 @@ class SensorService : Service() {
         if (intent?.action == ACTION_STOP) {
             store.running = false
             cancelAlarm()
+            foregroundActive = false
+            cameraForeground = false
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
             return START_NOT_STICKY
         }
-        try {
-            goForeground(store.status)
-        } catch (e: Exception) {
-            store.status = "Servis başlatılamadı: ${e.message}"
-            store.running = false
-            stopSelf()
-            return START_NOT_STICKY
+        // Alarm turlarında (30 dk ölçüm, 30 sn yoklama) servis zaten ön plandaysa tekrar startForeground
+        // çağrılmaz: Android arka plandan yapılan bu çağrıda kamera yetkisini düşürebilir.
+        val fromAlarm = intent?.getBooleanExtra(EXTRA_FROM_ALARM, false) == true
+        if (!(fromAlarm && foregroundActive)) {
+            try {
+                goForeground(store.status)
+            } catch (e: Exception) {
+                store.status = "Servis başlatılamadı: ${e.message}"
+                store.running = false
+                stopSelf()
+                return START_NOT_STICKY
+            }
         }
         store.running = true
-        // Açılışta Bluetooth ve ağ henüz hazır olmayabilir; ilk okuma kısa süre bekletilir.
-        val delayMs = if (intent?.action == ACTION_BOOT) BOOT_DELAY_MS else 0L
-        executor.execute { cycle(delayMs) }
+        when (intent?.action) {
+            ACTION_POLL -> pollExecutor.execute { pollCycle() }
+            ACTION_REFRESH -> pollExecutor.execute { pollCycle() }
+            else -> {
+                // Açılışta Bluetooth ve ağ henüz hazır olmayabilir; ilk okuma kısa süre bekletilir.
+                val boot = intent?.action == ACTION_BOOT
+                executor.execute { cycle(if (boot) BOOT_DELAY_MS else 0L) }
+                if (fromAlarm) schedulePoll(POLL_FALLBACK_SECONDS) // yoklama zinciri kopmuşsa yeniden başlar
+                else if (boot) schedulePoll((BOOT_DELAY_MS / 1000).toInt())
+                else pollExecutor.execute { pollCycle() }
+            }
+        }
         return START_STICKY
     }
 
     override fun onDestroy() {
         executor.shutdown()
+        pollExecutor.shutdown()
         super.onDestroy()
     }
 
@@ -123,6 +145,44 @@ class SensorService : Service() {
             if (wakeLock.isHeld) wakeLock.release()
         }
     }
+
+    /** Telegram ev botu yoklaması: şarj durumu gönderilir, fotoğraf isteği varsa karşılanır. */
+    private fun pollCycle() {
+        if (!store.running || !store.homeBotEnabled) return
+        val power = getSystemService(Context.POWER_SERVICE) as PowerManager
+        val wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "icsensor:homebot")
+        wakeLock.acquire(2 * 60 * 1000L)
+        var next = POLL_FALLBACK_SECONDS
+        try {
+            next = HomeBot(this, store).pollOnce()
+        } catch (e: Exception) {
+            store.botStatus = "Hata: ${e.message}"
+        } finally {
+            schedulePoll(next)
+            if (wakeLock.isHeld) wakeLock.release()
+        }
+    }
+
+    private fun schedulePoll(seconds: Int) {
+        if (!store.running || !store.homeBotEnabled) return
+        val alarms = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val at = System.currentTimeMillis() + seconds * 1000L
+        try {
+            if (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()) {
+                alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pollIntent())
+            } else {
+                alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pollIntent())
+            }
+        } catch (_: Exception) {
+            try { alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pollIntent()) } catch (_: Exception) {}
+        }
+    }
+
+    private fun pollIntent(): PendingIntent = PendingIntent.getService(
+        this, 2,
+        Intent(this, SensorService::class.java).setAction(ACTION_POLL).putExtra(EXTRA_FROM_ALARM, true),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
 
     /** Bir kuyruktaki ölçümleri sırayla gönderir; ilk başarısızlıkta durur. */
     private fun flush(key: String, url: String): String {
@@ -187,12 +247,14 @@ class SensorService : Service() {
     }
 
     private fun cancelAlarm() {
-        (getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(readIntent())
+        val alarms = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        alarms.cancel(readIntent())
+        alarms.cancel(pollIntent())
     }
 
     private fun readIntent(): PendingIntent = PendingIntent.getService(
         this, 0,
-        Intent(this, SensorService::class.java).setAction(ACTION_READ),
+        Intent(this, SensorService::class.java).setAction(ACTION_READ).putExtra(EXTRA_FROM_ALARM, true),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
 
@@ -202,11 +264,28 @@ class SensorService : Service() {
             NotificationChannel(CHANNEL_ID, "Sensör köprüsü", NotificationManager.IMPORTANCE_LOW)
         )
         val notification = buildNotification(text)
+        // Kamera izni varsa servis "kamera" türünü de taşır: Telegram'dan istenen fotoğraf arka planda çekilebilsin.
+        // Android izin vermezse (ör. açılışta arka plandan başlatma) yalnızca Bluetooth/ağ türüyle sürer.
+        val cameraAllowed = store.homeBotEnabled &&
+            checkSelfPermission(android.Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        if (Build.VERSION.SDK_INT >= 30 && cameraAllowed) {
+            try {
+                startForeground(NOTIFICATION_ID, notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA)
+                foregroundActive = true
+                cameraForeground = true
+                return
+            } catch (_: Exception) {
+                // aşağıda kamerasız denenir
+            }
+        }
         if (Build.VERSION.SDK_INT >= 29) {
             startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
+        foregroundActive = true
+        cameraForeground = false
     }
 
     private fun buildNotification(text: String): Notification {
@@ -232,6 +311,13 @@ class SensorService : Service() {
         private const val RETRY_MINUTES = 5
         private const val MAX_QUICK_RETRIES = 3
         const val ACTION_STOP = "com.muhsin.icsensor.STOP"
+        const val ACTION_POLL = "com.muhsin.icsensor.POLL"
+        /** Ön plan türünü (kamera izni sonrası) yeniler ve hemen bir yoklama yapar; ölçüm almaz. */
+        const val ACTION_REFRESH = "com.muhsin.icsensor.REFRESH"
+        const val EXTRA_FROM_ALARM = "from_alarm"
+        private const val POLL_FALLBACK_SECONDS = 30
+        /** Servis şu an kamera türüyle ön planda mı (uygulama ekranında göstermek için). */
+        @Volatile var cameraForeground = false
         private const val CHANNEL_ID = "sensor"
         private const val NOTIFICATION_ID = 1
         private val CLOCK: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
