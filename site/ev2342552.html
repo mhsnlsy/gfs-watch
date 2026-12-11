@@ -364,6 +364,8 @@ function drawChart(host, opts) {
 }
 
 // ---------- Sayfa parçaları ----------
+let lastIndoorObservedAt = null;
+
 async function refreshNow() {
   try {
     const res = await getJson(API);
@@ -375,6 +377,7 @@ async function refreshNow() {
       return;
     }
     const st = doc.station;
+    lastIndoorObservedAt = st.observed_at_utc || lastIndoorObservedAt;
     $("nowT").innerHTML = fmt1(st.temperature_c) + "<small>°C</small>";
     $("nowH").innerHTML = fmt1(st.humidity_percent) + "<small>%</small>";
     const age = Math.round(st.age_minutes);
@@ -550,6 +553,27 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 connectIndoorEvents();
+
+// WebSocket push is immediate; this lightweight fallback catches missed events
+// or a silently disconnected socket. It refreshes only when the newest reading changes.
+async function checkIndoorFallback() {
+  if (document.hidden) return;
+  try {
+    const res = await getJson(API);
+    const observedAt = res.doc?.station?.observed_at_utc;
+    if (!observedAt || observedAt === lastIndoorObservedAt) return;
+    lastIndoorObservedAt = observedAt;
+    cache.clear();
+    await refreshNow();
+    refreshCharts();
+    refreshAverages();
+  } catch (_) { /* next heartbeat retries */ }
+}
+setInterval(checkIndoorFallback, 30000);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) checkIndoorFallback();
+});
+
 let resizeTimer = 0, lastWidth = window.innerWidth;
 window.addEventListener("resize", () => {
   if (window.innerWidth === lastWidth) return; // mobilde adres çubuğu kaymasında yeniden çizme
