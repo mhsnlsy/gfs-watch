@@ -21,6 +21,7 @@
   const dayKey = ms => fmt(ms, { year: "numeric", month: "2-digit", day: "2-digit" });
   const dayKeyLocal = ms => fmtLocal(ms, { year: "numeric", month: "2-digit", day: "2-digit" });
   const weekday = ms => fmt(ms, { weekday: "long" });
+  const weekdayLocal = ms => fmtLocal(ms, { weekday: "long" });
   const TABLE_CLOCK_OFFSET_MS = 3 * 3600000;
   const tableNow = () => Date.now() + TABLE_CLOCK_OFFSET_MS;
 
@@ -398,7 +399,7 @@
     const gust = shown.slice(0, 24).reduce((best, h) => ((h.wind || 0) > (best.wind || 0) ? h : best));
     const slides = [
       [total >= 0.2 ? L.umbrellaYes : L.umbrellaNo, L.umbrellaText(mm(total))],
-      [L.sunnyTitle, sunny ? L.sunnyYes(weekday(sunny.ms), fmt(sunny.ms, { day: "numeric", month: "long" }), clock(sunny.startMs), clock(sunny.endMs)) : L.sunnyNo],
+      [L.sunnyTitle, sunny ? L.sunnyYes(weekdayLocal(sunny.ms), fmtLocal(sunny.ms, { day: "numeric", month: "long" }), clockLocal(sunny.startMs), clockLocal(sunny.endMs)) : L.sunnyNo],
       [L.tomorrowTitle, diff === null ? L.noData : diff === 0 ? L.sameMax : L.diffText(dec(Math.abs(diff)), diff > 0)],
       [L.windTitle, L.windText(weekday(gust.ms), clock(gust.ms), windName(gust.dir), Math.round(gust.wind || 0))],
     ];
