@@ -27,6 +27,10 @@ class Store(context: Context) {
     var running: Boolean
         get() = prefs.getBoolean("running", false)
         set(v) = prefs.edit().putBoolean("running", v).apply()
+    /** Art arda başarısız tur sayısı (hızlı yeniden denemeyi sınırlamak için). */
+    var failStreak: Int
+        get() = prefs.getInt("fail_streak", 0)
+        set(v) = prefs.edit().putInt("fail_streak", v).apply()
     var status: String
         get() = prefs.getString("status", "Henüz ölçüm yok") ?: "Henüz ölçüm yok"
         set(v) = prefs.edit().putString("status", v).apply()

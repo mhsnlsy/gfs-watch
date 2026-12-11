@@ -52,7 +52,9 @@ class SensorService : Service() {
             return START_NOT_STICKY
         }
         store.running = true
-        executor.execute { cycle() }
+        // Açılışta Bluetooth ve ağ henüz hazır olmayabilir; ilk okuma kısa süre bekletilir.
+        val delayMs = if (intent?.action == ACTION_BOOT) BOOT_DELAY_MS else 0L
+        executor.execute { cycle(delayMs) }
         return START_STICKY
     }
 
@@ -61,32 +63,39 @@ class SensorService : Service() {
         super.onDestroy()
     }
 
-    private fun cycle() {
+    private fun cycle(initialDelayMs: Long = 0L) {
         val power = getSystemService(Context.POWER_SERVICE) as PowerManager
         val wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "icsensor:cycle")
-        wakeLock.acquire(3 * 60 * 1000L)
+        wakeLock.acquire(4 * 60 * 1000L)
+        var retrySoon = false
         try {
+            if (initialDelayMs > 0) Thread.sleep(initialDelayMs)
             val address = store.address
             if (address.isEmpty()) {
                 setStatus("Önce sensörü seçin")
                 return
             }
             var readText: String
+            var readOk = false
             try {
                 val reading = BleReader(this).readOnce(address)
                 store.enqueue(toJson(reading))
                 readText = format(reading)
+                readOk = true
             } catch (e: IOException) {
                 readText = "Okunamadı: ${e.message}"
             } catch (e: SecurityException) {
                 readText = "Bluetooth izni eksik"
             }
             val sendText = flush()
+            // Okuma ya da gönderim başarısızsa 30 dakika beklemeden birkaç kez daha dene.
+            retrySoon = !readOk || store.pendingCount > 0
             setStatus("${LocalTime.now().format(CLOCK)} · $readText — $sendText")
         } catch (e: Exception) {
+            retrySoon = true
             setStatus("Hata: ${e.message}")
         } finally {
-            scheduleNext()
+            scheduleNext(retrySoon)
             if (wakeLock.isHeld) wakeLock.release()
         }
     }
@@ -132,10 +141,14 @@ class SensorService : Service() {
         manager.notify(NOTIFICATION_ID, buildNotification(text))
     }
 
-    private fun scheduleNext() {
+    private fun scheduleNext(retrySoon: Boolean = false) {
         if (!store.running) return
+        // Art arda en fazla 3 hızlı yeniden deneme; sonra normal aralığa dönülür (pil ve gürültü için).
+        val streak = if (retrySoon) store.failStreak + 1 else 0
+        store.failStreak = streak
+        val minutes = if (retrySoon && streak <= MAX_QUICK_RETRIES) RETRY_MINUTES else store.intervalMinutes
         val alarms = getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val at = System.currentTimeMillis() + store.intervalMinutes * 60_000L
+        val at = System.currentTimeMillis() + minutes * 60_000L
         try {
             alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, readIntent())
         } catch (_: Exception) {
@@ -184,6 +197,10 @@ class SensorService : Service() {
 
     companion object {
         const val ACTION_READ = "com.muhsin.icsensor.READ"
+        const val ACTION_BOOT = "com.muhsin.icsensor.BOOT"
+        private const val BOOT_DELAY_MS = 45_000L
+        private const val RETRY_MINUTES = 5
+        private const val MAX_QUICK_RETRIES = 3
         const val ACTION_STOP = "com.muhsin.icsensor.STOP"
         private const val CHANNEL_ID = "sensor"
         private const val NOTIFICATION_ID = 1
