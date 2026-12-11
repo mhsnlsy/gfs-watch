@@ -1229,6 +1229,49 @@ function feelsRange(samples) {
   if (!values.length) return { min: null, max: null };
   return { min: round(Math.min(...values), 1), max: round(Math.max(...values), 1) };
 }
+// Per-room WebSocket fan-out for event-driven indoor sensor updates.
+export class IndoorEvents {
+  constructor(ctx, env) {
+    this.ctx = ctx;
+    this.env = env;
+  }
+
+  async fetch(request) {
+    const url = new URL(request.url);
+    if (request.method === "POST" && url.pathname === "/publish") {
+      let payload;
+      try { payload = await request.json(); }
+      catch (_) { return new Response("Invalid JSON", { status: 400 }); }
+      const message = JSON.stringify({ type: "indoor:update", ...payload });
+      let delivered = 0;
+      for (const socket of this.ctx.getWebSockets()) {
+        try { socket.send(message); delivered++; }
+        catch (_) { try { socket.close(1011, "send failed"); } catch (_) {} }
+      }
+      return Response.json({ ok: true, delivered });
+    }
+
+    if (request.headers.get("Upgrade") !== "websocket") {
+      return new Response("WebSocket upgrade required", { status: 426 });
+    }
+    const pair = new WebSocketPair();
+    const client = pair[0];
+    const server = pair[1];
+    this.ctx.acceptWebSocket(server);
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  webSocketMessage(socket, message) {
+    // Clients do not need to send application messages.
+  }
+  webSocketClose(socket) {
+    try { socket.close(); } catch (_) {}
+  }
+  webSocketError(socket) {
+    try { socket.close(1011, "socket error"); } catch (_) {}
+  }
+}
+
 export default {
   async fetch(request, env, ctx) {
     if (request.method === "OPTIONS") return json({ ok: true });
@@ -1359,6 +1402,11 @@ export default {
     }
 
     // İç mekân sensörü (Xiaomi LYWSD03MMC, telefon köprüsü): kendi tablosu, hata yalıtımlı.
+    if (path === "/api/indoor/events") {
+      if (!env.INDOOR_EVENTS) return json({ ok: false, error: "Indoor events are not configured" }, 503);
+      const id = env.INDOOR_EVENTS.idFromName("indoor-sensor");
+      return env.INDOOR_EVENTS.get(id).fetch(request);
+    }
     if (path === "/api/indoor/ingest") {
       if (request.method !== "POST") return json({ ok: false, error: "POST gerekli" }, 405);
       try {
