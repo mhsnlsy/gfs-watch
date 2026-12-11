@@ -1,6 +1,6 @@
 {
   "schema": "istanbul-model-realization-scores.v1",
-  "updated_at_utc": "2026-12-11T05:58:30.622Z",
+  "updated_at_utc": "2026-12-11T23:44:21.320Z",
   "started_at_utc": "2026-12-02T12:00:00Z",
   "frozen_at_utc": "2026-12-02T12:40:38.561Z",
   "valid_until_utc": "2026-12-10T20:59:59Z",
@@ -9,8 +9,8 @@
     "id": "18101",
     "key": "eyupsultan",
     "name": "MGM Eyüpsultan",
-    "updated_at_utc": "2026-12-11T05:58:30.450Z",
-    "latest_observation_utc": "2026-12-11T05:54:00.000Z"
+    "updated_at_utc": "2026-12-11T23:44:21.100Z",
+    "latest_observation_utc": "2026-12-11T23:39:00.000Z"
   },
   "method": {
     "scoring_times": "Dört model yalnızca ortak 6 saatlik geçerlilik saatlerinde (00, 06, 12, 18 TSİ), aynı ölçümlerle puanlanır.",
@@ -24,8 +24,8 @@
     "overall": "Ağırlıklar: sıcaklık %25, yağış %25, 10 m rüzgâr %15, 850 hPa rüzgâr %10, 850 hPa sıcaklık %15, 500 hPa sıcaklık %10. Verisi olmayan bileşen çıkarılır, kalanlar oranlanır. 3 eşleşmeden azsa geçicidir."
   },
   "observations": {
-    "fetched_samples": 6259,
-    "unique_observation_times": 2519,
+    "fetched_samples": 6807,
+    "unique_observation_times": 2736,
     "last_station_score_time_utc": "2026-12-10T18:00:00.000Z",
     "last_sounding_score_time_utc": "2026-12-10T12:00:00.000Z",
     "forecast_times_by_model": {
