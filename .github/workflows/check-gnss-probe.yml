@@ -1,4 +1,4 @@
-name: Check phone satellite test (GNSS probe)
+name: Check satellite measurements (phone probe and ISTA)
 
 # Read-only look at the latest satellite tests the phone sent. Runs on demand; changes nothing.
 on:
@@ -21,3 +21,19 @@ jobs:
             const fs=require("fs"); const t=fs.readFileSync(process.argv[1],"utf8");
             try { console.log(JSON.stringify(JSON.parse(t),null,1).slice(0,20000)); } catch(e) { console.log(t.slice(0,2000)); }
           ' "$RUNNER_TEMP/out.json"
+      - name: Latest ISTA water vapour / ionosphere (site route and page)
+        run: |
+          set -uo pipefail
+          for u in "https://istanbulunhavasi.com/api/gnss/ista?hours=48&check=$(date +%s)" "https://gfs-watch-stations.muhsin-ulusoy.workers.dev/api/gnss/ista?hours=48"; do
+            code="$(curl --silent --show-error --max-time 25 -o "$RUNNER_TEMP/ista.json" -w '%{http_code}' "$u" || echo 000)"
+            echo "== $u HTTP $code"
+            node -e '
+              const t=require("fs").readFileSync(process.argv[1],"utf8");
+              try { const d=JSON.parse(t); const p=d.points||[];
+                console.log(JSON.stringify({ok:d.ok,error:d.error,n:p.length,latest:d.latest,runs:d.runs,first:p[0],last:p.slice(-3)},null,1));
+                console.log("pwv var:", p.filter(x=>x.pwv_mm!==null).length, "kesin ztd:", p.filter(x=>x.ztd_quality==="kesin").length);
+              } catch(e) { console.log(t.slice(0,1500)); }
+            ' "$RUNNER_TEMP/ista.json"
+          done
+          code="$(curl --silent --max-time 25 -o "$RUNNER_TEMP/page.html" -w '%{http_code}' "https://istanbulunhavasi.com/uydu?check=$(date +%s)" || echo 000)"
+          echo "== /uydu HTTP $code $(grep -o '<title>[^<]*' "$RUNNER_TEMP/page.html" | head -1)"
