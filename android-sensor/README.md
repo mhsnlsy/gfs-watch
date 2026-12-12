@@ -57,27 +57,23 @@ Metni `istanbul-gfs-worker` kural tabanlı üretir: Balkon ölçümü ve basın�
 - Türkçe ses yoksa **Türkçe sesi kontrol et** ses verisi ekranını açar.
 - Yeniden başlatma, güncelleme ve saat dilimi değişiminde alarm kendiliğinden yeniden kurulur.
 
-## Telegram ev botu (1.3.0)
+## Telegram ev botu (1.3.1)
 
-Telegram'da botla olan sohbetten **ev** yazınca iç sensör, Balkon (sıcaklık, nem, hissedilen, basınç) ve
-elektrik/internet durumu gelir; **foto** yazınca (ya da mesajdaki "📷 Fotoğraf çek" düğmesi) bu telefon
-bir fotoğraf çekip gönderir. Bot yalnızca `CHAT_ID` sohbetine cevap verir; başka sohbetlerden gelen
-mesajlar sessizce yok sayılır.
+Uyarıların geldiği Telegram sohbetinde **ev** yazınca iç sensör, Balkon (sıcaklık, nem, hissedilen, basınç)
+ve elektrik/internet durumu gelir. Bot yalnızca `CHAT_ID` sohbetine cevap verir; başka sohbetlerden gelen
+mesajlar sessizce yok sayılır. Grupta tanınmayan düz yazılara karışmaz. Kamera kullanılmaz (1.3.1'de
+fotoğraf özelliği kaldırıldı).
 
 ```
-Telegram --webhook--> /api/home-bot/telegram  (gizli başlık bot anahtarından türetilir)
-telefon --30 sn--> /api/home-bot/poll   (şarj durumu, pil; cevapta bekleyen fotoğraf isteği)
-telefon --JPEG--> /api/home-bot/photo?id=…  --> Telegram sendPhoto (Worker fotoğrafı saklamaz)
+Telegram --webhook--> istanbulunhavasi.com/api/home-bot/telegram --> /api/home-bot/telegram
+                      (gizli başlık bot anahtarından türetilir)
+telefon --30 sn--> /api/home-bot/poll   (şarj durumu, pil)
 ```
 
 - Elektrik bilgisi telefonun şarj durumundan gelir: telefon yokluyor ve şarjdaysa elektrik ve internet
   var; yokluyor ama şarjda değilse elektrik kesik ya da kablo çıkmış olabilir; 3 dakikadır haber yoksa
   elektrik ya da internet kesik olabilir. Tuya Balkon sensörü çevrimdışıysa o da yazılır.
-- Fotoğraf için **Kamera iznini ver** gerekir. Servis kamera izniyle başlatılınca "kamera" türlü ön plan
-  servisi olur; Android arka planda kamerayı ancak böyle verir. Telefon yeniden başlarsa uygulamayı bir kez
-  açmak yeterli (servis kendini kamera türüyle yeniler).
-- **Deneme fotoğrafı çek** telefonda önizleme gösterir; yön yanlışsa **Fotoğraf yönü** düğmesiyle döndürün.
-- 3 dakikada fotoğraf gelmezse bot bir kez haber verir; istek 10 dakika geçerlidir.
+- Telefon yeniden başlarsa uygulamayı bir kez açmak yeterli.
 
 Sunucu tarafında `TELEGRAM_TOKEN` ve `CHAT_ID` GitHub secret'ları (radar uyarılarıyla aynı bot) gerekir;
 `deploy-stations-worker.yml` bunları Cloudflare'e aktarır ve Telegram webhook'unu kaydeder.

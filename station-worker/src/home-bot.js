@@ -1,5 +1,5 @@
-// Telegram ev botu: kullanıcı kendi Telegram sohbetinden "ev" yazınca evin durumunu,
-// "foto" yazınca evdeki telefondan çekilen bir fotoğrafı gönderir.
+// Telegram ev botu: kullanıcı kendi Telegram sohbetinden "ev" yazınca evin durumunu gönderir.
+// (Kamera/fotoğraf özelliği kullanıcının isteğiyle kaldırıldı.)
 //
 // Bu modül bilerek istasyon toplamadan AYRI tutulur:
 //  - yalnızca kendi tablosuna (home_bot_state) yazar,
@@ -10,20 +10,11 @@
 //    doğrulanır; yalnızca CHAT_ID sohbetinden gelen mesajlara cevap verilir, diğerleri sessizce yok sayılır.
 //  - Evdeki telefon (Sensör Köprüsü) ~30 sn'de bir POST /api/home-bot/poll çağırır (iç sensörle aynı
 //    anahtar). Bu çağrı aynı zamanda "hayattayım" sinyalidir: şarj durumu ve pil yüzdesi buradan gelir.
-//    Bekleyen bir fotoğraf isteği varsa cevapta döner.
-//  - Telefon fotoğrafı POST /api/home-bot/photo?id=… ile yükler; Worker onu Telegram'a iletir, saklamaz.
 
 import { tokenMatches, bearerToken } from "./indoor-sensor.js";
 
 // Telefon 30 sn'de bir yoklar; birkaç tur kaçsa da "haber var" sayılsın diye pay bırakılır.
 export const HEARTBEAT_FRESH_SEC = 180;
-// Fotoğraf isteği bu süre sonra telefona artık verilmez.
-export const PHOTO_REQUEST_TTL_SEC = 10 * 60;
-// Bu süre içinde fotoğraf gelmezse kullanıcıya bir kez haber verilir.
-export const PHOTO_LATE_SEC = 3 * 60;
-// Art arda iki "foto" isteği tek isteğe sayılır.
-const PHOTO_DEDUP_SEC = 2 * 60;
-const MAX_PHOTO_BYTES = 9 * 1024 * 1024;
 export const POLL_SECONDS = 30;
 
 export function homeBotConfigured(env) {
@@ -44,7 +35,6 @@ export async function webhookSecret(token) {
 // ---- Komutlar ----
 
 const STATUS_WORDS = new Set(["ev", "durum", "start", "ev durum", "ev durumu", "evde durum", "eve bak", "evi göster", "nasıl", "ev nasıl"]);
-const PHOTO_WORDS = new Set(["foto", "fotoğraf", "fotograf", "resim", "kamera", "çek", "ev foto", "ev fotoğraf", "ev fotograf", "ev resim", "foto çek", "fotoğraf çek"]);
 const HELP_WORDS = new Set(["yardım", "yardim", "help", "?", "komutlar"]);
 
 export function normalizeCommand(text) {
@@ -59,7 +49,6 @@ export function parseCommand(text) {
   const t = normalizeCommand(text);
   if (!t) return "unknown";
   if (STATUS_WORDS.has(t)) return "status";
-  if (PHOTO_WORDS.has(t)) return "photo";
   if (HELP_WORDS.has(t)) return "help";
   return "unknown";
 }
@@ -67,7 +56,6 @@ export function parseCommand(text) {
 export const HELP_TEXT =
   "Komutlar:\n" +
   "ev: evin durumu (içerisi, Balkon, elektrik)\n" +
-  "foto: evdeki telefondan fotoğraf\n" +
   "yardım: bu liste";
 
 // ---- Metin yardımcıları ----
@@ -188,7 +176,7 @@ async function tg(env, method, payload, fetchFn = fetch) {
   return { ok: r.ok, status: r.status, body: body.slice(0, 300) };
 }
 
-const STATUS_KEYBOARD = { inline_keyboard: [[{ text: "📷 Fotoğraf çek", callback_data: "photo" }, { text: "🔄 Yenile", callback_data: "status" }]] };
+const STATUS_KEYBOARD = { inline_keyboard: [[{ text: "🔄 Yenile", callback_data: "status" }]] };
 
 function threadIdOf(value) {
   const n = Number(value);
@@ -202,49 +190,8 @@ export async function sendText(env, text, { keyboard = false, fetchFn = fetch, t
   return tg(env, "sendMessage", payload, fetchFn);
 }
 
-async function sendPhoto(env, bytes, caption, fetchFn = fetch, threadId = null) {
-  const fd = new FormData();
-  fd.append("chat_id", String(env.CHAT_ID).trim());
-  if (threadIdOf(threadId)) fd.append("message_thread_id", String(threadIdOf(threadId)));
-  fd.append("caption", caption);
-  fd.append("photo", new Blob([bytes], { type: "image/jpeg" }), "ev.jpg");
-  const r = await fetchFn(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendPhoto`, { method: "POST", body: fd });
-  const body = await r.text().catch(() => "");
-  return { ok: r.ok, status: r.status, body: body.slice(0, 300) };
-}
-
 function isOwnChat(env, chat) {
   return Boolean(chat && chat.id !== undefined && String(chat.id) === String(env.CHAT_ID).trim());
-}
-
-// ---- Fotoğraf isteği ----
-
-export async function requestPhoto(env, nowMs = Date.now(), threadId = null) {
-  const existing = await readState(env, "photo_request");
-  if (existing && existing.status === "pending" && (ageSec(existing.requested_at_utc, nowMs) ?? 1e9) < PHOTO_DEDUP_SEC) {
-    return { request: existing, text: "📷 Fotoğraf zaten istendi, telefonun göndermesi bekleniyor." };
-  }
-  const request = { id: crypto.randomUUID(), requested_at_utc: new Date(nowMs).toISOString(), status: "pending" };
-  if (threadIdOf(threadId)) request.thread_id = threadIdOf(threadId);
-  await writeState(env, "photo_request", request, nowMs);
-  const hb = await readState(env, "heartbeat");
-  const hbAge = hb ? ageSec(hb.seen_at_utc, nowMs) : null;
-  let text;
-  if (hbAge !== null && hbAge <= HEARTBEAT_FRESH_SEC) {
-    text = `📷 Fotoğraf istendi. Evdeki telefon yaklaşık ${POLL_SECONDS} saniye içinde çekip gönderecek.`;
-  } else if (hb) {
-    text = `📷 Fotoğraf istendi, ama evdeki telefondan ${sinceTr(hbAge)} haber yok. Telefon 10 dakika içinde bağlanırsa gönderir.`;
-  } else {
-    text = "📷 Fotoğraf istendi, ama evdeki telefon henüz bu özelliği kullanmıyor (Sensör Köprüsü 1.3.0 gerekli).";
-  }
-  return { request, text };
-}
-
-function pendingForPhone(request, nowMs) {
-  if (!request || (request.status !== "pending" && request.status !== "late")) return null;
-  const age = ageSec(request.requested_at_utc, nowMs);
-  if (age === null || age > PHOTO_REQUEST_TTL_SEC) return null;
-  return { id: request.id, requested_at_utc: request.requested_at_utc };
 }
 
 // ---- Uçlar ----
@@ -281,7 +228,7 @@ export async function handleTelegramWebhook(env, request, { getStatusData, fetch
       if (callbackId) await tg(env, "answerCallbackQuery", { callback_query_id: callbackId }, fetchFn).catch(() => {});
       return { status: 200, body: { ok: true, ignored: "chat" } };
     }
-    command = cq.data === "photo" ? "photo" : cq.data === "status" ? "status" : "unknown";
+    command = cq.data === "status" ? "status" : "unknown";
     threadId = cq.message && cq.message.is_topic_message ? threadIdOf(cq.message.message_thread_id) : null;
   } else {
     return { status: 200, body: { ok: true, ignored: "type" } };
@@ -292,9 +239,6 @@ export async function handleTelegramWebhook(env, request, { getStatusData, fetch
     if (command === "status") {
       const [data, heartbeat] = await Promise.all([getStatusData(), readState(env, "heartbeat")]);
       await sendText(env, buildStatusText({ ...data, heartbeat }, nowMs), { keyboard: true, fetchFn, threadId });
-    } else if (command === "photo") {
-      const { text } = await requestPhoto(env, nowMs, threadId);
-      await sendText(env, text, { fetchFn, threadId });
     } else if (command === "help") {
       await sendText(env, HELP_TEXT, { fetchFn, threadId });
     } else {
@@ -308,7 +252,7 @@ export async function handleTelegramWebhook(env, request, { getStatusData, fetch
   return { status: 200, body: { ok: true, command } };
 }
 
-// Telefon yoklaması: sinyal kaydı + bekleyen fotoğraf isteği.
+// Telefon yoklaması: sinyal kaydı (şarj durumu = elektrik bilgisi).
 export async function handlePhonePoll(env, request, { nowMs = Date.now() } = {}) {
   if (!homeBotConfigured(env) || !env.INDOOR_INGEST_TOKEN) return { status: 404, body: { ok: false, error: "Ev botu yapılandırılmadı" } };
   if (!(await tokenMatches(bearerToken(request), env.INDOOR_INGEST_TOKEN))) return { status: 401, body: { ok: false, error: "Yetkisiz" } };
@@ -322,53 +266,10 @@ export async function handlePhonePoll(env, request, { nowMs = Date.now() } = {})
     charging: body.charging === true,
     plug: typeof body.plug === "string" ? body.plug.slice(0, 16) : null,
     battery_percent: battery === null ? null : Math.round(battery),
-    camera_ready: body.camera_ready === true,
     app_version: typeof body.app_version === "string" ? body.app_version.slice(0, 16) : null
   };
   await writeState(env, "heartbeat", heartbeat, nowMs);
-  const request_ = pendingForPhone(await readState(env, "photo_request"), nowMs);
-  return { status: 200, body: { ok: true, poll_seconds: POLL_SECONDS, photo_request: request_ } };
-}
-
-// Telefonun fotoğraf yüklemesi (gövde: JPEG) ya da hata bildirimi (gövde: {"error": "..."}).
-export async function handlePhonePhoto(env, request, { fetchFn = fetch, nowMs = Date.now() } = {}) {
-  if (!homeBotConfigured(env) || !env.INDOOR_INGEST_TOKEN) return { status: 404, body: { ok: false, error: "Ev botu yapılandırılmadı" } };
-  if (!(await tokenMatches(bearerToken(request), env.INDOOR_INGEST_TOKEN))) return { status: 401, body: { ok: false, error: "Yetkisiz" } };
-  const id = new URL(request.url).searchParams.get("id") || "";
-  const current = await readState(env, "photo_request");
-  if (!current || current.id !== id || current.status === "done" || current.status === "failed") {
-    return { status: 409, body: { ok: false, error: "Bu fotoğraf isteği geçerli değil" } };
-  }
-  const type = (request.headers.get("Content-Type") || "").toLowerCase();
-  if (type.startsWith("application/json")) {
-    let payload = {};
-    try { payload = await request.json(); } catch (_) {}
-    const reason = String(payload && payload.error || "bilinmeyen hata").replace(/\s+/g, " ").slice(0, 200);
-    await writeState(env, "photo_request", { ...current, status: "failed", finished_at_utc: new Date(nowMs).toISOString() }, nowMs);
-    const sent = await sendText(env, "📷 Fotoğraf çekilemedi: " + reason, { fetchFn, threadId: current.thread_id });
-    return { status: 200, body: { ok: true, reported: true, telegram_ok: sent.ok } };
-  }
-  if (!type.startsWith("image/jpeg")) return { status: 400, body: { ok: false, error: "image/jpeg gerekli" } };
-  const bytes = new Uint8Array(await request.arrayBuffer());
-  if (bytes.length < 1000 || bytes.length > MAX_PHOTO_BYTES || bytes[0] !== 0xff || bytes[1] !== 0xd8) {
-    return { status: 400, body: { ok: false, error: "Geçersiz JPEG" } };
-  }
-  const sent = await sendPhoto(env, bytes, `🏠 Ev · ${clockTr(nowMs)}`, fetchFn, current.thread_id);
-  if (!sent.ok) return { status: 502, body: { ok: false, error: "Telegram fotoğrafı kabul etmedi (HTTP " + sent.status + ")" } };
-  await writeState(env, "photo_request", { ...current, status: "done", finished_at_utc: new Date(nowMs).toISOString() }, nowMs);
-  return { status: 200, body: { ok: true, sent: true } };
-}
-
-// Cron (2 dk): gecikmiş fotoğraf isteği için kullanıcıya bir kez haber.
-export async function checkLatePhoto(env, { fetchFn = fetch, nowMs = Date.now() } = {}) {
-  if (!homeBotConfigured(env)) return { checked: false };
-  const current = await readState(env, "photo_request");
-  if (!current || current.status !== "pending") return { checked: true, late: false };
-  const age = ageSec(current.requested_at_utc, nowMs);
-  if (age === null || age < PHOTO_LATE_SEC) return { checked: true, late: false };
-  await writeState(env, "photo_request", { ...current, status: "late" }, nowMs);
-  await sendText(env, "📷 Evdeki telefon fotoğraf isteğine 3 dakikadır yanıt vermedi. Telefon kapalı, internetsiz ya da uygulama durmuş olabilir. Bağlanırsa 10 dakika içinde yine gönderir.", { fetchFn, threadId: current.thread_id });
-  return { checked: true, late: true };
+  return { status: 200, body: { ok: true, poll_seconds: POLL_SECONDS } };
 }
 
 // Herkese açık sağlık ucu: evin durumunu ASLA göstermez, yalnızca kurulumun var olup olmadığını.

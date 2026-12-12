@@ -263,7 +263,7 @@ jobs:
           test "$set_ok" = "true" || { echo "::error::Telegram setWebhook failed"; exit 1; }
           curl --silent --show-error --fail --max-time 20 "https://api.telegram.org/bot$TELEGRAM_TOKEN/setMyCommands" \
             -H 'Content-Type: application/json' \
-            -d '{"commands":[{"command":"ev","description":"Evin durumu"},{"command":"foto","description":"Evden fotoğraf"},{"command":"yardim","description":"Komutlar"}]}' > /dev/null || true
+            -d '{"commands":[{"command":"ev","description":"Evin durumu"},{"command":"yardim","description":"Komutlar"}]}' > /dev/null || true
           curl --silent --show-error --fail --max-time 20 "https://api.telegram.org/bot$TELEGRAM_TOKEN/getWebhookInfo" > "$RUNNER_TEMP/webhookinfo.json"
           node - "$RUNNER_TEMP/webhookinfo.json" "$HOOK_URL" <<'NODE'
           const fs = require("fs");

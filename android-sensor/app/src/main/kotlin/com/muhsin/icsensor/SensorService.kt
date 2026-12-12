@@ -8,7 +8,6 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
@@ -28,7 +27,7 @@ import java.util.concurrent.Executors
  */
 class SensorService : Service() {
     private val executor = Executors.newSingleThreadExecutor()
-    // Telegram ev botu yoklaması ayrı iş parçacığında: uzun Bluetooth okuması fotoğrafı geciktirmesin.
+    // Telegram ev botu yoklaması ayrı iş parçacığında: uzun Bluetooth okuması yoklamayı geciktirmesin.
     private val pollExecutor = Executors.newSingleThreadExecutor()
     private lateinit var store: Store
     // Bu süreçte startForeground çağrıldı mı (alarm turlarında tekrar çağırmamak için).
@@ -46,13 +45,12 @@ class SensorService : Service() {
             store.running = false
             cancelAlarm()
             foregroundActive = false
-            cameraForeground = false
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
             return START_NOT_STICKY
         }
         // Alarm turlarında (30 dk ölçüm, 30 sn yoklama) servis zaten ön plandaysa tekrar startForeground
-        // çağrılmaz: Android arka plandan yapılan bu çağrıda kamera yetkisini düşürebilir.
+        // çağrılmaz; bildirim her 30 sn'de yeniden kurulmasın.
         val fromAlarm = intent?.getBooleanExtra(EXTRA_FROM_ALARM, false) == true
         if (!(fromAlarm && foregroundActive)) {
             try {
@@ -146,7 +144,7 @@ class SensorService : Service() {
         }
     }
 
-    /** Telegram ev botu yoklaması: şarj durumu gönderilir, fotoğraf isteği varsa karşılanır. */
+    /** Telegram ev botu yoklaması: şarj durumu gönderilir. */
     private fun pollCycle() {
         if (!store.running || !store.homeBotEnabled) return
         val power = getSystemService(Context.POWER_SERVICE) as PowerManager
@@ -264,28 +262,12 @@ class SensorService : Service() {
             NotificationChannel(CHANNEL_ID, "Sensör köprüsü", NotificationManager.IMPORTANCE_LOW)
         )
         val notification = buildNotification(text)
-        // Kamera izni varsa servis "kamera" türünü de taşır: Telegram'dan istenen fotoğraf arka planda çekilebilsin.
-        // Android izin vermezse (ör. açılışta arka plandan başlatma) yalnızca Bluetooth/ağ türüyle sürer.
-        val cameraAllowed = store.homeBotEnabled &&
-            checkSelfPermission(android.Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-        if (Build.VERSION.SDK_INT >= 30 && cameraAllowed) {
-            try {
-                startForeground(NOTIFICATION_ID, notification,
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA)
-                foregroundActive = true
-                cameraForeground = true
-                return
-            } catch (_: Exception) {
-                // aşağıda kamerasız denenir
-            }
-        }
         if (Build.VERSION.SDK_INT >= 29) {
             startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
         foregroundActive = true
-        cameraForeground = false
     }
 
     private fun buildNotification(text: String): Notification {
@@ -312,12 +294,10 @@ class SensorService : Service() {
         private const val MAX_QUICK_RETRIES = 3
         const val ACTION_STOP = "com.muhsin.icsensor.STOP"
         const val ACTION_POLL = "com.muhsin.icsensor.POLL"
-        /** Ön plan türünü (kamera izni sonrası) yeniler ve hemen bir yoklama yapar; ölçüm almaz. */
+        /** Hemen bir ev botu yoklaması yapar; ölçüm almaz. */
         const val ACTION_REFRESH = "com.muhsin.icsensor.REFRESH"
         const val EXTRA_FROM_ALARM = "from_alarm"
         private const val POLL_FALLBACK_SECONDS = 30
-        /** Servis şu an kamera türüyle ön planda mı (uygulama ekranında göstermek için). */
-        @Volatile var cameraForeground = false
         private const val CHANNEL_ID = "sensor"
         private const val NOTIFICATION_ID = 1
         private val CLOCK: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {
   parseCommand, normalizeCommand, powerLines, buildStatusText, webhookSecret, agoTr, sinceTr,
-  handleTelegramWebhook, handlePhonePoll, handlePhonePhoto, checkLatePhoto, homeBotHealth, HEARTBEAT_FRESH_SEC
+  handleTelegramWebhook, handlePhonePoll, homeBotHealth, HEARTBEAT_FRESH_SEC
 } from "../station-worker/src/home-bot.js";
 
 // Komutlar
@@ -11,9 +11,7 @@ assert.equal(parseCommand("/ev@IstanbulBot"), "status");
 assert.equal(parseCommand("  EV  "), "status");
 assert.equal(parseCommand("/start"), "status");
 assert.equal(parseCommand("Durum"), "status");
-assert.equal(parseCommand("foto"), "photo");
-assert.equal(parseCommand("FOTOĞRAF"), "photo");
-assert.equal(parseCommand("ev foto"), "photo");
+assert.equal(parseCommand("foto"), "unknown", "kamera özelliği kaldırıldı");
 assert.equal(parseCommand("yardım"), "help");
 assert.equal(parseCommand("merhaba"), "unknown");
 assert.equal(parseCommand(""), "unknown");
@@ -95,10 +93,8 @@ const statusData = async () => ({ indoor: null, balkon: null, home: null });
   assert.equal(r.status, 200);
   assert.equal(r.body.ignored, "chat");
   assert.equal(tg.calls.length, 0);
-  r = await handleTelegramWebhook(env, hook({ message: { chat: { id: 999 }, text: "foto" } }), { getStatusData: statusData, fetchFn: tg.fn, nowMs: now });
-  assert.equal(tg.calls.length, 0);
   // Başka sohbetin düğmesi: yalnızca boş onay
-  r = await handleTelegramWebhook(env, hook({ callback_query: { id: "q1", data: "photo", message: { chat: { id: 999 } } } }), { getStatusData: statusData, fetchFn: tg.fn, nowMs: now });
+  r = await handleTelegramWebhook(env, hook({ callback_query: { id: "q1", data: "status", message: { chat: { id: 999 } } } }), { getStatusData: statusData, fetchFn: tg.fn, nowMs: now });
   assert.equal(tg.calls.length, 1);
   assert.match(tg.calls[0].url, /answerCallbackQuery$/);
   assert.equal(JSON.parse(tg.calls[0].init.body).text, undefined);
@@ -110,74 +106,31 @@ const statusData = async () => ({ indoor: null, balkon: null, home: null });
   let sent = JSON.parse(tg.calls[0].init.body);
   assert.equal(sent.chat_id, "555");
   assert.match(sent.text, /🏠 Ev/);
-  assert.ok(sent.reply_markup.inline_keyboard[0].length === 2);
+  assert.deepEqual(sent.reply_markup.inline_keyboard[0].map(b => b.callback_data), ["status"]);
+  assert.ok(!JSON.stringify(sent).includes("photo"));
+  // "foto" artık tanınmaz: yardım listesi döner, fotoğraf istenmez
+  tg.calls.length = 0;
+  r = await handleTelegramWebhook(env, hook({ message: { chat: { id: 555 }, text: "foto" } }), { getStatusData: statusData, fetchFn: tg.fn, nowMs: now });
+  assert.equal(r.body.command, "unknown");
+  assert.match(JSON.parse(tg.calls[0].init.body).text, /Bunu anlamadım/);
+  assert.ok(!JSON.parse(tg.calls[0].init.body).text.includes("foto"));
 }
 
 {
-  // Fotoğraf akışı: istek → telefon yoklaması → yükleme → Telegram
+  // Telefon yoklaması: yalnızca sinyal (şarj durumu), fotoğraf isteği yok
   const { env, kv } = makeEnv();
-  const tg = makeFetch();
   const poll = (body = {}, token = "phone-token", t = now) => handlePhonePoll(env, new Request("https://x/api/home-bot/poll", {
     method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify(body)
   }), { nowMs: t });
   assert.equal((await poll({}, "wrong")).status, 401);
-  let r = await poll({ battery_percent: 97, charging: true, plug: "ac", app_version: "1.3.0", camera_ready: true });
+  const r = await poll({ battery_percent: 97, charging: true, plug: "ac", app_version: "1.3.1" });
   assert.equal(r.status, 200);
-  assert.equal(r.body.photo_request, null);
+  assert.equal(r.body.poll_seconds, 30);
+  assert.equal("photo_request" in r.body, false);
   const hb = JSON.parse(kv.get("heartbeat"));
   assert.equal(hb.charging, true);
   assert.equal(hb.battery_percent, 97);
-
-  r = await handleTelegramWebhook(env, hook({ message: { chat: { id: 555 }, text: "foto" } }), { getStatusData: statusData, fetchFn: tg.fn, nowMs: now + 5000 });
-  assert.equal(r.body.command, "photo");
-  assert.match(JSON.parse(tg.calls[0].init.body).text, /30 saniye içinde/);
-  // İkinci istek yeni istek açmaz
-  const firstId = JSON.parse(kv.get("photo_request")).id;
-  await handleTelegramWebhook(env, hook({ message: { chat: { id: 555 }, text: "foto" } }), { getStatusData: statusData, fetchFn: tg.fn, nowMs: now + 15000 });
-  assert.equal(JSON.parse(kv.get("photo_request")).id, firstId);
-  assert.match(JSON.parse(tg.calls[1].init.body).text, /zaten istendi/);
-
-  r = await poll({ charging: true }, "phone-token", now + 30000);
-  assert.equal(r.body.photo_request.id, firstId);
-
-  const photo = (id, bytes, type = "image/jpeg", token = "phone-token") => handlePhonePhoto(env, new Request("https://x/api/home-bot/photo?id=" + id, {
-    method: "POST", headers: { "Content-Type": type, Authorization: "Bearer " + token }, body: bytes
-  }), { fetchFn: tg.fn, nowMs: now + 35000 });
-  const jpeg = new Uint8Array(5000); jpeg[0] = 0xff; jpeg[1] = 0xd8;
-  assert.equal((await photo(firstId, jpeg, "image/jpeg", "bad")).status, 401);
-  assert.equal((await photo("other-id", jpeg)).status, 409);
-  assert.equal((await photo(firstId, new Uint8Array(5000))).status, 400);
-  tg.calls.length = 0;
-  r = await photo(firstId, jpeg);
-  assert.equal(r.status, 200);
-  assert.match(tg.calls[0].url, /sendPhoto$/);
-  assert.equal(JSON.parse(kv.get("photo_request")).status, "done");
-  // Bitmiş istek tekrar kullanılamaz, yoklamada da dönmez
-  assert.equal((await photo(firstId, jpeg)).status, 409);
-  assert.equal((await poll({}, "phone-token", now + 40000)).body.photo_request, null);
-}
-
-{
-  // Hata bildirimi ve gecikme uyarısı
-  const { env, kv } = makeEnv();
-  const tg = makeFetch();
-  await handleTelegramWebhook(env, hook({ message: { chat: { id: 555 }, text: "foto" } }), { getStatusData: statusData, fetchFn: tg.fn, nowMs: now });
-  assert.match(JSON.parse(tg.calls[0].init.body).text, /1\.3\.0 gerekli/);
-  const id = JSON.parse(kv.get("photo_request")).id;
-  let late = await checkLatePhoto(env, { fetchFn: tg.fn, nowMs: now + 60000 });
-  assert.equal(late.late, false);
-  late = await checkLatePhoto(env, { fetchFn: tg.fn, nowMs: now + 200000 });
-  assert.equal(late.late, true);
-  assert.match(JSON.parse(tg.calls.at(-1).init.body).text, /3 dakikadır yanıt vermedi/);
-  late = await checkLatePhoto(env, { fetchFn: tg.fn, nowMs: now + 320000 });
-  assert.equal(late.late, false, "late warning is sent once");
-  // Geç kalan istek yine de telefona verilir (10 dk içinde) ve hata bildirilebilir
-  const r = await handlePhonePhoto(env, new Request("https://x/api/home-bot/photo?id=" + id, {
-    method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer phone-token" }, body: JSON.stringify({ error: "Kamera izni yok" })
-  }), { fetchFn: tg.fn, nowMs: now + 330000 });
-  assert.equal(r.status, 200);
-  assert.match(JSON.parse(tg.calls.at(-1).init.body).text, /Fotoğraf çekilemedi: Kamera izni yok/);
-  assert.equal(JSON.parse(kv.get("photo_request")).status, "failed");
+  assert.equal("camera_ready" in hb, false);
 }
 
 {
@@ -196,10 +149,6 @@ const statusData = async () => ({ indoor: null, balkon: null, home: null });
   tg.calls.length = 0;
   r = await handleTelegramWebhook(env, g("ev", { is_topic_message: true, message_thread_id: 42 }), { getStatusData: statusData, fetchFn: tg.fn, nowMs: now });
   assert.equal(r.body.command, "status");
-  assert.equal(JSON.parse(tg.calls[0].init.body).message_thread_id, 42);
-  tg.calls.length = 0;
-  await handleTelegramWebhook(env, g("foto", { is_topic_message: true, message_thread_id: 42 }), { getStatusData: statusData, fetchFn: tg.fn, nowMs: now });
-  assert.equal(JSON.parse(kv.get("photo_request")).thread_id, 42);
   assert.equal(JSON.parse(tg.calls[0].init.body).message_thread_id, 42);
   // Konusuz grupta konu numarası gönderilmez
   tg.calls.length = 0;

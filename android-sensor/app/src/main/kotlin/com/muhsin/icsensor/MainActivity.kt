@@ -13,7 +13,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
-import android.graphics.BitmapFactory
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
@@ -28,7 +27,6 @@ import android.view.Gravity
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.Switch
 import android.widget.ScrollView
@@ -50,10 +48,7 @@ class MainActivity : Activity() {
     private lateinit var bulletinTimeButton: Button
     private lateinit var bulletinText: TextView
     private lateinit var botSwitch: Switch
-    private lateinit var cameraButton: Button
-    private lateinit var rotationButton: Button
     private lateinit var botText: TextView
-    private lateinit var photoPreview: ImageView
     private val handler = Handler(Looper.getMainLooper())
     private var scanning = false
 
@@ -85,11 +80,6 @@ class MainActivity : Activity() {
         super.onResume()
         store.prefs.registerOnSharedPreferenceChangeListener(prefsListener)
         refresh()
-        // Güncelleme ya da yeniden başlatma sonrası servis kamerasız başlamış olabilir; uygulama önündeyken düzeltilir.
-        if (store.running && store.homeBotEnabled && !SensorService.cameraForeground &&
-            checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
-            refreshService()
-        }
     }
 
     override fun onPause() {
@@ -119,7 +109,7 @@ class MainActivity : Activity() {
             setPadding(dp(18), dp(24), dp(18), dp(24))
         }
         column.addView(label("Sensör Köprüsü", bold = true, size = 22f))
-        column.addView(label("Yaklaşık 30 dakikada bir Xiaomi LYWSD03MMC termometresini (seçildiyse) Bluetooth ile, telefonun kendi barometresini (varsa) de doğrudan okur ve siteye gönderir. Basınç, sitedeki Balkon istasyonunda görünür. Telefon şarjda ve internete bağlı kalmalı. Ayrıca her sabah hava bültenini sesli okuyabilir ve Telegram ev botuna evin durumunu ve fotoğrafı verir (aşağıda)."))
+        column.addView(label("Yaklaşık 30 dakikada bir Xiaomi LYWSD03MMC termometresini (seçildiyse) Bluetooth ile, telefonun kendi barometresini (varsa) de doğrudan okur ve siteye gönderir. Basınç, sitedeki Balkon istasyonunda görünür. Telefon şarjda ve internete bağlı kalmalı. Ayrıca her sabah hava bültenini sesli okuyabilir ve Telegram ev botuna evin durumunu verir (aşağıda)."))
 
         column.addView(label("Gönderim adresi", bold = true))
         urlField = EditText(this).apply {
@@ -178,7 +168,7 @@ class MainActivity : Activity() {
         column.addView(bulletinText)
 
         column.addView(label("Telegram ev botu", bold = true, size = 18f))
-        column.addView(label("Dışarıdayken Telegram'dan \"ev\" yazınca iç ve dış sıcaklık, nem ve elektrik durumu gelir; \"foto\" yazınca bu telefon bir fotoğraf çekip gönderir. Uygulama bunun için yaklaşık 30 saniyede bir sunucuya şarj durumunu bildirir. Fotoğraf yalnızca istenince çekilir, telefonda saklanmaz."))
+        column.addView(label("Dışarıdayken Telegram'dan \"ev\" yazınca iç ve dış sıcaklık, nem ve elektrik durumu gelir. Uygulama bunun için yaklaşık 30 saniyede bir sunucuya şarj durumunu bildirir. Kamera kullanılmaz."))
         botSwitch = Switch(this).apply {
             text = "Ev botu açık"
             textSize = 15f
@@ -190,26 +180,8 @@ class MainActivity : Activity() {
             }
         }
         column.addView(botSwitch)
-        column.addView(button("Kamera iznini ver") { requestCameraPermission() })
-        cameraButton = button("Kamera") {
-            store.photoFront = !store.photoFront
-            refresh()
-        }
-        column.addView(cameraButton)
-        rotationButton = button("Yön") {
-            store.photoRotation = HomeBotMath.nextRotation(store.photoRotation)
-            refresh()
-        }
-        column.addView(rotationButton)
-        column.addView(button("Deneme fotoğrafı çek") { testPhoto() })
         botText = TextView(this).apply { textSize = 15f }
         column.addView(botText)
-        photoPreview = ImageView(this).apply {
-            adjustViewBounds = true
-            visibility = View.GONE
-            setPadding(0, dp(8), 0, 0)
-        }
-        column.addView(photoPreview)
 
         return ScrollView(this).apply { addView(column) }
     }
@@ -236,31 +208,15 @@ class MainActivity : Activity() {
         if (store.bulletinStatus.isNotEmpty()) lines += "Son durum: ${store.bulletinStatus}"
         bulletinText.text = lines.joinToString("\n")
         botSwitch.isChecked = store.homeBotEnabled
-        cameraButton.text = "Kamera: " + (if (store.photoFront) "ön" else "arka") + " (değiştir)"
-        rotationButton.text = "Fotoğraf yönü: ${store.photoRotation}° (döndür)"
         val botLines = ArrayList<String>()
         botLines += if (!store.homeBotEnabled) "Kapalı" else if (!store.running) "Köprü durdurulmuş; çalışması için Başlat'a basın." else "Açık"
-        botLines += if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
-            if (store.running && !SensorService.cameraForeground) "Kamera izni var; arka planda çekim için bir kez Durdur ve Başlat'a basın."
-            else "Kamera izni var"
-        } else "Kamera izni yok (fotoğraf çekilemez)"
         if (store.botStatus.isNotEmpty()) botLines += "Son yoklama: ${store.botStatus}"
-        if (store.photoStatus.isNotEmpty()) botLines += "Son fotoğraf: ${store.photoStatus}"
         botText.text = botLines.joinToString("\n")
     }
 
     // ---- Telegram ev botu ----
 
-    private fun requestCameraPermission() {
-        if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
-            toast("Kamera izni zaten verilmiş")
-            refreshService()
-            return
-        }
-        requestPermissions(arrayOf(Manifest.permission.CAMERA), REQUEST_CAMERA)
-    }
-
-    /** Servis çalışıyorsa ön plan türünü (kamera) yeniler ve hemen yoklar. Uygulama önündeyken çağrılır. */
+    /** Servis çalışıyorsa hemen bir ev botu yoklaması yaptırır. */
     private fun refreshService() {
         if (!store.running) return
         saveFields()
@@ -271,36 +227,6 @@ class MainActivity : Activity() {
         }
         handler.postDelayed({ refresh() }, 1500)
     }
-
-    private fun testPhoto() {
-        val taker = PhotoTaker(this)
-        if (!taker.hasPermission()) {
-            requestCameraPermission()
-            return
-        }
-        botText.text = "Deneme fotoğrafı çekiliyor…"
-        val front = store.photoFront
-        val rotation = store.photoRotation
-        Thread {
-            try {
-                val jpeg = taker.capture(front, rotation)
-                val options = BitmapFactory.Options().apply { inSampleSize = 4 }
-                val bitmap = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, options)
-                runOnUiThread {
-                    refresh()
-                    photoPreview.setImageBitmap(bitmap)
-                    photoPreview.visibility = View.VISIBLE
-                    toast("Telegram'a giden fotoğraf böyle görünecek (yön yanlışsa \"döndür\")")
-                }
-            } catch (e: Exception) {
-                runOnUiThread {
-                    refresh()
-                    toast("Fotoğraf çekilemedi: ${e.message}")
-                }
-            }
-        }.start()
-    }
-
 
     // ---- Sesli bülten ----
 
@@ -377,13 +303,6 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQUEST_CAMERA) {
-            val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
-            toast(if (granted) "Kamera izni verildi" else "Kamera izni verilmedi; fotoğraf çekilemez")
-            if (granted) refreshService()
-            refresh()
-            return
-        }
         if (requestCode != REQUEST_PERMISSIONS) return
         // Bildirim izni isteğe bağlıdır; Bluetooth izinleri zorunludur.
         val bluetoothDenied = permissions.indices.any {
@@ -521,6 +440,5 @@ class MainActivity : Activity() {
     companion object {
         const val ACTION_LISTEN = "com.muhsin.icsensor.BULLETIN_LISTEN"
         private const val REQUEST_PERMISSIONS = 42
-        private const val REQUEST_CAMERA = 43
     }
 }
