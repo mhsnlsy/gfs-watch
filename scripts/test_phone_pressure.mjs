@@ -192,6 +192,8 @@ assert.equal(buildBalkonHistory(eyupRows, [], { feelsLike })[1].pressure_hpa, 10
   assert.equal(page.pressure_source, "phone");
   assert.equal(page.actual_station_pressure_hpa, 1000.1);
   assert.equal(page.mgm_pressure_hpa, 999.9);
+  assert.equal(toPage({ phone_pressure_raw_hpa: 997.13, pressure_source: "phone" }).phone_pressure_raw_hpa, 997.13);
+  assert.match(src, /"Telefon: "\+fmt\(phoneRaw,1\)/);
   assert.equal(toPage({ station_id: "18101", pressure_hpa: 1000 }).pressure_source, null);
 }
 
