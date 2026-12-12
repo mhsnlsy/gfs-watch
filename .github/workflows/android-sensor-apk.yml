@@ -70,5 +70,5 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "İç Sensör Köprüsü (son sürüm)" \
-            --notes "Xiaomi LYWSD03MMC sıcaklık/nem sensörünü Bluetooth ile, telefonun barometresini de doğrudan okuyup siteye gönderen Android uygulaması (basınç Balkon istasyonunda görünür). 1.5.0: uydu testi (telefonun ham GNSS ölçümü, taşıyıcı faz ve çift frekans desteği); 1.4.0: hız ayarlı bülten oynatıcısı; Telegram ev botu için şarj durumu, kamera kullanılmaz. Kurulum: android-sensor/README.md"
+            --notes "Xiaomi LYWSD03MMC sıcaklık/nem sensörünü Bluetooth ile, telefonun barometresini de doğrudan okuyup siteye gönderen Android uygulaması (basınç Balkon istasyonunda görünür). 1.5.1: uydu testi (faz kopmalarına göre su buharı kararı); 1.5.0: uydu testi (telefonun ham GNSS ölçümü, taşıyıcı faz ve çift frekans desteği); 1.4.0: hız ayarlı bülten oynatıcısı; Telegram ev botu için şarj durumu, kamera kullanılmaz. Kurulum: android-sensor/README.md"
           echo "APK: https://github.com/$GITHUB_REPOSITORY/releases/download/ic-sensor-latest/Ic-Sensor.apk"

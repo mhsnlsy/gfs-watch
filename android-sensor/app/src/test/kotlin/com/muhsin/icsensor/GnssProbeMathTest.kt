@@ -75,6 +75,27 @@ class GnssProbeMathTest {
     }
 
     @Test
+    fun frequentSlipsBlockWaterVapor() {
+        // Telefonun 12 Aralık testine benzer: 10 fazlı uydu, 5 dakikada 144 kopma.
+        val t = run(GnssProbeMath.ADR_VALID, false)
+        repeat(144) { i -> t.measurement(GnssProbeMath.GPS, 1 + i % 8, L1, GnssProbeMath.ADR_VALID or GnssProbeMath.ADR_CYCLE_SLIP, TOW, 25.0) }
+        val v = GnssProbeMath.verdict(t, 300)
+        assertEquals("yes", v.carrierPhaseL1)
+        assertEquals("no", v.waterVapor)
+        assertTrue(v.lines.any { it.startsWith("Su buharı: bu konumda hesaplanamaz") })
+    }
+
+    @Test
+    fun fewSatellitesIsNotUnsupported() {
+        val t = GnssProbeMath.Tally()
+        t.measurementStatus = GnssProbeMath.STATUS_READY
+        t.status(2, 0, 0)
+        val v = GnssProbeMath.verdict(t, 300)
+        assertEquals("unknown", v.raw)
+        assertTrue(v.lines[0].startsWith("Yalnızca 2 uydu"))
+    }
+
+    @Test
     fun noMeasurements() {
         val t = GnssProbeMath.Tally()
         t.measurementStatus = GnssProbeMath.STATUS_NOT_SUPPORTED
