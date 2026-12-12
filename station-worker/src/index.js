@@ -42,15 +42,16 @@ async function homeBotStatusData(env) {
       return null;
     }
   };
-  const [indoor, home, eyup, phonePressure] = await Promise.all([
+  const [indoor, home, eyup, koy, phonePressure] = await Promise.all([
     safe("indoor", () => getIndoorCurrent(env)),
     safe("home", () => getHomeCurrent(env, wetBulbC)),
     safe("eyupsultan", () => getCurrent(env, "eyupsultan")),
+    safe("canakci", () => getCurrent(env, "canakci")),
     safePhonePressureCurrent(env)
   ]);
   let balkon = null;
   try { balkon = buildBalkonCurrent(eyup, home, { feelsLike, phonePressure }); } catch (_) { balkon = null; }
-  return { indoor, home, balkon };
+  return { indoor, home, balkon, eyup, koy };
 }
 
 const STATION_DEFS = {
