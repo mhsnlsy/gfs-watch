@@ -33,6 +33,16 @@ h1{font-size:clamp(20px,4.6vw,30px);margin:0;font-weight:650;letter-spacing:-.01
 .ranges{display:flex;gap:8px;margin:0 0 12px}
 .ranges button{font:inherit;font-size:14px;padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--text);cursor:pointer}
 .ranges button[aria-pressed=true]{border-color:var(--pwv);color:var(--pwv)}
+.howto{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px 16px;margin-bottom:14px;font-size:14.5px}
+.howto summary{cursor:pointer;font-weight:600;padding:10px 0;list-style:none}
+.howto summary::-webkit-details-marker{display:none}
+.howto summary::after{content:" ▾";color:var(--muted)}
+.howto[open] summary::after{content:" ▴"}
+.howto h3{font-size:14px;margin:10px 0 4px}
+.howto ul{margin:0 0 8px;padding-left:18px;color:var(--muted)}
+.howto li{margin:3px 0}
+.howto li b{color:var(--text);font-weight:600}
+.trend{font-size:14px;margin-top:4px}
 .note{font-size:14.5px;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
 .note p{margin:.4em 0}
 .note b{color:var(--text);font-weight:600}
@@ -48,9 +58,29 @@ text{fill:var(--muted);font-size:11px;font-family:inherit}
   </header>
   <p id="state">Yükleniyor…</p>
   <div class="cards">
-    <div class="card"><div class="k">Su buharı</div><div class="v" id="pwv">–<small>mm</small></div><div class="s" id="pwvSub">Gökyüzündeki suyun tamamı yağmura dönse birikecek su</div></div>
+    <div class="card"><div class="k">Su buharı</div><div class="v" id="pwv">–<small>mm</small></div><div class="s" id="pwvSub">Gökyüzündeki suyun tamamı yağmura dönse birikecek su</div><div class="trend" id="pwvTrend"></div></div>
     <div class="card"><div class="k">İyonosfer</div><div class="v" id="tec">–<small>TECU</small></div><div class="s" id="tecSub">İstanbul'un üstündeki elektron yoğunluğu</div></div>
   </div>
+  <details class="howto" open>
+    <summary>Nasıl okunur?</summary>
+    <h3 style="color:var(--pwv)">Su buharı</h3>
+    <ul>
+      <li><b>Tek sayıdan çok yöne bakın.</b> Değerin artıp azalması, kendisinden daha çok şey söyler.</li>
+      <li><b>Yükseliyorsa</b> nemli hava geliyor. Yağmurdan önce çoğu zaman birkaç saat içinde belirgin şekilde artar.</li>
+      <li><b>Düşüyorsa</b> kuru hava geliyor. Cephe geçtiğinde ya da poyraz başladığında hızla iner.</li>
+      <li><b>Yüksek değer tek başına yağmur demek değildir.</b> Havayı yukarı kaldıracak bir cephe ya da alçak basınç da gerekir. Soğuk günlerde kar için de nemin yeterli olup olmadığını gösterir.</li>
+    </ul>
+    <h3 style="color:var(--tec)">İyonosfer</h3>
+    <ul>
+      <li><b>Hava durumuyla ilgisi yoktur;</b> atmosferin 100 km'den yukarısındaki elektron miktarıdır.</li>
+      <li><b>Her gün aynı dalga:</b> gündüz güneşle yükselir, öğleden sonra en yüksektir, gece birkaç TECU'ya iner.</li>
+      <li><b>Normalden dalgalı ya da birden yüksekse</b> güneş fırtınası olabilir; o sırada GPS konumu daha çok sapar.</li>
+    </ul>
+    <h3>Çizgiler</h3>
+    <ul>
+      <li><b>Kesik çizgi</b> saatlik ön değerdir. <b>Düz çizgi</b> ertesi gün gelen kesin değerdir ve ön değerin yerine geçer.</li>
+    </ul>
+  </details>
   <div class="ranges" role="group" aria-label="Süre">
     <button data-h="24" aria-pressed="false">24 saat</button>
     <button data-h="72" aria-pressed="true">3 gün</button>
@@ -167,6 +197,21 @@ text{fill:var(--muted);font-size:11px;font-family:inherit}
           if (!lt && pts[i].vtec_tecu !== null) lt = { t: pts[i].t, v: pts[i].vtec_tecu, q: pts[i].vtec_quality };
         }
         setCard("pwv", "pwvSub", lp, "v", "mm", 1);
+        var trend = document.getElementById("pwvTrend");
+        trend.textContent = "";
+        if (lp) {
+          var target = Date.parse(lp.t) - 3 * 3600000, past = null;
+          for (var j = 0; j < pts.length; j++) {
+            if (pts[j].pwv_mm === null) continue;
+            var dt = Math.abs(Date.parse(pts[j].t) - target);
+            if (dt <= 30 * 60000 && (!past || dt < past.dt)) past = { v: pts[j].pwv_mm, dt: dt };
+          }
+          if (past) {
+            var d = lp.v - past.v, txt = (d >= 0 ? "+" : "−") + Math.abs(d).toFixed(1).replace(".", ",") + " mm son 3 saatte";
+            trend.textContent = txt + (d >= 2 ? " · nem artıyor" : d <= -2 ? " · hava kuruyor" : " · durağan");
+            trend.style.color = d >= 2 ? "var(--pwv)" : "var(--muted)";
+          }
+        }
         setCard("tec", "tecSub", lt, "v", "TECU", 1);
         var run = data.runs && data.runs[0];
         state.textContent = pts.length
