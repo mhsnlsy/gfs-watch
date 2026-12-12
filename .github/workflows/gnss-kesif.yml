@@ -35,40 +35,53 @@ jobs:
           curl -sfL -m 60 -o scripts/gnss_ista/igs20.atx https://igs.bkg.bund.de/root_ftp/IGS/station/general/igs20.atx || curl -sfL -m 60 -o scripts/gnss_ista/igs20.atx https://files.igs.org/pub/station/general/igs20.atx
           ls -la scripts/gnss_ista/igs20.atx d344 | head -60
           grep -E "ANT # / TYPE|APPROX|ANTENNA: DELTA" d344/obs.rnx | head
-      - name: Run three solutions
+      - name: Run solutions
         run: |
-          cd scripts/gnss_ista
-          sed -e 's/^pos1-sateph .*/pos1-sateph        =precise/' -e 's/^pos1-posopt1 .*/pos1-posopt1       =on/' -e 's/^pos1-navsys .*/pos1-navsys        =1/' ppp.conf > prec.conf
-          sed -e 's/^pos1-navsys .*/pos1-navsys        =1/' ppp.conf > brdc_g.conf
-          cp ppp.conf brdc_ge.conf
           set +e
-          head -5 ../../d344/rap.clk; head -3 ../../d344/rap.sp3
-          rnx2rtkp -x 2 -k prec.conf -o ../../d344/prec.pos ../../d344/obs.rnx ../../d344/brdc.nav ../../d344/rap.sp3 ../../d344/rap.clk 2>&1 | grep -v "^processing" | tail -5
-          ls ../../d344/*.trace 2>/dev/null; tail -30 ../../d344/prec.pos.trace 2>/dev/null; grep -m20 -i "error\|no \|fail" ../../d344/prec.pos.trace 2>/dev/null
-          rnx2rtkp -k brdc_g.conf -o ../../d344/brdc_g.pos ../../d344/obs.rnx ../../d344/brdc.nav 2>/dev/null
-          rnx2rtkp -k brdc_ge.conf -o ../../d344/brdc_ge.pos ../../d344/obs.rnx ../../d344/brdc.nav 2>/dev/null
-          for s in prec brdc_g brdc_ge; do echo "== $s"; tail -1 ../../d344/$s.pos; grep -c '^\$TROP' ../../d344/$s.pos.stat; done
+          B=https://igs.bkg.bund.de/root_ftp/IGS/products/2448
+          curl -sfL -m 60 $B/IGS0OPSULT_20263441800_02D_15M_ORB.SP3.gz | gunzip > d344/ult.sp3
+          head -2 d344/ult.sp3
+          cd scripts/gnss_ista
+          FIX="-e s/^ant1-postype .*/ant1-postype=xyz/ -e s/^ant1-anttype .*/ant1-anttype=*/"
+          fixed() { sed -e 's/^pos1-posmode .*/pos1-posmode=ppp-fixed/' -e 's/^ant1-postype .*/ant1-postype=xyz/' "$1" > "$2"; printf 'ant1-pos1=4208829.9084\nant1-pos2=2334850.6741\nant1-pos3=4171267.4428\nant1-antdele=0\nant1-antdeln=0\nant1-antdelu=0.0610\n' >> "$2"; }
+          sed -e 's/^pos1-sateph .*/pos1-sateph=precise/' -e 's/^pos1-posopt1 .*/pos1-posopt1=on/' -e 's/^pos1-navsys .*/pos1-navsys=1/' ppp.conf > prec.conf
+          fixed prec.conf precfix.conf
+          sed -e 's/^pos1-navsys .*/pos1-navsys=1/' ppp.conf > brdc_g.conf
+          fixed brdc_g.conf brdcfix.conf
+          cp precfix.conf ultfix.conf
+          rnx2rtkp -k prec.conf -o ../../d344/prec.pos ../../d344/obs.rnx ../../d344/brdc.nav ../../d344/rap.sp3 ../../d344/rap.clk 2>/dev/null
+          rnx2rtkp -k precfix.conf -o ../../d344/precfix.pos ../../d344/obs.rnx ../../d344/brdc.nav ../../d344/rap.sp3 ../../d344/rap.clk 2>/dev/null
+          rnx2rtkp -k brdcfix.conf -o ../../d344/brdcfix.pos ../../d344/obs.rnx ../../d344/brdc.nav 2>/dev/null
+          rnx2rtkp -k ultfix.conf -o ../../d344/ultfix.pos ../../d344/obs.rnx ../../d344/brdc.nav ../../d344/ult.sp3 2>/dev/null
+          rnx2rtkp -k prec.conf -o ../../d344/ultstat.pos ../../d344/obs.rnx ../../d344/brdc.nav ../../d344/ult.sp3 2>/dev/null
+          for s in prec precfix brdcfix ultfix ultstat; do echo "== $s"; tail -1 ../../d344/$s.pos; grep -c '^\$TROP' ../../d344/$s.pos.stat; done
       - name: Compare ZTD
         run: |
           python3 - <<'PY'
-          import collections
+          import statistics as st
           def load(p):
               d={}
-              for l in open(p):
-                  if l.startswith("$TROP"):
-                      f=l.split(","); tow=float(f[2])
-                      if tow%900==0: d[tow]=(float(f[5]),float(f[6]))
+              try:
+                  for l in open(p):
+                      if l.startswith("$TROP"):
+                          f=l.split(","); tow=float(f[2])
+                          if tow%900==0: d[tow]=float(f[5])
+              except FileNotFoundError: pass
               return d
-          P=load("d344/prec.pos.stat"); G=load("d344/brdc_g.pos.stat"); E=load("d344/brdc_ge.pos.stat")
-          print("tow      prec    sig   | brdcG   diff  | brdcGE  diff")
-          dg=[];de=[]
-          for t in sorted(P):
-              if t not in G or t not in E: continue
-              p=P[t][0]; g=G[t][0]; e=E[t][0]
+          R=load("d344/prec.pos.stat")
+          names=["precfix","brdcfix","ultfix","ultstat"]
+          S={n:load(f"d344/{n}.pos.stat") for n in names}
+          print("hour  ref    " + "  ".join(f"{n:>8}" for n in names))
+          diffs={n:[] for n in names}
+          for t in sorted(R):
               h=(t%86400)/3600
-              if h>=3: dg.append(g-p); de.append(e-p)
-              if t%3600==0: print(f"{h:5.1f}h  {p:.4f} {P[t][1]:.4f} | {g:.4f} {1000*(g-p):6.1f} | {e:.4f} {1000*(e-p):6.1f}")
-          import statistics as st
-          for n,x in (("GPS brdc",dg),("GPS+GAL brdc",de)):
-              print(n, "n",len(x),"bias mm",round(1000*st.mean(x),1),"std mm",round(1000*st.pstdev(x),1),"rms mm",round(1000*(st.mean([v*v for v in x]))**0.5,1))
+              row=[]
+              for n in names:
+                  v=S[n].get(t)
+                  if v is None: row.append("      --"); continue
+                  if h>=3: diffs[n].append(v-R[t])
+                  row.append(f"{1000*(v-R[t]):8.1f}")
+              if t%3600==0: print(f"{h:4.0f}  {R[t]:.4f} " + "  ".join(row))
+          for n,x in diffs.items():
+              if x: print(n,"n",len(x),"bias",round(1000*st.mean(x),1),"std",round(1000*st.pstdev(x),1),"mm")
           PY
