@@ -37,3 +37,4 @@ jobs:
           done
           code="$(curl --silent --max-time 25 -o "$RUNNER_TEMP/page.html" -w '%{http_code}' "https://istanbulunhavasi.com/uydu?check=$(date +%s)" || echo 000)"
           echo "== /uydu HTTP $code $(grep -o '<title>[^<]*' "$RUNNER_TEMP/page.html" | head -1)"
+          echo "nasil okunur kutusu: $(grep -c "Nasıl okunur" "$RUNNER_TEMP/page.html")"
