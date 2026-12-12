@@ -43,7 +43,6 @@ class SensorService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
             store.running = false
-            HomeAi.stop()
             cancelAlarm()
             foregroundActive = false
             stopForeground(STOP_FOREGROUND_REMOVE)
@@ -64,8 +63,6 @@ class SensorService : Service() {
             }
         }
         store.running = true
-        // Yerel yapay zekâ açıksa kendi iş parçacığında soru kuyruğunu dinler (zaten çalışıyorsa bir şey yapmaz).
-        HomeAi.ensureWorker(this)
         when (intent?.action) {
             ACTION_POLL -> pollExecutor.execute { pollCycle() }
             ACTION_REFRESH -> pollExecutor.execute { pollCycle() }

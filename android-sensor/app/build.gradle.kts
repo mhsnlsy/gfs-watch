@@ -9,24 +9,8 @@ android {
         applicationId = "com.muhsin.icsensor"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "1.6.0"
-        // Yerel yapay zekâ (llama.cpp) yalnızca 64 bit ARM telefonlar için derlenir.
-        ndk { abiFilters += listOf("arm64-v8a") }
-        externalNativeBuild {
-            cmake {
-                arguments += listOf("-DCMAKE_BUILD_TYPE=Release", "-DANDROID_STL=c++_static")
-                cppFlags += listOf("-O3")
-            }
-        }
-    }
-    // NDK ve CMake sürümü derleme makinesinde kurulu olandan seçilir (CI: -Pndk.version=… -Pcmake.version=…).
-    (findProperty("ndk.version") as String?)?.let { ndkVersion = it }
-    externalNativeBuild {
-        cmake {
-            path = file("src/main/cpp/CMakeLists.txt")
-            (findProperty("cmake.version") as String?)?.let { version = it }
-        }
+        versionCode = 8
+        versionName = "1.5.1"
     }
     // Sabit imza anahtarı: her derleme aynı imzayı taşır, böylece yeni sürüm eskisinin üstüne kurulabilir.
     signingConfigs {
