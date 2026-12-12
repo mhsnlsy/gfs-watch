@@ -71,5 +71,5 @@ class HomeBot(private val context: Context, private val store: Store) {
 }
 
 object BuildInfo {
-    const val VERSION = "1.5.1"
+    const val VERSION = "1.7.0"
 }

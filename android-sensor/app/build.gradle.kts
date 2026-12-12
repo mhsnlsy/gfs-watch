@@ -9,8 +9,8 @@ android {
         applicationId = "com.muhsin.icsensor"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = "1.5.1"
+        versionCode = 10
+        versionName = "1.7.0"
     }
     // Sabit imza anahtarı: her derleme aynı imzayı taşır, böylece yeni sürüm eskisinin üstüne kurulabilir.
     signingConfigs {

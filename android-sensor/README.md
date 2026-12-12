@@ -84,17 +84,6 @@ telefon --30 sn--> /api/home-bot/poll   (şarj durumu, pil)
 Sunucu tarafında `TELEGRAM_TOKEN` ve `CHAT_ID` GitHub secret'ları (radar uyarılarıyla aynı bot) gerekir;
 `deploy-stations-worker.yml` bunları Cloudflare'e aktarır ve Telegram webhook'unu kaydeder.
 
-## Uydu testi (1.5.0)
-
-"Uydu testini başlat" telefonun GPS çipini 5 dakika dinler ve ham GNSS ölçümü verip vermediğini sayar:
-L1 ve L5/E5a taşıyıcı faz (ADR), ikinci frekans, hangi uydu sistemleri ve izlemenin kesintisiz olup olmadığı.
-Havadaki su buharı (troposfer gecikmesi) için L1 taşıyıcı faz, iyonosfer (TEC) için çift frekans gerekir.
-
-- Hassas konum izni ister; test sırasında ekran açık kalır. Telefonu balkona ya da açık pencerenin önüne koyun.
-- Android 12+ telefonda test boyunca "tam izleme" istenir (aralıklı izleme kapanır).
-- Ham ölçümler saklanmaz; yalnızca özet ve karar `POST /api/gnss/probe` ile gönderilir (iç sensör anahtarı).
-- Son sonuçlar: `GET /api/gnss/probe` (istanbulunhavasi.com üzerinden de) ve "Check phone satellite test" iş akışı.
-
 ## Geliştirme
 
 ```bash
