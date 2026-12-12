@@ -25,7 +25,6 @@ import android.speech.tts.TextToSpeech
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
-import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -34,8 +33,6 @@ import android.widget.Switch
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
 
 /** Tek ekranlı ayar ve durum arayüzü (bilerek kod ile kurulur; XML düzeni ve ek bağımlılık yok). */
 @SuppressLint("MissingPermission")
@@ -61,25 +58,11 @@ class MainActivity : Activity() {
     private val playerTick = object : Runnable {
         override fun run() {
             updatePlayer()
-            // İndirme ve yapay zekâ durumu iki saniyede bir yenilenir.
-            if (++aiTickCount % 4 == 0) refreshAi()
             handler.postDelayed(this, 500)
         }
     }
     private lateinit var botSwitch: Switch
-    private lateinit var aiSwitch: Switch
-    private lateinit var aiBulletinSwitch: Switch
-    private lateinit var aiText: TextView
-    private lateinit var aiDownloadButton: Button
-    private lateinit var aiQuestionField: EditText
-    private lateinit var aiTestButton: Button
-    private lateinit var aiTestText: TextView
-    private var aiTesting = false
-    private var aiTickCount = 0
     private lateinit var botText: TextView
-    private lateinit var gnssButton: Button
-    private lateinit var gnssText: TextView
-    private var gnssProbe: GnssProbe? = null
     private val handler = Handler(Looper.getMainLooper())
     private var scanning = false
 
@@ -91,6 +74,7 @@ class MainActivity : Activity() {
         barometer = Barometer(this)
         setContentView(buildUi())
         Bulletin.schedule(this)
+        removeOldModelFiles()
         refresh()
         handleListenIntent(intent)
     }
@@ -122,8 +106,6 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
-        gnssProbe?.cancel()
-        gnssProbe = null
         previewTts?.shutdown()
         previewTts = null
         super.onDestroy()
@@ -271,59 +253,6 @@ class MainActivity : Activity() {
         botText = TextView(this).apply { textSize = 15f }
         column.addView(botText)
 
-        column.addView(label("Yerel yapay zekâ", bold = true, size = 18f))
-        column.addView(label("Telefon, internetsiz çalışan küçük bir yapay zekâ modeliyle (${HomeAiMath.MODEL_NAME}, ücretsiz) Telegram'daki sorularını cevaplar: " +
-            "özel sohbette düz yazman yeter (\"Yarın şemsiye alayım mı?\"), grupta /sor ile sor. /es İspanyolca sohbeti başlatır; sürdürmek için cevaba yanıt ver. " +
-            "Sabah bültenini de daha doğal bir dille okuyabilir. Kısa bir cevap yaklaşık 10-30 saniye sürer. Model bir kez Wi-Fi ile indirilir (${HomeAi.gb(HomeAiMath.MODEL_BYTES)}). " +
-            "Telefon şarjda kalmalı; yapay zekâ çalışırken telefon biraz ısınabilir."))
-        aiDownloadButton = button("Modeli indir (${HomeAi.gb(HomeAiMath.MODEL_BYTES)}, Wi-Fi)") { downloadModel() }
-        column.addView(aiDownloadButton)
-        aiSwitch = Switch(this).apply {
-            text = "Yapay zekâ açık (Telegram soruları)"
-            textSize = 15f
-            setOnCheckedChangeListener { _, checked ->
-                if (checked == store.aiEnabled) return@setOnCheckedChangeListener
-                if (checked && !HomeAi.modelReady(this@MainActivity)) {
-                    isChecked = false
-                    toast("Önce modeli indirin.")
-                    return@setOnCheckedChangeListener
-                }
-                store.aiEnabled = checked
-                if (checked) {
-                    if (!store.running) toast("Köprü durdurulmuş; çalışması için Başlat'a basın.")
-                    refreshService()
-                } else {
-                    HomeAi.stop()
-                }
-                refresh()
-            }
-        }
-        column.addView(aiSwitch)
-        aiBulletinSwitch = Switch(this).apply {
-            text = "Sabah bültenini yapay zekâ yazsın"
-            textSize = 15f
-            setOnCheckedChangeListener { _, checked -> store.aiBulletin = checked }
-        }
-        column.addView(aiBulletinSwitch)
-        aiText = TextView(this).apply { textSize = 15f }
-        column.addView(aiText)
-        aiQuestionField = EditText(this).apply {
-            setText("Yarın şemsiye alayım mı?")
-            inputType = InputType.TYPE_CLASS_TEXT
-        }
-        column.addView(aiQuestionField)
-        aiTestButton = button("Telefonun yapay zekâsına sor (dene)") { testAi() }
-        column.addView(aiTestButton)
-        aiTestText = TextView(this).apply { textSize = 15f }
-        column.addView(aiTestText)
-
-        column.addView(label("Uydu testi", bold = true, size = 18f))
-        column.addView(label("Telefonun GPS çipinin ham uydu ölçümü verip vermediğini 5 dakikada sınar: L1 ve L5 taşıyıcı faz, ikinci frekans ve hangi uydu sistemlerini gördüğü. Havadaki su buharı ve iyonosfer ölçümü bunlara bağlı. Test sırasında telefonu balkona ya da açık bir pencerenin önüne koyun ve bu ekranı açık bırakın. Konum izni ister; sonuç siteye de gönderilir."))
-        gnssButton = button("Uydu testini başlat (5 dakika)") { toggleGnssTest() }
-        column.addView(gnssButton)
-        gnssText = TextView(this).apply { textSize = 15f }
-        column.addView(gnssText)
-
         return ScrollView(this).apply { addView(column) }
     }
 
@@ -357,131 +286,13 @@ class MainActivity : Activity() {
         botLines += if (!store.homeBotEnabled) "Kapalı" else if (!store.running) "Köprü durdurulmuş; çalışması için Başlat'a basın." else "Açık"
         if (store.botStatus.isNotEmpty()) botLines += "Son yoklama: ${store.botStatus}"
         botText.text = botLines.joinToString("\n")
-        refreshAi()
-        if (gnssProbe?.running != true) {
-            gnssButton.text = "Uydu testini başlat (5 dakika)"
-            gnssText.text = store.gnssResult.ifEmpty { "Henüz test yapılmadı." }
-        }
     }
 
-    // ---- Yerel yapay zekâ ----
-
-    private fun refreshAi() {
-        if (!::aiText.isInitialized) return
-        val ready = HomeAi.modelReady(this)
-        val download = HomeAi.downloadState(this)
-        aiDownloadButton.visibility = if (ready) View.GONE else View.VISIBLE
-        aiDownloadButton.text = if (store.aiDownloadId > 0) "İndirmeyi yeniden başlat" else "Modeli indir (${HomeAi.gb(HomeAiMath.MODEL_BYTES)}, Wi-Fi)"
-        aiSwitch.isChecked = store.aiEnabled
-        aiBulletinSwitch.isChecked = store.aiBulletin
-        val lines = ArrayList<String>()
-        lines += "Model: $download"
-        lines += when {
-            !store.aiEnabled -> "Kapalı"
-            !store.running -> "Köprü durdurulmuş; çalışması için Başlat'a basın."
-            HomeAi.busy.isNotEmpty() -> "Çalışıyor: ${HomeAi.busy}"
-            else -> "Açık"
-        }
-        if (store.aiStatus.isNotEmpty()) lines += "Durum: ${store.aiStatus}"
-        if (store.aiLast.isNotEmpty()) lines += "Son soru: ${store.aiLast}"
-        if (store.aiBulletin && store.aiBulletinStatus.isNotEmpty()) lines += "Bülten: ${store.aiBulletinStatus}"
-        aiText.text = lines.joinToString("\n")
-        aiTestButton.isEnabled = ready && !aiTesting
-        aiTestButton.text = if (aiTesting) "Düşünüyor…" else "Telefonun yapay zekâsına sor (dene)"
-    }
-
-    private fun downloadModel() {
-        val problem = try { HomeAi.startDownload(this) } catch (e: Exception) { "İndirme başlatılamadı: ${e.message}" }
-        toast(problem ?: "İndirme başladı. Wi-Fi'ye bağlı kalın; bildirimden izleyebilirsiniz.")
-        refreshAi()
-    }
-
-    private fun testAi() {
-        val question = aiQuestionField.text.toString().trim()
-        if (question.isEmpty() || aiTesting) return
-        aiTesting = true
-        aiTestText.text = "Düşünüyor… İlk soruda model belleğe yüklenir, bu bir dakika kadar sürebilir."
-        refreshAi()
-        val system = store.aiAskSystem.ifEmpty { HomeAiMath.ASK_SYSTEM_DEFAULT }
-        Thread {
-            val answer = try { HomeAi.tryQuestion(this, system, question) } catch (e: Throwable) { "Hata: ${e.message}" }
-            runOnUiThread {
-                aiTesting = false
-                aiTestText.text = answer
-                refreshAi()
-            }
-        }.apply { isDaemon = true }.start()
-    }
-
-    // ---- Uydu testi (ham GNSS ölçümleri) ----
-
-    private fun toggleGnssTest() {
-        val probe = gnssProbe
-        if (probe != null && probe.running) {
-            probe.cancel()
-            gnssProbe = null
-            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            toast("Uydu testi durduruldu")
-            refresh()
-            return
-        }
-        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(
-                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
-                REQUEST_LOCATION
-            )
-            return
-        }
-        startGnssTest()
-    }
-
-    private fun startGnssTest() {
-        saveFields()
-        val probe = GnssProbe(
-            this,
-            GNSS_TEST_MS,
-            onProgress = { line -> runOnUiThread { gnssText.text = line } },
-            onDone = { json, verdict -> runOnUiThread { gnssFinished(json, verdict) } }
-        )
-        if (!probe.start()) {
-            toast("Konum kapalı; açıp testi yeniden başlatın")
-            try { startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) } catch (_: Exception) {}
-            return
-        }
-        gnssProbe = probe
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        gnssButton.text = "Testi durdur"
-        gnssText.text = "Başladı; uydular aranıyor…"
-    }
-
-    private fun gnssFinished(json: org.json.JSONObject, verdict: GnssProbeMath.Verdict) {
-        gnssProbe = null
-        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        val stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd.MM HH:mm"))
-        val body = "Son test: $stamp\n" + verdict.lines.joinToString("\n")
-        val token = store.token
-        val url = store.url
-        if (token.isEmpty() || !url.startsWith("https://")) {
-            store.gnssResult = "$body\nSiteye gönderilmedi: gönderim anahtarı/adresi eksik."
-            refresh()
-            return
-        }
-        store.gnssResult = "$body\nSiteye gönderiliyor…"
-        refresh()
-        Thread {
-            val note = try {
-                val (code, _) = Uploader.postForBody(GnssProbeMath.probeUrl(url), token, json.toString())
-                when (code) {
-                    in 200..299 -> "Sonuç siteye gönderildi."
-                    401 -> "Siteye gönderilemedi: anahtar reddedildi (401)."
-                    404 -> "Siteye gönderilemedi: sunucuda henüz yok (404)."
-                    else -> "Siteye gönderilemedi (HTTP $code)."
-                }
-            } catch (e: Exception) {
-                "Siteye gönderilemedi: ${e.message ?: "ağ hatası"}"
-            }
-            store.gnssResult = "$body\n$note"
-        }.start()
+    /** 1.6.0'daki yerel yapay zekâ modeli (yaklaşık 2,4 GB) indirildiyse telefonda yer kaplamasın diye siler. */
+    private fun removeOldModelFiles() {
+        val dir = java.io.File(getExternalFilesDir(null) ?: return, "models")
+        if (!dir.exists()) return
+        Thread { try { dir.deleteRecursively() } catch (_: Exception) {} }.start()
     }
 
     // ---- Telegram ev botu ----
@@ -724,11 +535,6 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQUEST_LOCATION) {
-            if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) startGnssTest()
-            else toast("Hassas konum izni verilmedi; uydu testi yapılamaz")
-            return
-        }
         if (requestCode != REQUEST_PERMISSIONS) return
         // Bildirim izni isteğe bağlıdır; Bluetooth izinleri zorunludur.
         val bluetoothDenied = permissions.indices.any {
@@ -866,7 +672,5 @@ class MainActivity : Activity() {
     companion object {
         const val ACTION_LISTEN = "com.muhsin.icsensor.BULLETIN_LISTEN"
         private const val REQUEST_PERMISSIONS = 42
-        private const val REQUEST_LOCATION = 43
-        private const val GNSS_TEST_MS = 5 * 60 * 1000L
     }
 }

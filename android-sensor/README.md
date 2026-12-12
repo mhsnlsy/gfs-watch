@@ -84,37 +84,6 @@ telefon --30 sn--> /api/home-bot/poll   (şarj durumu, pil)
 Sunucu tarafında `TELEGRAM_TOKEN` ve `CHAT_ID` GitHub secret'ları (radar uyarılarıyla aynı bot) gerekir;
 `deploy-stations-worker.yml` bunları Cloudflare'e aktarır ve Telegram webhook'unu kaydeder.
 
-## Uydu testi (1.5.0)
-
-"Uydu testini başlat" telefonun GPS çipini 5 dakika dinler ve ham GNSS ölçümü verip vermediğini sayar:
-L1 ve L5/E5a taşıyıcı faz (ADR), ikinci frekans, hangi uydu sistemleri ve izlemenin kesintisiz olup olmadığı.
-Havadaki su buharı (troposfer gecikmesi) için L1 taşıyıcı faz, iyonosfer (TEC) için çift frekans gerekir.
-
-- Hassas konum izni ister; test sırasında ekran açık kalır. Telefonu balkona ya da açık pencerenin önüne koyun.
-- Android 12+ telefonda test boyunca "tam izleme" istenir (aralıklı izleme kapanır).
-- Ham ölçümler saklanmaz; yalnızca özet ve karar `POST /api/gnss/probe` ile gönderilir (iç sensör anahtarı).
-- Son sonuçlar: `GET /api/gnss/probe` (istanbulunhavasi.com üzerinden de) ve "Check phone satellite test" iş akışı.
-
-## Yerel yapay zekâ (1.6.0)
-
-Telefon, internete gerek kalmadan çalışan küçük bir dil modelini (Qwen3-4B-Instruct-2507, Q4_0, Apache-2.0 lisans,
-yaklaşık 2,4 GB) kendi işlemcisinde çalıştırır. Model kaynağı: `unsloth/Qwen3-4B-Instruct-2507-GGUF`, dosya
-`Qwen3-4B-Instruct-2507-Q4_0.gguf` (sha256 `e0ba675d86ab277c61701c6793659b2ae801d95e3be791464c321e6fbf613be2`).
-Çekirdek llama.cpp (b13209, MIT) ile derlenir.
-
-- **Kurulum:** "Yerel yapay zekâ" bölümünde Wi-Fi açıkken "Modeli indir"e basın; indirme bitince dosya doğrulanır.
-  Sonra "Yapay zekâ açık" anahtarını açın. Servis çalışırken model belleğe yüklenir (ilk yükleme yaklaşık 1 dakika).
-- **Telegram:** özel sohbette bota düz yazı yazmak yeterli. Grupta `/sor soru` ya da botun mesajına yanıt verin.
-  `/es` (veya `es:` ile başlayan mesaj) İspanyolca sohbeti başlatır; botun cevabına yanıt vererek sohbet sürer.
-  Telefon kapalı ya da model hazır değilse bot bunu söyler ve eski komutlarla cevap verir.
-- **Sabah bülteni:** "Bülteni yapay zekâ yazsın" açıksa telefon bülten saatinden birkaç dakika önce şablon metni daha
-  doğal bir dille yeniden yazar. Metin sayı uydurursa ya da kısalırsa şablon metin okunur.
-- **Hız:** S21 FE'de kısa bir cevap genelde 10–30 saniye sürer. Telefon boşta iken hava verisini önceden işler;
-  bu yüzden ilk soru dışında beklemeler kısadır. Uzun cevaplar daha yavaştır.
-- **Sunucu tarafı:** istasyon worker'ı soruları `home_ai_jobs` tablosunda sıraya koyar; telefon
-  `/api/home-ai/next` ile işi çeker, `/api/home-ai/result` ile cevabı gönderir. Hava bağlamı
-  `/api/ai/context` adresinden gelir. Durum: `/api/home-ai/health`.
-
 ## Geliştirme
 
 ```bash

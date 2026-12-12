@@ -78,49 +78,6 @@ class Store(context: Context) {
         get() = prefs.getString("bot_status", "") ?: ""
         set(v) = prefs.edit().putString("bot_status", v).apply()
 
-    /** Evin yerel yapay zekâsı (HomeAi): Telegram soruları, İspanyolca sohbet, doğal dilli bülten. */
-    var aiEnabled: Boolean
-        get() = prefs.getBoolean("ai_enabled", false)
-        set(v) = prefs.edit().putBoolean("ai_enabled", v).apply()
-    var aiBulletin: Boolean
-        get() = prefs.getBoolean("ai_bulletin", true)
-        set(v) = prefs.edit().putBoolean("ai_bulletin", v).apply()
-    var aiModelVerified: Boolean
-        get() = prefs.getBoolean("ai_model_verified", false)
-        set(v) = prefs.edit().putBoolean("ai_model_verified", v).apply()
-    var aiDownloadId: Long
-        get() = prefs.getLong("ai_download_id", 0L)
-        set(v) = prefs.edit().putLong("ai_download_id", v).apply()
-    var aiStatus: String
-        get() = prefs.getString("ai_status", "") ?: ""
-        set(v) = prefs.edit().putString("ai_status", v).apply()
-    /** Son cevaplanan sorunun özeti (hız dahil; soru ya da cevap metni tutulmaz). */
-    var aiLast: String
-        get() = prefs.getString("ai_last", "") ?: ""
-        set(v) = prefs.edit().putString("ai_last", v).apply()
-    /** Sunucunun gönderdiği soru istemi (önbelleği ısıtmak için). */
-    var aiAskSystem: String
-        get() = prefs.getString("ai_ask_system", "") ?: ""
-        set(v) = prefs.edit().putString("ai_ask_system", v).apply()
-    var aiBulletinText: String
-        get() = prefs.getString("ai_bulletin_text", "") ?: ""
-        set(v) = prefs.edit().putString("ai_bulletin_text", v).apply()
-    var aiBulletinAt: Long
-        get() = prefs.getLong("ai_bulletin_at", 0L)
-        set(v) = prefs.edit().putLong("ai_bulletin_at", v).apply()
-    /** Hangi bülten zamanı için hazırlık yapıldı (aynı sabah iki kez yazılmasın). */
-    var aiBulletinFor: Long
-        get() = prefs.getLong("ai_bulletin_for", 0L)
-        set(v) = prefs.edit().putLong("ai_bulletin_for", v).apply()
-    var aiBulletinStatus: String
-        get() = prefs.getString("ai_bulletin_status", "") ?: ""
-        set(v) = prefs.edit().putString("ai_bulletin_status", v).apply()
-
-    /** Son uydu testinin ekranda gösterilen sonucu. */
-    var gnssResult: String
-        get() = prefs.getString("gnss_result", "") ?: ""
-        set(v) = prefs.edit().putString("gnss_result", v).apply()
-
     private fun readQueue(key: String): JSONArray =
         try { JSONArray(prefs.getString(key, "[]")) } catch (_: Exception) { JSONArray() }
 

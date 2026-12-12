@@ -1167,7 +1167,7 @@ const worker = {
         path === "/ai/verification" || path === "/ai/koy-verification" || path === "/ai/comparison.svg" ||
         path === "/gfs/comparison" || path === "/api/comparison" ||
         path === "/ecmwf/comparison" || path === "/api/ecmwf/comparison" ||
-        path === "/api/bulletin" || path === "/api/ai/context") {
+        path === "/api/bulletin") {
       const targetPath = path.startsWith("/gfs/") ? path : path;
       return callService(
         env.ISTANBUL_GFS,

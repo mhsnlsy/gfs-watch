@@ -184,18 +184,12 @@ const statusData = async () => ({ indoor: null, balkon: null, home: null });
   assert.match(sent.text, /🏠 Ev/);
   assert.deepEqual(sent.reply_markup.inline_keyboard[0].map(b => b.callback_data), ["status"]);
   assert.ok(!JSON.stringify(sent).includes("photo"));
-  // "foto" artık tanınmaz: özel sohbette yapay zekâya gider; telefon kapalıyken nedeni ve komut listesi döner
+  // "foto" artık tanınmaz: yardım listesi döner, fotoğraf istenmez
   tg.calls.length = 0;
   r = await handleTelegramWebhook(env, hook({ message: { chat: { id: 555 }, text: "foto" } }), { getStatusData: statusData, fetchFn: tg.fn, nowMs: now });
-  assert.equal(r.body.command, "ai");
-  assert.match(JSON.parse(tg.calls[0].init.body).text, /yapay zekâ henüz açılmadı/);
-  assert.match(JSON.parse(tg.calls[1].init.body).text, /^Komutlar:/);
-  assert.ok(!JSON.parse(tg.calls[0].init.body).text.includes("foto"));
-  // Bilinmeyen "/" komutu eskisi gibi
-  tg.calls.length = 0;
-  r = await handleTelegramWebhook(env, hook({ message: { chat: { id: 555 }, text: "/foto" } }), { getStatusData: statusData, fetchFn: tg.fn, nowMs: now });
   assert.equal(r.body.command, "unknown");
   assert.match(JSON.parse(tg.calls[0].init.body).text, /Bunu anlamadım/);
+  assert.ok(!JSON.parse(tg.calls[0].init.body).text.includes("foto"));
 }
 
 {
