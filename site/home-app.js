@@ -1639,8 +1639,10 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       }
       const livePressure=isFresh?(numeric(station.actual_station_pressure_hpa)?Number(station.actual_station_pressure_hpa):numeric(station.station_pressure_hpa)?Number(station.station_pressure_hpa):null):null;
       $("pressure").innerHTML=livePressure!==null?fmt(livePressure,1)+'<span class="unit">hPa</span>':'—<span class="unit">hPa</span>';
-      $("pressure-detail").textContent="";
-      $("pressure-detail").hidden=true;
+      // Balkon: kartta deniz seviyesine indirgenmiş değer görünür; telefonun ekranındaki ham değeri de yaz.
+      const phoneRaw=livePressure!==null&&station.pressure_source==="phone"&&numeric(station.phone_pressure_raw_hpa)?Number(station.phone_pressure_raw_hpa):null;
+      $("pressure-detail").textContent=phoneRaw!==null?"Telefon: "+fmt(phoneRaw,1)+" hPa (ham)":"";
+      $("pressure-detail").hidden=phoneRaw===null;
       $("weather-symbol").textContent=stationWeatherSymbol(rain1h,precipKind);
       updateStationSky();
       if(hasStation){
@@ -2818,7 +2820,9 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         pressure_source:row.pressure_source||null,
         pressure_source_label:row.pressure_source_label||null,
         mgm_pressure_hpa:toNumber(row.mgm_pressure_hpa),
-        phone_pressure_age_minutes:toNumber(row.phone_pressure_age_minutes)
+        phone_pressure_age_minutes:toNumber(row.phone_pressure_age_minutes),
+        phone_pressure_raw_hpa:toNumber(row.phone_pressure_raw_hpa),
+        phone_pressure_offset_hpa:toNumber(row.phone_pressure_offset_hpa)
       };
     }
     function workerHistoryToPageSamples(rows){
