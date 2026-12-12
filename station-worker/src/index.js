@@ -18,7 +18,7 @@ import {
 } from "./home-sensor.js";
 import { ingestIndoor, getIndoorCurrent, getIndoorHistory, getIndoorSummary, isIndoorBucket } from "./indoor-sensor.js";
 import { ingestPhonePressure, getPhonePressureCurrent, getPhonePressureHistory } from "./phone-barometer.js";
-import { handleTelegramWebhook, handlePhonePoll, handlePhonePhoto, checkLatePhoto, homeBotHealth } from "./home-bot.js";
+import { handleTelegramWebhook, handlePhonePoll, homeBotHealth } from "./home-bot.js";
 
 // Telefon barometresi isteğe bağlıdır: tablosu yoksa ya da okuma hata verirse Balkon MGM basıncıyla sürer.
 async function safePhonePressureCurrent(env) {
@@ -1451,10 +1451,10 @@ export default {
         return json({ ok: true, error: "internal" }, 200);
       }
     }
-    if (path === "/api/home-bot/poll" || path === "/api/home-bot/photo") {
+    if (path === "/api/home-bot/poll") {
       if (request.method !== "POST") return json({ ok: false, error: "POST gerekli" }, 405);
       try {
-        const result = path.endsWith("/poll") ? await handlePhonePoll(env, request) : await handlePhonePhoto(env, request);
+        const result = await handlePhonePoll(env, request);
         return json(result.body, result.status);
       } catch (error) {
         return json({ ok: false, error: String(error && error.message || error) }, 503);
@@ -1632,11 +1632,6 @@ export default {
           console.error("[HOME SENSOR SCHEDULED]", error && error.message || error);
         });
       }
-
-      // Telegram ev botu: gecikmiş fotoğraf isteği bildirimi; hatası diğer işleri etkilemez.
-      await checkLatePhoto(env).catch(error => {
-        console.error("[HOME BOT LATE PHOTO]", error && error.message || error);
-      });
 
       if (event.cron !== MONTH_END_SNAPSHOT_CRON) return;
       const target = getLocalMonthSnapshotTarget(event.scheduledTime);

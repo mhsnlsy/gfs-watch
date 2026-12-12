@@ -10,8 +10,8 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
 /**
- * Telegram ev botunun telefon tarafı: ~30 sn'de bir sunucuyu yoklar (şarj durumu + pil = elektrik bilgisi),
- * bekleyen fotoğraf isteği varsa fotoğrafı çekip yükler. Fotoğraf telefonda saklanmaz.
+ * Telegram ev botunun telefon tarafı: ~30 sn'de bir sunucuyu yoklar (şarj durumu + pil = elektrik bilgisi).
+ * Kamera kullanılmaz.
  */
 class HomeBot(private val context: Context, private val store: Store) {
 
@@ -41,12 +41,10 @@ class HomeBot(private val context: Context, private val store: Store) {
             return 300
         }
         val b = battery()
-        val camera = PhotoTaker(context)
         val body = JSONObject().apply {
             b.percent?.let { put("battery_percent", it) }
             put("charging", b.charging)
             put("plug", b.plug)
-            put("camera_ready", camera.hasPermission())
             put("app_version", BuildInfo.VERSION)
         }
         val (code, text) = try {
@@ -61,23 +59,7 @@ class HomeBot(private val context: Context, private val store: Store) {
         }
         val json = try { JSONObject(text) } catch (_: Exception) { JSONObject() }
         val next = HomeBotMath.pollSeconds(if (json.has("poll_seconds")) json.optInt("poll_seconds") else null)
-        val request = json.optJSONObject("photo_request")
-        val id = request?.optString("id").orEmpty()
         store.botStatus = "${now()} · bağlı" + (if (b.charging) ", şarjda" else ", şarjda değil")
-        if (id.isEmpty() || id == store.lastPhotoId) return next
-        store.lastPhotoId = id
-        val photoUrl = HomeBotMath.photoUrl(store.url, id)
-        try {
-            val jpeg = camera.capture(store.photoFront, store.photoRotation)
-            val sent = Uploader.postBytes(photoUrl, token, jpeg, "image/jpeg")
-            store.photoStatus = "${now()} · " + if (sent in 200..299) "fotoğraf gönderildi" else "fotoğraf gönderilemedi (HTTP $sent)"
-        } catch (e: IOException) {
-            val reason = e.message ?: "bilinmeyen hata"
-            store.photoStatus = "${now()} · fotoğraf çekilemedi: $reason"
-            try {
-                Uploader.post(photoUrl, token, JSONObject().put("error", reason).toString())
-            } catch (_: IOException) {}
-        }
         return next
     }
 
@@ -89,5 +71,5 @@ class HomeBot(private val context: Context, private val store: Store) {
 }
 
 object BuildInfo {
-    const val VERSION = "1.3.0"
+    const val VERSION = "1.3.1"
 }
