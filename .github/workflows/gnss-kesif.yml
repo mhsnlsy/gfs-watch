@@ -17,75 +17,16 @@ jobs:
           git clone --depth 1 --branch demo5 https://github.com/rtklibexplorer/RTKLIB.git /tmp/rtklib
           make -C /tmp/rtklib/app/consapp/rnx2rtkp/gcc -j4 >/dev/null 2>&1 || make -C /tmp/rtklib/app/consapp/rnx2rtkp/gcc
           sudo cp /tmp/rtklib/app/consapp/rnx2rtkp/gcc/rnx2rtkp /usr/local/bin/
-      - name: Fetch day 344 + products
-        run: |
-          python3 scripts/gnss_ista/fetch_ista.py d344 24 2026-12-10T23
-          python3 scripts/gnss_ista/merge_obs.py d344/obs.rnx d344/*MO.rnx
-          curl -sfL -m 60 https://igs.bkg.bund.de/root_ftp/IGS/BRDC/2026/344/BRDC00WRD_R_20263440000_01D_MN.rnx.gz | gunzip > d344/brdc.nav
-          rm d344/*MN.rnx
-          echo "--- BRDC 346 listing"; curl -sL -m 40 https://igs.bkg.bund.de/root_ftp/IGS/BRDC/2026/346/ | sed 's/<[^>]*>/ /g' | grep -i brdc
-          H=$(date -u -d '-1 hour' +%H); D=$(date -u +%j)
-          echo "--- nrt $D/$H nav files"; curl -sL -m 40 https://igs.bkg.bund.de/root_ftp/IGS/nrt/$D/$H/ | sed 's/<[^>]*>/ /g' | tr -s ' ' '\n' | grep -E "MN|BRDC|_GN|_EN" | head -20
-          curl -sL -m 40 https://igs.bkg.bund.de/root_ftp/IGS/nrt/$D/$H/ | sed 's/<[^>]*>/ /g' | tr -s ' ' '\n' | grep -c "MN.rnx"
-          echo "--- BRDC dir root"; curl -sL -m 40 https://igs.bkg.bund.de/root_ftp/IGS/BRDC/ | sed 's/<[^>]*>/ /g' | tr -s ' ' '\n' | head -20
-          B=https://igs.bkg.bund.de/root_ftp/IGS/products/2448
-          curl -sfL -m 60 $B/IGS0OPSRAP_20263440000_01D_15M_ORB.SP3.gz | gunzip > d344/rap.sp3
-          curl -sfL -m 60 $B/IGS0OPSRAP_20263440000_01D_05M_CLK.CLK.gz | gunzip > d344/rap.clk
-          grep -m3 "^+ " d344/rap.sp3
-          curl -sfL -m 60 -o scripts/gnss_ista/igs20.atx https://igs.bkg.bund.de/root_ftp/IGS/station/general/igs20.atx || curl -sfL -m 60 -o scripts/gnss_ista/igs20.atx https://files.igs.org/pub/station/general/igs20.atx
-          ls -la scripts/gnss_ista/igs20.atx d344 | head -60
-          grep -E "ANT # / TYPE|APPROX|ANTENNA: DELTA" d344/obs.rnx | head
-      - name: Run solutions
+          curl -sfL -m 90 -o scripts/gnss_ista/igs20.atx https://igs.bkg.bund.de/root_ftp/IGS/station/general/igs20.atx
+      - name: Final 2026-12-10
+        env: { GNSS_WORK: wfin }
+        run: cd scripts/gnss_ista && time python3 ista_job.py final 2026-12-10
+      - name: Prelim now
+        env: { GNSS_WORK: wpre }
+        run: cd scripts/gnss_ista && time python3 ista_job.py prelim
+      - name: GIM reference
         run: |
           set +e
-          B=https://igs.bkg.bund.de/root_ftp/IGS/products/2448
-          curl -sfL -m 60 $B/IGS0OPSULT_20263441800_02D_15M_ORB.SP3.gz | gunzip > d344/ult.sp3
-          curl -sfL -m 60 $B/IGS0OPSULT_20263431800_02D_15M_ORB.SP3.gz | gunzip > d344/ultp.sp3 || curl -sfL -m 60 https://igs.bkg.bund.de/root_ftp/IGS/products/2447/IGS0OPSULT_20263431800_02D_15M_ORB.SP3.gz | gunzip > d344/ultp.sp3
-          head -1 d344/ultp.sp3
-          head -2 d344/ult.sp3
-          cd scripts/gnss_ista
-          FIX="-e s/^ant1-postype .*/ant1-postype=xyz/ -e s/^ant1-anttype .*/ant1-anttype=*/"
-          fixed() { sed -e 's/^pos1-posmode .*/pos1-posmode=ppp-fixed/' -e 's/^ant1-postype .*/ant1-postype=xyz/' "$1" > "$2"; printf 'ant1-pos1=4208829.9084\nant1-pos2=2334850.6741\nant1-pos3=4171267.4428\nant1-antdele=0\nant1-antdeln=0\nant1-antdelu=0.0610\n' >> "$2"; }
-          sed -e 's/^pos1-sateph .*/pos1-sateph=precise/' -e 's/^pos1-posopt1 .*/pos1-posopt1=on/' -e 's/^pos1-navsys .*/pos1-navsys=1/' ppp.conf > prec.conf
-          fixed prec.conf precfix.conf
-          sed -e 's/^pos1-navsys .*/pos1-navsys=1/' ppp.conf > brdc_g.conf
-          fixed brdc_g.conf brdcfix.conf
-          cp precfix.conf ultfix.conf
-          rnx2rtkp -k prec.conf -o ../../d344/prec.pos ../../d344/obs.rnx ../../d344/brdc.nav ../../d344/rap.sp3 ../../d344/rap.clk 2>/dev/null
-          rnx2rtkp -k precfix.conf -o ../../d344/precfix.pos ../../d344/obs.rnx ../../d344/brdc.nav ../../d344/rap.sp3 ../../d344/rap.clk 2>/dev/null
-          rnx2rtkp -k brdcfix.conf -o ../../d344/brdcfix.pos ../../d344/obs.rnx ../../d344/brdc.nav 2>/dev/null
-          rnx2rtkp -k ultfix.conf -o ../../d344/ultfix.pos ../../d344/obs.rnx ../../d344/brdc.nav ../../d344/ult.sp3 2>/dev/null
-          rnx2rtkp -k prec.conf -o ../../d344/ultstat.pos ../../d344/obs.rnx ../../d344/brdc.nav ../../d344/ult.sp3 2>/dev/null
-          rnx2rtkp -k ultfix.conf -o ../../d344/ultpfix.pos ../../d344/obs.rnx ../../d344/brdc.nav ../../d344/ultp.sp3 2>/dev/null
-          rnx2rtkp -k ultfix.conf -ts 2026/12/10 12:00:00 -o ../../d344/ultpfix12.pos ../../d344/obs.rnx ../../d344/brdc.nav ../../d344/ultp.sp3 2>/dev/null
-          for s in prec precfix brdcfix ultfix ultstat ultpfix ultpfix12; do echo "== $s"; tail -1 ../../d344/$s.pos; grep -c '^\$TROP' ../../d344/$s.pos.stat; done
-      - name: Compare ZTD
-        run: |
-          python3 - <<'PY'
-          import statistics as st
-          def load(p):
-              d={}
-              try:
-                  for l in open(p):
-                      if l.startswith("$TROP"):
-                          f=l.split(","); tow=float(f[2])
-                          if tow%900==0: d[tow]=float(f[5])
-              except FileNotFoundError: pass
-              return d
-          R=load("d344/prec.pos.stat")
-          names=["precfix","ultfix","ultpfix","ultpfix12"]
-          S={n:load(f"d344/{n}.pos.stat") for n in names}
-          print("hour  ref    " + "  ".join(f"{n:>8}" for n in names))
-          diffs={n:[] for n in names}
-          for t in sorted(R):
-              h=(t%86400)/3600
-              row=[]
-              for n in names:
-                  v=S[n].get(t)
-                  if v is None: row.append("      --"); continue
-                  if h>=3: diffs[n].append(v-R[t])
-                  row.append(f"{1000*(v-R[t]):8.1f}")
-              if t%3600==0: print(f"{h:4.0f}  {R[t]:.4f} " + "  ".join(row))
-          for n,x in diffs.items():
-              if x: print(n,"n",len(x),"bias",round(1000*st.mean(x),1),"std",round(1000*st.pstdev(x),1),"mm")
-          PY
+          for u in https://igs.bkg.bund.de/root_ftp/IGS/products/ionex/2026/344/ https://igs.bkg.bund.de/root_ftp/IGS/products/2448/ ; do
+            echo "== $u"; curl -sL -m 40 "$u" | sed 's/<[^>]*>/ /g' | tr -s ' ' '\n' | grep -iE "INX|I\.Z|GIM" | head
+          done
