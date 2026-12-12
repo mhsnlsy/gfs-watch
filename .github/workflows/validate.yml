@@ -136,6 +136,12 @@ jobs:
       - name: Spoken morning bulletin contract
         run: node scripts/test_morning_bulletin.mjs
 
+      - name: Local AI context contract
+        run: node scripts/test_ai_context.mjs
+
+      - name: Home AI question queue contract
+        run: node scripts/test_home_ai.mjs
+
       - name: Sea temperature and sea-effect badge contracts
         run: |
           python3 -m unittest discover -s scripts -p "test_istanbul_sst.py"

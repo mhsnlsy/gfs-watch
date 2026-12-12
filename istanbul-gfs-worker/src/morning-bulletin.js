@@ -45,11 +45,11 @@ export function wetBulb(tempC, humidityPercent) {
 }
 
 // Tablo saati: geçerlilik zamanının UTC alanları duvar saati olarak okunur.
-function dayKeyOfWall(ms) {
+export function dayKeyOfWall(ms) {
   const d = new Date(ms);
   return d.getUTCFullYear() + "-" + String(d.getUTCMonth() + 1).padStart(2, "0") + "-" + String(d.getUTCDate()).padStart(2, "0");
 }
-function dayName(key) { return DAY_NAMES[new Date(key + "T12:00:00Z").getUTCDay()]; }
+export function dayName(key) { return DAY_NAMES[new Date(key + "T12:00:00Z").getUTCDay()]; }
 function hourOfWall(ms) { return new Date(ms).getUTCHours(); }
 
 // Konuşma için sayı: tam sayıya yuvarla, eksiyi sözle söyle.
@@ -91,7 +91,7 @@ export function modelSlots(points, fallbackIntervalHours) {
   return list;
 }
 
-function daySummary(slots, key) {
+export function daySummary(slots, key) {
   const day = slots.filter(s => s.day === key);
   if (!day.length) return null;
   const temps = day.map(s => s.temp).filter(v => v !== null);

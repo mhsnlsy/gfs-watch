@@ -22,6 +22,7 @@ import { ingestPhonePressure, getPhonePressureCurrent, getPhonePressureHistory }
 import { ingestGnssProbe, getGnssProbes } from "./gnss-probe.js";
 import { ingestGnssIsta, getGnssIsta } from "./gnss-ista.js";
 import { handleTelegramWebhook, handlePhonePoll, homeBotHealth } from "./home-bot.js";
+import { handleAiNext, handleAiResult, expireAiJobs, homeAiHealth } from "./home-ai.js";
 
 // Telefon barometresi isteğe bağlıdır: tablosu yoksa ya da okuma hata verirse Balkon MGM basıncıyla sürer.
 async function safePhonePressureCurrent(env) {
@@ -1469,6 +1470,19 @@ export default {
     }
     if (path === "/api/home-bot/health") return json(await homeBotHealth(env));
 
+    // Evin yerel yapay zekâsı: telefon soru kuyruğundan iş alır ve cevabı gönderir (home-ai.js).
+    if (path === "/api/home-ai/next" || path === "/api/home-ai/result") {
+      if (request.method !== "POST") return json({ ok: false, error: "POST gerekli" }, 405);
+      try {
+        const result = path === "/api/home-ai/next" ? await handleAiNext(env, request) : await handleAiResult(env, request);
+        return json(result.body, result.status);
+      } catch (error) {
+        console.error("[HOME AI]", path, error?.message || error);
+        return json({ ok: false, error: String(error && error.message || error) }, 503);
+      }
+    }
+    if (path === "/api/home-ai/health") return json(await homeAiHealth(env));
+
     // İç mekân sensörü (Xiaomi LYWSD03MMC, telefon köprüsü): kendi tablosu, hata yalıtımlı.
     if (path === "/api/indoor/events") {
       if (!env.INDOOR_EVENTS) return json({ ok: false, error: "Indoor events are not configured" }, 503);
@@ -1666,6 +1680,11 @@ export default {
           console.error("[HOME SENSOR SCHEDULED]", error && error.message || error);
         });
       }
+
+      // Evdeki telefonun cevaplamadığı soruları kapat; hatası diğer işleri etkilemez.
+      await expireAiJobs(env).catch(error => {
+        console.error("[HOME AI EXPIRE]", error && error.message || error);
+      });
 
       if (event.cron !== MONTH_END_SNAPSHOT_CRON) return;
       const target = getLocalMonthSnapshotTarget(event.scheduledTime);
