@@ -1,0 +1,81 @@
+name: Uydu ölçümü (ISTA su buharı ve iyonosfer)
+
+# İstanbul'daki IGS istasyonunun (ISTA) verisinden zenit gecikmesi ve VTEC hesaplanır, siteye gönderilir.
+# Saatlik ön değer (ultra-hızlı yörünge) ve günlük kesin değer (hızlı IGS ürünleri). Bu iş sitenin geri
+# kalanına dokunmaz: yalnızca /api/gnss/ista'ya yazar; başarısız olursa site eskisi gibi çalışır.
+
+on:
+  schedule:
+    - cron: "25 * * * *"   # her saat: ön değer
+    - cron: "40 19 * * *"  # her gün: dün ve önceki gün için kesin değer
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "prelim ya da final"
+        default: prelim
+      day:
+        description: "final için gün (YYYY-AA-GG), boşsa dün"
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gnss-ista
+  cancel-in-progress: false
+
+jobs:
+  ista:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      GNSS_INGEST_URL: https://gfs-watch-stations.muhsin-ulusoy.workers.dev/api/gnss/ista
+      GNSS_INGEST_TOKEN: ${{ secrets.INDOOR_INGEST_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --quiet "hatanaka==2.8.0" "numpy==2.1.3"
+      - name: RTKLIB önbelleği
+        id: rtk
+        uses: actions/cache@v4
+        with:
+          path: ~/rtk
+          key: rtklib-demo5-${{ runner.os }}-v1
+      - name: RTKLIB (rnx2rtkp) derle
+        if: steps.rtk.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --branch demo5 https://github.com/rtklibexplorer/RTKLIB.git /tmp/rtklib
+          make -C /tmp/rtklib/app/consapp/rnx2rtkp/gcc -j4 >/dev/null 2>&1 || make -C /tmp/rtklib/app/consapp/rnx2rtkp/gcc
+          mkdir -p ~/rtk && cp /tmp/rtklib/app/consapp/rnx2rtkp/gcc/rnx2rtkp ~/rtk/
+      - name: Anten dosyası önbelleği
+        id: atx
+        uses: actions/cache@v4
+        with:
+          path: scripts/gnss_ista/igs20.atx
+          key: igs20-atx-v1
+      - name: Anten dosyası (igs20.atx)
+        if: steps.atx.outputs.cache-hit != 'true'
+        run: |
+          curl -sfL --retry 3 -m 180 -o scripts/gnss_ista/igs20.atx https://igs.bkg.bund.de/root_ftp/IGS/station/general/igs20.atx \
+            || curl -sfL --retry 3 -m 180 -o scripts/gnss_ista/igs20.atx https://files.igs.org/pub/station/general/igs20.atx
+      - run: echo "$HOME/rtk" >> "$GITHUB_PATH"
+      - name: Ön değer (son saatler)
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'prelim' || github.event.schedule == '25 * * * *'
+        env: { GNSS_WORK: wpre }
+        run: cd scripts/gnss_ista && python3 ista_job.py prelim
+      - name: Kesin değer (elle seçilen gün)
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'final'
+        env: { GNSS_WORK: wfin, DAY: "${{ inputs.day }}" }
+        run: cd scripts/gnss_ista && python3 ista_job.py final $DAY
+      - name: Kesin değer (önceki gün ve dün)
+        if: github.event.schedule == '40 19 * * *'
+        run: |
+          cd scripts/gnss_ista
+          for k in 2 1; do
+            d=$(date -u -d "-$k day" +%F)
+            GNSS_WORK=wfin$k python3 ista_job.py final "$d" || echo "::warning::$d kesin değer hesaplanamadı"
+          done

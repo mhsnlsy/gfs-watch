@@ -20,6 +20,7 @@ import {
 import { ingestIndoor, getIndoorCurrent, getIndoorHistory, getIndoorSummary, isIndoorBucket } from "./indoor-sensor.js";
 import { ingestPhonePressure, getPhonePressureCurrent, getPhonePressureHistory } from "./phone-barometer.js";
 import { ingestGnssProbe, getGnssProbes } from "./gnss-probe.js";
+import { ingestGnssIsta, getGnssIsta } from "./gnss-ista.js";
 import { handleTelegramWebhook, handlePhonePoll, homeBotHealth } from "./home-bot.js";
 
 // Telefon barometresi isteğe bağlıdır: tablosu yoksa ya da okuma hata verirse Balkon MGM basıncıyla sürer.
@@ -1493,6 +1494,19 @@ export default {
         const probes = await getGnssProbes(env, url.searchParams.get("limit"));
         if (!probes.length) return json({ ok: false, error: "Henüz uydu testi yok", probes: [] }, 404);
         return json({ ok: true, probes, updated_at_utc: new Date().toISOString() });
+      } catch (error) {
+        return json({ ok: false, error: String(error && error.message || error) }, 503);
+      }
+    }
+    // Uydu ölçümü (ISTA, IGS İstanbul): Actions'ta hesaplanan ZTD/VTEC; kendi tabloları, hata yalıtımlı.
+    if (path === "/api/gnss/ista") {
+      try {
+        if (request.method === "POST") {
+          const result = await ingestGnssIsta(env, request);
+          return json(result.body, result.status);
+        }
+        const data = await getGnssIsta(env, url.searchParams.get("hours"));
+        return json({ ok: true, ...data, updated_at_utc: new Date().toISOString() });
       } catch (error) {
         return json({ ok: false, error: String(error && error.message || error) }, 503);
       }
