@@ -2814,7 +2814,11 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         is_stale:row.status==="stale"||row.is_stale===true,
         age_minutes:toNumber(row.age_minutes),
         stale_after_minutes:20,
-        sensor_battery_state:row.sensor_battery_state||null
+        sensor_battery_state:row.sensor_battery_state||null,
+        pressure_source:row.pressure_source||null,
+        pressure_source_label:row.pressure_source_label||null,
+        mgm_pressure_hpa:toNumber(row.mgm_pressure_hpa),
+        phone_pressure_age_minutes:toNumber(row.phone_pressure_age_minutes)
       };
     }
     function workerHistoryToPageSamples(rows){
