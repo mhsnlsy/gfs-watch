@@ -28,6 +28,7 @@ import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.ScrollView
 import android.widget.TextView
@@ -47,6 +48,19 @@ class MainActivity : Activity() {
     private lateinit var bulletinSwitch: Switch
     private lateinit var bulletinTimeButton: Button
     private lateinit var bulletinText: TextView
+    private lateinit var playerText: TextView
+    private lateinit var playerSeek: SeekBar
+    private lateinit var playButton: Button
+    private lateinit var speedText: TextView
+    private lateinit var voiceText: TextView
+    private var previewTts: TextToSpeech? = null
+    private var seeking = false
+    private val playerTick = object : Runnable {
+        override fun run() {
+            updatePlayer()
+            handler.postDelayed(this, 500)
+        }
+    }
     private lateinit var botSwitch: Switch
     private lateinit var botText: TextView
     private val handler = Handler(Looper.getMainLooper())
@@ -80,12 +94,20 @@ class MainActivity : Activity() {
         super.onResume()
         store.prefs.registerOnSharedPreferenceChangeListener(prefsListener)
         refresh()
+        handler.post(playerTick)
     }
 
     override fun onPause() {
         store.prefs.unregisterOnSharedPreferenceChangeListener(prefsListener)
+        handler.removeCallbacks(playerTick)
         saveFields()
         super.onPause()
+    }
+
+    override fun onDestroy() {
+        previewTts?.shutdown()
+        previewTts = null
+        super.onDestroy()
     }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
@@ -101,6 +123,13 @@ class MainActivity : Activity() {
         this.text = text
         isAllCaps = false
         setOnClickListener { onClick() }
+    }
+
+    /** Görünümleri yan yana, eşit genişlikte dizer. */
+    private fun row(vararg views: View) = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        for (view in views) addView(view, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
     }
 
     private fun buildUi(): View {
@@ -162,10 +191,50 @@ class MainActivity : Activity() {
         column.addView(bulletinSwitch)
         bulletinTimeButton = button("Saat") { pickBulletinTime() }
         column.addView(bulletinTimeButton)
-        column.addView(button("Şimdi dinle") { listenNow() })
-        column.addView(button("Türkçe sesi kontrol et") { openTtsSettings() })
         bulletinText = TextView(this).apply { textSize = 15f }
         column.addView(bulletinText)
+
+        column.addView(label("Oynatıcı", bold = true))
+        playerText = TextView(this).apply { textSize = 15f }
+        column.addView(playerText)
+        playerSeek = SeekBar(this).apply {
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {}
+                override fun onStartTrackingTouch(bar: SeekBar) { seeking = true }
+                override fun onStopTrackingTouch(bar: SeekBar) {
+                    seeking = false
+                    if ((BulletinService.instance?.durationMs() ?: 0) > 0) {
+                        sendPlayer(BulletinService.ACTION_SEEK) { putExtra(BulletinService.EXTRA_POSITION, bar.progress) }
+                    }
+                }
+            })
+        }
+        column.addView(playerSeek)
+        playButton = button("▶ Dinle") { sendPlayer(BulletinService.ACTION_TOGGLE) }
+        column.addView(row(
+            button("10 sn geri") { sendPlayer(BulletinService.ACTION_BACK) },
+            playButton,
+            button("10 sn ileri") { sendPlayer(BulletinService.ACTION_FORWARD) }
+        ))
+        speedText = TextView(this).apply {
+            textSize = 16f
+            gravity = Gravity.CENTER
+        }
+        column.addView(row(
+            button("Yavaşlat") { changeSpeed(-1) },
+            speedText,
+            button("Hızlandır") { changeSpeed(1) }
+        ))
+        column.addView(button("Durdur") { sendPlayer(BulletinService.ACTION_STOP) })
+
+        column.addView(label("Ses", bold = true))
+        voiceText = TextView(this).apply { textSize = 15f }
+        column.addView(voiceText)
+        column.addView(row(
+            button("Ses seç") { pickVoice() },
+            button("Sesi dene") { previewVoice() }
+        ))
+        column.addView(button("Türkçe ses indir / ayarlar") { openTtsSettings() })
 
         column.addView(label("Telegram ev botu", bold = true, size = 18f))
         column.addView(label("Dışarıdayken Telegram'dan \"ev\" yazınca iç ve dış sıcaklık, nem ve elektrik durumu gelir. Uygulama bunun için yaklaşık 30 saniyede bir sunucuya şarj durumunu bildirir. Kamera kullanılmaz."))
@@ -207,6 +276,10 @@ class MainActivity : Activity() {
         lines += if (store.bulletinEnabled && next > 0) "Sonraki okuma: ${Bulletin.stampLabel(next)}" else "Kapalı"
         if (store.bulletinStatus.isNotEmpty()) lines += "Son durum: ${store.bulletinStatus}"
         bulletinText.text = lines.joinToString("\n")
+        speedText.text = "Hız ${BulletinAudio.speedLabel(store.bulletinSpeed)}"
+        voiceText.text = if (store.bulletinVoice.isEmpty()) "Otomatik: telefondaki en doğal Türkçe ses"
+        else "Seçili: ${store.bulletinVoiceLabel.ifEmpty { store.bulletinVoice.substringAfter('|') }}"
+        updatePlayer()
         botSwitch.isChecked = store.homeBotEnabled
         val botLines = ArrayList<String>()
         botLines += if (!store.homeBotEnabled) "Kapalı" else if (!store.running) "Köprü durdurulmuş; çalışması için Başlat'a basın." else "Açık"
@@ -242,12 +315,163 @@ class MainActivity : Activity() {
     }
 
     private fun listenNow() {
+        sendPlayer(BulletinService.ACTION_SPEAK)
+    }
+
+    private fun sendPlayer(action: String, configure: Intent.() -> Unit = {}) {
+        val service = BulletinService.instance
+        val active = service != null && service.state != BulletinService.State.IDLE
+        // Çalan bülten yokken yalnızca dinleme komutları servisi başlatır.
+        if (!active && action != BulletinService.ACTION_SPEAK && action != BulletinService.ACTION_TOGGLE) return
         try {
-            startForegroundService(Intent(this, BulletinService::class.java).setAction(BulletinService.ACTION_SPEAK))
-            toast("Bülten alınıyor, birazdan okunacak")
+            BulletinService.send(this, action, configure)
+            if (!active) toast("Bülten hazırlanıyor, birazdan çalacak")
         } catch (e: Exception) {
             toast("Bülten başlatılamadı: ${e.message}")
         }
+        handler.postDelayed({ updatePlayer() }, 300)
+    }
+
+    private fun changeSpeed(direction: Int) {
+        val service = BulletinService.instance
+        if (service != null && (service.state == BulletinService.State.PLAYING || service.state == BulletinService.State.PAUSED)) {
+            sendPlayer(if (direction > 0) BulletinService.ACTION_FASTER else BulletinService.ACTION_SLOWER)
+        } else {
+            store.bulletinSpeed = BulletinAudio.stepSpeed(store.bulletinSpeed, direction)
+        }
+        handler.postDelayed({ refresh() }, 200)
+    }
+
+    private fun updatePlayer() {
+        if (!::playerText.isInitialized) return
+        val service = BulletinService.instance
+        val state = service?.state ?: BulletinService.State.IDLE
+        val position = service?.positionMs() ?: 0
+        val duration = service?.durationMs() ?: 0
+        playerText.text = when (state) {
+            BulletinService.State.IDLE -> "Hazır. Dinle'ye basınca güncel bülten çalınır."
+            BulletinService.State.PREPARING -> "Bülten hazırlanıyor…"
+            BulletinService.State.PLAYING -> "Çalıyor  ${BulletinAudio.timeLabel(position)} / ${BulletinAudio.timeLabel(duration)}"
+            BulletinService.State.PAUSED -> "Duraklatıldı  ${BulletinAudio.timeLabel(position)} / ${BulletinAudio.timeLabel(duration)}"
+            BulletinService.State.SPEAKING -> "Okunuyor (yedek yöntem; hız bir sonraki dinlemede uygulanır)"
+        } + (service?.voiceLabel?.takeIf { it.isNotEmpty() && state != BulletinService.State.IDLE }?.let { "\n$it" } ?: "")
+        playButton.text = when (state) {
+            BulletinService.State.PLAYING -> "⏸ Duraklat"
+            BulletinService.State.PAUSED -> "▶ Devam"
+            BulletinService.State.PREPARING, BulletinService.State.SPEAKING -> "…"
+            BulletinService.State.IDLE -> "▶ Dinle"
+        }
+        playerSeek.isEnabled = duration > 0
+        if (!seeking) {
+            playerSeek.max = duration.coerceAtLeast(1)
+            playerSeek.progress = if (duration > 0) position else 0
+        }
+    }
+
+    // ---- Ses seçimi ----
+
+    /** Telefondaki bütün metin okuma motorlarının kurulu Türkçe seslerini toplar. */
+    private fun loadVoices(done: (List<BulletinAudio.VoiceInfo>) -> Unit) {
+        var probe: TextToSpeech? = null
+        probe = TextToSpeech(applicationContext) { _ ->
+            handler.post {
+                val engines = try { probe?.engines.orEmpty().map { it.name to it.label } } catch (_: Exception) { emptyList() }
+                probe?.shutdown()
+                collectVoices(engines, 0, ArrayList(), done)
+            }
+        }
+    }
+
+    private fun collectVoices(
+        engines: List<Pair<String, String>>, index: Int,
+        acc: ArrayList<BulletinAudio.VoiceInfo>, done: (List<BulletinAudio.VoiceInfo>) -> Unit
+    ) {
+        if (index >= engines.size) { done(acc); return }
+        val (engine, engineLabel) = engines[index]
+        var finishedEngine = false
+        var engineTts: TextToSpeech? = null
+        val next = Runnable {
+            if (finishedEngine) return@Runnable
+            finishedEngine = true
+            try { engineTts?.shutdown() } catch (_: Exception) {}
+            collectVoices(engines, index + 1, acc, done)
+        }
+        engineTts = TextToSpeech(applicationContext, { status ->
+            handler.post {
+                if (finishedEngine) return@post
+                if (status == TextToSpeech.SUCCESS) {
+                    try {
+                        acc += engineTts?.voices.orEmpty()
+                            .map { BulletinService.toInfo(it, engine, engineLabel) }
+                            .filter { it.language == "tr" && it.installed }
+                    } catch (_: Exception) {}
+                }
+                next.run()
+            }
+        }, engine)
+        // Yanıt vermeyen motor listeyi kilitlemesin.
+        handler.postDelayed(next, 8000)
+    }
+
+    private fun pickVoice() {
+        toast("Türkçe sesler aranıyor…")
+        loadVoices { found ->
+            if (isFinishing) return@loadVoices
+            val voices = found.sortedWith(compareByDescending<BulletinAudio.VoiceInfo> { BulletinAudio.score(it, true) }.thenBy { it.name })
+            val labels = ArrayList<String>()
+            labels += "Otomatik (en doğal ses)"
+            val perEngine = HashMap<String, Int>()
+            val described = voices.map { v ->
+                val n = perEngine.getOrDefault(v.engine, 0)
+                perEngine[v.engine] = n + 1
+                BulletinAudio.describe(v, n)
+            }
+            labels += described
+            labels += "Daha fazla Türkçe ses indir…"
+            AlertDialog.Builder(this)
+                .setTitle(if (voices.isEmpty()) "Kurulu Türkçe ses bulunamadı" else "Bülten sesi")
+                .setItems(labels.toTypedArray()) { _, which ->
+                    when {
+                        which == 0 -> { store.bulletinVoice = ""; store.bulletinVoiceLabel = ""; previewVoice() }
+                        which == labels.lastIndex -> openTtsSettings()
+                        else -> {
+                            store.bulletinVoice = voices[which - 1].id
+                            store.bulletinVoiceLabel = described[which - 1]
+                            previewVoice()
+                        }
+                    }
+                    refresh()
+                }
+                .setNegativeButton("Vazgeç", null)
+                .show()
+        }
+    }
+
+    /** Seçili sesle kısa bir örnek cümle okur (oynatıcının hızıyla). */
+    private fun previewVoice() {
+        previewTts?.shutdown()
+        val chosen = store.bulletinVoice
+        val engine = chosen.substringBefore('|', "").ifEmpty {
+            try { packageManager.getPackageInfo(BulletinService.GOOGLE_TTS, 0); BulletinService.GOOGLE_TTS } catch (_: Exception) { "" }
+        }
+        var created: TextToSpeech? = null
+        val listener = TextToSpeech.OnInitListener { status ->
+            handler.post {
+                val t = created ?: return@post
+                if (status != TextToSpeech.SUCCESS) { toast("Ses motoru açılamadı"); return@post }
+                val label = BulletinService.engineLabel(t, engine)
+                val infos = try { t.voices.orEmpty().map { BulletinService.toInfo(it, engine, label) } } catch (_: Exception) { emptyList() }
+                val pick = infos.firstOrNull { it.id == chosen } ?: BulletinAudio.best(infos, true)
+                if (pick != null) t.voices?.firstOrNull { it.name == pick.name }?.let { t.voice = it } else t.language = BulletinService.TURKISH
+                t.setSpeechRate(BulletinAudio.clampSpeed(store.bulletinSpeed))
+                t.speak(
+                    "Günaydın. Balkonda şu an dokuz derece. Öğleden sonra yağmur bekleniyor, çıkarken şemsiyeni yanına al.",
+                    TextToSpeech.QUEUE_FLUSH, null, "preview"
+                )
+            }
+        }
+        created = if (engine.isNotEmpty()) TextToSpeech(applicationContext, listener, engine) else TextToSpeech(applicationContext, listener)
+        previewTts = created
     }
 
     private fun openTtsSettings() {
