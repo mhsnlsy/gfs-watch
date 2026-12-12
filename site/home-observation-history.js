@@ -246,7 +246,12 @@ function renderChart(v,points,hours,domain){
  const grid=[.25,.5,.75].map(f=>{const gy=(pad.t+f*(height-pad.t-pad.b)).toFixed(1);return '<line class="oh-grid" x1="'+pad.l+'" x2="'+(width-pad.r)+'" y1="'+gy+'" y2="'+gy+'"></line>';}).join("");
  const last=points[points.length-1],tickCount=6,ticks=[];
  // Etiketler eşit genişlikli sütunların ortasında durur; zamanı da sütun ortasına göre hesapla.
- for(let i=0;i<tickCount;i++){ticks.push(dateLabel(domain.t0+(domain.t1-domain.t0)*(i+.5)/tickCount,hours,true));}
+ for(let i=0;i<tickCount;i++){
+  const tickTime=domain.t0+(domain.t1-domain.t0)*(i+.5)/tickCount;
+  // 1-hour rainfall labels are anchored to whole TSİ hours, never arbitrary minutes such as :50.
+  const labelTime=v.id==="precipitation1h"?Math.round(tickTime/3600000)*3600000:tickTime;
+  ticks.push(dateLabel(labelTime,hours,true));
+ }
  return '<article class="oh-chart" style="--chart-color:'+v.color+'"><div class="oh-chart-head"><div class="oh-chart-name"><span class="oh-chart-dot" style="background:'+v.color+'"></span>'+esc(v.label)+'</div><div class="oh-value">'+fmt(last.value,v.digits)+' '+v.unit+'</div></div>'+
  '<div class="oh-graph"><svg viewBox="0 0 '+width+' '+height+'" preserveAspectRatio="none" role="img" aria-label="'+esc(v.label)+' history chart">'+grid+'<path class="oh-line" d="'+path+'"></path><line class="oh-crosshair" x1="0" y1="'+pad.t+'" x2="0" y2="'+(height-pad.b)+'" opacity="0"></line>'+points.map(p=>{const px=x(epoch(p)),py=y(p.value),time=dateLabel(p.time,hours,false),value=fmt(p.value,v.digits)+" "+v.unit;return '<circle class="oh-point" cx="'+px.toFixed(2)+'" cy="'+py.toFixed(2)+'" r="8" tabindex="0" data-time="'+esc(time)+'" data-value="'+esc(value)+'" data-epoch="'+new Date(p.time).getTime()+'" aria-label="'+esc(time)+" · "+esc(value)+'"></circle>';}).join("")+'</svg><div class="oh-chart-tooltip" aria-hidden="true"></div></div>'+
  '<div class="oh-range">Lowest '+fmt(min,v.digits)+' · Highest '+fmt(max,v.digits)+' '+v.unit+'</div><div class="oh-axis">'+ticks.map(t=>'<span>'+esc(t)+'</span>').join("")+'</div></article>';
