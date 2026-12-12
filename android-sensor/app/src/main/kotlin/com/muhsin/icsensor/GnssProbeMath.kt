@@ -168,6 +168,26 @@ object GnssProbeMath {
     /** Ölçümler bu oranın üstünde geçerli fazla gelirse taşıyıcı faz "var" sayılır. */
     const val ADR_MIN_SHARE = 20
 
+    /**
+     * Su buharı hesabı (statik PPP) için faz en az yarım saat kopmadan izlenmeli. Fazlı uydu başına
+     * dakikada bundan sık kopma (≈ 5 dakikada bir) olursa bu konumda hesap yapılamaz.
+     */
+    const val MAX_SLIPS_PER_SAT_MINUTE = 0.2
+
+    /** Bundan az uydu görülürse ölçüm için gökyüzü yetersizdir (konum için en az 4 uydu gerekir). */
+    const val MIN_SATELLITES = 4
+
+    /** Ortanca sinyal gücü bunun altındaysa sinyal zayıf sayılır (açık gökyüzünde telefonlar ~35–45 dB-Hz). */
+    const val WEAK_CN0_DBHZ = 30.0
+
+    fun slipsPerSatMinute(stats: BandStats, durationSeconds: Long): Double {
+        val sats = stats.adrSats.size
+        if (sats == 0 || durationSeconds <= 0) return 0.0
+        return stats.cycleSlips / (sats * durationSeconds / 60.0)
+    }
+
+    fun oneDecimal(value: Double): String = "%.1f".format(java.util.Locale.ROOT, value).replace('.', ',')
+
     fun verdict(t: Tally, durationSeconds: Long): Verdict {
         val lines = ArrayList<String>()
         val total = t.totalMeasurements()
@@ -176,10 +196,12 @@ object GnssProbeMath {
                 STATUS_NOT_SUPPORTED -> "Telefon ham uydu ölçümü vermiyor (Android 'desteklenmiyor' dedi)."
                 STATUS_LOCATION_DISABLED -> "Konum kapalı olduğu için ölçüm gelmedi. Konumu açıp testi yeniden başlatın."
                 else -> if (t.statusSeenMax == 0) "Hiç uydu görülmedi. Telefonu balkona ya da açık pencerenin önüne koyup yeniden deneyin."
+                else if (t.statusSeenMax < MIN_SATELLITES) "Yalnızca ${t.statusSeenMax} uydu görüldü; ölçüm için yetmez. Telefonu balkona ya da açık pencerenin önüne koyup yeniden deneyin."
                 else "Uydular görüldü ama ham ölçüm gelmedi; telefon büyük ihtimalle ham ölçüm vermiyor."
             }
             lines += why
-            val raw = if (t.measurementStatus == STATUS_NOT_SUPPORTED || (t.statusSeenMax > 0 && t.measurementStatus != STATUS_LOCATION_DISABLED)) "no" else "unknown"
+            val enoughSky = t.statusSeenMax >= MIN_SATELLITES
+            val raw = if (t.measurementStatus == STATUS_NOT_SUPPORTED || (enoughSky && t.measurementStatus != STATUS_LOCATION_DISABLED)) "no" else "unknown"
             return Verdict(raw, "unknown", "unknown", "unknown", "unknown", "unknown", "unknown", lines)
         }
         val l1 = t.l1()
@@ -200,11 +222,16 @@ object GnssProbeMath {
         if (dual == "yes") lines += if (phaseL5 == "yes") "L5 taşıyıcı faz: var (%$l5Share geçerli)." else "L5 taşıyıcı faz: yok."
         lines += if (continuous == "yes") "İzleme: kesintisiz." else "İzleme: aralıklı (${t.gaps} kesinti, en uzunu ${t.longestGapMs / 1000} sn)."
 
+        val slipRate = slipsPerSatMinute(l1, durationSeconds)
+        val steadyPhase = slipRate <= MAX_SLIPS_PER_SAT_MINUTE
+        val cn0 = median(l1.cn0)
+        if (cn0 != null) lines += "Sinyal gücü (ortanca): ${Math.round(cn0)} dB-Hz" + if (cn0 < WEAK_CN0_DBHZ) ", zayıf." else "."
         val iono = if (dual == "yes" && l5.pseudorangeOk > 0) "yes" else "no"
-        val vapor = if (phaseL1 == "yes" && continuous == "yes") "yes" else "no"
+        val vapor = if (phaseL1 == "yes" && continuous == "yes" && steadyPhase) "yes" else "no"
         lines += if (iono == "yes") "İyonosfer (TEC): çift frekans var, kabaca ölçülebilir."
         else "İyonosfer (TEC): ölçülemez, çünkü ikinci frekans yok."
-        lines += if (vapor == "yes") "Su buharı: telefonun verisi uygun; ama hesap için açık gökyüzü ve yakındaki bir istasyonun düzeltmesi gerekir."
+        lines += if (vapor == "yes") "Su buharı: telefonun verisi uygun görünüyor; hesap için yakındaki bir istasyonun düzeltmesi gerekir."
+        else if (phaseL1 == "yes" && !steadyPhase) "Su buharı: bu konumda hesaplanamaz; faz çok sık kopuyor (uydu başına dakikada ${oneDecimal(slipRate)} kez). Hesap için fazın en az yarım saat kopmaması gerekir."
         else if (phaseL1 == "yes") "Su buharı: faz var ama izleme kesintili; geliştirici seçeneklerinde \"GNSS ölçümlerini zorla\" açıkken yeniden denenmeli."
         else "Su buharı: hesaplanamaz, çünkü taşıyıcı faz yok."
         return Verdict("yes", phaseL1, dual, phaseL5, continuous, iono, vapor, lines)
