@@ -40,6 +40,8 @@ jobs:
           set +e
           B=https://igs.bkg.bund.de/root_ftp/IGS/products/2448
           curl -sfL -m 60 $B/IGS0OPSULT_20263441800_02D_15M_ORB.SP3.gz | gunzip > d344/ult.sp3
+          curl -sfL -m 60 $B/IGS0OPSULT_20263431800_02D_15M_ORB.SP3.gz | gunzip > d344/ultp.sp3 || curl -sfL -m 60 https://igs.bkg.bund.de/root_ftp/IGS/products/2447/IGS0OPSULT_20263431800_02D_15M_ORB.SP3.gz | gunzip > d344/ultp.sp3
+          head -1 d344/ultp.sp3
           head -2 d344/ult.sp3
           cd scripts/gnss_ista
           FIX="-e s/^ant1-postype .*/ant1-postype=xyz/ -e s/^ant1-anttype .*/ant1-anttype=*/"
@@ -54,7 +56,9 @@ jobs:
           rnx2rtkp -k brdcfix.conf -o ../../d344/brdcfix.pos ../../d344/obs.rnx ../../d344/brdc.nav 2>/dev/null
           rnx2rtkp -k ultfix.conf -o ../../d344/ultfix.pos ../../d344/obs.rnx ../../d344/brdc.nav ../../d344/ult.sp3 2>/dev/null
           rnx2rtkp -k prec.conf -o ../../d344/ultstat.pos ../../d344/obs.rnx ../../d344/brdc.nav ../../d344/ult.sp3 2>/dev/null
-          for s in prec precfix brdcfix ultfix ultstat; do echo "== $s"; tail -1 ../../d344/$s.pos; grep -c '^\$TROP' ../../d344/$s.pos.stat; done
+          rnx2rtkp -k ultfix.conf -o ../../d344/ultpfix.pos ../../d344/obs.rnx ../../d344/brdc.nav ../../d344/ultp.sp3 2>/dev/null
+          rnx2rtkp -k ultfix.conf -ts 2026/12/10 12:00:00 -o ../../d344/ultpfix12.pos ../../d344/obs.rnx ../../d344/brdc.nav ../../d344/ultp.sp3 2>/dev/null
+          for s in prec precfix brdcfix ultfix ultstat ultpfix ultpfix12; do echo "== $s"; tail -1 ../../d344/$s.pos; grep -c '^\$TROP' ../../d344/$s.pos.stat; done
       - name: Compare ZTD
         run: |
           python3 - <<'PY'
@@ -69,7 +73,7 @@ jobs:
               except FileNotFoundError: pass
               return d
           R=load("d344/prec.pos.stat")
-          names=["precfix","brdcfix","ultfix","ultstat"]
+          names=["precfix","ultfix","ultpfix","ultpfix12"]
           S={n:load(f"d344/{n}.pos.stat") for n in names}
           print("hour  ref    " + "  ".join(f"{n:>8}" for n in names))
           diffs={n:[] for n in names}
