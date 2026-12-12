@@ -222,7 +222,9 @@ function hourlyRainPoints(samples,field){
   const hour=Math.floor((sampleTime+3*3600000)/3600000);
   const previous=hourly.get(hour);
   if(!previous||sampleTime>previous.sampleTime){
-   hourly.set(hour,{time:sample.bucket_utc,value,sampleTime});
+   // Represent the selected reading at the start of its TSİ hourly slot.
+   // This keeps both the plotted step and its tooltip aligned to :00.
+   hourly.set(hour,{time:new Date(hour*3600000-3*3600000).toISOString(),value,sampleTime});
   }
  });
  return [...hourly.values()].sort((a,b)=>a.sampleTime-b.sampleTime).map(({time,value})=>({time,value}));
