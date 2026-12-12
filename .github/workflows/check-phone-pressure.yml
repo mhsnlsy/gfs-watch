@@ -18,6 +18,12 @@ jobs:
       - name: Phone pressure current and history
         run: |
           set -uo pipefail
+          page="$(curl --silent --max-time 25 "https://istanbulunhavasi.com/?check=$(date +%s)" || true)"
+          echo "== live home page script: $(printf '%s' "$page" | grep -o 'home-app.js?v=[^"&]*' | head -1)"
+          js="$(curl --silent --max-time 25 "https://istanbulunhavasi.com/home-app.js?check=$(date +%s)" || true)"
+          echo "== live home-app.js carries pressure_source mapping: $(printf '%s' "$js" | grep -c 'pressure_source:row.pressure_source')"
+          code="$(curl --silent --max-time 25 -o "$RUNNER_TEMP/site.json" -w '%{http_code}' "https://istanbulunhavasi.com/api/stations/balkon?check=$(date +%s)" || echo 000)"
+          echo "== site /api/stations/balkon HTTP $code source=$(node -e 'try{const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));console.log(d.station&&d.station.pressure_source, d.station&&d.station.actual_station_pressure_hpa)}catch(e){console.log("unreadable")}' "$RUNNER_TEMP/site.json")"
           for path in "pressure" "stations/balkon"; do
             sep='?'; case "$path" in *\?*) sep='&';; esac
             code="$(curl --silent --show-error --max-time 25 -o "$RUNNER_TEMP/out.json" -w '%{http_code}' "$STATIONS_API/$path${sep}check=$(date +%s)" || echo 000)"
