@@ -1225,6 +1225,16 @@ const worker = {
       );
     }
 
+    // Uydu ölçümü (ISTA): IGS İstanbul istasyonundan su buharı ve iyonosfer, istasyon Worker'ında.
+    if (path === "/api/gnss/ista") {
+      return callService(
+        env.STATIONS,
+        request,
+        path,
+        "https://gfs-watch-stations.muhsin-ulusoy.workers.dev"
+      );
+    }
+
     // Uydu testi (Sensör Köprüsü): telefonun ham GNSS ölçümü özeti istasyon Worker'ında.
     if (path === "/api/gnss/probe") {
       return callService(

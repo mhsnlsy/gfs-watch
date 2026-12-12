@@ -47,7 +47,7 @@ jobs:
           cache: pip
 
       - name: Validate Python syntax
-        run: python -m py_compile main.py scripts/fetch_istanbul_gfs_meteopt.py scripts/build_istanbul_gfs_publication.py scripts/send_canonical_istanbul_gfs_telegram.py scripts/fetch_ecmwf_eps.py scripts/test_ecmwf_eps.py scripts/test_ecmwf_ui.py scripts/test_notification_pipeline.py scripts/test_850hpa_history.py scripts/poll_istanbul_gfs_10min.py scripts/backfill_gfs_wind_direction.py scripts/test_gfs_wind_direction.py scripts/test_gfs_report_chart_theme.py scripts/test_station_schema.py
+        run: python -m py_compile main.py scripts/fetch_istanbul_gfs_meteopt.py scripts/build_istanbul_gfs_publication.py scripts/send_canonical_istanbul_gfs_telegram.py scripts/fetch_ecmwf_eps.py scripts/test_ecmwf_eps.py scripts/test_ecmwf_ui.py scripts/test_notification_pipeline.py scripts/test_850hpa_history.py scripts/poll_istanbul_gfs_10min.py scripts/backfill_gfs_wind_direction.py scripts/test_gfs_wind_direction.py scripts/test_gfs_report_chart_theme.py scripts/test_station_schema.py scripts/test_gnss_ista.py scripts/gnss_ista/ista_job.py scripts/gnss_ista/tec.py scripts/gnss_ista/merge_obs.py
 
       - name: Run offline and UI contract smoke tests
         run: |
@@ -58,6 +58,7 @@ jobs:
           python scripts/test_gfs_wind_direction.py
           python scripts/test_gfs_report_chart_theme.py
           python scripts/test_station_schema.py
+          python scripts/test_gnss_ista.py
 
   workers:
     name: Worker + station contracts
@@ -89,6 +90,7 @@ jobs:
           node scripts/test_home_sensor.mjs
           node scripts/test_balkon_station.mjs
           node scripts/test_gnss_probe.mjs
+          node scripts/test_gnss_ista.mjs
           node --check site/home-app.js
 
       - name: Test ENKA camera overlay fallback

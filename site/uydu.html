@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="theme-color" content="#0b1218">
+<title>Uydu ölçümü · İstanbul'un üstündeki su buharı ve iyonosfer</title>
+<link rel="icon" href="/favicon-192x192.png">
+<style>
+*{box-sizing:border-box}
+:root{--bg:#0b1218;--panel:#121c24;--line:#22303b;--text:#eef2f5;--muted:#93a4b1;--pwv:#4fb3ff;--tec:#f2a541;--grid:#1d2933}
+@media (prefers-color-scheme:light){:root{--bg:#f4f6f8;--panel:#fff;--line:#dfe5ea;--text:#13202a;--muted:#5d6f7c;--pwv:#1479c9;--tec:#c27306;--grid:#edf1f4}}
+html,body{margin:0;background:var(--bg);color:var(--text)}
+body{font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+main{max-width:960px;margin:0 auto}
+a{color:inherit}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+h1{font-size:clamp(20px,4.6vw,30px);margin:0;font-weight:650;letter-spacing:-.01em}
+.back{color:var(--muted);text-decoration:none;font-size:14px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.k{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;font-weight:600}
+.v{font-size:clamp(30px,8vw,44px);font-weight:300;line-height:1.1;font-variant-numeric:tabular-nums;margin:4px 0 2px}
+.v small{font-size:.42em;color:var(--muted);margin-left:4px}
+.s{font-size:14px;color:var(--muted)}
+.chart{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 12px 6px;margin-bottom:14px}
+.chart h2{font-size:15px;margin:2px 4px 6px;font-weight:600}
+.chart svg{display:block;width:100%;height:auto}
+.legend{display:flex;gap:14px;font-size:13px;color:var(--muted);margin:2px 4px 6px;flex-wrap:wrap}
+.legend i{display:inline-block;width:22px;height:0;border-top:2.5px solid currentColor;vertical-align:middle;margin-right:6px}
+.legend i.on{border-top-style:dashed}
+.ranges{display:flex;gap:8px;margin:0 0 12px}
+.ranges button{font:inherit;font-size:14px;padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--text);cursor:pointer}
+.ranges button[aria-pressed=true]{border-color:var(--pwv);color:var(--pwv)}
+.note{font-size:14.5px;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+.note p{margin:.4em 0}
+.note b{color:var(--text);font-weight:600}
+#state{font-size:14px;color:var(--muted);margin:0 0 12px}
+text{fill:var(--muted);font-size:11px;font-family:inherit}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Uydu ölçümü</h1>
+    <a class="back" href="/">istanbulunhavasi.com</a>
+  </header>
+  <p id="state">Yükleniyor…</p>
+  <div class="cards">
+    <div class="card"><div class="k">Su buharı</div><div class="v" id="pwv">–<small>mm</small></div><div class="s" id="pwvSub">Gökyüzündeki suyun tamamı yağmura dönse birikecek su</div></div>
+    <div class="card"><div class="k">İyonosfer</div><div class="v" id="tec">–<small>TECU</small></div><div class="s" id="tecSub">İstanbul'un üstündeki elektron yoğunluğu</div></div>
+  </div>
+  <div class="ranges" role="group" aria-label="Süre">
+    <button data-h="24" aria-pressed="false">24 saat</button>
+    <button data-h="72" aria-pressed="true">3 gün</button>
+    <button data-h="168" aria-pressed="false">7 gün</button>
+  </div>
+  <section class="chart">
+    <h2>Su buharı (mm)</h2>
+    <div class="legend"><span style="color:var(--pwv)"><i></i>kesin</span><span style="color:var(--pwv)"><i class="on"></i>ön değer</span></div>
+    <svg id="cPwv" viewBox="0 0 900 260" role="img" aria-label="Su buharı grafiği"></svg>
+  </section>
+  <section class="chart">
+    <h2>İyonosfer (TECU)</h2>
+    <div class="legend"><span style="color:var(--tec)"><i></i>kesin</span><span style="color:var(--tec)"><i class="on"></i>ön değer</span></div>
+    <svg id="cTec" viewBox="0 0 900 260" role="img" aria-label="İyonosfer grafiği"></svg>
+  </section>
+  <div class="note">
+    <p><b>Nasıl ölçülüyor?</b> GPS uydularının sinyali atmosferden geçerken yavaşlar. İstanbul'daki uluslararası IGS istasyonu ISTA'nın kayıtlarından bu gecikme hesaplanır. Gecikmenin havanın ağırlığından gelen kısmı Eyüpsultan istasyonunun basıncıyla çıkarılır; kalan kısım su buharından gelir.</p>
+    <p><b>Ön değer</b> her saat, tahmini uydu yörüngeleriyle hesaplanır (yaklaşık ±1–2 mm su buharı). <b>Kesin değer</b> ertesi gün, IGS'nin ölçülmüş yörüngeleriyle yeniden hesaplanır ve ön değerin yerine geçer (yaklaşık ±1 mm).</p>
+    <p><b>İyonosfer</b> iki GPS frekansının farkından bulunur. 1 TECU, metrekarede 10¹⁶ elektron demektir; gündüz güneşle yükselir, gece düşer. Güneş fırtınalarında birden artar.</p>
+    <p id="src">Veri: IGS, BKG arşivi (ISTA00TUR). Hesap: RTKLIB.</p>
+  </div>
+</main>
+<script>
+(function () {
+  "use strict";
+  var NS = "http://www.w3.org/2000/svg";
+  var hours = 72;
+  var fmtTime = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" });
+  var fmtDay = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", day: "numeric", month: "short" });
+  var fmtFull = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+
+  function el(name, attrs, parent) {
+    var n = document.createElementNS(NS, name);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+  function niceStep(span) {
+    var raw = span / 4, p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p;
+    return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p;
+  }
+  function draw(svg, points, key, qkey, color, t0, t1) {
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    var W = 900, H = 260, L = 44, R = 12, T = 10, B = 28;
+    var vals = points.filter(function (p) { return p[key] !== null; });
+    if (!vals.length) {
+      var tx = el("text", { x: W / 2, y: H / 2, "text-anchor": "middle" }, svg);
+      tx.textContent = "Bu aralıkta veri yok";
+      return;
+    }
+    var lo = Math.min.apply(null, vals.map(function (p) { return p[key]; }));
+    var hi = Math.max.apply(null, vals.map(function (p) { return p[key]; }));
+    if (hi - lo < 2) { var mid = (hi + lo) / 2; lo = mid - 1; hi = mid + 1; }
+    var step = niceStep(hi - lo);
+    lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+    var x = function (t) { return L + (t - t0) / (t1 - t0) * (W - L - R); };
+    var y = function (v) { return T + (hi - v) / (hi - lo) * (H - T - B); };
+    for (var v = lo; v <= hi + 1e-9; v += step) {
+      el("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: "var(--grid)", "stroke-width": 1 }, svg);
+      var lt = el("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end" }, svg);
+      lt.textContent = Math.round(v * 10) / 10;
+    }
+    var tickH = hours <= 24 ? 3 : hours <= 72 ? 12 : 24;
+    var first = Math.ceil(t0 / (tickH * 3600000)) * tickH * 3600000;
+    for (var t = first; t <= t1; t += tickH * 3600000) {
+      el("line", { x1: x(t), x2: x(t), y1: T, y2: H - B, stroke: "var(--grid)", "stroke-width": 1 }, svg);
+      var d = new Date(t), label = hours <= 24 || d.getUTCHours() !== 21 ? fmtTime.format(d) : fmtDay.format(d);
+      var bt = el("text", { x: x(t), y: H - 9, "text-anchor": "middle" }, svg);
+      bt.textContent = label;
+    }
+    // Ardışık noktaları kaliteye göre kesik/düz parçalara böl; 45 dakikadan uzun boşlukta çizgiyi kopar.
+    var seg = null, prev = null;
+    function flush() {
+      if (seg && seg.pts.length > 1) {
+        el("polyline", { points: seg.pts.join(" "), fill: "none", stroke: color, "stroke-width": 2.2,
+          "stroke-linejoin": "round", "stroke-dasharray": seg.q === "kesin" ? "" : "6 4" }, svg);
+      } else if (seg && seg.pts.length === 1) {
+        var xy = seg.pts[0].split(",");
+        el("circle", { cx: xy[0], cy: xy[1], r: 2.2, fill: color }, svg);
+      }
+    }
+    vals.forEach(function (p) {
+      var t = Date.parse(p.t), q = p[qkey] === "kesin" ? "kesin" : "on", xy = x(t).toFixed(1) + "," + y(p[key]).toFixed(1);
+      if (!seg || seg.q !== q || (prev && t - prev > 45 * 60000)) {
+        var join = seg && prev && t - prev <= 45 * 60000 ? seg.pts[seg.pts.length - 1] : null;
+        flush();
+        seg = { q: q, pts: join ? [join] : [] };
+      }
+      seg.pts.push(xy);
+      prev = t;
+    });
+    flush();
+  }
+  function setCard(id, subId, p, key, unit, digits) {
+    var node = document.getElementById(id);
+    node.innerHTML = "";
+    node.appendChild(document.createTextNode(p ? p[key].toFixed(digits).replace(".", ",") : "–"));
+    var sm = document.createElement("small"); sm.textContent = unit; node.appendChild(sm);
+    if (p) document.getElementById(subId).textContent = fmtFull.format(new Date(p.t)) + (p.q === "kesin" ? " · kesin" : " · ön değer");
+  }
+  function load() {
+    var state = document.getElementById("state");
+    fetch("/api/gnss/ista?hours=" + hours, { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (!data || !data.ok) throw new Error((data && data.error) || "veri alınamadı");
+        var pts = data.points || [];
+        var t1 = Date.now(), t0 = t1 - hours * 3600000;
+        draw(document.getElementById("cPwv"), pts, "pwv_mm", "ztd_quality", "var(--pwv)", t0, t1);
+        draw(document.getElementById("cTec"), pts, "vtec_tecu", "vtec_quality", "var(--tec)", t0, t1);
+        var lp = null, lt = null;
+        for (var i = pts.length - 1; i >= 0 && (!lp || !lt); i--) {
+          if (!lp && pts[i].pwv_mm !== null) lp = { t: pts[i].t, v: pts[i].pwv_mm, q: pts[i].ztd_quality };
+          if (!lt && pts[i].vtec_tecu !== null) lt = { t: pts[i].t, v: pts[i].vtec_tecu, q: pts[i].vtec_quality };
+        }
+        setCard("pwv", "pwvSub", lp, "v", "mm", 1);
+        setCard("tec", "tecSub", lt, "v", "TECU", 1);
+        var run = data.runs && data.runs[0];
+        state.textContent = pts.length
+          ? "Son hesap: " + (run ? fmtFull.format(new Date(run.received_at_utc)) : "–") + ". Saatte bir güncellenir; ISTA verisi yaklaşık bir saat gecikmeli gelir."
+          : "Henüz hesaplanmış veri yok; ilk değerler bir saat içinde gelir.";
+      })
+      .catch(function (e) { state.textContent = "Veri yüklenemedi: " + e.message; });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll(".ranges button"), function (b) {
+    b.addEventListener("click", function () {
+      hours = Number(b.getAttribute("data-h"));
+      Array.prototype.forEach.call(document.querySelectorAll(".ranges button"), function (o) { o.setAttribute("aria-pressed", String(o === b)); });
+      load();
+    });
+  });
+  load();
+  setInterval(load, 10 * 60000);
+})();
+</script>
+</body>
+</html>
