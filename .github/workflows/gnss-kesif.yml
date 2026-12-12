@@ -32,10 +32,13 @@ jobs:
       - name: Run three solutions
         run: |
           cd scripts/gnss_ista
-          sed -e 's/^pos1-sateph .*/pos1-sateph        =precise/' -e 's/^pos1-posopt1 .*/pos1-posopt1       =on/' -e 's/^pos1-navsys .*/pos1-navsys        =1/' -e 's/^pos1-soltype .*/pos1-soltype       =combined/' ppp.conf > prec.conf
+          sed -e 's/^pos1-sateph .*/pos1-sateph        =precise/' -e 's/^pos1-posopt1 .*/pos1-posopt1       =on/' -e 's/^pos1-navsys .*/pos1-navsys        =1/' ppp.conf > prec.conf
           sed -e 's/^pos1-navsys .*/pos1-navsys        =1/' ppp.conf > brdc_g.conf
           cp ppp.conf brdc_ge.conf
-          rnx2rtkp -k prec.conf -o ../../d344/prec.pos ../../d344/obs.rnx ../../d344/*MN.rnx ../../d344/rap.sp3 ../../d344/rap.clk 2>/dev/null
+          set +e
+          head -5 ../../d344/rap.clk; head -3 ../../d344/rap.sp3
+          rnx2rtkp -x 2 -k prec.conf -o ../../d344/prec.pos ../../d344/obs.rnx ../../d344/*MN.rnx ../../d344/rap.sp3 ../../d344/rap.clk 2>&1 | grep -v "^processing" | tail -5
+          ls ../../d344/*.trace 2>/dev/null; tail -30 ../../d344/prec.pos.trace 2>/dev/null; grep -m20 -i "error\|no \|fail" ../../d344/prec.pos.trace 2>/dev/null
           rnx2rtkp -k brdc_g.conf -o ../../d344/brdc_g.pos ../../d344/obs.rnx ../../d344/*MN.rnx 2>/dev/null
           rnx2rtkp -k brdc_ge.conf -o ../../d344/brdc_ge.pos ../../d344/obs.rnx ../../d344/*MN.rnx 2>/dev/null
           for s in prec brdc_g brdc_ge; do echo "== $s"; tail -1 ../../d344/$s.pos; grep -c '^\$TROP' ../../d344/$s.pos.stat; done
