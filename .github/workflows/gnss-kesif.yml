@@ -1,0 +1,25 @@
+name: GNSS kesif (gecici)
+on:
+  push:
+    branches: [gnss-kesif]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: List archives
+        run: |
+          set +e
+          Y=$(date -u +%Y); D=$(date -u +%j); H=$(date -u -d '-2 hour' +%H)
+          W=$(( ( $(date -u +%s) - $(date -u -d 1980-01-06 +%s) ) / 604800 ))
+          echo "Y=$Y D=$D H=$H W=$W"
+          for u in \
+            "https://igs.bkg.bund.de/root_ftp/IGS/nrt/$D/$H/" \
+            "https://igs.bkg.bund.de/root_ftp/IGS/obs/$Y/$D/" \
+            "https://igs.bkg.bund.de/root_ftp/IGS/products/$W/" \
+            "https://igs.bkg.bund.de/root_ftp/IGS/products/mgex/$W/" \
+            "https://igs.bkg.bund.de/root_ftp/IGS/BRDC/$Y/$D/" ; do
+            echo "=================== $u"
+            curl -sL -m 40 "$u" -o page.html -w "HTTP %{http_code} size %{size_download}\n"
+            sed 's/<[^>]*>/ /g' page.html | tr -s ' ' '\n' | grep -iE 'ISTA|ULT|RAP|CLK|ION|BIA|DCB|BRDC|SP3|TRO' | sort -u | head -60
+          done
