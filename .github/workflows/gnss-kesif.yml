@@ -21,7 +21,13 @@ jobs:
         run: |
           python3 scripts/gnss_ista/fetch_ista.py d344 24 2026-12-10T23
           python3 scripts/gnss_ista/merge_obs.py d344/obs.rnx d344/*MO.rnx
-          cat d344/*MN.rnx > /dev/null
+          curl -sfL -m 60 https://igs.bkg.bund.de/root_ftp/IGS/BRDC/2026/344/BRDC00WRD_R_20263440000_01D_MN.rnx.gz | gunzip > d344/brdc.nav
+          rm d344/*MN.rnx
+          echo "--- BRDC 346 listing"; curl -sL -m 40 https://igs.bkg.bund.de/root_ftp/IGS/BRDC/2026/346/ | sed 's/<[^>]*>/ /g' | grep -i brdc
+          H=$(date -u -d '-1 hour' +%H); D=$(date -u +%j)
+          echo "--- nrt $D/$H nav files"; curl -sL -m 40 https://igs.bkg.bund.de/root_ftp/IGS/nrt/$D/$H/ | sed 's/<[^>]*>/ /g' | tr -s ' ' '\n' | grep -E "MN|BRDC|_GN|_EN" | head -20
+          curl -sL -m 40 https://igs.bkg.bund.de/root_ftp/IGS/nrt/$D/$H/ | sed 's/<[^>]*>/ /g' | tr -s ' ' '\n' | grep -c "MN.rnx"
+          echo "--- BRDC dir root"; curl -sL -m 40 https://igs.bkg.bund.de/root_ftp/IGS/BRDC/ | sed 's/<[^>]*>/ /g' | tr -s ' ' '\n' | head -20
           B=https://igs.bkg.bund.de/root_ftp/IGS/products/2448
           curl -sfL -m 60 $B/IGS0OPSRAP_20263440000_01D_15M_ORB.SP3.gz | gunzip > d344/rap.sp3
           curl -sfL -m 60 $B/IGS0OPSRAP_20263440000_01D_05M_CLK.CLK.gz | gunzip > d344/rap.clk
@@ -37,10 +43,10 @@ jobs:
           cp ppp.conf brdc_ge.conf
           set +e
           head -5 ../../d344/rap.clk; head -3 ../../d344/rap.sp3
-          rnx2rtkp -x 2 -k prec.conf -o ../../d344/prec.pos ../../d344/obs.rnx ../../d344/*MN.rnx ../../d344/rap.sp3 ../../d344/rap.clk 2>&1 | grep -v "^processing" | tail -5
+          rnx2rtkp -x 2 -k prec.conf -o ../../d344/prec.pos ../../d344/obs.rnx ../../d344/brdc.nav ../../d344/rap.sp3 ../../d344/rap.clk 2>&1 | grep -v "^processing" | tail -5
           ls ../../d344/*.trace 2>/dev/null; tail -30 ../../d344/prec.pos.trace 2>/dev/null; grep -m20 -i "error\|no \|fail" ../../d344/prec.pos.trace 2>/dev/null
-          rnx2rtkp -k brdc_g.conf -o ../../d344/brdc_g.pos ../../d344/obs.rnx ../../d344/*MN.rnx 2>/dev/null
-          rnx2rtkp -k brdc_ge.conf -o ../../d344/brdc_ge.pos ../../d344/obs.rnx ../../d344/*MN.rnx 2>/dev/null
+          rnx2rtkp -k brdc_g.conf -o ../../d344/brdc_g.pos ../../d344/obs.rnx ../../d344/brdc.nav 2>/dev/null
+          rnx2rtkp -k brdc_ge.conf -o ../../d344/brdc_ge.pos ../../d344/obs.rnx ../../d344/brdc.nav 2>/dev/null
           for s in prec brdc_g brdc_ge; do echo "== $s"; tail -1 ../../d344/$s.pos; grep -c '^\$TROP' ../../d344/$s.pos.stat; done
       - name: Compare ZTD
         run: |
