@@ -2,50 +2,15 @@ name: AI model eval (temporary)
 on:
   push:
     branches: [ai-model-eval]
-permissions:
-  contents: read
 jobs:
-  eval:
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - label: qwen3-1.7b
-            repo: unsloth/Qwen3-1.7B-GGUF
-            kwargs: >-
-              --chat-template-kwargs '{"enable_thinking":false}'
-          - label: qwen3-4b-2507
-            repo: unsloth/Qwen3-4B-Instruct-2507-GGUF
-            kwargs: ''
-          - label: phi-4-mini
-            repo: unsloth/Phi-4-mini-instruct-GGUF
-            kwargs: ''
-          - label: qwen3-0.6b
-            repo: unsloth/Qwen3-0.6B-GGUF
-            kwargs: >-
-              --chat-template-kwargs '{"enable_thinking":false}'
+  info:
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Build llama-server
-        run: |
-          git clone --depth 1 --branch b13209 https://github.com/ggml-org/llama.cpp /tmp/llama
-          cmake -S /tmp/llama -B /tmp/llama/build -DCMAKE_BUILD_TYPE=Release -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF
-          cmake --build /tmp/llama/build --target llama-server -j 4
-      - name: Download model
-        run: |
-          f=$(python3 eval/pick.py "${{ matrix.repo }}")
-          echo "file $f"
-          curl -fsSL -o /tmp/model.gguf "https://huggingface.co/${{ matrix.repo }}/resolve/main/$f"
-          ls -la /tmp/model.gguf
-      - name: Run eval (4 threads)
-        run: |
-          /tmp/llama/build/bin/llama-server -m /tmp/model.gguf -t 4 -c 4096 --port 8080 --jinja ${{ matrix.kwargs }} > /tmp/server.log 2>&1 &
-          for i in $(seq 1 120); do curl -sf http://127.0.0.1:8080/health && break; sleep 2; done
-          python3 eval/run_eval.py 8080 "${{ matrix.label }}" eval/prompts.json
-          grep -i "error" /tmp/server.log | head -5 || true
-      - uses: actions/upload-artifact@v4
-        with:
-          name: result-${{ matrix.label }}
-          path: result-*.md
+      - run: |
+          for r in unsloth/Qwen3-4B-Instruct-2507-GGUF unsloth/Qwen3-1.7B-GGUF; do
+            curl -s "https://huggingface.co/api/models/$r" | python3 -c 'import json,sys; d=json.load(sys.stdin); print("REPO", d["id"], "SHA", d["sha"], "LICENSE", d.get("cardData",{}).get("license"))'
+            curl -s "https://huggingface.co/api/models/$r/tree/main" | python3 -c 'import json,sys
+          for f in json.load(sys.stdin):
+              p=f.get("path","")
+              if p.endswith(("Q4_0.gguf","Q4_K_M.gguf","IQ4_NL.gguf","Q3_K_M.gguf")): print("FILE", p, f.get("size"), (f.get("lfs") or {}).get("oid"))'
+          done
