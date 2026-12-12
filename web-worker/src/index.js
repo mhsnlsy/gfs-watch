@@ -1,5 +1,6 @@
 import { readKoyCoordinates } from "../../shared/koy-config.js";
 import { redactKoyResponse } from "../../shared/koy-redact.js";
+import ESKI_HARITA_PAGE from "./eski-harita-page.js";
 
 const STATION_SHARE_ROUTES = {
   "/enka": "enka",
@@ -744,6 +745,50 @@ async function koyGate(request, env, url) {
   });
 }
 
+
+// /eski-harita yalnızca sahibine açıktır. Anahtarın kendisi depoda yoktur; burada yalnızca
+// sha256("eski-harita:" + anahtar) durur. İlk giriş: /eski-harita?k=<anahtar> çerez bırakır.
+// Anahtar kaybolursa yenisi üretilip bu özet değiştirilir.
+const ESKI_HARITA_COOKIE = "eh_access";
+const ESKI_HARITA_KEY_SHA256 = "f5d184edcff6958b1fe32f01dac06a9420583cf646b7cc45acc8c6b1557b1975";
+const ESKI_HARITA_PRIVATE_HEADERS = {
+  "Cache-Control": "no-store, max-age=0",
+  "CDN-Cache-Control": "no-store",
+  "X-Robots-Tag": "noindex, nofollow",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+};
+
+async function eskiHaritaKeyValid(key) {
+  if (!key || !/^[A-Za-z0-9_-]{16,128}$/.test(key)) return false;
+  return safeEqual(await sha256Hex("eski-harita:" + key), ESKI_HARITA_KEY_SHA256);
+}
+
+async function serveEskiHarita(request, url) {
+  const key = url.searchParams.get("k");
+  if (key && await eskiHaritaKeyValid(key)) {
+    return new Response(null, {
+      status: 302,
+      headers: {
+        ...ESKI_HARITA_PRIVATE_HEADERS,
+        Location: "/eski-harita",
+        "Set-Cookie": ESKI_HARITA_COOKIE + "=" + key + "; Path=/eski-harita; Max-Age=" + KOY_COOKIE_MAX_AGE + "; HttpOnly; Secure; SameSite=Lax",
+      },
+    });
+  }
+  const cookies = request.headers.get("Cookie") || "";
+  const match = cookies.match(new RegExp("(?:^|;\\s*)" + ESKI_HARITA_COOKIE + "=([A-Za-z0-9_-]{16,128})"));
+  if (!match || !(await eskiHaritaKeyValid(match[1]))) {
+    return new Response("Not found", {
+      status: 404,
+      headers: { ...ESKI_HARITA_PRIVATE_HEADERS, "Content-Type": "text/plain; charset=utf-8" },
+    });
+  }
+  return new Response(request.method === "HEAD" ? null : ESKI_HARITA_PAGE, {
+    status: 200,
+    headers: { ...ESKI_HARITA_PRIVATE_HEADERS, "Content-Type": "text/html; charset=utf-8" },
+  });
+}
+
 const worker = {
   async scheduled(controller, env, ctx) {
     const now = new Date(controller.scheduledTime || Date.now());
@@ -828,6 +873,11 @@ const worker = {
       if (target && validWeatherShareId(shareId)) {
         return serveDirectAlertSharePage(request, env, url, shareId, target);
       }
+    }
+
+    if (path === "/eski-harita" || path === "/eski-harita/" || path === "/eski-harita.html") {
+      if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method not allowed", { status: 405 });
+      return serveEskiHarita(request, url);
     }
 
     if ((request.method === "GET" || request.method === "HEAD") && (path === "/koy" || path === "/koy.html")) {
