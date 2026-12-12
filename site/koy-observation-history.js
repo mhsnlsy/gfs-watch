@@ -211,6 +211,22 @@ function localDailyPrecipitation(points){
  }
  return out;
 }
+function hourlyRainPoints(samples,field){
+ const hourly=new Map();
+ (Array.isArray(samples)?samples:[]).forEach(sample=>{
+  const sampleTime=Date.parse(sample.latest_fetched_at_utc||sample.bucket_utc||"");
+  const bucketTime=Date.parse(sample.bucket_utc||"");
+  const value=val(sample[field]);
+  if(!Number.isFinite(sampleTime)||!Number.isFinite(bucketTime)||value===null)return;
+  // TSİ is UTC+3, an exact-hour offset; UTC hour buckets therefore align with TSİ.
+  const hour=Math.floor((sampleTime+3*3600000)/3600000);
+  const previous=hourly.get(hour);
+  if(!previous||sampleTime>previous.sampleTime){
+   hourly.set(hour,{time:sample.bucket_utc,value,sampleTime});
+  }
+ });
+ return [...hourly.values()].sort((a,b)=>a.sampleTime-b.sampleTime).map(({time,value})=>({time,value}));
+}
 function renderCharts(){
  if(!state.opened)return;
  const data=state.cache.get(cacheKey());
@@ -223,7 +239,7 @@ function renderCharts(){
  const times=data.samples.map(s=>new Date(s.bucket_utc).getTime()).filter(Number.isFinite);
  const t0=Math.min.apply(null,times),t1=Math.max.apply(null,times);
  const domain={t0:t0,t1:t1>t0?t1:t0+1,gapMs:bucketMinutes(state.hours)*60000*3.5};
- $("oh-charts").innerHTML=state.selected.map(id=>{const v=V.find(item=>item.id===id);if(!v)return "";let points=data.samples.map(s=>({time:s.bucket_utc,value:val(s[v.field])})).filter(p=>p.value!==null&&Number.isFinite(new Date(p.time).getTime()));if(v.id==="dailyPrecipitation")points=localDailyPrecipitation(points);return renderChart(v,points,state.hours,domain);}).join("");bindChartTooltips();
+ $("oh-charts").innerHTML=state.selected.map(id=>{const v=V.find(item=>item.id===id);if(!v)return "";let points=id==="precipitation1h"?hourlyRainPoints(data.samples,v.field):data.samples.map(s=>({time:s.bucket_utc,value:val(s[v.field])})).filter(p=>p.value!==null&&Number.isFinite(new Date(p.time).getTime()));if(v.id==="dailyPrecipitation")points=localDailyPrecipitation(points);return renderChart(v,points,state.hours,domain);}).join("");bindChartTooltips();
 }
 function renderChart(v,points,hours,domain){
  if(!points.length)return '<article class="oh-chart" style="--chart-color:'+v.color+'"><div class="oh-chart-name"><span class="oh-chart-dot" style="background:'+v.color+'"></span>'+esc(v.label)+'</div><div class="oh-empty">Bu değişken için ölçüm bulunmuyor.</div></article>';
@@ -232,9 +248,18 @@ function renderChart(v,points,hours,domain){
  const epoch=p=>new Date(p.time).getTime();
  const x=t=>pad.l+((t-domain.t0)/(domain.t1-domain.t0))*(width-pad.l-pad.r),y=value=>pad.t+(1-(value-low)/(high-low))*(height-pad.t-pad.b);
  // Veri boşluğu (örn. toplayıcı kesintisi) olduğunda çizgi iki nokta arasında düz bağlanmaz.
+ const gapMs=v.id==="precipitation1h"?90*60000:domain.gapMs;
  const segments=[];let prevT=null;
- points.forEach(p=>{const t=epoch(p);if(prevT===null||t-prevT>domain.gapMs)segments.push([]);segments[segments.length-1].push(p);prevT=t;});
- const path=segments.map(seg=>seg.length===1?("M"+x(epoch(seg[0])).toFixed(2)+" "+y(seg[0].value).toFixed(2)+" l.01 0"):seg.map((p,i)=>(i?"L":"M")+x(epoch(p)).toFixed(2)+" "+y(p.value).toFixed(2)).join(" ")).join(" ");
+ points.forEach(p=>{const t=epoch(p);if(prevT===null||t-prevT>gapMs)segments.push([]);segments[segments.length-1].push(p);prevT=t;});
+ const path=segments.map(seg=>{
+  if(seg.length===1)return "M"+x(epoch(seg[0])).toFixed(2)+" "+y(seg[0].value).toFixed(2)+" l.01 0";
+  if(v.id==="precipitation1h"){
+   let d="M"+x(epoch(seg[0])).toFixed(2)+" "+y(seg[0].value).toFixed(2);
+   for(let i=1;i<seg.length;i++)d+=" H"+x(epoch(seg[i])).toFixed(2)+" V"+y(seg[i].value).toFixed(2);
+   return d;
+  }
+  return seg.map((p,i)=>(i?"L":"M")+x(epoch(p)).toFixed(2)+" "+y(p.value).toFixed(2)).join(" ");
+ }).join(" ");
  const grid=[.25,.5,.75].map(f=>{const gy=(pad.t+f*(height-pad.t-pad.b)).toFixed(1);return '<line class="oh-grid" x1="'+pad.l+'" x2="'+(width-pad.r)+'" y1="'+gy+'" y2="'+gy+'"></line>';}).join("");
  const last=points[points.length-1],tickCount=6,ticks=[];
  // Etiketler eşit genişlikli sütunların ortasında durur; zamanı da sütun ortasına göre hesapla.
