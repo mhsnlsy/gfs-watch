@@ -4,6 +4,7 @@ import {
   getPhonePressureCurrent, usablePhonePressure, CALIBRATION_MIN_PAIRS
 } from "../station-worker/src/phone-barometer.js";
 import { buildBalkonCurrent, buildBalkonHistory } from "../station-worker/src/balkon.js";
+import { readFileSync } from "node:fs";
 
 const now = Date.parse("2026-12-11T21:00:00.000Z");
 const iso = ms => new Date(ms).toISOString();
@@ -173,5 +174,25 @@ assert.equal(hist[1].pressure_source, "phone");
 assert.equal(hist[2].pressure_hpa, 1014);      // 90 dk: taşıma süresi doldu
 // pressureSamples verilmezse eski davranış aynen sürer
 assert.equal(buildBalkonHistory(eyupRows, [], { feelsLike })[1].pressure_hpa, 1013.5);
+
+
+// ---- Site: Balkon kartı basınç kaynağını kaybetmemeli ----
+{
+  const src = readFileSync(new URL("../site/home-app.js", import.meta.url), "utf8");
+  const start = src.indexOf("function workerStationToPageStation(row)");
+  assert.ok(start > 0, "workerStationToPageStation bulunamadı");
+  let depth = 0, end = -1;
+  for (let i = src.indexOf("{", start); i < src.length; i++) {
+    if (src[i] === "{") depth++;
+    else if (src[i] === "}" && --depth === 0) { end = i + 1; break; }
+  }
+  const toPage = new Function(src.slice(start, end) + "; return workerStationToPageStation;")();
+  const page = toPage({ station_id: "BALKON-NOVATO-SHT40", pressure_hpa: 1000.1, pressure_source: "phone",
+    pressure_source_label: "Telefon barometresi", mgm_pressure_hpa: 999.9, phone_pressure_age_minutes: 12 });
+  assert.equal(page.pressure_source, "phone");
+  assert.equal(page.actual_station_pressure_hpa, 1000.1);
+  assert.equal(page.mgm_pressure_hpa, 999.9);
+  assert.equal(toPage({ station_id: "18101", pressure_hpa: 1000 }).pressure_source, null);
+}
 
 console.log("phone pressure tests passed");
