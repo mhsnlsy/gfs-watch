@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import {
   parseCommand, normalizeCommand, powerLines, buildStatusText, webhookSecret, agoTr, sinceTr,
-  handleTelegramWebhook, handlePhonePoll, homeBotHealth, HEARTBEAT_FRESH_SEC
+  handleTelegramWebhook, handlePhonePoll, homeBotHealth, HEARTBEAT_FRESH_SEC,
+  windLine, rainSummary, buildStationText, buildBalkonText, buildRainText, keyboardFor
 } from "../station-worker/src/home-bot.js";
 
 // Komutlar
@@ -51,6 +52,81 @@ assert.match(text, /⚡ Elektrik ve internet var/);
 const empty = buildStatusText({ indoor: null, balkon: null, home: null, heartbeat: null }, now);
 assert.match(empty, /henüz iç sensör verisi yok/);
 assert.match(empty, /Balkon\): veri yok/);
+
+
+// Yeni hava komutları
+assert.equal(parseCommand("balkon"), "balkon");
+assert.equal(parseCommand("/balkon"), "balkon");
+assert.equal(parseCommand("Eyüp"), "eyup");
+assert.equal(parseCommand("/eyup"), "eyup");
+assert.equal(parseCommand("eyüpsultan"), "eyup");
+assert.equal(parseCommand("KÖY"), "koy");
+assert.equal(parseCommand("/koy"), "koy");
+assert.equal(parseCommand("yağış"), "rain");
+assert.equal(parseCommand("/yagis"), "rain");
+assert.equal(parseCommand("yağıyor mu?"), "rain");
+assert.equal(parseCommand("?"), "help");
+assert.equal(parseCommand("köyde kar var mı acaba"), "unknown", "grupta sıradan cümleye karışmaz");
+
+assert.equal(windLine({ wind_speed_10m_kmh: 1 }), "Rüzgâr: sakin");
+assert.equal(windLine({ wind_speed_10m_kmh: 18.4, wind_direction_degrees: 40 }), "Rüzgâr: kuzeydoğudan (poyraz) 18 km/sa, orta");
+assert.equal(windLine({ wind_speed_10m_kmh: 55, wind_direction_degrees: 225 }), "Rüzgâr: güneybatıdan (lodos) 55 km/sa, fırtına");
+assert.equal(windLine({}), null);
+
+let rs = rainSummary({ precipitation_10m_mm: 0.3, precipitation_1h_mm: 1.2, precipitation_6h_mm: 2, precipitation_24h_mm: 5.4, temperature_2m_c: 8 });
+assert.equal(rs.state, "raining");
+assert.equal(rs.text, "🌧 Şu an yağıyor, hafif (son 10 dk 0,3 mm).");
+assert.equal(rs.totalsText, "Toplam: son 1 sa 1,2 mm · 6 sa 2,0 mm · 24 sa 5,4 mm");
+rs = rainSummary({ precipitation_10m_mm: 1.5, precipitation_1h_mm: 4, temperature_2m_c: 1 });
+assert.match(rs.text, /kuvvetli/);
+assert.match(rs.text, /kar ya da karla karışık/);
+rs = rainSummary({ precipitation_10m_mm: 0, precipitation_1h_mm: 0.6, precipitation_24h_mm: 3 });
+assert.equal(rs.state, "stopped");
+assert.match(rs.text, /Son bir saatte 0,6 mm yağdı/);
+assert.equal(rainSummary({ precipitation_10m_mm: 0, precipitation_1h_mm: 0, precipitation_24h_mm: 0 }).state, "dry");
+assert.equal(rainSummary({}).state, "unknown");
+assert.equal(rainSummary(null).state, "unknown");
+
+const eyupObs = {
+  temperature_2m_c: 7.2, feels_like_c: 5, humidity_percent: 85, wind_speed_10m_kmh: 18, wind_direction_degrees: 45,
+  pressure_hpa: 1016.24, precipitation_10m_mm: 0, precipitation_1h_mm: 0, precipitation_6h_mm: 0, precipitation_24h_mm: 0.4,
+  age_minutes: 10, status: "live", is_stale: false
+};
+let st = buildStationText(eyupObs, "📍 MGM Eyüpsultan", now);
+assert.match(st, /^📍 MGM Eyüpsultan · 01:00/);
+assert.match(st, /Sıcaklık 7,2 °C · hissedilen 5,0 °C · nem %85/);
+assert.match(st, /Rüzgâr: kuzeydoğudan \(poyraz\) 18 km\/sa, orta/);
+assert.match(st, /Basınç: 1016,2 hPa/);
+assert.match(st, /✅ Şu an yağış yok\./);
+assert.match(st, /24 sa 0,4 mm/);
+assert.match(st, /Ölçüm: 10 dk önce/);
+st = buildStationText({ ...eyupObs, age_minutes: 50, status: "stale", is_stale: true }, "🏡 Köy (MGM Çanakçı)", now);
+assert.match(st, /⚠️ Ölçüm 50 dk önce, yeni veri gelmiyor/);
+assert.match(buildStationText(null, "🏡 Köy (MGM Çanakçı)", now), /veri alınamıyor/);
+
+const balkonObs = { ...eyupObs, temperature_2m_c: 3.4, humidity_percent: 90, feels_like_c: 1.1, wet_bulb_c: 0.9,
+  pressure_source: "phone", actual_station_pressure_hpa: 1015.8, sensor_battery_percent: 15, age_minutes: 3 };
+let bt = buildBalkonText({ balkon: balkonObs, home: { has_data: true }, eyup: eyupObs }, now);
+assert.match(bt, /^🌿 Balkon · 01:00/);
+assert.match(bt, /MGM Eyüpsultan'dan 3,8 °C daha soğuk/);
+assert.match(bt, /Yaş termometre 0,9 °C: yağış olursa kar olabilir/);
+assert.match(bt, /Basınç: 1015,8 hPa \(evdeki telefon\)/);
+assert.match(bt, /✅ Şu an yağış yok\.\nRüzgâr ve yağış MGM Eyüpsultan ölçümüdür\./);
+assert.match(bt, /pili azaldı \(%15\)/);
+assert.match(buildBalkonText({ balkon: null, home: null, eyup: null }, now), /veri alınamıyor/);
+
+const rt = buildRainText({ eyup: { ...eyupObs, precipitation_10m_mm: 0.2, precipitation_1h_mm: 0.8 }, koy: null }, now);
+assert.match(rt, /^🌧 Anlık yağış · 01:00/);
+assert.match(rt, /İstanbul \(MGM Eyüpsultan, Balkon da buradan\):\n🌧 Şu an yağıyor, hafif/);
+assert.match(rt, /Köy \(MGM Çanakçı\):\nVeri alınamıyor\./);
+
+// "ev" cevabına yağış satırı yalnızca yağarken eklenir
+assert.ok(!text.includes("yağıyor"));
+assert.match(buildStatusText({ indoor: null, balkon: { ...balkonObs, precipitation_10m_mm: 0.4 }, home: null, heartbeat: null }, now), /Eyüpsultan'da şu an yağıyor/);
+
+const kb = keyboardFor("koy");
+assert.deepEqual(kb.inline_keyboard[0].map(b => b.callback_data), ["koy"]);
+assert.deepEqual(kb.inline_keyboard[1].map(b => b.callback_data), ["status", "balkon", "eyup", "rain"]);
 
 // Sahte D1 (anahtar/değer) ve sahte Telegram
 function makeEnv() {
@@ -163,6 +239,37 @@ const statusData = async () => ({ indoor: null, balkon: null, home: null });
   const { env } = makeEnv();
   const health = await homeBotHealth(env);
   assert.deepEqual(Object.keys(health).sort(), ["configured", "ok", "phone_token_configured"]);
+}
+
+
+{
+  // Hava komutları: yazıyla ve düğmeyle, doğru veriyle
+  const { env } = makeEnv();
+  const tg = makeFetch();
+  const weatherData = async () => ({ indoor: null, home: null, balkon: null,
+    eyup: { temperature_2m_c: 7, precipitation_10m_mm: 0, precipitation_1h_mm: 0, age_minutes: 5 },
+    koy: { temperature_2m_c: 1.5, precipitation_10m_mm: 0.5, precipitation_1h_mm: 2, age_minutes: 5 } });
+  let r = await handleTelegramWebhook(env, hook({ message: { chat: { id: 555, type: "supergroup" }, from: { id: 1 }, text: "köy" } }), { getStatusData: weatherData, fetchFn: tg.fn, nowMs: now });
+  assert.equal(r.body.command, "koy");
+  let sent = JSON.parse(tg.calls[0].init.body);
+  assert.match(sent.text, /^🏡 Köy \(MGM Çanakçı\)/);
+  assert.match(sent.text, /kar ya da karla karışık/);
+  assert.equal(sent.reply_markup.inline_keyboard[0][0].callback_data, "koy");
+  tg.calls.length = 0;
+  r = await handleTelegramWebhook(env, hook({ callback_query: { id: "q2", data: "rain", message: { chat: { id: 555 } } } }), { getStatusData: weatherData, fetchFn: tg.fn, nowMs: now });
+  assert.equal(r.body.command, "rain");
+  assert.match(tg.calls[0].url, /answerCallbackQuery$/);
+  sent = JSON.parse(tg.calls[1].init.body);
+  assert.match(sent.text, /Anlık yağış/);
+  tg.calls.length = 0;
+  // Bilinmeyen düğme verisi
+  r = await handleTelegramWebhook(env, hook({ callback_query: { id: "q3", data: "photo", message: { chat: { id: 555 } } } }), { getStatusData: weatherData, fetchFn: tg.fn, nowMs: now });
+  assert.equal(r.body.command, "unknown");
+  // Yabancı sohbetten hava komutu da yok sayılır
+  tg.calls.length = 0;
+  r = await handleTelegramWebhook(env, hook({ message: { chat: { id: 999 }, text: "balkon" } }), { getStatusData: weatherData, fetchFn: tg.fn, nowMs: now });
+  assert.equal(r.body.ignored, "chat");
+  assert.equal(tg.calls.length, 0);
 }
 
 console.log("home bot tests passed");
