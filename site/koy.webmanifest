@@ -1,0 +1,33 @@
+{
+  "name": "Köy Havası",
+  "short_name": "Köy Hava",
+  "id": "/koy",
+  "description": "Köy hava durumu",
+  "lang": "tr",
+  "start_url": "/koy",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#071521",
+  "theme_color": "#081827",
+  "icons": [
+    {
+      "src": "/favicon-192x192.png?v=20261108-city-icon-3",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/favicon-512x512.png?v=20261108-city-icon-3",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable-512.png?v=20261108-city-icon-3",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
