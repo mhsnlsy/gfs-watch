@@ -140,6 +140,7 @@ const phone = (path, body, token = "phone-token") => new Request("https://x" + p
   let r = await handleAiNext(env, phone("/api/home-ai/next", { ready: true, model: "Qwen3-4B", wait: 3 }),
     { nowFn: () => t, sleepFn: async ms => { slept += ms; t += ms; } });
   assert.equal(r.body.job, null);
+  assert.ok(r.body.warm.system.includes(CONTEXT_PLACEHOLDER));
   assert.ok(slept >= 3000);
   assert.equal(JSON.parse(state.get("ai_heartbeat")).model, "Qwen3-4B");
 

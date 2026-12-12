@@ -319,7 +319,8 @@ export async function handleAiNext(env, request, { nowFn = Date.now, sleepFn = s
     if (nowFn() >= deadline) break;
     await sleepFn(1500);
   }
-  return { status: 200, body: { ok: true, job: null } };
+  // İş yoksa telefon boş vaktinde soru isteminin başını önceden işler (cevap süresi kısalır).
+  return { status: 200, body: { ok: true, job: null, warm: { system: ASK_SYSTEM, context_url: CONTEXT_URL } } };
 }
 
 /** Telefonun cevabı: Telegram'a yazılır, "Düşünüyorum…" silinir. */
