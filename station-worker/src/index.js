@@ -9,6 +9,7 @@ import {
 } from "./enka-camera.js";
 import { feelsLike } from "./feels-like.js";
 import { buildBalkonCurrent, buildBalkonHistory } from "./balkon.js";
+import { buildKoyEvObservation } from "./koy-ev.js";
 import {
   collectHomeSensor,
   getHomeCurrent,
@@ -51,7 +52,10 @@ async function homeBotStatusData(env) {
   ]);
   let balkon = null;
   try { balkon = buildBalkonCurrent(eyup, home, { feelsLike, phonePressure }); } catch (_) { balkon = null; }
-  return { indoor, home, balkon, eyup, koy };
+  // "köy" komutu MGM Çanakçı'yı değil, ondan türetilen Köy Ev sanal istasyonunu gösterir.
+  let koyEv = null;
+  try { koyEv = buildKoyEvObservation(koy, feelsLike); } catch (_) { koyEv = null; }
+  return { indoor, home, balkon, eyup, koy: koyEv };
 }
 
 const STATION_DEFS = {

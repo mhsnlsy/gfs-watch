@@ -72,7 +72,7 @@ export const HELP_TEXT =
   "ev: evin durumu (içerisi, Balkon, elektrik)\n" +
   "balkon: Balkon'un anlık ölçümü\n" +
   "eyüp: MGM Eyüpsultan anlık ölçüm\n" +
-  "köy: Köy (MGM Çanakçı) anlık ölçüm\n" +
+  "köy: Köy Ev sanal istasyonu anlık ölçüm\n" +
   "yağış: hepsi için anlık yağış\n" +
   "yardım: bu liste";
 
@@ -210,7 +210,7 @@ function tempLine(obs) {
 }
 
 // Saf fonksiyon: bir MGM istasyonunun anlık ölçümü.
-export function buildStationText(obs, title, nowMs = Date.now()) {
+export function buildStationText(obs, title, nowMs = Date.now(), { note = null } = {}) {
   const lines = [`${title} · ${clockTr(nowMs)}`];
   if (!obs || num(obs.temperature_2m_c) === null) {
     lines.push("Bu istasyondan şu an veri alınamıyor.");
@@ -224,9 +224,12 @@ export function buildStationText(obs, title, nowMs = Date.now()) {
   const rain = rainSummary(obs);
   lines.push(rain.text);
   if (rain.totalsText) lines.push(rain.totalsText);
+  if (note) lines.push(note);
   lines.push(ageLine(obs, nowMs));
   return lines.join("\n");
 }
+
+export const KOY_EV_NOTE = "Sanal istasyon: MGM Çanakçı ölçümü, Köy Ev'in 363 m rakımına göre düzeltildi.";
 
 // Saf fonksiyon: Balkon'un anlık ölçümü (sıcaklık/nem sensörden, rüzgâr ve yağış MGM Eyüpsultan'dan).
 export function buildBalkonText({ balkon, home, eyup }, nowMs = Date.now()) {
@@ -278,7 +281,7 @@ export function buildRainText({ eyup, koy }, nowMs = Date.now()) {
     if (obs.is_stale === true || obs.status === "stale") lines.push(ageLine(obs, nowMs));
   };
   block("İstanbul (MGM Eyüpsultan, Balkon da buradan):", eyup);
-  block("Köy (MGM Çanakçı):", koy);
+  block("Köy Ev:", koy);
   return lines.join("\n");
 }
 
@@ -416,7 +419,7 @@ export async function handleTelegramWebhook(env, request, { getStatusData, fetch
       const data = (await getStatusData()) || {};
       const text = command === "balkon" ? buildBalkonText(data, nowMs)
         : command === "eyup" ? buildStationText(data.eyup, "📍 MGM Eyüpsultan", nowMs)
-        : command === "koy" ? buildStationText(data.koy, "🏡 Köy (MGM Çanakçı)", nowMs)
+        : command === "koy" ? buildStationText(data.koy, "🏡 Köy Ev", nowMs, { note: KOY_EV_NOTE })
         : buildRainText(data, nowMs);
       await sendText(env, text, { keyboard: command, fetchFn, threadId });
     } else if (command === "help") {

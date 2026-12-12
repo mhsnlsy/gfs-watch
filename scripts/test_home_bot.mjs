@@ -100,9 +100,9 @@ assert.match(st, /Basınç: 1016,2 hPa/);
 assert.match(st, /✅ Şu an yağış yok\./);
 assert.match(st, /24 sa 0,4 mm/);
 assert.match(st, /Ölçüm: 10 dk önce/);
-st = buildStationText({ ...eyupObs, age_minutes: 50, status: "stale", is_stale: true }, "🏡 Köy (MGM Çanakçı)", now);
+st = buildStationText({ ...eyupObs, age_minutes: 50, status: "stale", is_stale: true }, "🏡 Köy Ev", now);
 assert.match(st, /⚠️ Ölçüm 50 dk önce, yeni veri gelmiyor/);
-assert.match(buildStationText(null, "🏡 Köy (MGM Çanakçı)", now), /veri alınamıyor/);
+assert.match(buildStationText(null, "🏡 Köy Ev", now), /veri alınamıyor/);
 
 const balkonObs = { ...eyupObs, temperature_2m_c: 3.4, humidity_percent: 90, feels_like_c: 1.1, wet_bulb_c: 0.9,
   pressure_source: "phone", actual_station_pressure_hpa: 1015.8, sensor_battery_percent: 15, age_minutes: 3 };
@@ -118,7 +118,7 @@ assert.match(buildBalkonText({ balkon: null, home: null, eyup: null }, now), /ve
 const rt = buildRainText({ eyup: { ...eyupObs, precipitation_10m_mm: 0.2, precipitation_1h_mm: 0.8 }, koy: null }, now);
 assert.match(rt, /^🌧 Anlık yağış · 01:00/);
 assert.match(rt, /İstanbul \(MGM Eyüpsultan, Balkon da buradan\):\n🌧 Şu an yağıyor, hafif/);
-assert.match(rt, /Köy \(MGM Çanakçı\):\nVeri alınamıyor\./);
+assert.match(rt, /Köy Ev:\nVeri alınamıyor\./);
 
 // "ev" cevabına yağış satırı yalnızca yağarken eklenir
 assert.ok(!text.includes("yağıyor"));
@@ -252,7 +252,8 @@ const statusData = async () => ({ indoor: null, balkon: null, home: null });
   let r = await handleTelegramWebhook(env, hook({ message: { chat: { id: 555, type: "supergroup" }, from: { id: 1 }, text: "köy" } }), { getStatusData: weatherData, fetchFn: tg.fn, nowMs: now });
   assert.equal(r.body.command, "koy");
   let sent = JSON.parse(tg.calls[0].init.body);
-  assert.match(sent.text, /^🏡 Köy \(MGM Çanakçı\)/);
+  assert.match(sent.text, /^🏡 Köy Ev · /);
+  assert.match(sent.text, /Sanal istasyon: MGM Çanakçı ölçümü, Köy Ev'in 363 m rakımına göre düzeltildi\./);
   assert.match(sent.text, /kar ya da karla karışık/);
   assert.equal(sent.reply_markup.inline_keyboard[0][0].callback_data, "koy");
   tg.calls.length = 0;
@@ -270,6 +271,35 @@ const statusData = async () => ({ indoor: null, balkon: null, home: null });
   r = await handleTelegramWebhook(env, hook({ message: { chat: { id: 999 }, text: "balkon" } }), { getStatusData: weatherData, fetchFn: tg.fn, nowMs: now });
   assert.equal(r.body.ignored, "chat");
   assert.equal(tg.calls.length, 0);
+}
+
+
+// Köy Ev sanal istasyonu: site/koy.js ile aynı hesap
+{
+  const { buildKoyEvObservation } = await import("../station-worker/src/koy-ev.js");
+  const { feelsLike } = await import("../station-worker/src/feels-like.js");
+  const fs = await import("node:fs");
+  const src = fs.readFileSync(new URL("../site/koy.js", import.meta.url), "utf8");
+  const pick = (start, end) => src.slice(src.indexOf(start), src.indexOf(end, src.indexOf(start)));
+  const siteCode = pick("const HOME_ELEVATION_M", "function buildVirtualHomeHistory") +
+    pick("function feelsLike(", "/* feels-like:end */") +
+    "const num=v=>{if(v===null||v===undefined||v==='')return null;const n=Number(v);return Number.isFinite(n)?n:null};" +
+    "return buildVirtualHomeObservation;";
+  const siteBuild = new Function(siteCode)();
+  for (const sample of [
+    { temperature_2m_c: 5, humidity_percent: 90, wind_speed_10m_kmh: 12, pressure_hpa: 1018.4 },
+    { temperature_2m_c: -2.3, humidity_percent: 70, wind_speed_10m_kmh: 3, pressure_hpa: 1025 },
+    { temperature_2m_c: 18, humidity_percent: 55, wind_speed_10m_kmh: 20, pressure_hpa: null }
+  ]) {
+    const a = buildKoyEvObservation(sample, feelsLike);
+    const b = siteBuild(sample);
+    assert.equal(a.temperature_2m_c, b.temperature_2m_c);
+    assert.equal(a.pressure_hpa, b.pressure_hpa);
+    assert.equal(a.feels_like_c, b.feels_like_c);
+  }
+  assert.equal(buildKoyEvObservation({ temperature_2m_c: 5 }, feelsLike).temperature_2m_c, 3.6);
+  assert.equal(buildKoyEvObservation(null, feelsLike), null);
+  assert.equal(buildKoyEvObservation({ temperature_2m_c: null }, feelsLike), null);
 }
 
 console.log("home bot tests passed");
