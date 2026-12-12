@@ -57,6 +57,17 @@ class Store(context: Context) {
     var bulletinNext: Long
         get() = prefs.getLong("bulletin_next", 0L)
         set(v) = prefs.edit().putLong("bulletin_next", v).apply()
+    /** Oynatma hızı (ses perdesi korunur). */
+    var bulletinSpeed: Float
+        get() = prefs.getFloat("bulletin_speed", 1.0f)
+        set(v) = prefs.edit().putFloat("bulletin_speed", v).apply()
+    /** Seçili ses "motor|ses adı"; boşsa en iyi Türkçe ses kendiliğinden seçilir. */
+    var bulletinVoice: String
+        get() = prefs.getString("bulletin_voice", "") ?: ""
+        set(v) = prefs.edit().putString("bulletin_voice", v).apply()
+    var bulletinVoiceLabel: String
+        get() = prefs.getString("bulletin_voice_label", "") ?: ""
+        set(v) = prefs.edit().putString("bulletin_voice_label", v).apply()
 
     /** Telegram ev botu: 30 sn'de bir yoklama (elektrik bilgisi). */
     var homeBotEnabled: Boolean
