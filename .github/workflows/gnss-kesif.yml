@@ -5,7 +5,7 @@ on:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -17,17 +17,49 @@ jobs:
           git clone --depth 1 --branch demo5 https://github.com/rtklibexplorer/RTKLIB.git /tmp/rtklib
           make -C /tmp/rtklib/app/consapp/rnx2rtkp/gcc -j4 >/dev/null 2>&1 || make -C /tmp/rtklib/app/consapp/rnx2rtkp/gcc
           sudo cp /tmp/rtklib/app/consapp/rnx2rtkp/gcc/rnx2rtkp /usr/local/bin/
-      - name: Fetch
+      - name: Fetch day 344 + products
         run: |
-          python3 scripts/gnss_ista/fetch_ista.py work 8
-          ls work | head -40
-          head -40 $(ls work/*MO.rnx | head -1) | grep -E "ANT|APPROX|REC|SYS / # / OBS|INTERVAL"
+          python3 scripts/gnss_ista/fetch_ista.py d344 24 2026-12-10T23
+          python3 scripts/gnss_ista/merge_obs.py d344/obs.rnx d344/*MO.rnx
+          cat d344/*MN.rnx > /dev/null
+          B=https://igs.bkg.bund.de/root_ftp/IGS/products/2448
+          curl -sfL -m 60 $B/IGS0OPSRAP_20263440000_01D_15M_ORB.SP3.gz | gunzip > d344/rap.sp3
+          curl -sfL -m 60 $B/IGS0OPSRAP_20263440000_01D_05M_CLK.CLK.gz | gunzip > d344/rap.clk
+          grep -m3 "^+ " d344/rap.sp3
           curl -sfL -m 60 -o scripts/gnss_ista/igs20.atx https://igs.bkg.bund.de/root_ftp/IGS/station/general/igs20.atx || curl -sfL -m 60 -o scripts/gnss_ista/igs20.atx https://files.igs.org/pub/station/general/igs20.atx
-          ls -la scripts/gnss_ista/igs20.atx
-      - name: PPP broadcast
+          ls -la scripts/gnss_ista/igs20.atx d344 | head -60
+          grep -E "ANT # / TYPE|APPROX|ANTENNA: DELTA" d344/obs.rnx | head
+      - name: Run three solutions
         run: |
           cd scripts/gnss_ista
-          rnx2rtkp -k ppp.conf -o ../../work/brdc.pos ../../work/*MO.rnx ../../work/*MN.rnx 2>&1 | tail -3
-          tail -3 ../../work/brdc.pos
-          grep '^\$TROP' ../../work/brdc.pos.stat | awk -F, 'NR%120==1' | head -40
-          grep -c '^\$TROP' ../../work/brdc.pos.stat
+          sed -e 's/^pos1-sateph .*/pos1-sateph        =precise/' -e 's/^pos1-posopt1 .*/pos1-posopt1       =on/' -e 's/^pos1-navsys .*/pos1-navsys        =1/' -e 's/^pos1-soltype .*/pos1-soltype       =combined/' ppp.conf > prec.conf
+          sed -e 's/^pos1-navsys .*/pos1-navsys        =1/' ppp.conf > brdc_g.conf
+          cp ppp.conf brdc_ge.conf
+          rnx2rtkp -k prec.conf -o ../../d344/prec.pos ../../d344/obs.rnx ../../d344/*MN.rnx ../../d344/rap.sp3 ../../d344/rap.clk 2>/dev/null
+          rnx2rtkp -k brdc_g.conf -o ../../d344/brdc_g.pos ../../d344/obs.rnx ../../d344/*MN.rnx 2>/dev/null
+          rnx2rtkp -k brdc_ge.conf -o ../../d344/brdc_ge.pos ../../d344/obs.rnx ../../d344/*MN.rnx 2>/dev/null
+          for s in prec brdc_g brdc_ge; do echo "== $s"; tail -1 ../../d344/$s.pos; grep -c '^\$TROP' ../../d344/$s.pos.stat; done
+      - name: Compare ZTD
+        run: |
+          python3 - <<'PY'
+          import collections
+          def load(p):
+              d={}
+              for l in open(p):
+                  if l.startswith("$TROP"):
+                      f=l.split(","); tow=float(f[2])
+                      if tow%900==0: d[tow]=(float(f[5]),float(f[6]))
+              return d
+          P=load("d344/prec.pos.stat"); G=load("d344/brdc_g.pos.stat"); E=load("d344/brdc_ge.pos.stat")
+          print("tow      prec    sig   | brdcG   diff  | brdcGE  diff")
+          dg=[];de=[]
+          for t in sorted(P):
+              if t not in G or t not in E: continue
+              p=P[t][0]; g=G[t][0]; e=E[t][0]
+              h=(t%86400)/3600
+              if h>=3: dg.append(g-p); de.append(e-p)
+              if t%3600==0: print(f"{h:5.1f}h  {p:.4f} {P[t][1]:.4f} | {g:.4f} {1000*(g-p):6.1f} | {e:.4f} {1000*(e-p):6.1f}")
+          import statistics as st
+          for n,x in (("GPS brdc",dg),("GPS+GAL brdc",de)):
+              print(n, "n",len(x),"bias mm",round(1000*st.mean(x),1),"std mm",round(1000*st.pstdev(x),1),"rms mm",round(1000*(st.mean([v*v for v in x]))**0.5,1))
+          PY
