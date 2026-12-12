@@ -2,3 +2,6 @@ build/
 .gradle/
 local.properties
 *.apk
+# llama.cpp kaynağı derleme sırasında indirilir (bkz. .github/workflows/android-sensor-apk.yml)
+third_party/
+.cxx/

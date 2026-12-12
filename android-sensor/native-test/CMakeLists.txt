@@ -1,0 +1,12 @@
+# Bilgisayarda engine.cpp denemesi (CI). llama.cpp kaynağı ../third_party/llama.cpp altında olmalı.
+cmake_minimum_required(VERSION 3.22)
+project(engine_test C CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+set(GGML_NATIVE ON CACHE BOOL "" FORCE)
+set(GGML_OPENMP OFF CACHE BOOL "" FORCE)
+set(LLAMA_OPENSSL OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_COMMON OFF CACHE BOOL "" FORCE)
+add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/../third_party/llama.cpp build-llama EXCLUDE_FROM_ALL)
+add_executable(engine_test engine_test.cpp ../app/src/main/cpp/engine.cpp)
+target_link_libraries(engine_test PRIVATE llama)

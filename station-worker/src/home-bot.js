@@ -12,6 +12,7 @@
 //    anahtar). Bu çağrı aynı zamanda "hayattayım" sinyalidir: şarj durumu ve pil yüzdesi buradan gelir.
 
 import { tokenMatches, bearerToken } from "./indoor-sensor.js";
+import { routeAiMessage, enqueueAiQuestion, readAiHeartbeat, aiStatusLine, botIdFromToken } from "./home-ai.js";
 
 // Telefon 30 sn'de bir yoklar; birkaç tur kaçsa da "haber var" sayılsın diye pay bırakılır.
 export const HEARTBEAT_FRESH_SEC = 180;
@@ -74,7 +75,9 @@ export const HELP_TEXT =
   "eyüp: MGM Eyüpsultan anlık ölçüm\n" +
   "köy: Köy Ev sanal istasyonu anlık ölçüm\n" +
   "yağış: hepsi için anlık yağış\n" +
-  "yardım: bu liste";
+  "yardım: bu liste\n\n" +
+  "Evdeki telefona soru: /sor yarın şemsiye alayım mı (özel sohbette düz yazman da yeter)\n" +
+  "İspanyolca sohbet: /es ya da es: Hola…; devam etmek için cevaba yanıt ver";
 
 // ---- Metin yardımcıları ----
 
@@ -286,7 +289,7 @@ export function buildRainText({ eyup, koy }, nowMs = Date.now()) {
 }
 
 // Saf fonksiyon: toplanan veriler → "ev" cevabı.
-export function buildStatusText({ indoor, balkon, home, heartbeat }, nowMs = Date.now()) {
+export function buildStatusText({ indoor, balkon, home, heartbeat, aiHeartbeat = null }, nowMs = Date.now()) {
   const lines = [`🏠 Ev · ${clockTr(nowMs)}`];
   if (indoor && indoor.has_data) {
     const age = num(indoor.age_minutes);
@@ -309,6 +312,8 @@ export function buildStatusText({ indoor, balkon, home, heartbeat }, nowMs = Dat
   }
   if (balkon && rainSummary(balkon).state === "raining") lines.push("🌧 Eyüpsultan'da şu an yağıyor.");
   lines.push(...powerLines(heartbeat, nowMs, { homeOnline: home && home.has_data ? home.online : null }));
+  const ai = aiStatusLine(aiHeartbeat, nowMs);
+  if (ai) lines.push(ai);
   return lines.join("\n");
 }
 
@@ -385,15 +390,22 @@ export async function handleTelegramWebhook(env, request, { getStatusData, fetch
   let command = null;
   let callbackId = null;
   let threadId = null;
+  let aiRoute = null;
+  let aiMessage = null;
   if (update && update.message && typeof update.message.text === "string") {
     const msg = update.message;
     if (!isOwnChat(env, msg.chat)) return { status: 200, body: { ok: true, ignored: "chat" } };
     if (msg.from && msg.from.is_bot) return { status: 200, body: { ok: true, ignored: "bot" } };
     command = parseCommand(msg.text);
     threadId = msg.is_topic_message ? threadIdOf(msg.message_thread_id) : null;
-    // Grupta sıradan sohbete karışma: tanınmayan yazıya yalnızca "/" ile başlıyorsa yanıt ver.
     const isGroup = msg.chat && (msg.chat.type === "group" || msg.chat.type === "supergroup");
-    if (isGroup && command === "unknown" && !String(msg.text).trim().startsWith("/")) {
+    if (command === "unknown") {
+      // Tanınmayan yazı evdeki telefonun yapay zekâsına gidebilir (soru ya da İspanyolca sohbet).
+      aiRoute = routeAiMessage(msg, { botId: botIdFromToken(env.TELEGRAM_TOKEN), isGroup });
+      aiMessage = msg;
+    }
+    // Grupta sıradan sohbete karışma: tanınmayan yazıya yalnızca soruysa ya da "/" ile başlıyorsa yanıt ver.
+    if (isGroup && command === "unknown" && !aiRoute && !String(msg.text).trim().startsWith("/")) {
       return { status: 200, body: { ok: true, ignored: "chatter" } };
     }
   } else if (update && update.callback_query) {
@@ -410,23 +422,36 @@ export async function handleTelegramWebhook(env, request, { getStatusData, fetch
     return { status: 200, body: { ok: true, ignored: "type" } };
   }
 
-  try {
-    if (callbackId) await tg(env, "answerCallbackQuery", { callback_query_id: callbackId }, fetchFn).catch(() => {});
-    if (command === "status") {
-      const [data, heartbeat] = await Promise.all([getStatusData(), readState(env, "heartbeat")]);
-      await sendText(env, buildStatusText({ ...data, heartbeat }, nowMs), { keyboard: "status", fetchFn, threadId });
-    } else if (command === "balkon" || command === "eyup" || command === "koy" || command === "rain") {
+  const runCommand = async (cmd) => {
+    if (cmd === "status") {
+      const [data, heartbeat, aiHeartbeat] = await Promise.all([getStatusData(), readState(env, "heartbeat"), readAiHeartbeat(env)]);
+      await sendText(env, buildStatusText({ ...data, heartbeat, aiHeartbeat }, nowMs), { keyboard: "status", fetchFn, threadId });
+    } else if (cmd === "balkon" || cmd === "eyup" || cmd === "koy" || cmd === "rain") {
       const data = (await getStatusData()) || {};
-      const text = command === "balkon" ? buildBalkonText(data, nowMs)
-        : command === "eyup" ? buildStationText(data.eyup, "📍 MGM Eyüpsultan", nowMs)
-        : command === "koy" ? buildStationText(data.koy, "🏡 Köy Ev", nowMs, { note: KOY_EV_NOTE })
+      const text = cmd === "balkon" ? buildBalkonText(data, nowMs)
+        : cmd === "eyup" ? buildStationText(data.eyup, "📍 MGM Eyüpsultan", nowMs)
+        : cmd === "koy" ? buildStationText(data.koy, "🏡 Köy Ev", nowMs, { note: KOY_EV_NOTE })
         : buildRainText(data, nowMs);
-      await sendText(env, text, { keyboard: command, fetchFn, threadId });
-    } else if (command === "help") {
+      await sendText(env, text, { keyboard: cmd, fetchFn, threadId });
+    } else if (cmd === "help") {
       await sendText(env, HELP_TEXT, { fetchFn, threadId });
     } else {
       await sendText(env, "Bunu anlamadım. " + HELP_TEXT, { fetchFn, threadId });
     }
+  };
+
+  try {
+    if (callbackId) await tg(env, "answerCallbackQuery", { callback_query_id: callbackId }, fetchFn).catch(() => {});
+    let aiHandled = false;
+    if (aiRoute && aiRoute.kind === "usage") {
+      await sendText(env, "Sorunu komutun arkasına yaz, örneğin: /sor yarın şemsiye alayım mı", { fetchFn, threadId });
+      aiHandled = true;
+    } else if (aiRoute) {
+      const r = await enqueueAiQuestion(env, aiRoute, aiMessage, { fetchFn, nowMs, threadId, sendFallback: runCommand });
+      aiHandled = r.handled;
+      if (aiHandled) command = "ai";
+    }
+    if (!aiHandled) await runCommand(command);
   } catch (error) {
     console.error("[HOME BOT] command failed:", error?.message || error);
     try { await sendText(env, "Veriler şu an okunamadı, birazdan tekrar dener misin?", { fetchFn, threadId }); } catch (_) {}

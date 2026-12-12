@@ -61,10 +61,21 @@ class MainActivity : Activity() {
     private val playerTick = object : Runnable {
         override fun run() {
             updatePlayer()
+            // İndirme ve yapay zekâ durumu iki saniyede bir yenilenir.
+            if (++aiTickCount % 4 == 0) refreshAi()
             handler.postDelayed(this, 500)
         }
     }
     private lateinit var botSwitch: Switch
+    private lateinit var aiSwitch: Switch
+    private lateinit var aiBulletinSwitch: Switch
+    private lateinit var aiText: TextView
+    private lateinit var aiDownloadButton: Button
+    private lateinit var aiQuestionField: EditText
+    private lateinit var aiTestButton: Button
+    private lateinit var aiTestText: TextView
+    private var aiTesting = false
+    private var aiTickCount = 0
     private lateinit var botText: TextView
     private lateinit var gnssButton: Button
     private lateinit var gnssText: TextView
@@ -260,6 +271,52 @@ class MainActivity : Activity() {
         botText = TextView(this).apply { textSize = 15f }
         column.addView(botText)
 
+        column.addView(label("Yerel yapay zekâ", bold = true, size = 18f))
+        column.addView(label("Telefon, internetsiz çalışan küçük bir yapay zekâ modeliyle (${HomeAiMath.MODEL_NAME}, ücretsiz) Telegram'daki sorularını cevaplar: " +
+            "özel sohbette düz yazman yeter (\"Yarın şemsiye alayım mı?\"), grupta /sor ile sor. /es İspanyolca sohbeti başlatır; sürdürmek için cevaba yanıt ver. " +
+            "Sabah bültenini de daha doğal bir dille okuyabilir. Kısa bir cevap yaklaşık 10-30 saniye sürer. Model bir kez Wi-Fi ile indirilir (${HomeAi.gb(HomeAiMath.MODEL_BYTES)}). " +
+            "Telefon şarjda kalmalı; yapay zekâ çalışırken telefon biraz ısınabilir."))
+        aiDownloadButton = button("Modeli indir (${HomeAi.gb(HomeAiMath.MODEL_BYTES)}, Wi-Fi)") { downloadModel() }
+        column.addView(aiDownloadButton)
+        aiSwitch = Switch(this).apply {
+            text = "Yapay zekâ açık (Telegram soruları)"
+            textSize = 15f
+            setOnCheckedChangeListener { _, checked ->
+                if (checked == store.aiEnabled) return@setOnCheckedChangeListener
+                if (checked && !HomeAi.modelReady(this@MainActivity)) {
+                    isChecked = false
+                    toast("Önce modeli indirin.")
+                    return@setOnCheckedChangeListener
+                }
+                store.aiEnabled = checked
+                if (checked) {
+                    if (!store.running) toast("Köprü durdurulmuş; çalışması için Başlat'a basın.")
+                    refreshService()
+                } else {
+                    HomeAi.stop()
+                }
+                refresh()
+            }
+        }
+        column.addView(aiSwitch)
+        aiBulletinSwitch = Switch(this).apply {
+            text = "Sabah bültenini yapay zekâ yazsın"
+            textSize = 15f
+            setOnCheckedChangeListener { _, checked -> store.aiBulletin = checked }
+        }
+        column.addView(aiBulletinSwitch)
+        aiText = TextView(this).apply { textSize = 15f }
+        column.addView(aiText)
+        aiQuestionField = EditText(this).apply {
+            setText("Yarın şemsiye alayım mı?")
+            inputType = InputType.TYPE_CLASS_TEXT
+        }
+        column.addView(aiQuestionField)
+        aiTestButton = button("Telefonun yapay zekâsına sor (dene)") { testAi() }
+        column.addView(aiTestButton)
+        aiTestText = TextView(this).apply { textSize = 15f }
+        column.addView(aiTestText)
+
         column.addView(label("Uydu testi", bold = true, size = 18f))
         column.addView(label("Telefonun GPS çipinin ham uydu ölçümü verip vermediğini 5 dakikada sınar: L1 ve L5 taşıyıcı faz, ikinci frekans ve hangi uydu sistemlerini gördüğü. Havadaki su buharı ve iyonosfer ölçümü bunlara bağlı. Test sırasında telefonu balkona ya da açık bir pencerenin önüne koyun ve bu ekranı açık bırakın. Konum izni ister; sonuç siteye de gönderilir."))
         gnssButton = button("Uydu testini başlat (5 dakika)") { toggleGnssTest() }
@@ -300,10 +357,60 @@ class MainActivity : Activity() {
         botLines += if (!store.homeBotEnabled) "Kapalı" else if (!store.running) "Köprü durdurulmuş; çalışması için Başlat'a basın." else "Açık"
         if (store.botStatus.isNotEmpty()) botLines += "Son yoklama: ${store.botStatus}"
         botText.text = botLines.joinToString("\n")
+        refreshAi()
         if (gnssProbe?.running != true) {
             gnssButton.text = "Uydu testini başlat (5 dakika)"
             gnssText.text = store.gnssResult.ifEmpty { "Henüz test yapılmadı." }
         }
+    }
+
+    // ---- Yerel yapay zekâ ----
+
+    private fun refreshAi() {
+        if (!::aiText.isInitialized) return
+        val ready = HomeAi.modelReady(this)
+        val download = HomeAi.downloadState(this)
+        aiDownloadButton.visibility = if (ready) View.GONE else View.VISIBLE
+        aiDownloadButton.text = if (store.aiDownloadId > 0) "İndirmeyi yeniden başlat" else "Modeli indir (${HomeAi.gb(HomeAiMath.MODEL_BYTES)}, Wi-Fi)"
+        aiSwitch.isChecked = store.aiEnabled
+        aiBulletinSwitch.isChecked = store.aiBulletin
+        val lines = ArrayList<String>()
+        lines += "Model: $download"
+        lines += when {
+            !store.aiEnabled -> "Kapalı"
+            !store.running -> "Köprü durdurulmuş; çalışması için Başlat'a basın."
+            HomeAi.busy.isNotEmpty() -> "Çalışıyor: ${HomeAi.busy}"
+            else -> "Açık"
+        }
+        if (store.aiStatus.isNotEmpty()) lines += "Durum: ${store.aiStatus}"
+        if (store.aiLast.isNotEmpty()) lines += "Son soru: ${store.aiLast}"
+        if (store.aiBulletin && store.aiBulletinStatus.isNotEmpty()) lines += "Bülten: ${store.aiBulletinStatus}"
+        aiText.text = lines.joinToString("\n")
+        aiTestButton.isEnabled = ready && !aiTesting
+        aiTestButton.text = if (aiTesting) "Düşünüyor…" else "Telefonun yapay zekâsına sor (dene)"
+    }
+
+    private fun downloadModel() {
+        val problem = try { HomeAi.startDownload(this) } catch (e: Exception) { "İndirme başlatılamadı: ${e.message}" }
+        toast(problem ?: "İndirme başladı. Wi-Fi'ye bağlı kalın; bildirimden izleyebilirsiniz.")
+        refreshAi()
+    }
+
+    private fun testAi() {
+        val question = aiQuestionField.text.toString().trim()
+        if (question.isEmpty() || aiTesting) return
+        aiTesting = true
+        aiTestText.text = "Düşünüyor… İlk soruda model belleğe yüklenir, bu bir dakika kadar sürebilir."
+        refreshAi()
+        val system = store.aiAskSystem.ifEmpty { HomeAiMath.ASK_SYSTEM_DEFAULT }
+        Thread {
+            val answer = try { HomeAi.tryQuestion(this, system, question) } catch (e: Throwable) { "Hata: ${e.message}" }
+            runOnUiThread {
+                aiTesting = false
+                aiTestText.text = answer
+                refreshAi()
+            }
+        }.apply { isDaemon = true }.start()
     }
 
     // ---- Uydu testi (ham GNSS ölçümleri) ----

@@ -147,7 +147,8 @@ class BulletinService : Service() {
         store.bulletinStatus = "Bülten alınıyor…"
         executor.execute {
             val fetched = try {
-                Bulletin.fetchText()
+                // Sabah için yapay zekânın az önce yazdığı doğal metin varsa o okunur, yoksa şablon.
+                HomeAi.bulletinTextFor(this, Bulletin.fetchText())
             } catch (e: Exception) {
                 store.bulletinStatus = "Bülten alınamadı (${e.message}); kısa uyarı okunuyor"
                 "Günaydın. Bugünün hava bülteni şu an alınamadı. İnternet bağlantısını kontrol et."
