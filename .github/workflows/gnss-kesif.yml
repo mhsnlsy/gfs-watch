@@ -5,21 +5,29 @@ on:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
-      - name: List archives
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --quiet "hatanaka==2.8.0" "numpy==2.1.3"
+      - name: Build RTKLIB demo5
         run: |
-          set +e
-          Y=$(date -u +%Y); D=$(date -u +%j); H=$(date -u -d '-2 hour' +%H)
-          W=$(( ( $(date -u +%s) - $(date -u -d 1980-01-06 +%s) ) / 604800 ))
-          echo "Y=$Y D=$D H=$H W=$W"
-          for u in \
-            "https://igs.bkg.bund.de/root_ftp/IGS/nrt/$D/$H/" \
-            "https://igs.bkg.bund.de/root_ftp/IGS/obs/$Y/$D/" \
-            "https://igs.bkg.bund.de/root_ftp/IGS/products/$W/" \
-            "https://igs.bkg.bund.de/root_ftp/IGS/products/mgex/$W/" \
-            "https://igs.bkg.bund.de/root_ftp/IGS/BRDC/$Y/$D/" ; do
-            echo "=================== $u"
-            curl -sL -m 40 "$u" -o page.html -w "HTTP %{http_code} size %{size_download}\n"
-            sed 's/<[^>]*>/ /g' page.html | tr -s ' ' '\n' | grep -iE 'ISTA|ULT|RAP|CLK|ION|BIA|DCB|BRDC|SP3|TRO' | sort -u | head -60
-          done
+          git clone --depth 1 --branch demo5 https://github.com/rtklibexplorer/RTKLIB.git /tmp/rtklib
+          make -C /tmp/rtklib/app/consapp/rnx2rtkp/gcc -j4 >/dev/null 2>&1 || make -C /tmp/rtklib/app/consapp/rnx2rtkp/gcc
+          sudo cp /tmp/rtklib/app/consapp/rnx2rtkp/gcc/rnx2rtkp /usr/local/bin/
+      - name: Fetch
+        run: |
+          python3 scripts/gnss_ista/fetch_ista.py work 8
+          ls work | head -40
+          head -40 $(ls work/*MO.rnx | head -1) | grep -E "ANT|APPROX|REC|SYS / # / OBS|INTERVAL"
+          curl -sfL -m 60 -o scripts/gnss_ista/igs20.atx https://igs.bkg.bund.de/root_ftp/IGS/station/general/igs20.atx || curl -sfL -m 60 -o scripts/gnss_ista/igs20.atx https://files.igs.org/pub/station/general/igs20.atx
+          ls -la scripts/gnss_ista/igs20.atx
+      - name: PPP broadcast
+        run: |
+          cd scripts/gnss_ista
+          rnx2rtkp -k ppp.conf -o ../../work/brdc.pos ../../work/*MO.rnx ../../work/*MN.rnx 2>&1 | tail -3
+          tail -3 ../../work/brdc.pos
+          grep '^\$TROP' ../../work/brdc.pos.stat | awk -F, 'NR%120==1' | head -40
+          grep -c '^\$TROP' ../../work/brdc.pos.stat
