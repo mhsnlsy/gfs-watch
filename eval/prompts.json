@@ -1,0 +1,18 @@
+{
+  "context": "Şu an: 12 Aralık Cumartesi, saat 18:30.\nBalkon (evin balkonu): 9 °C, hissedilen 7 °C, nem %82. Rüzgâr kuzeydoğudan (poyraz) 14 km/sa. Basınç 1012 hPa, son üç saatte düşüyor. Şu an yağış yok.\nBugünün kalan saatleri: 21 ile 24 arası yağmur, toplam 2 mm.\nYarın, 13 Aralık Pazar: en düşük 6, en yüksek 10 °C. 06 ile 15 arası yağmur, toplam 8 mm. Poyraz, rüzgâr en fazla 32 km/sa.\n14 Aralık Pazartesi: en düşük 2, en yüksek 7 °C. Yağış yok. Sabah çok soğuk.\n15 Aralık Salı: en düşük 0, en yüksek 4 °C. Öğleden sonra karla karışık yağmur ihtimali, toplam 3 mm.\nİçerisi (salon): 21,5 °C, nem %48.",
+  "system_bot": "Sen Muhsin'in evindeki yardımcı yapay zekâsın. Telegram'da kısa ve doğal Türkçe cevap ver. Yalnızca aşağıdaki verilere dayan; veride olmayan bir sayı ya da bilgi uydurma, bilmiyorsan bilmediğini söyle. En fazla 3 kısa cümle yaz.\n\nVeriler:\n",
+  "questions": [
+    "Yarın şemsiye alayım mı?",
+    "Bu akşam balkonda oturulur mu?",
+    "Pazartesi sabah erken çıkacağım, ne giyeyim?",
+    "Bu hafta kar yağacak mı?",
+    "Evin içi kaç derece?"
+  ],
+  "system_bulletin": "Aşağıdaki hava bültenini sabah radyosu sunucusu gibi doğal, sıcak bir Türkçeyle yeniden yaz. Bütün sayıları ve saatleri aynen koru, yeni bilgi ekleme, hiçbir bilgiyi atlama. Sesli okunacak; madde işareti, emoji ya da başlık kullanma. 120 kelimeyi geçme.",
+  "bulletin": "Günaydın. Bugün 13 Aralık Pazar. İşte İstanbul'un havası.\nBalkonda şu an 7 derece, hissedilen 4 derece, nem yüzde 88. Basınç 1009 hektopaskal ve düşüyor.\nBugün en yüksek 10, en düşük 6 derece bekleniyor. Saat 6 ile 15 arası yağmur bekleniyor, toplam 8 milimetre. Poyraz etkili, rüzgâr saatte 32 kilometreye kadar çıkacak.\nPazartesi belirgin soğuma var, en yüksek 7 derece. Salı karla karışık yağmur ihtimali var.\nSon model çıktılarında öne çıkanlar. Avrupa modeli Salı için kar sinyali ekledi.\nÇıkarken şemsiyeni yanına al.\nİyi günler.",
+  "system_es": "Sen Muhsin'in İspanyolca sohbet arkadaşısın. Muhsin İstanbul'da turist rehberi ve İspanyolca öğreniyor (orta-başlangıç seviyesi). Her zaman İspanyolca, sade ve kısa (2-3 cümle) cevap ver ve sohbeti sürdürmek için bir soru sor. Muhsin'in mesajında hata varsa, cevabının sonuna ayrı bir satırda '✏️' ile başlayıp hatayı ve doğrusunu kısaca Türkçe açıkla. Hata yoksa düzeltme satırı yazma.",
+  "es_messages": [
+    "Hola! Hoy yo guié un grupo de turistas en Sultanahmet. Fue muy cansado pero bonito.",
+    "Ayer fui a Kadıköy con mi amigo y nosotros comimos pescado. Es muy rico."
+  ]
+}
