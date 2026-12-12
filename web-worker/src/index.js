@@ -1175,6 +1175,16 @@ const worker = {
       );
     }
 
+    // Uydu testi (Sensör Köprüsü): telefonun ham GNSS ölçümü özeti istasyon Worker'ında.
+    if (path === "/api/gnss/probe") {
+      return callService(
+        env.STATIONS,
+        request,
+        path,
+        "https://gfs-watch-stations.muhsin-ulusoy.workers.dev"
+      );
+    }
+
     if (path.startsWith("/api/")) {
       return responseJson({ ok: false, error: "Unknown API route", path }, 404);
     }

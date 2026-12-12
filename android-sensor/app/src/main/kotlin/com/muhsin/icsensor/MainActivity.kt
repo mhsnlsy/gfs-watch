@@ -25,6 +25,7 @@ import android.speech.tts.TextToSpeech
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
+import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -33,6 +34,8 @@ import android.widget.Switch
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 
 /** Tek ekranlı ayar ve durum arayüzü (bilerek kod ile kurulur; XML düzeni ve ek bağımlılık yok). */
 @SuppressLint("MissingPermission")
@@ -63,6 +66,9 @@ class MainActivity : Activity() {
     }
     private lateinit var botSwitch: Switch
     private lateinit var botText: TextView
+    private lateinit var gnssButton: Button
+    private lateinit var gnssText: TextView
+    private var gnssProbe: GnssProbe? = null
     private val handler = Handler(Looper.getMainLooper())
     private var scanning = false
 
@@ -105,6 +111,8 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        gnssProbe?.cancel()
+        gnssProbe = null
         previewTts?.shutdown()
         previewTts = null
         super.onDestroy()
@@ -252,6 +260,13 @@ class MainActivity : Activity() {
         botText = TextView(this).apply { textSize = 15f }
         column.addView(botText)
 
+        column.addView(label("Uydu testi", bold = true, size = 18f))
+        column.addView(label("Telefonun GPS çipinin ham uydu ölçümü verip vermediğini 5 dakikada sınar: L1 ve L5 taşıyıcı faz, ikinci frekans ve hangi uydu sistemlerini gördüğü. Havadaki su buharı ve iyonosfer ölçümü bunlara bağlı. Test sırasında telefonu balkona ya da açık bir pencerenin önüne koyun ve bu ekranı açık bırakın. Konum izni ister; sonuç siteye de gönderilir."))
+        gnssButton = button("Uydu testini başlat (5 dakika)") { toggleGnssTest() }
+        column.addView(gnssButton)
+        gnssText = TextView(this).apply { textSize = 15f }
+        column.addView(gnssText)
+
         return ScrollView(this).apply { addView(column) }
     }
 
@@ -285,6 +300,81 @@ class MainActivity : Activity() {
         botLines += if (!store.homeBotEnabled) "Kapalı" else if (!store.running) "Köprü durdurulmuş; çalışması için Başlat'a basın." else "Açık"
         if (store.botStatus.isNotEmpty()) botLines += "Son yoklama: ${store.botStatus}"
         botText.text = botLines.joinToString("\n")
+        if (gnssProbe?.running != true) {
+            gnssButton.text = "Uydu testini başlat (5 dakika)"
+            gnssText.text = store.gnssResult.ifEmpty { "Henüz test yapılmadı." }
+        }
+    }
+
+    // ---- Uydu testi (ham GNSS ölçümleri) ----
+
+    private fun toggleGnssTest() {
+        val probe = gnssProbe
+        if (probe != null && probe.running) {
+            probe.cancel()
+            gnssProbe = null
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            toast("Uydu testi durduruldu")
+            refresh()
+            return
+        }
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(
+                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+                REQUEST_LOCATION
+            )
+            return
+        }
+        startGnssTest()
+    }
+
+    private fun startGnssTest() {
+        saveFields()
+        val probe = GnssProbe(
+            this,
+            GNSS_TEST_MS,
+            onProgress = { line -> runOnUiThread { gnssText.text = line } },
+            onDone = { json, verdict -> runOnUiThread { gnssFinished(json, verdict) } }
+        )
+        if (!probe.start()) {
+            toast("Konum kapalı; açıp testi yeniden başlatın")
+            try { startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) } catch (_: Exception) {}
+            return
+        }
+        gnssProbe = probe
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        gnssButton.text = "Testi durdur"
+        gnssText.text = "Başladı; uydular aranıyor…"
+    }
+
+    private fun gnssFinished(json: org.json.JSONObject, verdict: GnssProbeMath.Verdict) {
+        gnssProbe = null
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        val stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd.MM HH:mm"))
+        val body = "Son test: $stamp\n" + verdict.lines.joinToString("\n")
+        val token = store.token
+        val url = store.url
+        if (token.isEmpty() || !url.startsWith("https://")) {
+            store.gnssResult = "$body\nSiteye gönderilmedi: gönderim anahtarı/adresi eksik."
+            refresh()
+            return
+        }
+        store.gnssResult = "$body\nSiteye gönderiliyor…"
+        refresh()
+        Thread {
+            val note = try {
+                val (code, _) = Uploader.postForBody(GnssProbeMath.probeUrl(url), token, json.toString())
+                when (code) {
+                    in 200..299 -> "Sonuç siteye gönderildi."
+                    401 -> "Siteye gönderilemedi: anahtar reddedildi (401)."
+                    404 -> "Siteye gönderilemedi: sunucuda henüz yok (404)."
+                    else -> "Siteye gönderilemedi (HTTP $code)."
+                }
+            } catch (e: Exception) {
+                "Siteye gönderilemedi: ${e.message ?: "ağ hatası"}"
+            }
+            store.gnssResult = "$body\n$note"
+        }.start()
     }
 
     // ---- Telegram ev botu ----
@@ -527,6 +617,11 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_LOCATION) {
+            if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) startGnssTest()
+            else toast("Hassas konum izni verilmedi; uydu testi yapılamaz")
+            return
+        }
         if (requestCode != REQUEST_PERMISSIONS) return
         // Bildirim izni isteğe bağlıdır; Bluetooth izinleri zorunludur.
         val bluetoothDenied = permissions.indices.any {
@@ -664,5 +759,7 @@ class MainActivity : Activity() {
     companion object {
         const val ACTION_LISTEN = "com.muhsin.icsensor.BULLETIN_LISTEN"
         private const val REQUEST_PERMISSIONS = 42
+        private const val REQUEST_LOCATION = 43
+        private const val GNSS_TEST_MS = 5 * 60 * 1000L
     }
 }

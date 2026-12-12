@@ -19,6 +19,7 @@ import {
 } from "./home-sensor.js";
 import { ingestIndoor, getIndoorCurrent, getIndoorHistory, getIndoorSummary, isIndoorBucket } from "./indoor-sensor.js";
 import { ingestPhonePressure, getPhonePressureCurrent, getPhonePressureHistory } from "./phone-barometer.js";
+import { ingestGnssProbe, getGnssProbes } from "./gnss-probe.js";
 import { handleTelegramWebhook, handlePhonePoll, homeBotHealth } from "./home-bot.js";
 
 // Telefon barometresi isteğe bağlıdır: tablosu yoksa ya da okuma hata verirse Balkon MGM basıncıyla sürer.
@@ -1478,6 +1479,20 @@ export default {
       try {
         const result = await ingestIndoor(env, request);
         return json(result.body, result.status);
+      } catch (error) {
+        return json({ ok: false, error: String(error && error.message || error) }, 503);
+      }
+    }
+    // Uydu testi (Sensör Köprüsü): telefonun ham GNSS ölçümü özeti; kendi tablosu, hata yalıtımlı.
+    if (path === "/api/gnss/probe") {
+      try {
+        if (request.method === "POST") {
+          const result = await ingestGnssProbe(env, request);
+          return json(result.body, result.status);
+        }
+        const probes = await getGnssProbes(env, url.searchParams.get("limit"));
+        if (!probes.length) return json({ ok: false, error: "Henüz uydu testi yok", probes: [] }, 404);
+        return json({ ok: true, probes, updated_at_utc: new Date().toISOString() });
       } catch (error) {
         return json({ ok: false, error: String(error && error.message || error) }, 503);
       }

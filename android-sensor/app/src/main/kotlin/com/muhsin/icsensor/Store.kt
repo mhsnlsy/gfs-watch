@@ -78,6 +78,11 @@ class Store(context: Context) {
         get() = prefs.getString("bot_status", "") ?: ""
         set(v) = prefs.edit().putString("bot_status", v).apply()
 
+    /** Son uydu testinin ekranda gösterilen sonucu. */
+    var gnssResult: String
+        get() = prefs.getString("gnss_result", "") ?: ""
+        set(v) = prefs.edit().putString("gnss_result", v).apply()
+
     private fun readQueue(key: String): JSONArray =
         try { JSONArray(prefs.getString(key, "[]")) } catch (_: Exception) { JSONArray() }
 
