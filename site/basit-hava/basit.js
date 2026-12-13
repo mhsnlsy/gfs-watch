@@ -37,7 +37,7 @@
   }
 
   async function download() {
-    const aifs = await request("ecmwf_aifs025_single", "temperature_2m,relative_humidity_2m,apparent_temperature,cloud_cover,sunshine_duration,wind_speed_10m,wind_direction_10m", "sunrise,sunset");
+    const aifs = await request("ecmwf_aifs025_single", "temperature_2m,relative_humidity_2m,apparent_temperature,cloud_cover,wind_speed_10m,wind_direction_10m", "sunrise,sunset");
     // Yüksek çözünürlüklü saatlik IFS; alınamazsa 0,25° açık veri.
     const rainFields = "precipitation,snowfall,cloud_cover";
     let ifs;
@@ -92,13 +92,12 @@
       const rain = next === undefined ? null : num(r.precipitation?.[next]);
       const snow = next === undefined ? 0 : num(r.snowfall?.[next]) || 0;
       const cloud = num(a.cloud_cover?.[i]) ?? (here === undefined ? null : num(r.cloud_cover?.[here]));
-      const sunshineSeconds = num(a.sunshine_duration?.[i]);
       const rh = num(a.relative_humidity_2m?.[i]), wind = num(a.wind_speed_10m?.[i]);
       const s = sunByKey.get(dayKeyLocal(ms));
       const mid = ms + 1800000;
       const isDay = s ? mid > s.rise && mid < s.set : true;
       const twilight = s ? Math.min(Math.abs(mid - s.rise), Math.abs(mid - s.set)) < 2700000 : false;
-      hours.push({ ms, temp, rain, snow, cloud, sunshineSeconds, rh, wb: wetBulb(temp, rh), wind, dir: num(a.wind_direction_10m?.[i]), feels: num(a.apparent_temperature?.[i]) ?? apparent(temp, rh, wind), isDay, twilight });
+      hours.push({ ms, temp, rain, snow, cloud, rh, wb: wetBulb(temp, rh), wind, dir: num(a.wind_direction_10m?.[i]), feels: num(a.apparent_temperature?.[i]) ?? apparent(temp, rh, wind), isDay, twilight });
     });
     // "Kuvvetli yağmur": sitenin ortak kuralı, 3 saatlik dilimde 5,25 mm (MGM'nin 12 saatte 21 mm sınırının dörtte biri).
     // Saatlik değer ECMWF IFS'tir; etiket, o saati ortalayan 3 saatlik toplama bakar.
@@ -354,66 +353,11 @@
     const lowest = Math.min(...shown.slice(0, 24).map(h => h.temp));
     $("lead").textContent = L.lead(rainSentence(), deg(lowest));
     const total = shown.slice(0, 24).reduce((sum, h) => sum + (h.rain || 0), 0);
-    // Bu sayfanın tahmin saatleri UTC saat tabanını TSİ olarak gösterir.
-    // Bu nedenle gün anahtarı ve 16:00 eşiği de dayKey/clock + tableNow ile hesaplanır.
-    const forecastNow = tableNow();
-    const todayKey = dayKey(forecastNow);
-    const afterSunsetCutoff = Number(clock(forecastNow).slice(0, 2)) >= 16;
-    const localForecastDays = new Map();
-    data.hours.forEach(h => {
-      const key = dayKey(h.ms);
-      if (h.ms < forecastNow || key < todayKey || (afterSunsetCutoff && key === todayKey)) return;
-      if (!localForecastDays.has(key)) localForecastDays.set(key, []);
-      localForecastDays.get(key).push(h);
-    });
-    let sunny = null;
-    for (const [key, list] of localForecastDays) {
-      // Kapalı gün içindeki kısa açılmalar yetmez: gün geneli de güneşli olmalı.
-      const daylight = list.filter(h => h.isDay);
-      const cloudSamples = daylight.map(h => h.cloud).filter(v => v !== null);
-      const meanDaylightCloud = cloudSamples.length
-        ? cloudSamples.reduce((sum, value) => sum + value, 0) / cloudSamples.length
-        : 100;
-      const totalSunshineHours = daylight.reduce(
-        (sum, h) => sum + (h.sunshineSeconds === null ? 0 : h.sunshineSeconds), 0
-      ) / 3600;
-      // Gün ortalaması bulutluluk ≤%55 ve toplam güneşlenme ≥3 saat değilse bu günü atla.
-      if (daylight.length < 6 || meanDaylightCloud > 55 || totalSunshineHours < 3) continue;
-
-      // Ayrıca en az 3 ardışık gündüz saatinde ≥20 dk güneş, bulut ≤%55 ve yağış ≤0,1 mm ara.
-      let windowHours = [];
-      for (const h of daylight) {
-        const sunnyEnough = h.sunshineSeconds !== null && h.sunshineSeconds >= 1200 &&
-          h.cloud !== null && h.cloud <= 55;
-        const dryEnough = h.rain !== null && h.rain <= 0.1;
-        if (!sunnyEnough || !dryEnough) {
-          windowHours = [];
-          continue;
-        }
-        if (windowHours.length && h.ms - windowHours[windowHours.length - 1].ms !== 3600000) {
-          windowHours = [];
-        }
-        windowHours.push(h);
-        if (windowHours.length >= 3) {
-          const first = windowHours[0];
-          const last = windowHours[windowHours.length - 1];
-          sunny = {
-            key,
-            ms: list[0].ms,
-            startMs: first.ms,
-            endMs: last.ms + 3600000
-          };
-          break;
-        }
-      }
-      if (sunny) break;
-    }
     const today = data.days[todayIndex], tomorrow = data.days[todayIndex + 1];
     const diff = tomorrow ? Math.round((tomorrow.max - today.max) * 10) / 10 : null;
     const gust = shown.slice(0, 24).reduce((best, h) => ((h.wind || 0) > (best.wind || 0) ? h : best));
     const slides = [
       [total >= 0.2 ? L.umbrellaYes : L.umbrellaNo, L.umbrellaText(mm(total))],
-      [L.sunnyTitle, sunny ? L.sunnyYes(weekdayLocal(sunny.ms), fmtLocal(sunny.ms, { day: "numeric", month: "long" }), clockLocal(sunny.startMs), clockLocal(sunny.endMs)) : L.sunnyNo],
       [L.tomorrowTitle, diff === null ? L.noData : diff === 0 ? L.sameMax : L.diffText(dec(Math.abs(diff)), diff > 0)],
       [L.windTitle, L.windText(weekday(gust.ms), clock(gust.ms), windName(gust.dir), Math.round(gust.wind || 0))],
     ];
