@@ -202,6 +202,8 @@ document.addEventListener("DOMContentLoaded", () => {
 .climate-longterm-section .climate-long-title{margin-top:17px}
 .climate-years,.climate-rank{margin-top:12px;background:rgba(18,39,58,.78);border:1px solid rgba(170,207,220,.045);border-radius:17px;padding:17px 18px}
 .climate-years[hidden],.climate-rank[hidden]{display:none}
+#baraj-card .value{font:800 28px/1 Manrope,sans-serif;margin-top:7px;color:#e8eef2}
+#baraj-card .small{font-size:10px;color:#8299a7;margin-top:8px}
 .climate-years-chart{position:relative;display:flex;align-items:flex-end;gap:2px;height:96px;margin-top:12px}
 .climate-year-bar{flex:1 1 0;min-width:0;border-radius:2px 2px 0 0;background:#3f6f86}
 .climate-year-bar.is-above{background:#c98b4a}.climate-year-bar.is-below{background:#4a86a8}
@@ -859,6 +861,12 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
       <div id="climate-rank-list"></div>
     </div>
 
+    <div class="climate-rank" id="baraj-card" hidden>
+      <div class="label">Baraj doluluk oranı</div>
+      <div class="value" id="baraj-value">%—</div>
+      <div class="small" id="baraj-note">Kaynak: İSKİ</div>
+    </div>
+
     </div>
 
   </div>
@@ -913,6 +921,7 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
     <script src="./air-quality.js?v=20261209-gizli-koordinat-1" defer></script>
     <script src="./sea-card.js?v=20261206-deniz-1" defer></script>
     <script src="./push-subscribe.js?v=20261206-push-2" defer></script>
+    <script src="./baraj-card.js?v=20261213-1" defer></script>
     <script src="./climate-insights.js?v=20261206-ins-4" defer></script>
     <script src="./koy-climate.js?v=20261209-gizli-koordinat-1&app=1.6.1" defer></script>
     <script src="./home-observation-history.js?v=20261212-rain-hourly-step-3&app=1.6.1" defer></script>
