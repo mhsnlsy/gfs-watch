@@ -10,6 +10,12 @@ on:
     paths:
       - ".github/workflows/baraj-doluluk.yml"
       - "scripts/update_baraj_doluluk.py"
+      - "scripts/read_iski_page.py"
+  # Pull requests only test the read; they never publish.
+  pull_request:
+    paths:
+      - ".github/workflows/baraj-doluluk.yml"
+      - "scripts/read_iski_page.py"
 
 permissions:
   contents: write
@@ -26,26 +32,25 @@ jobs:
       - name: Check out main
         uses: actions/checkout@v5
         with:
-          ref: main
+          ref: ${{ github.event.pull_request.head.sha || 'main' }}
           fetch-depth: 0
 
       - name: Test parsing rules
         run: python3 -m unittest discover -s scripts -p "test_baraj_doluluk.py" -v
 
+      - name: Install Playwright (uses the runner's Chrome)
+        run: python3 -m pip install --quiet playwright==1.55.0
+
       - name: Read the public İSKİ page
         run: |
           set -euo pipefail
-          for attempt in 1 2 3; do
-            timeout 90 google-chrome --headless=new --disable-gpu --virtual-time-budget=30000 \
-              --dump-dom https://iski.istanbul/baraj-doluluk/ > "$RUNNER_TEMP/iski.html" || true
-            if python3 scripts/update_baraj_doluluk.py "$RUNNER_TEMP/iski.html"; then exit 0; fi
-            sleep 20
-          done
-          exit 1
+          python3 scripts/read_iski_page.py "$RUNNER_TEMP/iski.html"
+          python3 scripts/update_baraj_doluluk.py "$RUNNER_TEMP/iski.html"
 
       # Commits made with GITHUB_TOKEN emit no push event; the platform deploy
       # follows this workflow through its workflow_run trigger.
       - name: Publish
+        if: github.event_name != 'pull_request'
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
