@@ -71,7 +71,25 @@
     return { key: "hazardous", name: "Tehlikeli" };
   }
 
-  function renderStationAQI(doc) {
+  // Windy'nin camsEu katmanı saatlik tahmin adımlarını gösterir.
+  // Open-Meteo current alanı 15 dakikalık güncel koşul olduğundan karşılaştırmada kullanılmaz.
+  function stationAQIForHour(record, nowMs) {
+    const hourly = record && record.hourly;
+    if (!hourly || !Array.isArray(hourly.time) || !Array.isArray(hourly.us_aqi)) return null;
+    const targetMs = Math.floor(nowMs / HOUR_MS) * HOUR_MS;
+    let selected = -1;
+    for (let i = 0; i < hourly.time.length; i++) {
+      const timeMs = Number(hourly.time[i]) * 1000;
+      if (Number.isFinite(timeMs) && timeMs === targetMs) { selected = i; break; }
+    }
+    if (selected < 0) return null;
+    return {
+      value: num(hourly.us_aqi[selected]),
+      timeMs: targetMs
+    };
+  }
+
+  function renderStationAQI(doc, nowMs = Date.now()) {
     const records = Array.isArray(doc) ? doc : [doc];
     const byKey = {};
     STATION_AQI_POINTS.forEach((point, index) => { byKey[point.key] = records[index] || null; });
@@ -79,16 +97,15 @@
       const node = typeof document !== "undefined" ? document.getElementById(binding.elementId) : null;
       if (!node) return;
       const point = STATION_AQI_POINTS.find(item => item.key === binding.point);
-      const current = byKey[binding.point] && byKey[binding.point].current;
-      const value = num(current && current.us_aqi);
+      const selected = stationAQIForHour(byKey[binding.point], nowMs);
+      const value = selected ? selected.value : null;
       const band = usAqiBand(value);
       node.textContent = value === null ? "US AQI —" : "US AQI " + Math.round(value);
       node.dataset.level = band ? band.key : "none";
-      const time = current && current.time ? Date.parse(current.time) : NaN;
-      const stamp = Number.isFinite(time)
-        ? new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(time)) + " TSİ"
-        : "güncel zaman bilgisi yok";
-      node.title = point.place + " · CAMS Avrupa model tahmini · US AQI" + (value === null ? " · Veri yok" : " " + Math.round(value)) + " · " + stamp;
+      const stamp = selected
+        ? new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(selected.timeMs)) + " TSİ"
+        : "bu saat için veri yok";
+      node.title = point.place + " · CAMS Avrupa saatlik model tahmini · US AQI" + (value === null ? " · Veri yok" : " " + Math.round(value)) + " · " + stamp;
     });
   }
 
@@ -113,8 +130,12 @@
       const params = new URLSearchParams({
         latitude: STATION_AQI_POINTS.map(point => point.lat).join(","),
         longitude: STATION_AQI_POINTS.map(point => point.lon).join(","),
-        current: "us_aqi",
+        hourly: "us_aqi",
         timezone: "Europe/Istanbul",
+        timeformat: "unixtime",
+        past_hours: "24",
+        forecast_hours: "24",
+        cell_selection: "nearest",
         domains: "cams_europe",
       });
       const response = await fetch(API + "?" + params.toString(), { cache: "no-store" });
@@ -124,7 +145,7 @@
       if (records.length < STATION_AQI_POINTS.length || records.some(record => !record || !record.current)) {
         throw new Error("CAMS US AQI yanıtında üç konumun tamamı bulunamadı");
       }
-      renderStationAQI(records);
+      renderStationAQI(records, Date.now());
       stationAQILoadedAt = Date.now();
       try { sessionStorage.setItem(STATION_AQI_CACHE_KEY, JSON.stringify({ at: stationAQILoadedAt, doc: records })); } catch (_) { /* storage quota */ }
     } catch (error) {
@@ -258,7 +279,7 @@
     }
   }
 
-  root.IstanbulHavasiAirQuality = { analyze, aqiBand, uvBand, aqiAdvice, uvAdvice, usAqiBand, renderStationAQI, refreshStationAQI };
+  root.IstanbulHavasiAirQuality = { analyze, aqiBand, uvBand, aqiAdvice, uvAdvice, usAqiBand, stationAQIForHour, renderStationAQI, refreshStationAQI };
 
   if (typeof document !== "undefined" && document.getElementById) {
     // Station buttons get a current CAMS US AQI independently of the lower, lazy-loaded chart.
