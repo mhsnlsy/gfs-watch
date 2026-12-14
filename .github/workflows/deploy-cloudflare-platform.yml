@@ -453,6 +453,37 @@ jobs:
             console.log("Verified live ECMWF payload.");
           NODE
 
+      - name: Verify FMI SILAM PM2.5 feed
+        env:
+          WEB: https://gfs-watch-web.muhsin-ulusoy.workers.dev
+        run: |
+          set -euo pipefail
+          curl --silent --show-error --fail --max-time 40 "$WEB/api/air-quality?verify=$(date +%s)" -o "$RUNNER_TEMP/fmi-silam-air-quality.json"
+          node - "$RUNNER_TEMP/fmi-silam-air-quality.json" <<'NODE'
+            const fs = require("fs");
+            const doc = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+            const points = doc.points || {};
+            const eyup = points.eyupsultan?.current;
+            const valid = Object.values(points).filter(point =>
+              Number.isFinite(Number(point?.current?.value)) &&
+              Number.isFinite(Number(point?.current?.time_ms))
+            );
+            if (doc.ok !== true || doc.model !== "SILAM" ||
+                doc.provider !== "Finnish Meteorological Institute" ||
+                !eyup || !Number.isFinite(Number(eyup.value)) ||
+                !Number.isFinite(Number(eyup.time_ms)) || valid.length < 1) {
+              throw new Error("FMI SILAM PM2.5 response contract failed: " + JSON.stringify(doc));
+            }
+            console.log(JSON.stringify({
+              model: doc.model,
+              provider: doc.provider,
+              unit: doc.unit,
+              eyupsultan: eyup,
+              valid_points: valid.length,
+              checked_at: doc.checked_at
+            }));
+          NODE
+
       - name: Report AIFS/AIGFS live collector status
         # Informational: the worker fills this within a few cron ticks, and the
         # panel falls back to the repository copy if it is unavailable.
