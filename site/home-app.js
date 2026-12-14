@@ -1541,6 +1541,42 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       if(mm>0&&mm<1&&kind==="rain")return "🌦️";
       return symbolFor(mm);
     }
+    function stationWeatherSymbolView(rain1h,kind,now=new Date()){
+      const date=now instanceof Date?now:new Date(now);
+      const daytimeSymbol=stationWeatherSymbol(rain1h,kind);
+      const skyApi=typeof window!=="undefined"?window.IstanbulSky:null;
+      if(!skyApi||typeof skyApi.istanbulSky!=="function"||typeof skyApi.moonPhaseSvg!=="function"){
+        return {night:false,symbol:daytimeSymbol,moonSvg:"",moonName:""};
+      }
+      const sky=skyApi.istanbulSky(date);
+      if(!sky||!sky.night)return {night:false,symbol:daytimeSymbol,moonSvg:"",moonName:""};
+      // Remove all sun-bearing daytime glyphs. The moon is behind the
+      // foreground cloud/rain/snow icon, with its real calculated phase.
+      const nightSymbol=daytimeSymbol==="⛅"?"☁️":daytimeSymbol==="🌦️"?"🌧️":daytimeSymbol;
+      return {
+        night:true,
+        symbol:nightSymbol,
+        moonSvg:skyApi.moonPhaseSvg(date),
+        moonName:sky.moon&&sky.moon.name?sky.moon.name:"Ay"
+      };
+    }
+    function renderStationWeatherSymbol(node,rain1h,kind,now=new Date()){
+      if(!node)return;
+      const view=stationWeatherSymbolView(rain1h,kind,now);
+      node.dataset.stationRain1h=numeric(rain1h)?String(rain1h):"";
+      node.dataset.stationPrecipKind=kind||"unknown";
+      node.classList.toggle("is-night",view.night);
+      if(view.night){
+        node.innerHTML='<span class="weather-night-moon" aria-hidden="true">'+view.moonSvg+'</span>'+
+          '<span class="weather-night-cloud" aria-hidden="true">'+view.symbol+'</span>';
+      }else{
+        node.textContent=view.symbol;
+      }
+      node.setAttribute("aria-label",view.night
+        ?"Gece · "+view.symbol+" · "+view.moonName
+        :view.symbol);
+      node.title=view.night?"Gece · "+view.moonName:"";
+    }
     function renderStationCard(station){
       if(balkonMode&&balkonObservation&&station&&station===eyupsultanStationObservation)station=balkonObservation;
       const hasStation=!!station;
@@ -1644,7 +1680,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       $("pressure").innerHTML=livePressure!==null?fmt(livePressure,1)+'<span class="unit">hPa</span>':'—<span class="unit">hPa</span>';
       $("pressure-detail").textContent="";
       $("pressure-detail").hidden=true;
-      $("weather-symbol").textContent=stationWeatherSymbol(rain1h,precipKind);
+      renderStationWeatherSymbol($("weather-symbol"),rain1h,precipKind,new Date());
       updateStationSky();
       if(hasStation){
         const stale=!isFresh;
@@ -1677,14 +1713,21 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       const line=$("station-sun-times");
       const moon=$("station-moon");
       if(!skyApi||typeof skyApi.istanbulSky!=="function")return;
-      const sky=skyApi.istanbulSky(now instanceof Date?now:new Date());
+      const date=now instanceof Date?now:new Date(now||Date.now());
+      const sky=skyApi.istanbulSky(date);
       if(line)line.textContent=sky.text;
+      const weatherIcon=$("weather-symbol");
+      if(weatherIcon){
+        const storedRain=weatherIcon.dataset.stationRain1h;
+        const rain=storedRain!==undefined&&storedRain!==""?Number(storedRain):null;
+        renderStationWeatherSymbol(weatherIcon,rain,weatherIcon.dataset.stationPrecipKind||"unknown",date);
+      }
       if(!moon)return;
       moon.hidden=!sky.night;
       if(!sky.night)return;
       const icon=$("station-moon-icon");
       const name=$("station-moon-name");
-      if(icon)icon.innerHTML=skyApi.moonPhaseSvg(now instanceof Date?now:new Date());
+      if(icon)icon.innerHTML=skyApi.moonPhaseSvg(date);
       if(name)name.textContent=sky.moon.name;
     }
     updateStationSky();
