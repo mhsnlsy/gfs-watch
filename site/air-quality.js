@@ -56,10 +56,11 @@
     { elementId: "station-sisli-aqi", point: "sisli" },
     { elementId: "station-balkon-aqi", point: "eyupsultan" },
   ];
-  const STATION_AQI_CACHE_KEY = "cams-us-aqi-stations-v1";
+  const STATION_AQI_CACHE_KEY = "cams-us-aqi-stations-hourly-v2";
   const STATION_AQI_CACHE_MS = 30 * 60000;
   let stationAQILoading = false;
   let stationAQILoadedAt = 0;
+  let stationAQICachedRecords = null;
 
   function usAqiBand(value) {
     if (num(value) === null) return null;
@@ -89,39 +90,53 @@
     };
   }
 
-  function renderStationAQI(doc, nowMs = Date.now()) {
-    const records = Array.isArray(doc) ? doc : [doc];
-    const byKey = {};
-    STATION_AQI_POINTS.forEach((point, index) => { byKey[point.key] = records[index] || null; });
-    STATION_AQI_BUTTONS.forEach(binding => {
-      const node = typeof document !== "undefined" ? document.getElementById(binding.elementId) : null;
-      if (!node) return;
-      const point = STATION_AQI_POINTS.find(item => item.key === binding.point);
-      const selected = stationAQIForHour(byKey[binding.point], nowMs);
-      const value = selected ? selected.value : null;
-      const band = usAqiBand(value);
-      node.textContent = value === null ? "US AQI —" : "US AQI " + Math.round(value);
-      node.dataset.level = band ? band.key : "none";
-      const stamp = selected
-        ? new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(selected.timeMs)) + " TSİ"
-        : "bu saat için veri yok";
-      node.title = point.place + " · CAMS Avrupa saatlik model tahmini · US AQI" + (value === null ? " · Veri yok" : " " + Math.round(value)) + " · " + stamp;
-    });
+  function stationAQIForStation(records, stationKey, nowMs = Date.now()) {
+    const pointKey = stationKey === "enka" ? "besiktas" : stationKey === "sisli" ? "sisli" : "eyupsultan";
+    const pointIndex = STATION_AQI_POINTS.findIndex(point => point.key === pointKey);
+    if (pointIndex < 0) return null;
+    const rows = Array.isArray(records) ? records : [records];
+    const point = STATION_AQI_POINTS[pointIndex];
+    const selected = stationAQIForHour(rows[pointIndex], nowMs);
+    return selected ? { point, value: selected.value, timeMs: selected.timeMs } : { point, value: null, timeMs: null };
+  }
+
+  function renderStationAQI(records, nowMs = Date.now()) {
+    const node = typeof document !== "undefined" ? document.getElementById("station-current-aqi") : null;
+    if (!node) return;
+    const activeButton = document.querySelector('.station-switch button[data-station][aria-pressed="true"]');
+    const stationKey = activeButton && activeButton.dataset ? activeButton.dataset.station : "eyupsultan";
+    const current = stationAQIForStation(records, stationKey, nowMs);
+    if (!current) {
+      node.textContent = "US AQI —";
+      node.dataset.level = "none";
+      node.title = "CAMS Avrupa · Bu istasyon için saatlik veri yok";
+      return;
+    }
+    const band = usAqiBand(current.value);
+    node.textContent = current.value === null ? "US AQI —" : "US AQI " + Math.round(current.value);
+    node.dataset.level = band ? band.key : "none";
+    const stamp = current.timeMs !== null
+      ? new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(current.timeMs)) + " TSİ"
+      : "bu saat için veri yok";
+    node.title = current.point.place + " · CAMS Avrupa saatlik model tahmini · US AQI" + (current.value === null ? " · Veri yok" : " " + Math.round(current.value)) + " · " + stamp;
   }
 
   async function refreshStationAQI(force = false) {
     if (stationAQILoading || typeof document === "undefined") return;
-    const controls = STATION_AQI_BUTTONS.filter(binding => document.getElementById(binding.elementId));
-    if (!controls.length) return;
-    if (!force && stationAQILoadedAt && Date.now() - stationAQILoadedAt < STATION_AQI_CACHE_MS) return;
+    if (!document.getElementById("station-current-aqi")) return;
+    if (!force && stationAQICachedRecords && Date.now() - stationAQILoadedAt < STATION_AQI_CACHE_MS) {
+      renderStationAQI(stationAQICachedRecords, Date.now());
+      return;
+    }
     stationAQILoading = true;
     try {
       if (!force) {
         try {
           const cached = JSON.parse(sessionStorage.getItem(STATION_AQI_CACHE_KEY) || "null");
           if (cached && Array.isArray(cached.doc) && Number.isFinite(cached.at) && Date.now() - cached.at < STATION_AQI_CACHE_MS) {
-            renderStationAQI(cached.doc);
+            stationAQICachedRecords = cached.doc;
             stationAQILoadedAt = cached.at;
+            renderStationAQI(stationAQICachedRecords, Date.now());
             return;
           }
         } catch (_) { /* storage can be disabled */ }
@@ -142,11 +157,13 @@
       if (!response.ok) throw new Error("CAMS US AQI HTTP " + response.status);
       const doc = await response.json();
       const records = Array.isArray(doc) ? doc : [doc];
-      if (records.length < STATION_AQI_POINTS.length || records.some(record => !record || !record.current)) {
-        throw new Error("CAMS US AQI yanıtında üç konumun tamamı bulunamadı");
+      if (records.length < STATION_AQI_POINTS.length || records.some(record =>
+        !record || !record.hourly || !Array.isArray(record.hourly.time) || !Array.isArray(record.hourly.us_aqi))) {
+        throw new Error("CAMS saatlik US AQI yanıtında üç konumun tamamı bulunamadı");
       }
-      renderStationAQI(records, Date.now());
+      stationAQICachedRecords = records;
       stationAQILoadedAt = Date.now();
+      renderStationAQI(stationAQICachedRecords, stationAQILoadedAt);
       try { sessionStorage.setItem(STATION_AQI_CACHE_KEY, JSON.stringify({ at: stationAQILoadedAt, doc: records })); } catch (_) { /* storage quota */ }
     } catch (error) {
       console.warn("CAMS istasyon AQI değerleri alınamadı:", error);
@@ -279,11 +296,17 @@
     }
   }
 
-  root.IstanbulHavasiAirQuality = { analyze, aqiBand, uvBand, aqiAdvice, uvAdvice, usAqiBand, stationAQIForHour, renderStationAQI, refreshStationAQI };
+  root.IstanbulHavasiAirQuality = { analyze, aqiBand, uvBand, aqiAdvice, uvAdvice, usAqiBand, stationAQIForHour, stationAQIForStation, renderStationAQI, refreshStationAQI };
 
   if (typeof document !== "undefined" && document.getElementById) {
     // Station buttons get a current CAMS US AQI independently of the lower, lazy-loaded chart.
     refreshStationAQI();
+    document.addEventListener("click", event => {
+      const button = event.target && event.target.closest
+        ? event.target.closest(".station-switch button[data-station]")
+        : null;
+      if (button) refreshStationAQI();
+    });
     if (typeof window !== "undefined") {
       window.setInterval(() => { if (!document.hidden) refreshStationAQI(); }, STATION_AQI_CACHE_MS);
       document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshStationAQI(); });
