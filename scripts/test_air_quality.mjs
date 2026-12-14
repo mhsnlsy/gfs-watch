@@ -28,25 +28,25 @@ assert.equal(A.usAqiBand(250).key, "very-unhealthy");
 assert.equal(A.usAqiBand(350).key, "hazardous");
 assert.equal(A.usAqiBand(null), null);
 
-// Station buttons must use the same current-hour CAMS timestep, not the 15-minute current field.
-const aqiHour = Date.UTC(2026, 11, 6, 9, 42);
-const aqiHourlyDoc = { hourly: {
+// Station PM2.5 must use the same current-hour CAMS timestep, not the 15-minute current field.
+const pm25Hour = Date.UTC(2026, 11, 6, 9, 42);
+const pm25HourlyDoc = { hourly: {
   time: [Date.UTC(2026, 11, 6, 8, 0) / 1000, Date.UTC(2026, 11, 6, 9, 0) / 1000],
-  us_aqi: [34, 76]
+  pm2_5: [8.2, 12.6]
 } };
-assert.deepEqual(JSON.parse(JSON.stringify(A.stationAQIForHour(aqiHourlyDoc, aqiHour))), {
-  value: 76, timeMs: Date.UTC(2026, 11, 6, 9, 0)
+assert.deepEqual(JSON.parse(JSON.stringify(A.stationPM25ForHour(pm25HourlyDoc, pm25Hour))), {
+  value: 12.6, timeMs: Date.UTC(2026, 11, 6, 9, 0)
 });
-assert.equal(A.stationAQIForHour({ hourly: { time: [1], us_aqi: [20] } }, aqiHour), null);
+assert.equal(A.stationPM25ForHour({ hourly: { time: [1], pm2_5: [20] } }, pm25Hour), null);
 
-const beşiktaşAqi = { hourly: { time: [Date.UTC(2026, 11, 6, 9, 0) / 1000], us_aqi: [44] } };
-const eyupAqi = { hourly: { time: [Date.UTC(2026, 11, 6, 9, 0) / 1000], us_aqi: [55] } };
-const sisliAqi = { hourly: { time: [Date.UTC(2026, 11, 6, 9, 0) / 1000], us_aqi: [66] } };
-const stationAqiRecords = [beşiktaşAqi, eyupAqi, sisliAqi];
-assert.equal(A.stationAQIForStation(stationAqiRecords, "enka", aqiHour).value, 44);
-assert.equal(A.stationAQIForStation(stationAqiRecords, "eyupsultan", aqiHour).value, 55);
-assert.equal(A.stationAQIForStation(stationAqiRecords, "sisli", aqiHour).value, 66);
-assert.equal(A.stationAQIForStation(stationAqiRecords, "balkon", aqiHour).value, 55);
+const besiktasPM25 = { hourly: { time: [Date.UTC(2026, 11, 6, 9, 0) / 1000], pm2_5: [4.4] } };
+const eyupPM25 = { hourly: { time: [Date.UTC(2026, 11, 6, 9, 0) / 1000], pm2_5: [5.5] } };
+const sisliPM25 = { hourly: { time: [Date.UTC(2026, 11, 6, 9, 0) / 1000], pm2_5: [6.6] } };
+const stationPM25Records = [besiktasPM25, eyupPM25, sisliPM25];
+assert.equal(A.stationPM25ForStation(stationPM25Records, "enka", pm25Hour).value, 4.4);
+assert.equal(A.stationPM25ForStation(stationPM25Records, "eyupsultan", pm25Hour).value, 5.5);
+assert.equal(A.stationPM25ForStation(stationPM25Records, "sisli", pm25Hour).value, 6.6);
+assert.equal(A.stationPM25ForStation(stationPM25Records, "balkon", pm25Hour).value, 5.5);
 // UV bantları
 assert.equal(A.uvBand(2.9).key, "low");
 assert.equal(A.uvBand(3).key, "moderate");
