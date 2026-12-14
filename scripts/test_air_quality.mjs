@@ -28,6 +28,19 @@ assert.equal(A.usAqiBand(250).key, "very-unhealthy");
 assert.equal(A.usAqiBand(350).key, "hazardous");
 assert.equal(A.usAqiBand(null), null);
 
+assert.equal(A.pm25Band(0).key, "good");
+assert.equal(A.pm25Band(9.0).key, "good");
+assert.equal(A.pm25Band(9.1).key, "moderate");
+assert.equal(A.pm25Band(35.4).key, "moderate");
+assert.equal(A.pm25Band(35.5).key, "unhealthy-sensitive");
+assert.equal(A.pm25Band(55.5).key, "unhealthy");
+assert.equal(A.pm25Band(125.5).key, "very-unhealthy");
+assert.equal(A.pm25Band(159.6).key, "very-unhealthy");
+assert.equal(A.pm25Band(225.5).key, "hazardous");
+assert.equal(A.pm25Band(null), null);
+assert.equal(A.pm25Band(-1), null);
+
+
 // Station PM2.5 must use the same current-hour CAMS timestep, not the 15-minute current field.
 const pm25Hour = Date.UTC(2026, 11, 6, 9, 42);
 const pm25HourlyDoc = { hourly: {
