@@ -17,6 +17,11 @@
   const HOUR_MS = 3600000, CACHE_KEY = "air-quality-v1", CACHE_MS = 30 * 60000;
 
   function num(value) { return typeof value === "number" && Number.isFinite(value) ? value : null; }
+  // A zero in an urban CAMS cell is treated as unavailable, not as a real reading.
+  function validPM25(value) {
+    const n = num(value);
+    return n !== null && n > 0 ? n : null;
+  }
 
   // Avrupa hava kalitesi endeksi (2024 bantları).
   const AQI_BANDS = [
@@ -57,7 +62,7 @@
     { elementId: "station-sisli-aqi", point: "sisli" },
     { elementId: "station-balkon-aqi", point: "eyupsultan" },
   ];
-  const STATION_PM25_CACHE_KEY = "cams-pm25-stations-hourly-v1";
+  const STATION_PM25_CACHE_KEY = "cams-pm25-stations-current-land-v2";
   const STATION_PM25_CACHE_MS = 30 * 60000;
   let stationPM25Loading = false;
   let stationPM25LoadedAt = 0;
@@ -86,9 +91,19 @@
     }
     if (selected < 0) return null;
     return {
-      value: num(hourly.pm2_5[selected]),
+      value: validPM25(hourly.pm2_5[selected]),
       timeMs: targetMs
     };
+  }
+
+  function stationPM25ForCurrent(record, nowMs = Date.now()) {
+    const current = record && record.current;
+    if (current && Number.isFinite(Number(current.time))) {
+      const value = validPM25(current.pm2_5);
+      if (value !== null) return { value, timeMs: Number(current.time) * 1000, source: "current" };
+    }
+    const hourly = stationPM25ForHour(record, nowMs);
+    return hourly ? { ...hourly, source: "hourly" } : { value: null, timeMs: null, source: "unavailable" };
   }
 
   function stationPM25ForStation(records, stationKey, nowMs = Date.now()) {
@@ -97,7 +112,7 @@
     if (pointIndex < 0) return null;
     const rows = Array.isArray(records) ? records : [records];
     const point = STATION_PM25_POINTS[pointIndex];
-    const selected = stationPM25ForHour(rows[pointIndex], nowMs);
+    const selected = stationPM25ForCurrent(rows[pointIndex], nowMs);
     const record = rows[pointIndex] || null;
     return {
       point,
@@ -118,7 +133,7 @@
       node.textContent = "PM2.5 —";
       node.dataset.level = "none";
       node.setAttribute("aria-label", "PM2.5 verisi yok");
-      node.title = "CAMS Avrupa · Saatlik PM2.5 tahmini · µg/m³ · Bu istasyon için veri yok";
+      node.title = "Open-Meteo/CAMS Avrupa · PM2.5 · µg/m³ · Bu istasyon için geçerli veri yok";
       return;
     }
     const displayValue = current.value === null ? null : current.value.toFixed(1).replace(".", ",");
@@ -131,7 +146,7 @@
     const gridText = current.gridLat !== null && current.gridLon !== null
       ? " · CAMS grid " + Number(current.gridLat).toFixed(3) + ", " + Number(current.gridLon).toFixed(3)
       : "";
-    node.title = current.point.place + " · Open-Meteo/CAMS Avrupa saatlik tahmini · PM2.5 · µg/m³" +
+    node.title = current.point.place + " · Open-Meteo/CAMS Avrupa · PM2.5 · µg/m³ · " + current.source +
       (displayValue === null ? " · Veri yok" : " " + displayValue) +
       " · İstenen nokta " + current.point.lat.toFixed(3) + ", " + current.point.lon.toFixed(3) +
       gridText + " · " + stamp;
@@ -161,12 +176,13 @@
       const params = new URLSearchParams({
         latitude: STATION_PM25_POINTS.map(point => point.lat).join(","),
         longitude: STATION_PM25_POINTS.map(point => point.lon).join(","),
+        current: "pm2_5",
         hourly: "pm2_5",
         timezone: "Europe/Istanbul",
         timeformat: "unixtime",
         past_hours: "24",
         forecast_hours: "24",
-        cell_selection: "nearest",
+        cell_selection: "land",
         domains: "cams_europe",
       });
       const response = await fetch(API + "?" + params.toString(), { cache: "no-store" });
@@ -174,15 +190,16 @@
       const doc = await response.json();
       const records = Array.isArray(doc) ? doc : [doc];
       if (records.length < STATION_PM25_POINTS.length || records.some(record =>
-        !record || !record.hourly || !Array.isArray(record.hourly.time) || !Array.isArray(record.hourly.pm2_5))) {
-        throw new Error("CAMS saatlik PM2.5 yanıtında üç konumun tamamı bulunamadı");
+        !record || !(record.current && Object.prototype.hasOwnProperty.call(record.current, "pm2_5")) &&
+        !(record.hourly && Array.isArray(record.hourly.time) && Array.isArray(record.hourly.pm2_5)))) {
+        throw new Error("CAMS PM2.5 yanıtında üç konumun tamamı bulunamadı");
       }
       stationPM25CachedRecords = records;
       stationPM25LoadedAt = Date.now();
       renderStationPM25(stationPM25CachedRecords, stationPM25LoadedAt);
       try { sessionStorage.setItem(STATION_PM25_CACHE_KEY, JSON.stringify({ at: stationPM25LoadedAt, doc: records })); } catch (_) { /* storage quota */ }
     } catch (error) {
-      console.warn("CAMS istasyon AQI değerleri alınamadı:", error);
+      console.warn("CAMS istasyon PM2.5 değerleri alınamadı:", error);
     } finally {
       stationPM25Loading = false;
     }
@@ -312,7 +329,7 @@
     }
   }
 
-  root.IstanbulHavasiAirQuality = { analyze, aqiBand, uvBand, aqiAdvice, uvAdvice, usAqiBand, stationPM25ForHour, stationPM25ForStation, renderStationPM25, refreshStationPM25 };
+  root.IstanbulHavasiAirQuality = { analyze, aqiBand, uvBand, aqiAdvice, uvAdvice, usAqiBand, stationPM25ForHour, stationPM25ForCurrent, stationPM25ForStation, renderStationPM25, refreshStationPM25 };
 
   if (typeof document !== "undefined" && document.getElementById) {
     // Station card PM2.5 is loaded independently of the lower, lazy-loaded air-quality panel.
