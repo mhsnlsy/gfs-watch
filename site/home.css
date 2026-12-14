@@ -365,17 +365,17 @@
     .station-switch button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
     @media(max-width:560px){.station-switch{margin-top:9px}.station-switch button{padding:4px 7px;font-size:9px}}
 
-    /* CAMS US AQI is a compact second line inside each real-station selector. */
-    .station-switch button{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:39px;padding:5px 9px;line-height:1.15}
-    .station-switch-name{display:block;white-space:nowrap}
-    .station-switch .station-aqi{display:block;font:700 8px/1.1 "DM Sans",sans-serif;letter-spacing:.015em;font-variant-numeric:tabular-nums;white-space:nowrap;opacity:.95}
-    .station-switch .station-aqi[data-level="good"]{color:#75dba0}
-    .station-switch .station-aqi[data-level="moderate"]{color:#e9cf63}
-    .station-switch .station-aqi[data-level="unhealthy-sensitive"]{color:#f3a05d}
-    .station-switch .station-aqi[data-level="unhealthy"]{color:#f17979}
-    .station-switch .station-aqi[data-level="very-unhealthy"]{color:#c49af0}
-    .station-switch .station-aqi[data-level="hazardous"]{color:#e58a9b}
-    @media(max-width:560px){.station-switch button{min-height:37px;padding:4px 6px}.station-switch .station-aqi{font-size:7px}}
+    /* One selected station AQI, directly beneath the live weather symbol. */
+    .station-weather-indicator{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-width:56px;align-self:center}
+    .station-weather-indicator .weather-symbol{min-width:52px;text-align:center}
+    .station-current-aqi{display:inline-flex;align-items:center;justify-content:center;min-width:56px;padding:3px 6px;border:1px solid rgba(125,211,215,.2);border-radius:999px;background:rgba(4,19,29,.42);color:#b8d8df;font:700 8px/1.2 "DM Sans",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:.01em}
+    .station-current-aqi[data-level="good"]{color:#75dba0;border-color:rgba(117,219,160,.25)}
+    .station-current-aqi[data-level="moderate"]{color:#e9cf63;border-color:rgba(233,207,99,.25)}
+    .station-current-aqi[data-level="unhealthy-sensitive"]{color:#f3a05d;border-color:rgba(243,160,93,.25)}
+    .station-current-aqi[data-level="unhealthy"]{color:#f17979;border-color:rgba(241,121,121,.25)}
+    .station-current-aqi[data-level="very-unhealthy"]{color:#c49af0;border-color:rgba(196,154,240,.25)}
+    .station-current-aqi[data-level="hazardous"]{color:#e58a9b;border-color:rgba(229,138,155,.25)}
+    @media(max-width:560px){.station-weather-indicator{min-width:50px;gap:4px}.station-current-aqi{min-width:50px;padding:3px 5px;font-size:7px}}
 .dashboard-top{display:grid;gap:14px;align-items:start}
 .dashboard-left{display:grid;gap:10px;align-content:start}
 .dashboard-left .station-card{width:100%;max-width:none;justify-self:stretch;min-height:0}
