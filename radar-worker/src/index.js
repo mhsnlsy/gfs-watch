@@ -644,52 +644,113 @@ async function scanAndWatch(env) {
 // Every send path claims radar_tomorrow_send.last_tomorrow_ts in D1 before Telegram.
 // ---------------------------------------------------------------------------
 const TW_TZ = "Europe/Istanbul";
-const TW_API = "https://api.meteopt.com/gfs/json?lat=41.014&lon=28.95&lang=en";
+const TW_API = "https://api.meteopt.com/ecmwf/json";
+const TW_LAT = 41.09068801924453;
+const TW_LON = 28.94343618192323;
+const TW_RAIN_THRESHOLD_MM = 0.1; // Ignore trace precipitation below 0.1 mm per forecast interval.
 function twFinite(v){ const n=Number(v); return Number.isFinite(n)?n:null; }
 function twDateKey(d){ return new Intl.DateTimeFormat("en-CA",{timeZone:TW_TZ,year:"numeric",month:"2-digit",day:"2-digit"}).format(d); }
 function twHour(d){ return Number(new Intl.DateTimeFormat("en-GB",{timeZone:TW_TZ,hour:"2-digit",hourCycle:"h23"}).format(d)); }
-function twCloudLabel(v){ const n=twFinite(v); if(n===null||n<0||n>100) return null; if(n<40) return "güneşli"; if(n<70) return "parçalı bulutlu"; return "bulutlu"; }
 function twFmt(v){ return String(Math.round(Math.abs(v)*10)/10).replace(".",","); }
-async function twFetchRun(run){
-  const r=await fetch(TW_API+(run!=null?"&run="+run:""),{headers:{"User-Agent":"IstanbulunHavasi-TomorrowPush/2.0 (Cloudflare Worker)","Cache-Control":"no-cache"},cf:{cacheTtl:0}});
-  if(!r.ok) throw new Error("MeteoPT HTTP "+r.status);
+function twClock(d){
+  const p=new Intl.DateTimeFormat("en-GB",{timeZone:TW_TZ,hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(d);
+  return p.find(x=>x.type==="hour").value+":"+p.find(x=>x.type==="minute").value;
+}
+function twLocalMidnight(dateKey){
+  // Istanbul is UTC+03:00 year-round; constructing the local boundary explicitly avoids UTC-date drift.
+  return new Date(dateKey+"T00:00:00+03:00");
+}
+async function twFetchRun(date,run){
+  const params=new URLSearchParams({lat:String(TW_LAT),lon:String(TW_LON),date,run:String(run).padStart(2,"0"),lang:"en"});
+  const r=await fetch(TW_API+"?"+params.toString(),{headers:{"User-Agent":"IstanbulunHavasi-TomorrowPush/3.0 (Cloudflare Worker)","Cache-Control":"no-cache"},cf:{cacheTtl:0}});
+  if(!r.ok) throw new Error("MeteoPT ECMWF HTTP "+r.status);
   const doc=await r.json();
-  if(!doc||!doc.run||!doc.steps||!doc.steps.values||!doc.data) throw new Error("MeteoPT response is invalid");
+  if(!doc||!doc.run||!doc.steps||!Array.isArray(doc.steps.values)||!doc.data) throw new Error("MeteoPT ECMWF response is invalid");
   const digits=String(doc.run).replace(/\D/g,"").slice(0,10);
-  if(digits.length!==10) throw new Error("MeteoPT run id invalid: "+doc.run);
+  const expected=date+String(run).padStart(2,"0");
+  if(digits!==expected) throw new Error("MeteoPT ECMWF returned "+digits+", expected "+expected);
   const cycle=new Date(Date.UTC(+digits.slice(0,4),+digits.slice(4,6)-1,+digits.slice(6,8),+digits.slice(8,10)));
-  const d=doc.data, tmp=(d.tmp2m&&d.tmp2m.values)||[], apcp=(d.apcp&&d.apcp.values)||[];
-  const clouds=((d.tcdc&&d.tcdc.values)||(d.clouds&&d.clouds.values)||[]);
-  const wind=(d.wind10m&&d.wind10m.values)||[];
-  const windDir=(d.wind10mdir&&d.wind10mdir.values)||(d.winddir10m&&d.winddir10m.values)||[];
+  const d=doc.data,tmp=(d.tmp2m&&d.tmp2m.values)||[],apcp=(d.apcp&&d.apcp.values)||[];
   const points=[];
-  doc.steps.values.forEach((s,i)=>{ const lead=twFinite(s); if(lead===null||lead<=0) return; const valid=new Date(cycle.getTime()+lead*3600000);
-    points.push({lead,valid,date:twDateKey(valid),hour:twHour(valid),temp:twFinite(tmp[i]),precip:twFinite(apcp[i]),clouds:twFinite(clouds[i]),wind:twFinite(wind[i]),windDir:twFinite(windDir[i])}); });
+  let previousLead=0;
+  doc.steps.values.forEach((s,i)=>{
+    const lead=twFinite(s);
+    if(lead===null||lead<=0)return;
+    const valid=new Date(cycle.getTime()+lead*3600000);
+    points.push({lead,intervalHours:lead-previousLead,valid,date:twDateKey(valid),hour:twHour(valid),
+      temp:twFinite(tmp[i]),precip:twFinite(apcp[i])});
+    previousLead=lead;
+  });
+  if(!points.some(p=>p.temp!==null)) throw new Error("MeteoPT ECMWF run has no temperature values");
   return {digits,cycle,points};
 }
+async function twFetchBestRun(nowDate){
+  const utcDate=nowDate.toISOString().slice(0,10).replace(/-/g,"");
+  const candidates=[];
+  const nowHour=nowDate.getUTCHours();
+  if(nowHour>=12)candidates.push([utcDate,12]);
+  candidates.push([utcDate,0]);
+  const previous=new Date(Date.UTC(+utcDate.slice(0,4),+utcDate.slice(4,6)-1,+utcDate.slice(6,8))-86400000);
+  const previousKey=previous.toISOString().slice(0,10).replace(/-/g,"");
+  candidates.push([previousKey,12],[previousKey,0]);
+  const errors=[];
+  for(const [date,run] of candidates){
+    try{return await twFetchRun(date,run);}
+    catch(e){errors.push(String(e&&e.message||e));}
+  }
+  throw new Error("MeteoPT ECMWF tahmini alınamadı: "+errors.join(" | "));
+}
+function twRainPeriods(points,tomorrow){
+  const dayStart=twLocalMidnight(tomorrow),dayEnd=new Date(dayStart.getTime()+24*3600000);
+  const intervals=[];
+  for(const p of points){
+    if(p.precip===null||p.precip<TW_RAIN_THRESHOLD_MM||p.intervalHours<=0)continue;
+    const rawStart=new Date(p.valid.getTime()-p.intervalHours*3600000);
+    const start=new Date(Math.max(rawStart.getTime(),dayStart.getTime()));
+    const end=new Date(Math.min(p.valid.getTime(),dayEnd.getTime()));
+    if(end>start)intervals.push({start,end});
+  }
+  intervals.sort((a,b)=>a.start-b.start);
+  const merged=[];
+  for(const item of intervals){
+    const last=merged[merged.length-1];
+    if(last&&item.start.getTime()<=last.end.getTime()+5*60*1000)last.end=new Date(Math.max(last.end,item.end));
+    else merged.push({...item});
+  }
+  return merged.map(x=>twClock(x.start)+"–"+twClock(x.end));
+}
 async function buildTomorrowWeather(nowDate=new Date()){
-  const today=twDateKey(nowDate), tomorrow=twDateKey(new Date(nowDate.getTime()+24*3600000));
-  const todayUtc=nowDate.toISOString().slice(0,10).replace(/-/g,"");
-  // Prefer today's 12Z run; fall back to the latest published run if 12Z is not out yet.
-  let main=await twFetchRun(12);
-  let source="MeteoPT GFS 12Z";
-  if(main.digits!==todayUtc+"12"){ main=await twFetchRun(null); source="MeteoPT GFS "+main.digits.slice(8,10)+"Z (12Z henüz yok)"; }
+  const today=twDateKey(nowDate);
+  const tomorrow=twDateKey(new Date(nowDate.getTime()+24*3600000));
+  const main=await twFetchBestRun(nowDate);
   const tomorrowPoints=main.points.filter(p=>p.date===tomorrow&&p.temp!==null);
-  if(!tomorrowPoints.length) throw new Error("GFS run has no tomorrow temperature points");
-  // Today's max: use the full-day 00Z run when available (the 12Z run only covers this evening).
-  let todayPoints=main.points.filter(p=>p.date===today&&p.temp!==null);
-  try{ const r00=await twFetchRun(0); if(r00.digits===todayUtc+"00") todayPoints=todayPoints.concat(r00.points.filter(p=>p.date===today&&p.temp!==null)); }catch(e){}
-  if(!todayPoints.length) throw new Error("GFS run has no today temperature points");
-  const todayMax=Math.max(...todayPoints.map(p=>p.temp)), tomorrowMax=Math.max(...tomorrowPoints.map(p=>p.temp));
-  const cloudPoint=tomorrowPoints.filter(p=>p.clouds!==null).sort((a,b)=>Math.abs(a.hour-15)-Math.abs(b.hour-15))[0];
-  const rainTomorrow=tomorrowPoints.some(p=>p.precip!==null&&p.precip>0);
-  const weatherLabel=rainTomorrow?"yağmurlu":(cloudPoint&&twCloudLabel(cloudPoint.clouds))||"bulutlu";
+  if(!tomorrowPoints.length)throw new Error("ECMWF run "+main.digits+" has no tomorrow temperature points");
+  // Use today's 00Z ECMWF run for a complete same-day maximum; fall back to available main-run points.
+  let todayPoints=[];
+  const utcDate=nowDate.toISOString().slice(0,10).replace(/-/g,"");
+  try{
+    const r00=await twFetchRun(utcDate,0);
+    todayPoints=r00.points.filter(p=>p.date===today&&p.temp!==null);
+  }catch(e){}
+  if(!todayPoints.length)todayPoints=main.points.filter(p=>p.date===today&&p.temp!==null);
+  if(!todayPoints.length)throw new Error("ECMWF run has no today temperature points");
+  const todayMax=Math.max(...todayPoints.map(p=>p.temp));
+  const tomorrowMin=Math.min(...tomorrowPoints.map(p=>p.temp));
+  const tomorrowMax=Math.max(...tomorrowPoints.map(p=>p.temp));
   const delta=tomorrowMax-todayMax;
-  const tempSentence=Math.abs(delta)<0.05?"bugünle aynı sıcaklıkta":"bugünden "+twFmt(delta)+"°C daha "+(delta>0?"sıcak":"soğuk");
-  const localWind=tomorrowLocalWind(main.points.filter(p=>p.date===tomorrow).map(p=>({speed:p.wind,direction:p.windDir})));
-  const summary="Yarın hava "+twFmt(tomorrowMax)+"°C, "+tempSentence+", "+weatherLabel+(localWind?", "+localWind.phrase:"")+".";
+  const tempSentence=Math.abs(delta)<0.05?"bugünle aynı maksimum sıcaklıkta":"bugünden "+twFmt(delta)+"°C daha "+(delta>0?"sıcak":"soğuk");
+  const rainPeriods=twRainPeriods(main.points,tomorrow);
+  const temperatureLine="Yarın hava "+twFmt(tomorrowMin)+"–"+twFmt(tomorrowMax)+"°C arasında, "+tempSentence+".";
+  const rainLine=rainPeriods.length?"🌧️ Yağmur: "+rainPeriods.join(", "):"🌧️ Yağış beklenmiyor.";
   const title="İstanbul";
-  return {title,summary,text:"🌤️ "+title+"\n\n"+summary,metadata:{run_id_utc:main.cycle.toISOString(),source,forecast_date_istanbul:tomorrow,today_max_c:todayMax,tomorrow_max_c:tomorrowMax,delta_c:Math.round(delta*10)/10,clouds_percent:cloudPoint?cloudPoint.clouds:null,precipitation_expected:rainTomorrow,local_wind:localWind?localWind.phrase:null,local_wind_max_kmh:localWind?localWind.max_speed_kmh:null,local_wind_direction_deg:localWind?localWind.direction_deg:null}};
+  const summary=temperatureLine+"\n\n"+rainLine;
+  return {title,summary,text:"🌤️ "+title+"\n\n"+summary,metadata:{
+    run_id_utc:main.cycle.toISOString(),source:"MeteoPT ECMWF",
+    forecast_date_istanbul:tomorrow,today_max_c:todayMax,tomorrow_min_c:tomorrowMin,
+    tomorrow_max_c:tomorrowMax,delta_max_c:Math.round(delta*10)/10,
+    precipitation_expected:rainPeriods.length>0,rain_periods:rainPeriods,
+    rain_threshold_mm:TW_RAIN_THRESHOLD_MM
+  }};
 }
 async function telegramPlain(env,text){
   if(!env.TELEGRAM_TOKEN||!env.CHAT_ID)return {ok:false,status:0,body:"telegram credentials missing"};
