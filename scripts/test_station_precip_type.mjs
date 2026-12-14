@@ -74,6 +74,8 @@ function context() {
 }
 assert.match(app, /precipitationWord\(precipKind\)\+" · "\+fmt\(rain1h,1\)\+" mm \/ son 1 saat"/, "station badge uses the precipitation type word");
 assert.match(app, /renderStationWeatherSymbol\(\$\("weather-symbol"\),rain1h,precipKind,new Date\(\)\)/, "station icon follows precipitation type and local daylight");
+assert.match(app, /function updateStationSky\(now\)/, "day/night icon updates with the local sky clock");
+assert.match(app, /renderStationWeatherSymbol\(weatherIcon,rain,weatherIcon\.dataset\.stationPrecipKind\|\|"unknown",date\)/, "day/night icon refresh uses current sun position");
 
 // --- 2. Heavy ECMWF warning: MGM 12-hour classes (rain 21 mm, snow/sleet 5 mm) and the type word ---
 {
