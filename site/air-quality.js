@@ -126,6 +126,20 @@
     };
   }
 
+  // PM2.5 concentration cutoffs paired with the US AQI colour categories.
+  // EPA breakpoints are defined for 24-hour averages; this is a visual guide
+  // when applied to the current SILAM model concentration.
+  function pm25Band(value) {
+    const n = num(value);
+    if (n === null || n < 0) return null;
+    if (n <= 9.0) return { key: "good", name: "İyi" };
+    if (n <= 35.4) return { key: "moderate", name: "Orta" };
+    if (n <= 55.4) return { key: "unhealthy-sensitive", name: "Hassas gruplar için sağlıksız" };
+    if (n <= 125.4) return { key: "unhealthy", name: "Sağlıksız" };
+    if (n <= 225.4) return { key: "very-unhealthy", name: "Çok sağlıksız" };
+    return { key: "hazardous", name: "Tehlikeli" };
+  }
+
   function renderStationPM25(records, nowMs = Date.now()) {
     const node = typeof document !== "undefined" ? document.getElementById("station-current-pm25") : null;
     if (!node) return;
@@ -136,13 +150,14 @@
       node.textContent = "PM2.5 —";
       node.dataset.level = "none";
       node.setAttribute("aria-label", "PM2.5 verisi yok");
-      node.title = "Open-Meteo/CAMS Avrupa · PM2.5 · µg/m³ · Bu istasyon için geçerli veri yok";
+      node.title = "FMI SILAM Avrupa · PM2.5 · µg/m³ · Bu istasyon için geçerli veri yok";
       return;
     }
     const displayValue = current.value === null ? null : current.value.toFixed(1).replace(".", ",");
     node.textContent = displayValue === null ? "PM2.5 —" : "PM2.5 " + displayValue;
-    node.dataset.level = "none";
-    node.setAttribute("aria-label", displayValue === null ? "PM2.5 verisi yok" : "PM2.5 " + displayValue + " mikrogram/metreküp");
+    const band = pm25Band(current.value);
+    node.dataset.level = band ? band.key : "none";
+    node.setAttribute("aria-label", displayValue === null ? "PM2.5 verisi yok" : "PM2.5 " + displayValue + " mikrogram/metreküp · " + (band ? band.name : "Seviye belirlenemedi"));
     const stamp = current.timeMs !== null
       ? new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(current.timeMs)) + " TSİ"
       : "bu saat için veri yok";
@@ -152,7 +167,7 @@
     node.title = current.point.place + " · FMI SILAM Avrupa · PM2.5 · µg/m³ · " + current.source +
       (displayValue === null ? " · Veri yok" : " " + displayValue) +
       " · İstenen nokta " + current.point.lat.toFixed(3) + ", " + current.point.lon.toFixed(3) +
-      gridText + " · " + stamp;
+      (band ? " · " + band.name + " · yaklaşık PM2.5 renk sınıfı" : "") + gridText + " · " + stamp;
   }
 
   async function refreshStationPM25(force = false) {
@@ -319,7 +334,7 @@
     }
   }
 
-  root.IstanbulHavasiAirQuality = { analyze, aqiBand, uvBand, aqiAdvice, uvAdvice, usAqiBand, stationPM25ForHour, stationPM25ForCurrent, stationPM25ForStation, renderStationPM25, refreshStationPM25 };
+  root.IstanbulHavasiAirQuality = { analyze, aqiBand, uvBand, aqiAdvice, uvAdvice, usAqiBand, pm25Band, stationPM25ForHour, stationPM25ForCurrent, stationPM25ForStation, renderStationPM25, refreshStationPM25 };
 
   if (typeof document !== "undefined" && document.getElementById) {
     // Station card PM2.5 is loaded independently of the lower, lazy-loaded air-quality panel.
