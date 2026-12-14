@@ -110,7 +110,7 @@
     const pointKey = stationKey === "enka" ? "besiktas" : stationKey === "sisli" ? "sisli" : "eyupsultan";
     const pointIndex = STATION_PM25_POINTS.findIndex(point => point.key === pointKey);
     if (pointIndex < 0) return null;
-    const rows = Array.isArray(records) ? records : records && records.points ? records.points : {};
+    const rows = Array.isArray(records) ? records : records && records.points ? records.points : (records || {});
     const record = Array.isArray(rows) ? rows[pointIndex] : rows[pointKey];
     if (!record || !record.current || !Number.isFinite(Number(record.current.value))) return {
       point: STATION_PM25_POINTS[pointIndex], value: null, timeMs: null,
