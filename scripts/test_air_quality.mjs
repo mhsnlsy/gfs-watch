@@ -103,3 +103,13 @@ assert.equal(sparse.now.aqi, null);
 assert.equal(sparse.aqiWorst, null);
 assert.equal(sparse.uvPeak, null);
 console.log("Air quality tests passed: bands, advice, UV peak, 48h window, missing data.");
+
+
+// The station badge keeps the PM2.5 label fixed; only the numeric value receives a band colour.
+const stationBadgeMarkup = fs.readFileSync("site/air-quality.js", "utf8");
+const stationBadgeCss = fs.readFileSync("site/home.css", "utf8");
+assert.match(stationBadgeMarkup, /station-pm25-label/);
+assert.match(stationBadgeMarkup, /station-pm25-value" data-level=/);
+assert.match(stationBadgeCss, /\.station-pm25-label\{color:#b8d8df\}/);
+assert.match(stationBadgeCss, /\.station-pm25-value\[data-level="very-unhealthy"\]\{color:#a855f7\}/);
+assert.doesNotMatch(stationBadgeCss, /\.station-current-pm25\[data-level=/);
