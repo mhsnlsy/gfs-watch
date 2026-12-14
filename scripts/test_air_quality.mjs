@@ -43,14 +43,18 @@ const currentPM25Doc = { current: { time: Date.UTC(2026, 11, 6, 9, 30) / 1000, p
 assert.deepEqual(JSON.parse(JSON.stringify(A.stationPM25ForCurrent(currentPM25Doc, pm25Hour))), { value: 184.2, timeMs: Date.UTC(2026, 11, 6, 9, 30), source: "current" });
 assert.equal(A.stationPM25ForCurrent({ current: { time: Date.UTC(2026, 11, 6, 9, 30) / 1000, pm2_5: 0 } }, pm25Hour).value, null);
 
-const besiktasPM25 = { current: { time: Date.UTC(2026, 11, 6, 9, 30) / 1000, pm2_5: 4.4 }, hourly: { time: [Date.UTC(2026, 11, 6, 9, 0) / 1000], pm2_5: [4.4] } };
-const eyupPM25 = { current: { time: Date.UTC(2026, 11, 6, 9, 30) / 1000, pm2_5: 5.5 }, hourly: { time: [Date.UTC(2026, 11, 6, 9, 0) / 1000], pm2_5: [5.5] } };
-const sisliPM25 = { current: { time: Date.UTC(2026, 11, 6, 9, 30) / 1000, pm2_5: 6.6 }, hourly: { time: [Date.UTC(2026, 11, 6, 9, 0) / 1000], pm2_5: [6.6] } };
-const stationPM25Records = [besiktasPM25, eyupPM25, sisliPM25];
+const stationPM25Records = {
+  besiktas: { current: { value: 4.4, time_ms: Date.UTC(2026, 11, 6, 9, 30) }, source: "FMI SILAM Europe" },
+  eyupsultan: { current: { value: 184.2, time_ms: Date.UTC(2026, 11, 6, 9, 30) }, source: "FMI SILAM Europe" },
+  sisli: { current: { value: 6.6, time_ms: Date.UTC(2026, 11, 6, 9, 30) }, source: "FMI SILAM Europe" }
+};
 assert.equal(A.stationPM25ForStation(stationPM25Records, "enka", pm25Hour).value, 4.4);
-assert.equal(A.stationPM25ForStation(stationPM25Records, "eyupsultan", pm25Hour).value, 5.5);
+assert.equal(A.stationPM25ForStation(stationPM25Records, "eyupsultan", pm25Hour).value, 184.2);
 assert.equal(A.stationPM25ForStation(stationPM25Records, "sisli", pm25Hour).value, 6.6);
-assert.equal(A.stationPM25ForStation(stationPM25Records, "balkon", pm25Hour).value, 5.5);
+assert.equal(A.stationPM25ForStation(stationPM25Records, "balkon", pm25Hour).value, 184.2);
+assert.equal(A.stationPM25ForStation({ points: stationPM25Records }, "eyupsultan", pm25Hour).value, 184.2);
+assert.equal(A.stationPM25ForStation({ points: { eyupsultan: { current: { value: 0, time_ms: Date.UTC(2026, 11, 6, 9, 30) } } } }, "eyupsultan", pm25Hour).value, 0);
+assert.equal(A.stationPM25ForStation({ points: {} }, "eyupsultan", pm25Hour).value, null);
 // UV bantları
 assert.equal(A.uvBand(2.9).key, "low");
 assert.equal(A.uvBand(3).key, "moderate");
