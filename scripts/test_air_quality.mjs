@@ -38,6 +38,15 @@ assert.deepEqual(JSON.parse(JSON.stringify(A.stationAQIForHour(aqiHourlyDoc, aqi
   value: 76, timeMs: Date.UTC(2026, 11, 6, 9, 0)
 });
 assert.equal(A.stationAQIForHour({ hourly: { time: [1], us_aqi: [20] } }, aqiHour), null);
+
+const beşiktaşAqi = { hourly: { time: [Date.UTC(2026, 11, 6, 9, 0) / 1000], us_aqi: [44] } };
+const eyupAqi = { hourly: { time: [Date.UTC(2026, 11, 6, 9, 0) / 1000], us_aqi: [55] } };
+const sisliAqi = { hourly: { time: [Date.UTC(2026, 11, 6, 9, 0) / 1000], us_aqi: [66] } };
+const stationAqiRecords = [beşiktaşAqi, eyupAqi, sisliAqi];
+assert.equal(A.stationAQIForStation(stationAqiRecords, "enka", aqiHour).value, 44);
+assert.equal(A.stationAQIForStation(stationAqiRecords, "eyupsultan", aqiHour).value, 55);
+assert.equal(A.stationAQIForStation(stationAqiRecords, "sisli", aqiHour).value, 66);
+assert.equal(A.stationAQIForStation(stationAqiRecords, "balkon", aqiHour).value, 55);
 // UV bantları
 assert.equal(A.uvBand(2.9).key, "low");
 assert.equal(A.uvBand(3).key, "moderate");
