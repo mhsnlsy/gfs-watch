@@ -38,10 +38,14 @@ assert.deepEqual(JSON.parse(JSON.stringify(A.stationPM25ForHour(pm25HourlyDoc, p
   value: 12.6, timeMs: Date.UTC(2026, 11, 6, 9, 0)
 });
 assert.equal(A.stationPM25ForHour({ hourly: { time: [1], pm2_5: [20] } }, pm25Hour), null);
+assert.equal(A.stationPM25ForHour({ hourly: { time: [Date.UTC(2026, 11, 6, 9, 0) / 1000], pm2_5: [0] } }, pm25Hour).value, null);
+const currentPM25Doc = { current: { time: Date.UTC(2026, 11, 6, 9, 30) / 1000, pm2_5: 184.2 }, hourly: { time: [Date.UTC(2026, 11, 6, 9, 0) / 1000], pm2_5: [0] } };
+assert.deepEqual(JSON.parse(JSON.stringify(A.stationPM25ForCurrent(currentPM25Doc, pm25Hour))), { value: 184.2, timeMs: Date.UTC(2026, 11, 6, 9, 30), source: "current" });
+assert.equal(A.stationPM25ForCurrent({ current: { time: Date.UTC(2026, 11, 6, 9, 30) / 1000, pm2_5: 0 } }, pm25Hour).value, null);
 
-const besiktasPM25 = { hourly: { time: [Date.UTC(2026, 11, 6, 9, 0) / 1000], pm2_5: [4.4] } };
-const eyupPM25 = { hourly: { time: [Date.UTC(2026, 11, 6, 9, 0) / 1000], pm2_5: [5.5] } };
-const sisliPM25 = { hourly: { time: [Date.UTC(2026, 11, 6, 9, 0) / 1000], pm2_5: [6.6] } };
+const besiktasPM25 = { current: { time: Date.UTC(2026, 11, 6, 9, 30) / 1000, pm2_5: 4.4 }, hourly: { time: [Date.UTC(2026, 11, 6, 9, 0) / 1000], pm2_5: [4.4] } };
+const eyupPM25 = { current: { time: Date.UTC(2026, 11, 6, 9, 30) / 1000, pm2_5: 5.5 }, hourly: { time: [Date.UTC(2026, 11, 6, 9, 0) / 1000], pm2_5: [5.5] } };
+const sisliPM25 = { current: { time: Date.UTC(2026, 11, 6, 9, 30) / 1000, pm2_5: 6.6 }, hourly: { time: [Date.UTC(2026, 11, 6, 9, 0) / 1000], pm2_5: [6.6] } };
 const stationPM25Records = [besiktasPM25, eyupPM25, sisliPM25];
 assert.equal(A.stationPM25ForStation(stationPM25Records, "enka", pm25Hour).value, 4.4);
 assert.equal(A.stationPM25ForStation(stationPM25Records, "eyupsultan", pm25Hour).value, 5.5);
