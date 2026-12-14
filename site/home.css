@@ -368,14 +368,8 @@
     /* One selected station AQI, directly beneath the live weather symbol. */
     .station-weather-indicator{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-width:56px;align-self:center}
     .station-weather-indicator .weather-symbol{min-width:52px;text-align:center}
-    .station-current-aqi{display:inline-flex;align-items:center;justify-content:center;min-width:56px;padding:3px 6px;border:1px solid rgba(125,211,215,.2);border-radius:999px;background:rgba(4,19,29,.42);color:#b8d8df;font:700 8px/1.2 "DM Sans",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:.01em}
-    .station-current-aqi[data-level="good"]{color:#75dba0;border-color:rgba(117,219,160,.25)}
-    .station-current-aqi[data-level="moderate"]{color:#e9cf63;border-color:rgba(233,207,99,.25)}
-    .station-current-aqi[data-level="unhealthy-sensitive"]{color:#f3a05d;border-color:rgba(243,160,93,.25)}
-    .station-current-aqi[data-level="unhealthy"]{color:#f17979;border-color:rgba(241,121,121,.25)}
-    .station-current-aqi[data-level="very-unhealthy"]{color:#c49af0;border-color:rgba(196,154,240,.25)}
-    .station-current-aqi[data-level="hazardous"]{color:#e58a9b;border-color:rgba(229,138,155,.25)}
-    @media(max-width:560px){.station-weather-indicator{min-width:50px;gap:4px}.station-current-aqi{min-width:50px;padding:3px 5px;font-size:7px}}
+    .station-current-pm25{display:inline-flex;align-items:center;justify-content:center;min-width:64px;padding:3px 6px;border:1px solid rgba(125,211,215,.2);border-radius:999px;background:rgba(4,19,29,.42);color:#b8d8df;font:700 8px/1.2 "DM Sans",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:.01em}
+    @media(max-width:560px){.station-weather-indicator{min-width:50px;gap:4px}.station-current-pm25{min-width:58px;padding:3px 5px;font-size:7px}}
 .dashboard-top{display:grid;gap:14px;align-items:start}
 .dashboard-left{display:grid;gap:10px;align-content:start}
 .dashboard-left .station-card{width:100%;max-width:none;justify-self:stretch;min-height:0}
