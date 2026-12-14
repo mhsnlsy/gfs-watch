@@ -364,6 +364,18 @@
     .station-switch button[aria-pressed="false"]{background:transparent;border-color:transparent;color:#9fb5c1}
     .station-switch button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
     @media(max-width:560px){.station-switch{margin-top:9px}.station-switch button{padding:4px 7px;font-size:9px}}
+
+    /* CAMS US AQI is a compact second line inside each real-station selector. */
+    .station-switch button{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:39px;padding:5px 9px;line-height:1.15}
+    .station-switch-name{display:block;white-space:nowrap}
+    .station-switch .station-aqi{display:block;font:700 8px/1.1 "DM Sans",sans-serif;letter-spacing:.015em;font-variant-numeric:tabular-nums;white-space:nowrap;opacity:.95}
+    .station-switch .station-aqi[data-level="good"]{color:#75dba0}
+    .station-switch .station-aqi[data-level="moderate"]{color:#e9cf63}
+    .station-switch .station-aqi[data-level="unhealthy-sensitive"]{color:#f3a05d}
+    .station-switch .station-aqi[data-level="unhealthy"]{color:#f17979}
+    .station-switch .station-aqi[data-level="very-unhealthy"]{color:#c49af0}
+    .station-switch .station-aqi[data-level="hazardous"]{color:#e58a9b}
+    @media(max-width:560px){.station-switch button{min-height:37px;padding:4px 6px}.station-switch .station-aqi{font-size:7px}}
 .dashboard-top{display:grid;gap:14px;align-items:start}
 .dashboard-left{display:grid;gap:10px;align-content:start}
 .dashboard-left .station-card{width:100%;max-width:none;justify-self:stretch;min-height:0}
