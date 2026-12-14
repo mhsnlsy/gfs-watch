@@ -369,13 +369,14 @@
     .station-weather-indicator{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-width:56px;align-self:center}
     .station-weather-indicator .weather-symbol{min-width:52px;text-align:center}
     .station-current-pm25{display:inline-flex;align-items:center;justify-content:center;min-width:64px;padding:3px 6px;border:1px solid rgba(125,211,215,.2);border-radius:999px;background:rgba(4,19,29,.42);color:#b8d8df;font:700 8px/1.2 "DM Sans",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:.01em}
-
-    .station-current-pm25[data-level="good"]{color:#22c55e;border-color:rgba(34,197,94,.48);background:rgba(34,197,94,.11)}
-    .station-current-pm25[data-level="moderate"]{color:#eab308;border-color:rgba(234,179,8,.48);background:rgba(234,179,8,.11)}
-    .station-current-pm25[data-level="unhealthy-sensitive"]{color:#f97316;border-color:rgba(249,115,22,.5);background:rgba(249,115,22,.12)}
-    .station-current-pm25[data-level="unhealthy"]{color:#ef4444;border-color:rgba(239,68,68,.52);background:rgba(239,68,68,.12)}
-    .station-current-pm25[data-level="very-unhealthy"]{color:#a855f7;border-color:rgba(168,85,247,.52);background:rgba(168,85,247,.13)}
-    .station-current-pm25[data-level="hazardous"]{color:#a16207;border-color:rgba(161,98,7,.58);background:rgba(161,98,7,.17)}
+    .station-pm25-label{color:#b8d8df}
+    .station-pm25-value{margin-left:3px;color:#b8d8df;font-variant-numeric:tabular-nums}
+    .station-pm25-value[data-level="good"]{color:#22c55e}
+    .station-pm25-value[data-level="moderate"]{color:#eab308}
+    .station-pm25-value[data-level="unhealthy-sensitive"]{color:#f97316}
+    .station-pm25-value[data-level="unhealthy"]{color:#ef4444}
+    .station-pm25-value[data-level="very-unhealthy"]{color:#a855f7}
+    .station-pm25-value[data-level="hazardous"]{color:#a16207}
     .weather-symbol.is-night{position:relative;display:inline-flex;align-items:center;justify-content:center;width:66px;min-width:66px;height:48px;font-size:42px;filter:none;line-height:1}
     .weather-symbol.is-night .weather-night-moon{position:absolute;right:2px;top:-2px;z-index:1;width:27px;height:27px;display:flex;align-items:center;justify-content:center}
     .weather-symbol.is-night .moon-phase-svg{width:27px;height:27px;filter:drop-shadow(0 0 5px rgba(230,238,247,.28))}
