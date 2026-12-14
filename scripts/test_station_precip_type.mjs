@@ -33,7 +33,7 @@ function context() {
     "const numeric=v=>typeof v==='number'&&Number.isFinite(v);\n" + symbolDef + "\n" +
     slice("function calculateWetBulb", "/* feels-like:start */") + "\n" +
     slice("function precipitationKind", "function renderStationCard") +
-    "\nthis.__api={calculateWetBulb,precipitationKind,precipitationWord,stationWeatherSymbol};",
+    "\nthis.__api={calculateWetBulb,precipitationKind,precipitationWord,stationWeatherSymbol,stationWeatherSymbolView};",
     sandbox
   );
   const api = sandbox.__api;
@@ -51,7 +51,24 @@ function context() {
   assert.equal(rain, "rain");
   assert.equal(api.precipitationWord(rain), "Yağışlı");
   assert.equal(api.stationWeatherSymbol(0.3, rain), "🌦️", "light rain no longer shows a dry partly-cloudy icon");
-  assert.equal(api.stationWeatherSymbol(0, "none"), "⛅", "dry weather keeps the old symbol");
+  assert.equal(api.stationWeatherSymbol(0, "none"), "⛅", "dry weather keeps the old daytime symbol");
+
+  sandbox.window.IstanbulSky = {
+    istanbulSky: date => ({ night: date.getTime() >= Date.parse("2026-12-14T15:00:00Z"), moon: { name: "Hilal" } }),
+    moonPhaseSvg: () => '<svg class="moon-phase-svg"><circle /></svg>'
+  };
+  const night = api.stationWeatherSymbolView(0, "none", new Date("2026-12-14T18:00:00Z"));
+  assert.equal(night.night, true);
+  assert.equal(night.symbol, "☁️", "night clear/partly cloudy symbol must not include a sun");
+  assert.equal(night.moonName, "Hilal");
+  assert.match(night.moonSvg, /moon-phase-svg/, "night icon includes the calculated moon phase");
+  assert.doesNotMatch(night.symbol, /☀️|🌞|⛅/, "no sun-bearing glyph is permitted at night");
+
+  const nightRain = api.stationWeatherSymbolView(0.3, "rain", new Date("2026-12-14T18:00:00Z"));
+  assert.equal(nightRain.symbol, "🌧️", "night light rain must not use a sun-bearing shower symbol");
+  const day = api.stationWeatherSymbolView(0, "none", new Date("2026-12-14T09:00:00Z"));
+  assert.equal(day.night, false);
+  assert.equal(day.symbol, "⛅", "daytime icon remains unchanged");
   // Missing wet-bulb must keep the neutral wording.
   assert.equal(api.precipitationWord(api.precipitationKind(0.1, 0.7, null)), "Yağışlı");
 }
