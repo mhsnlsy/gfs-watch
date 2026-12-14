@@ -43,6 +43,97 @@
     return UV_BANDS.find(band => value <= band.max);
   }
 
+  // Windy'nin aqi katmanıyla karşılaştırılabilmesi için istasyon düğmelerinde US AQI gösterilir.
+  // CAMS Europe yaklaşık 0,1° çözünürlüklüdür; ilçe merkezleri aynı model hücresine denk gelebilir.
+  const STATION_AQI_POINTS = [
+    { key: "besiktas", lat: 41.0428465, lon: 29.0075283, place: "Beşiktaş" },
+    { key: "eyupsultan", lat: 41.0478358, lon: 28.9327383, place: "Eyüpsultan" },
+    { key: "sisli", lat: 41.0604600, lon: 28.9871700, place: "Şişli" },
+  ];
+  const STATION_AQI_BUTTONS = [
+    { elementId: "station-enka-aqi", point: "besiktas" },
+    { elementId: "station-eyupsultan-aqi", point: "eyupsultan" },
+    { elementId: "station-sisli-aqi", point: "sisli" },
+    { elementId: "station-balkon-aqi", point: "eyupsultan" },
+  ];
+  const STATION_AQI_CACHE_KEY = "cams-us-aqi-stations-v1";
+  const STATION_AQI_CACHE_MS = 30 * 60000;
+  let stationAQILoading = false;
+  let stationAQILoadedAt = 0;
+
+  function usAqiBand(value) {
+    if (num(value) === null) return null;
+    if (value <= 50) return { key: "good", name: "İyi" };
+    if (value <= 100) return { key: "moderate", name: "Orta" };
+    if (value <= 150) return { key: "unhealthy-sensitive", name: "Hassas gruplar için sağlıksız" };
+    if (value <= 200) return { key: "unhealthy", name: "Sağlıksız" };
+    if (value <= 300) return { key: "very-unhealthy", name: "Çok sağlıksız" };
+    return { key: "hazardous", name: "Tehlikeli" };
+  }
+
+  function renderStationAQI(doc) {
+    const records = Array.isArray(doc) ? doc : [doc];
+    const byKey = {};
+    STATION_AQI_POINTS.forEach((point, index) => { byKey[point.key] = records[index] || null; });
+    STATION_AQI_BUTTONS.forEach(binding => {
+      const node = typeof document !== "undefined" ? document.getElementById(binding.elementId) : null;
+      if (!node) return;
+      const point = STATION_AQI_POINTS.find(item => item.key === binding.point);
+      const current = byKey[binding.point] && byKey[binding.point].current;
+      const value = num(current && current.us_aqi);
+      const band = usAqiBand(value);
+      node.textContent = value === null ? "US AQI —" : "US AQI " + Math.round(value);
+      node.dataset.level = band ? band.key : "none";
+      const time = current && current.time ? Date.parse(current.time) : NaN;
+      const stamp = Number.isFinite(time)
+        ? new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(time)) + " TSİ"
+        : "güncel zaman bilgisi yok";
+      node.title = point.place + " · CAMS Avrupa model tahmini · US AQI" + (value === null ? " · Veri yok" : " " + Math.round(value)) + " · " + stamp;
+    });
+  }
+
+  async function refreshStationAQI(force = false) {
+    if (stationAQILoading || typeof document === "undefined") return;
+    const controls = STATION_AQI_BUTTONS.filter(binding => document.getElementById(binding.elementId));
+    if (!controls.length) return;
+    if (!force && stationAQILoadedAt && Date.now() - stationAQILoadedAt < STATION_AQI_CACHE_MS) return;
+    stationAQILoading = true;
+    try {
+      if (!force) {
+        try {
+          const cached = JSON.parse(sessionStorage.getItem(STATION_AQI_CACHE_KEY) || "null");
+          if (cached && Array.isArray(cached.doc) && Number.isFinite(cached.at) && Date.now() - cached.at < STATION_AQI_CACHE_MS) {
+            renderStationAQI(cached.doc);
+            stationAQILoadedAt = cached.at;
+            return;
+          }
+        } catch (_) { /* storage can be disabled */ }
+      }
+
+      const params = new URLSearchParams({
+        latitude: STATION_AQI_POINTS.map(point => point.lat).join(","),
+        longitude: STATION_AQI_POINTS.map(point => point.lon).join(","),
+        current: "us_aqi",
+        timezone: "Europe/Istanbul",
+        domains: "cams_europe",
+      });
+      const response = await fetch(API + "?" + params.toString(), { cache: "no-store" });
+      if (!response.ok) throw new Error("CAMS US AQI HTTP " + response.status);
+      const doc = await response.json();
+      const records = Array.isArray(doc) ? doc : [doc];
+      if (records.length < STATION_AQI_POINTS.length || records.some(record => !record || !record.current)) {
+        throw new Error("CAMS US AQI yanıtında üç konumun tamamı bulunamadı");
+      }
+      renderStationAQI(records);
+      stationAQILoadedAt = Date.now();
+      try { sessionStorage.setItem(STATION_AQI_CACHE_KEY, JSON.stringify({ at: stationAQILoadedAt, doc: records })); } catch (_) { /* storage quota */ }
+    } catch (error) {
+      console.warn("CAMS istasyon AQI değerleri alınamadı:", error);
+    } finally {
+      stationAQILoading = false;
+    }
+  }
+
   // doc: Open-Meteo yanıtı (timeformat=unixtime). nowMs: şimdi.
   function analyze(doc, nowMs) {
     const h = doc && doc.hourly;
@@ -167,9 +258,15 @@
     }
   }
 
-  root.IstanbulHavasiAirQuality = { analyze, aqiBand, uvBand, aqiAdvice, uvAdvice };
+  root.IstanbulHavasiAirQuality = { analyze, aqiBand, uvBand, aqiAdvice, uvAdvice, usAqiBand, renderStationAQI, refreshStationAQI };
 
   if (typeof document !== "undefined" && document.getElementById) {
+    // Station buttons get a current CAMS US AQI independently of the lower, lazy-loaded chart.
+    refreshStationAQI();
+    if (typeof window !== "undefined") {
+      window.setInterval(() => { if (!document.hidden) refreshStationAQI(); }, STATION_AQI_CACHE_MS);
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshStationAQI(); });
+    }
     const section = document.getElementById("hava-kalitesi");
     if (section && "IntersectionObserver" in root) {
       const observer = new IntersectionObserver(entries => {
