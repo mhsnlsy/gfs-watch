@@ -147,16 +147,17 @@
     const stationKey = activeButton && activeButton.dataset ? activeButton.dataset.station : "eyupsultan";
     const current = stationPM25ForStation(records, stationKey, nowMs);
     if (!current) {
-      node.textContent = "PM2.5 —";
-      node.dataset.level = "none";
+      node.innerHTML = '<span class="station-pm25-label">PM2.5</span><span class="station-pm25-value" data-level="none">—</span>';
+      delete node.dataset.level;
       node.setAttribute("aria-label", "PM2.5 verisi yok");
       node.title = "FMI SILAM Avrupa · PM2.5 · µg/m³ · Bu istasyon için geçerli veri yok";
       return;
     }
     const displayValue = current.value === null ? null : current.value.toFixed(1).replace(".", ",");
-    node.textContent = displayValue === null ? "PM2.5 —" : "PM2.5 " + displayValue;
     const band = pm25Band(current.value);
-    node.dataset.level = band ? band.key : "none";
+    node.innerHTML = '<span class="station-pm25-label">PM2.5</span><span class="station-pm25-value" data-level="' +
+      (band ? band.key : "none") + '">' + (displayValue === null ? "—" : displayValue) + '</span>';
+    delete node.dataset.level;
     node.setAttribute("aria-label", displayValue === null ? "PM2.5 verisi yok" : "PM2.5 " + displayValue + " mikrogram/metreküp · " + (band ? band.name : "Seviye belirlenemedi"));
     const stamp = current.timeMs !== null
       ? new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(current.timeMs)) + " TSİ"
