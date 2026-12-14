@@ -27,6 +27,17 @@ assert.equal(A.usAqiBand(175).key, "unhealthy");
 assert.equal(A.usAqiBand(250).key, "very-unhealthy");
 assert.equal(A.usAqiBand(350).key, "hazardous");
 assert.equal(A.usAqiBand(null), null);
+
+// Station buttons must use the same current-hour CAMS timestep, not the 15-minute current field.
+const aqiHour = Date.UTC(2026, 11, 6, 9, 42);
+const aqiHourlyDoc = { hourly: {
+  time: [Date.UTC(2026, 11, 6, 8, 0) / 1000, Date.UTC(2026, 11, 6, 9, 0) / 1000],
+  us_aqi: [34, 76]
+} };
+assert.deepEqual(JSON.parse(JSON.stringify(A.stationAQIForHour(aqiHourlyDoc, aqiHour))), {
+  value: 76, timeMs: Date.UTC(2026, 11, 6, 9, 0)
+});
+assert.equal(A.stationAQIForHour({ hourly: { time: [1], us_aqi: [20] } }, aqiHour), null);
 // UV bantları
 assert.equal(A.uvBand(2.9).key, "low");
 assert.equal(A.uvBand(3).key, "moderate");
