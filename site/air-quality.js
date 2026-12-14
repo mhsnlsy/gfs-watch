@@ -47,7 +47,8 @@
   // CAMS Europe yaklaşık 0,1° çözünürlüklüdür; ilçe merkezleri aynı model hücresine denk gelebilir.
   const STATION_AQI_POINTS = [
     { key: "besiktas", lat: 41.0428465, lon: 29.0075283, place: "Beşiktaş" },
-    { key: "eyupsultan", lat: 41.0478358, lon: 28.9327383, place: "Eyüpsultan" },
+    // Windy link supplied for Eyüpsultan: camsEu/aqi point 41.086, 28.925.
+    { key: "eyupsultan", lat: 41.086, lon: 28.925, place: "Eyüpsultan" },
     { key: "sisli", lat: 41.0604600, lon: 28.9871700, place: "Şişli" },
   ];
   const STATION_AQI_BUTTONS = [
@@ -56,7 +57,7 @@
     { elementId: "station-sisli-aqi", point: "sisli" },
     { elementId: "station-balkon-aqi", point: "eyupsultan" },
   ];
-  const STATION_AQI_CACHE_KEY = "cams-us-aqi-stations-hourly-v2";
+  const STATION_AQI_CACHE_KEY = "cams-us-aqi-stations-hourly-v3";
   const STATION_AQI_CACHE_MS = 30 * 60000;
   let stationAQILoading = false;
   let stationAQILoadedAt = 0;
@@ -97,7 +98,14 @@
     const rows = Array.isArray(records) ? records : [records];
     const point = STATION_AQI_POINTS[pointIndex];
     const selected = stationAQIForHour(rows[pointIndex], nowMs);
-    return selected ? { point, value: selected.value, timeMs: selected.timeMs } : { point, value: null, timeMs: null };
+    const record = rows[pointIndex] || null;
+    return {
+      point,
+      value: selected ? selected.value : null,
+      timeMs: selected ? selected.timeMs : null,
+      gridLat: record && num(record.latitude),
+      gridLon: record && num(record.longitude)
+    };
   }
 
   function renderStationAQI(records, nowMs = Date.now()) {
@@ -118,7 +126,13 @@
     const stamp = current.timeMs !== null
       ? new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(current.timeMs)) + " TSİ"
       : "bu saat için veri yok";
-    node.title = current.point.place + " · CAMS Avrupa saatlik model tahmini · US AQI" + (current.value === null ? " · Veri yok" : " " + Math.round(current.value)) + " · " + stamp;
+    const gridText = current.gridLat !== null && current.gridLon !== null
+      ? " · CAMS grid " + Number(current.gridLat).toFixed(3) + ", " + Number(current.gridLon).toFixed(3)
+      : "";
+    node.title = current.point.place + " · Open-Meteo/CAMS Avrupa saatlik tahmini · US AQI" +
+      (current.value === null ? " · Veri yok" : " " + Math.round(current.value)) +
+      " · İstenen nokta " + current.point.lat.toFixed(3) + ", " + current.point.lon.toFixed(3) +
+      gridText + " · " + stamp;
   }
 
   async function refreshStationAQI(force = false) {
