@@ -91,7 +91,7 @@
 
 
 
-  <link rel="stylesheet" href="./home.css?v=20261209-yazi-1&app=1.6.1">
+  <link rel="stylesheet" href="./home.css?v=20261214-cams-aqi-buttons&app=1.6.1">
 <link rel="stylesheet" href="./snow-window.css?v=20261206-kar-1&app=1.6.1">
 <link rel="stylesheet" href="./air-quality.css?v=20261206-hava-2">
 <link rel="stylesheet" href="./sea-card.css?v=20261206-deniz-1">
@@ -554,10 +554,10 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
     <article class="weather-card station-card" id="balmumcu" role="region" aria-labelledby="station-card-title">
       <div class="weather-top"><div><div class="label">GERÇEK İSTASYON GÖZLEMİ</div><div class="place" id="station-card-title">Eyüpsultan · İstanbul</div></div><div class="station-card-share-stack" style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:0 0 auto"><span class="model-state" id="freshness">Veri bekleniyor</span><button type="button" id="station-card-share-button" class="briefing-share-button" aria-label="Canlı ölçüm kutusunun görselini paylaş" title="Sadece bu kutuyu paylaş">↗ Paylaş</button></div></div>
       <div class="station-switch" role="group" aria-label="İstasyon seçimi">
-        <button type="button" id="station-enka-button" data-station="enka">ENKA Balmumcu</button>
-        <button type="button" id="station-eyupsultan-button" data-station="eyupsultan" class="active" aria-pressed="true">Eyüpsultan</button>
-        <button type="button" id="station-sisli-button" data-station="sisli">Şişli</button>
-        <button type="button" id="station-balkon-button" data-station="balkon" hidden>Balkon</button>
+        <button type="button" id="station-enka-button" data-station="enka"><span class="station-switch-name">ENKA Balmumcu</span><span class="station-aqi" id="station-enka-aqi" title="Beşiktaş · CAMS Avrupa · US AQI">US AQI —</span></button>
+        <button type="button" id="station-eyupsultan-button" data-station="eyupsultan" class="active" aria-pressed="true"><span class="station-switch-name">Eyüpsultan</span><span class="station-aqi" id="station-eyupsultan-aqi" title="Eyüpsultan · CAMS Avrupa · US AQI">US AQI —</span></button>
+        <button type="button" id="station-sisli-button" data-station="sisli"><span class="station-switch-name">Şişli</span><span class="station-aqi" id="station-sisli-aqi" title="Şişli · CAMS Avrupa · US AQI">US AQI —</span></button>
+        <button type="button" id="station-balkon-button" data-station="balkon" hidden><span class="station-switch-name">Balkon</span><span class="station-aqi" id="station-balkon-aqi" title="Eyüpsultan · CAMS Avrupa · US AQI">US AQI —</span></button>
       </div>
       <script>
         // HARD DEFAULT: Eyüpsultan is active on every homepage load.
@@ -910,7 +910,7 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
     <script src="./pressure-regions.js?v=20261209-bolge-1" defer></script>
     <script src="./home-app.js?v=20261212-son-nokta-tooltip&app=1.6.1" defer></script>
     <script src="./snow-window.js?v=20261211-rain-3-2" defer></script>
-    <script src="./air-quality.js?v=20261209-gizli-koordinat-1" defer></script>
+    <script src="./air-quality.js?v=20261214-cams-us-aqi-stations" defer></script>
     <script src="./sea-card.js?v=20261206-deniz-1" defer></script>
     <script src="./push-subscribe.js?v=20261206-push-2" defer></script>
     <script src="./climate-insights.js?v=20261206-ins-4" defer></script>
