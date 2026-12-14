@@ -652,6 +652,7 @@ function twFinite(v){ const n=Number(v); return Number.isFinite(n)?n:null; }
 function twDateKey(d){ return new Intl.DateTimeFormat("en-CA",{timeZone:TW_TZ,year:"numeric",month:"2-digit",day:"2-digit"}).format(d); }
 function twHour(d){ return Number(new Intl.DateTimeFormat("en-GB",{timeZone:TW_TZ,hour:"2-digit",hourCycle:"h23"}).format(d)); }
 function twFmt(v){ return String(Math.round(Math.abs(v)*10)/10).replace(".",","); }
+function twTempFmt(v){ const n=Math.round(v*10)/10; return (n<0?"−":"")+String(Math.abs(n)).replace(".",","); }
 function twClock(d){
   const p=new Intl.DateTimeFormat("en-GB",{timeZone:TW_TZ,hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(d);
   return p.find(x=>x.type==="hour").value+":"+p.find(x=>x.type==="minute").value;
