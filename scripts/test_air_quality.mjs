@@ -18,6 +18,15 @@ assert.equal(A.aqiBand(61).key, "poor");
 assert.equal(A.aqiBand(100).key, "vpoor");
 assert.equal(A.aqiBand(140).key, "xpoor");
 assert.equal(A.aqiBand(null), null);
+
+// US AQI bands used by the Windy-compatible station readouts.
+assert.equal(A.usAqiBand(50).key, "good");
+assert.equal(A.usAqiBand(75).key, "moderate");
+assert.equal(A.usAqiBand(125).key, "unhealthy-sensitive");
+assert.equal(A.usAqiBand(175).key, "unhealthy");
+assert.equal(A.usAqiBand(250).key, "very-unhealthy");
+assert.equal(A.usAqiBand(350).key, "hazardous");
+assert.equal(A.usAqiBand(null), null);
 // UV bantları
 assert.equal(A.uvBand(2.9).key, "low");
 assert.equal(A.uvBand(3).key, "moderate");
