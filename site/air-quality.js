@@ -13,7 +13,7 @@
     const unavailable = !custom && Object.prototype.hasOwnProperty.call(data, "latitude");
     return { lat: custom ? lat : DEFAULT_LAT, lon: custom ? lon : DEFAULT_LON, unavailable };
   }
-  const API = "https://air-quality-api.open-meteo.com/v1/air-quality";
+  const API = "/api/air-quality";
   const HOUR_MS = 3600000, CACHE_KEY = "air-quality-v1", CACHE_MS = 30 * 60000;
 
   function num(value) { return typeof value === "number" && Number.isFinite(value) ? value : null; }
@@ -52,8 +52,8 @@
   // CAMS Europe yaklaşık 0,1° çözünürlüklüdür; ilçe merkezleri aynı model hücresine denk gelebilir.
   const STATION_PM25_POINTS = [
     { key: "besiktas", lat: 41.0428465, lon: 29.0075283, place: "Beşiktaş" },
-    // Windy link supplied for Eyüpsultan: camsEu/aqi point 41.086, 28.925.
-    { key: "eyupsultan", lat: 41.086, lon: 28.925, place: "Eyüpsultan" },
+    // Ventusky point supplied for Eyüpsultan: 41.070, 28.945; data source is FMI SILAM.
+    { key: "eyupsultan", lat: 41.070, lon: 28.945, place: "Eyüpsultan" },
     { key: "sisli", lat: 41.0604600, lon: 28.9871700, place: "Şişli" },
   ];
   const STATION_PM25_BUTTONS = [
@@ -62,7 +62,7 @@
     { elementId: "station-sisli-aqi", point: "sisli" },
     { elementId: "station-balkon-aqi", point: "eyupsultan" },
   ];
-  const STATION_PM25_CACHE_KEY = "cams-pm25-stations-current-land-v2";
+  const STATION_PM25_CACHE_KEY = "fmi-silam-pm25-stations-v1";
   const STATION_PM25_CACHE_MS = 30 * 60000;
   let stationPM25Loading = false;
   let stationPM25LoadedAt = 0;
@@ -110,16 +110,19 @@
     const pointKey = stationKey === "enka" ? "besiktas" : stationKey === "sisli" ? "sisli" : "eyupsultan";
     const pointIndex = STATION_PM25_POINTS.findIndex(point => point.key === pointKey);
     if (pointIndex < 0) return null;
-    const rows = Array.isArray(records) ? records : [records];
-    const point = STATION_PM25_POINTS[pointIndex];
-    const selected = stationPM25ForCurrent(rows[pointIndex], nowMs);
-    const record = rows[pointIndex] || null;
+    const rows = Array.isArray(records) ? records : records && records.points ? records.points : {};
+    const record = Array.isArray(rows) ? rows[pointIndex] : rows[pointKey];
+    if (!record || !record.current || !Number.isFinite(Number(record.current.value))) return {
+      point: STATION_PM25_POINTS[pointIndex], value: null, timeMs: null,
+      gridLat: null, gridLon: null, source: "FMI SILAM Europe"
+    };
     return {
-      point,
-      value: selected ? selected.value : null,
-      timeMs: selected ? selected.timeMs : null,
-      gridLat: record && num(record.latitude),
-      gridLon: record && num(record.longitude)
+      point: STATION_PM25_POINTS[pointIndex],
+      value: Number(record.current.value),
+      timeMs: Number(record.current.time_ms) || null,
+      gridLat: num(record.latitude),
+      gridLon: num(record.longitude),
+      source: record.source || "FMI SILAM Europe"
     };
   }
 
@@ -146,7 +149,7 @@
     const gridText = current.gridLat !== null && current.gridLon !== null
       ? " · CAMS grid " + Number(current.gridLat).toFixed(3) + ", " + Number(current.gridLon).toFixed(3)
       : "";
-    node.title = current.point.place + " · Open-Meteo/CAMS Avrupa · PM2.5 · µg/m³ · " + current.source +
+    node.title = current.point.place + " · FMI SILAM Avrupa · PM2.5 · µg/m³ · " + current.source +
       (displayValue === null ? " · Veri yok" : " " + displayValue) +
       " · İstenen nokta " + current.point.lat.toFixed(3) + ", " + current.point.lon.toFixed(3) +
       gridText + " · " + stamp;
@@ -173,33 +176,20 @@
         } catch (_) { /* storage can be disabled */ }
       }
 
-      const params = new URLSearchParams({
-        latitude: STATION_PM25_POINTS.map(point => point.lat).join(","),
-        longitude: STATION_PM25_POINTS.map(point => point.lon).join(","),
-        current: "pm2_5",
-        hourly: "pm2_5",
-        timezone: "Europe/Istanbul",
-        timeformat: "unixtime",
-        past_hours: "24",
-        forecast_hours: "24",
-        cell_selection: "land",
-        domains: "cams_europe",
-      });
-      const response = await fetch(API + "?" + params.toString(), { cache: "no-store" });
-      if (!response.ok) throw new Error("CAMS PM2.5 HTTP " + response.status);
+      const response = await fetch(API, { cache: "no-store", headers: { Accept: "application/json" } });
+      if (!response.ok) throw new Error("FMI SILAM PM2.5 HTTP " + response.status);
       const doc = await response.json();
-      const records = Array.isArray(doc) ? doc : [doc];
-      if (records.length < STATION_PM25_POINTS.length || records.some(record =>
-        !record || !(record.current && Object.prototype.hasOwnProperty.call(record.current, "pm2_5")) &&
-        !(record.hourly && Array.isArray(record.hourly.time) && Array.isArray(record.hourly.pm2_5)))) {
-        throw new Error("CAMS PM2.5 yanıtında üç konumun tamamı bulunamadı");
+      if (!doc || doc.ok !== true || !doc.points ||
+          !STATION_PM25_POINTS.some(point => doc.points[point.key] && doc.points[point.key].current)) {
+        throw new Error("FMI SILAM yanıtında geçerli PM2.5 noktası bulunamadı");
       }
+      const records = doc.points;
       stationPM25CachedRecords = records;
       stationPM25LoadedAt = Date.now();
       renderStationPM25(stationPM25CachedRecords, stationPM25LoadedAt);
       try { sessionStorage.setItem(STATION_PM25_CACHE_KEY, JSON.stringify({ at: stationPM25LoadedAt, doc: records })); } catch (_) { /* storage quota */ }
     } catch (error) {
-      console.warn("CAMS istasyon PM2.5 değerleri alınamadı:", error);
+      console.warn("FMI SILAM istasyon PM2.5 değerleri alınamadı:", error);
     } finally {
       stationPM25Loading = false;
     }
