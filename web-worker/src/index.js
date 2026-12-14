@@ -25,6 +25,132 @@ function responseJson(data, status = 200) {
   });
 }
 
+
+const AIR_QUALITY_STATIONS = {
+  besiktas: { lat: 41.0428465, lon: 29.0075283 },
+  eyupsultan: { lat: 41.070, lon: 28.945 },
+  sisli: { lat: 41.0604600, lon: 28.9871700 },
+};
+
+function parseCsvLine(line) {
+  const fields = [];
+  let value = "";
+  let quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (quoted && line[i + 1] === '"') { value += '"'; i++; }
+      else quoted = !quoted;
+    } else if (ch === "," && !quoted) {
+      fields.push(value);
+      value = "";
+    } else value += ch;
+  }
+  fields.push(value);
+  return fields;
+}
+
+function parseFmiTime(value) {
+  if (value === null || value === undefined || value === "") return null;
+  const numeric = Number(value);
+  if (Number.isFinite(numeric)) {
+    if (numeric > 1e12) return numeric;
+    if (numeric > 1e9) return numeric * 1000;
+  }
+  const text = String(value).trim();
+  const compact = text.match(/^(\d{4})(\d{2})(\d{2})T?(\d{2})(\d{2})(\d{2})?$/);
+  if (compact) {
+    return Date.UTC(
+      Number(compact[1]), Number(compact[2]) - 1, Number(compact[3]),
+      Number(compact[4]), Number(compact[5]), Number(compact[6] || 0)
+    );
+  }
+  const parsed = Date.parse(text);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function parseFmiPm25Csv(text) {
+  const lines = String(text || "").replace(/^\uFEFF/, "").trim().split(/\r?\n/).filter(Boolean);
+  if (lines.length < 2) return [];
+  const headers = parseCsvLine(lines[0]).map(value => value.trim().replace(/^"|"$/g, "").toLowerCase());
+  const timeIndex = headers.findIndex(value => ["epochtime", "utctime", "time", "isotime"].includes(value));
+  const pmIndex = headers.findIndex(value => ["pm25concentration", "pm2_5", "pm2.5", "pm25"].includes(value));
+  if (timeIndex < 0 || pmIndex < 0) return [];
+  const rows = [];
+  for (const line of lines.slice(1)) {
+    const cells = parseCsvLine(line);
+    const timeMs = parseFmiTime(cells[timeIndex]);
+    const raw = String(cells[pmIndex] ?? "").trim();
+    const value = raw === "" || /^(-|nan|null|na)$/i.test(raw) ? null : Number(raw);
+    if (timeMs !== null && Number.isFinite(value) && value >= 0) rows.push({ time_ms: timeMs, value });
+  }
+  return rows.sort((a, b) => a.time_ms - b.time_ms);
+}
+
+async function fetchFmiSilamPoint(stationKey, point) {
+  const endpoint = new URL("https://opendata.fmi.fi/timeseries");
+  const params = {
+    producer: "silamaq_europe_surface",
+    latlon: point.lat + "," + point.lon,
+    param: "epochtime,PM25Concentration",
+    starttime: "-3h",
+    endtime: "+3h",
+    timestep: "data",
+    maxdistance: "30km",
+    format: "csv",
+    precision: "double",
+    tz: "UTC",
+  };
+  for (const [key, value] of Object.entries(params)) endpoint.searchParams.set(key, value);
+
+  const response = await fetch(endpoint.toString(), {
+    headers: { Accept: "text/csv", "User-Agent": "IstanbulHavasi/1.0 (air-quality; FMI SILAM)" },
+    cf: { cacheTtl: 300, cacheEverything: true },
+  });
+  if (!response.ok) throw new Error("FMI SILAM HTTP " + response.status);
+  const rows = parseFmiPm25Csv(await response.text());
+  if (!rows.length) throw new Error("FMI SILAM CSV did not contain epochtime and PM25Concentration");
+  const now = Date.now();
+  const past = rows.filter(row => row.time_ms <= now).slice(-1)[0];
+  const future = rows.find(row => row.time_ms > now);
+  const current = past || future;
+  if (!current) throw new Error("FMI SILAM has no value near the current time");
+  return {
+    station: stationKey,
+    latitude: point.lat,
+    longitude: point.lon,
+    current: { value: current.value, time_ms: current.time_ms },
+    rows,
+    source: "FMI SILAM Europe",
+    unit: "µg/m³",
+  };
+}
+
+async function serveFmiSilamAirQuality() {
+  const entries = await Promise.all(Object.entries(AIR_QUALITY_STATIONS).map(async ([key, point]) => {
+    try { return [key, await fetchFmiSilamPoint(key, point)]; }
+    catch (error) {
+      console.error("FMI SILAM PM2.5 failed for " + key + ":", String(error?.message || error));
+      return [key, { station: key, current: null, error: String(error?.message || error), source: "FMI SILAM Europe", unit: "µg/m³" }];
+    }
+  }));
+  const points = Object.fromEntries(entries);
+  const successful = Object.values(points).filter(point => point.current).length;
+  const response = responseJson({
+    ok: successful > 0,
+    model: "SILAM",
+    provider: "Finnish Meteorological Institute",
+    source: "FMI SILAM Europe",
+    unit: "µg/m³",
+    points,
+    checked_at: new Date().toISOString(),
+  }, successful > 0 ? 200 : 502);
+  const headers = new Headers(response.headers);
+  headers.set("Cache-Control", "public, max-age=120, s-maxage=300");
+  headers.set("X-Air-Quality-Source", "FMI-SILAM");
+  return new Response(response.body, { status: response.status, headers });
+}
+
 function internalRequest(request, path) {
   const incoming = new URL(request.url);
   const target = new URL(path, "https://gfs-watch-internal.invalid");
@@ -957,6 +1083,10 @@ const worker = {
         headers.append("Set-Cookie", "ih_session=" + encodeURIComponent(sessionId) + "; Max-Age=31536000; Path=/; SameSite=Lax; Secure");
       }
       return new Response(JSON.stringify({ ok: true }), { status: 200, headers });
+    }
+
+    if (path === "/api/air-quality" && (request.method === "GET" || request.method === "HEAD")) {
+      return serveFmiSilamAirQuality();
     }
 
     if (path === "/api/admin/analytics") {
