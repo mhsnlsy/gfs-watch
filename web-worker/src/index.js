@@ -1001,6 +1001,21 @@ const worker = {
       }
     }
 
+    // Unlisted experimental Beta dashboard. Deliberately not added to the main navigation.
+    if ((request.method === "GET" || request.method === "HEAD") &&
+        (path === "/beta" || path === "/beta.html")) {
+      const asset = await env.ASSETS.fetch(new Request(new URL("/beta.html", url), request));
+      const headers = new Headers(asset.headers);
+      headers.set("Content-Type", "text/html; charset=utf-8");
+      headers.set("Cache-Control", "no-store, max-age=0");
+      headers.set("CDN-Cache-Control", "no-store");
+      return new Response(request.method === "HEAD" ? null : asset.body, {
+        status: asset.status,
+        statusText: asset.statusText,
+        headers,
+      });
+    }
+
     if (path === "/eski-harita" || path === "/eski-harita/" || path === "/eski-harita.html") {
       if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method not allowed", { status: 405 });
       return serveEskiHarita(request, url);
