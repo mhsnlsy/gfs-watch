@@ -243,8 +243,9 @@ function renderStationMarkers(){
  if(!stationMap)return;
  stationMarkers.forEach(function(m){stationMap.removeLayer(m);});stationMarkers=[];
  stationRows.forEach(function(s){
+  if(s.latitude===null||s.latitude===undefined||s.longitude===null||s.longitude===undefined||s.latitude===""||s.longitude==="")return;
   var lat=Number(s.latitude),lon=Number(s.longitude);
-  if(!Number.isFinite(lat)||!Number.isFinite(lon))return;
+  if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)return;
   var key=resolveStationKey(s);
   var color=markerColor(s),v=metricValue(s),unit=metricKeys[$("map-metric").value].unit;
   var marker=L.circleMarker([lat,lon],{radius:9,color:"#061722",weight:2,fillColor:color,fillOpacity:.95});
@@ -339,7 +340,7 @@ function renderModels(doc){
 var stationExtremes={};
 function dateOfSample(s){return s.observed_at_utc||s.fetched_at_utc||s.logged_at_utc||null;}
 function validPair(samples,field,mode){
- var arr=samples.map(function(s){return{v:Number(s[field]),s:s};}).filter(function(x){return Number.isFinite(x.v)&&x.v>-900;});
+ var arr=samples.filter(function(s){return s[field]!==null&&s[field]!==undefined&&s[field]!=="";}).map(function(s){return{v:Number(s[field]),s:s};}).filter(function(x){return Number.isFinite(x.v)&&x.v>-900;});
  if(!arr.length)return null;
  arr.sort(function(a,b){return mode==="min"?a.v-b.v:b.v-a.v;});return arr[0];
 }
