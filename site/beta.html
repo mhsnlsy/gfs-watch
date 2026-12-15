@@ -258,7 +258,7 @@ async function loadStations(){
  $("station-map-status").textContent="İstasyon servisi sorgulanıyor…";
  try{
   var doc=await requestJson("/api/stations");
-  stationRows=(doc.stations||[]).filter(Boolean);
+  stationRows=(doc.stations||[]).filter(function(s){var k=resolveStationKey(s);return Boolean(s)&&["enka","eyupsultan","sisli"].indexOf(k)>=0;});
   renderStationMarkers();
   var updated=doc.updated_at_utc||new Date().toISOString();
   var usable=stationRows.filter(function(s){return Number.isFinite(Number(s.latitude))&&Number.isFinite(Number(s.longitude));}).length;
