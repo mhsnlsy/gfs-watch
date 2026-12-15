@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#081827">
+<meta name="robots" content="noindex,nofollow">
+<meta name="description" content="İstanbul Havası deneysel meteoroloji laboratuvarı. Canlı istasyonlar, model doğruluğu, ekstrem değerler, radar ve atmosfer analizi.">
+<title>Beta Laboratuvarı · İstanbul Havası</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/home.css?v=20261214-aqi-under-weather-icon">
+<link rel="stylesheet" href="/header-common.css?v=20261204-touch-1">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{color-scheme:dark;--bg:#071521;--panel:#0e2433;--panel2:#102b3c;--line:rgba(190,220,235,.13);--muted:#91aaba;--text:#e5f0f5;--mint:#7dd3d7;--blue:#7da8ff;--orange:#f4b66f;--red:#ef8585}
+*{box-sizing:border-box}
+body{background:radial-gradient(ellipse at 50% -20%,rgba(34,91,116,.23),transparent 50%),var(--bg);color:var(--text);margin:0;font-family:"DM Sans",system-ui,sans-serif}
+.beta-shell{width:min(1280px,calc(100% - 24px));margin:0 auto;padding:18px 0 42px}
+.beta-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.beta-brand{display:flex;align-items:center;gap:11px;min-width:0}
+.beta-mark{width:40px;height:40px;border-radius:12px;background:linear-gradient(145deg,#80dbe0,#277c9b);display:grid;place-items:center;color:#08202d;font-size:20px;font-weight:900}
+.beta-brand strong{font:800 15px/1.2 Manrope,sans-serif;display:block}
+.beta-brand small{display:block;color:var(--muted);font-size:10px;letter-spacing:.1em;text-transform:uppercase;margin-top:3px}
+.beta-actions{display:flex;gap:8px;align-items:center}
+.beta-pill,.beta-back{border:1px solid var(--line);border-radius:999px;padding:8px 12px;font-size:11px;font-weight:800}
+.beta-pill{color:var(--mint);background:rgba(125,211,215,.08)}
+.beta-back{color:#c8dae3;text-decoration:none;background:rgba(255,255,255,.035)}
+.beta-hero{padding:18px 20px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(135deg,rgba(22,58,77,.92),rgba(10,30,44,.96));margin-bottom:13px}
+.kicker{font-size:10px;font-weight:900;letter-spacing:.13em;text-transform:uppercase;color:var(--mint)}
+h1{font:800 clamp(24px,4vw,34px)/1.12 Manrope,sans-serif;margin:6px 0 8px}
+.beta-hero p{margin:0;color:#a9bdc8;font-size:13px;line-height:1.55;max-width:850px}
+.beta-tabs{display:flex;gap:7px;overflow:auto;padding:2px 1px 10px;scrollbar-width:thin}
+.beta-tab{flex:0 0 auto;border:1px solid var(--line);border-radius:10px;padding:10px 13px;background:rgba(255,255,255,.035);color:#b6c9d3;font:700 11px Manrope,sans-serif;cursor:pointer}
+.beta-tab[aria-selected=true]{background:var(--mint);border-color:var(--mint);color:#08232d}
+.beta-panel{display:none}
+.beta-panel.active{display:block}
+.panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:4px 0 12px}
+.panel-head h2{font:800 19px/1.2 Manrope,sans-serif;margin:0 0 4px}
+.panel-head p{font-size:12px;color:var(--muted);line-height:1.45;margin:0}
+.panel{border:1px solid var(--line);border-radius:14px;background:linear-gradient(150deg,rgba(17,43,60,.94),rgba(9,27,40,.98));padding:14px;min-width:0}
+.panel h3{font:800 13px Manrope,sans-serif;margin:0 0 9px}
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:10px}
+.span-12{grid-column:span 12}.span-8{grid-column:span 8}.span-7{grid-column:span 7}.span-6{grid-column:span 6}.span-5{grid-column:span 5}.span-4{grid-column:span 4}
+.muted{color:var(--muted)}
+.small{font-size:10px;line-height:1.45;color:var(--muted)}
+.status{border:1px solid rgba(125,211,215,.18);background:rgba(125,211,215,.055);color:#bcd5dd;padding:9px 11px;border-radius:9px;font-size:11px;line-height:1.45;margin:9px 0}
+.status.warn{border-color:rgba(244,182,111,.25);background:rgba(244,182,111,.06);color:#e8c89e}
+.status.error{border-color:rgba(239,133,133,.25);background:rgba(239,133,133,.06);color:#efb0b0}
+.controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+select,.control-button{border:1px solid rgba(180,210,225,.2);border-radius:9px;background:#102c3d;color:#dce9ef;padding:9px 11px;font:700 11px "DM Sans",sans-serif}
+.control-button{cursor:pointer}
+#station-map,#radar-map{width:100%;height:440px;border-radius:11px;overflow:hidden;background:#0a1d2a}
+.leaflet-container{background:#102737}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#102c3d;color:#e5f0f5}
+.leaflet-popup-content{font:12px "DM Sans",sans-serif}
+.legend{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}
+.legend span{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:10px}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.station-values,.metric-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.value{padding:9px;border-radius:9px;background:rgba(255,255,255,.035);min-width:0}
+.value span{display:block;color:var(--muted);font-size:10px}
+.value b{display:block;font:800 19px Manrope,sans-serif;margin-top:3px;overflow-wrap:anywhere}
+.value small{display:block;color:#8299a8;font-size:9px;margin-top:2px}
+#station-trend{width:100%;height:145px;display:block}
+.model-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.model-card{border:1px solid var(--line);background:rgba(255,255,255,.025);border-radius:11px;padding:12px;min-width:0}
+.model-card strong{font:800 13px Manrope,sans-serif}
+.model-score{font:900 29px Manrope,sans-serif;color:var(--mint);margin:8px 0 2px}
+.model-card .muted{font-size:10px}
+.model-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:9px}
+.model-meta div{background:rgba(0,0,0,.13);border-radius:7px;padding:7px}
+.model-meta span{font-size:9px;color:var(--muted);display:block}
+.model-meta b{font-size:12px;display:block;margin-top:3px}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:11px}
+th,td{padding:9px 8px;text-align:left;border-bottom:1px solid rgba(190,220,235,.09);white-space:nowrap}
+th{color:var(--muted);font-size:9px;text-transform:uppercase;letter-spacing:.06em}
+td b{color:#e5f0f5}
+.extreme-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.extreme-card{border:1px solid var(--line);border-radius:11px;background:rgba(255,255,255,.025);padding:11px;min-width:0}
+.extreme-card span{font-size:10px;color:var(--muted);display:block}
+.extreme-card b{font:900 23px Manrope,sans-serif;display:block;margin:7px 0 3px;overflow-wrap:anywhere}
+.extreme-card small{font-size:9px;color:#8ea6b4;line-height:1.35;display:block}
+#radar-range{width:min(380px,100%);accent-color:var(--mint)}
+.radar-time{font:800 12px Manrope,sans-serif;color:var(--mint)}
+.atmo-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.atmo-value{border:1px solid var(--line);border-radius:10px;padding:10px;background:rgba(255,255,255,.025)}
+.atmo-value span{font-size:10px;color:var(--muted);display:block}
+.atmo-value b{font:900 22px Manrope,sans-serif;display:block;margin-top:5px}
+.atmo-value small{font-size:9px;color:#8199a8}
+#upper-profile{width:100%;height:270px;display:block}
+.footer-note{font-size:10px;color:#78909e;line-height:1.5;margin-top:13px}
+.loading{color:var(--muted);font-size:12px;padding:12px 0}
+@media(max-width:850px){.span-8,.span-7,.span-5,.span-4{grid-column:span 12}.model-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.extreme-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.atmo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#station-map,#radar-map{height:380px}}
+@media(max-width:520px){.beta-shell{width:calc(100% - 16px);padding-top:10px}.beta-hero{padding:14px}.beta-brand strong{font-size:13px}.beta-mark{width:35px;height:35px}.beta-pill{display:none}.panel{padding:10px}.model-grid{grid-template-columns:1fr 1fr}.model-card{padding:9px}.model-score{font-size:24px}.extreme-grid{grid-template-columns:1fr 1fr}.atmo-grid{grid-template-columns:1fr 1fr}#station-map,#radar-map{height:330px}}
+</style>
+</head>
+<body>
+<main class="beta-shell">
+  <div class="beta-top">
+    <div class="beta-brand"><div class="beta-mark">İH</div><div><strong>İstanbul Havası</strong><small>Deneysel meteoroloji laboratuvarı</small></div></div>
+    <div class="beta-actions"><span class="beta-pill">BETA · TEST SÜRÜMÜ</span><a class="beta-back" href="/">← Ana site</a></div>
+  </div>
+  <section class="beta-hero">
+    <div class="kicker">İstanbul Havası / Beta</div>
+    <h1>Meteoroloji laboratuvarı</h1>
+    <p>Canlı gözlem, tahmin doğrulama, ekstrem değerler, radar ve üst atmosfer araçları. Bu alan deneysel olarak yayınlanır; veri bulunmayan özellikler açıkça işaretlenir.</p>
+  </section>
+  <nav class="beta-tabs" aria-label="Beta araçları">
+    <button class="beta-tab" data-tab="stations" aria-selected="true">01 · İstasyon haritası</button>
+    <button class="beta-tab" data-tab="models" aria-selected="false">02 · Model doğruluğu</button>
+    <button class="beta-tab" data-tab="extremes" aria-selected="false">03 · Ekstrem değerler</button>
+    <button class="beta-tab" data-tab="radar" aria-selected="false">04 · Radar</button>
+    <button class="beta-tab" data-tab="atmosphere" aria-selected="false">05 · Atmosfer</button>
+  </nav>
+
+  <section id="panel-stations" class="beta-panel active">
+    <div class="panel-head"><div><h2>Canlı meteoroloji istasyonları</h2><p>İstanbul istasyonlarının son gözlemleri. Haritadaki renk seçilen meteorolojik değişkene göre değişir.</p></div></div>
+    <div class="grid">
+      <div class="panel span-8">
+        <div class="controls"><label class="small" for="map-metric">Harita katmanı</label><select id="map-metric"><option value="temperature">Sıcaklık · °C</option><option value="humidity">Bağıl nem · %</option><option value="wind">Rüzgâr · km/sa</option><option value="rain">Son 1 saat yağış · mm</option><option value="pressure">İstasyon basıncı · hPa</option></select><button class="control-button" id="reload-stations">↻ Yenile</button></div>
+        <div id="station-map" aria-label="İstanbul meteoroloji istasyonları haritası"></div>
+        <div class="legend"><span><i class="dot" style="background:#69c8a6"></i> Düşük</span><span><i class="dot" style="background:#e2c56a"></i> Orta</span><span><i class="dot" style="background:#e98473"></i> Yüksek</span><span><i class="dot" style="background:#8b9eae"></i> Veri yok / eski</span></div>
+        <div id="station-map-status" class="status">İstasyon verileri yükleniyor…</div>
+      </div>
+      <div class="panel span-4">
+        <h3 id="station-detail-title">İstasyon seç</h3>
+        <p id="station-detail-source" class="small">Haritadaki bir istasyona dokunarak ayrıntıları aç.</p>
+        <div id="station-values" class="station-values" style="margin-top:10px"><div class="loading">Gözlem bekleniyor…</div></div>
+        <h3 style="margin-top:16px">Son 24 saat · sıcaklık</h3>
+        <svg id="station-trend" viewBox="0 0 320 145" role="img" aria-label="Seçilen istasyonun sıcaklık geçmişi"></svg>
+        <p id="station-trend-note" class="small">İstasyon seçildiğinde grafik yüklenir.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="panel-models" class="beta-panel">
+    <div class="panel-head"><div><h2>Model doğruluk merkezi</h2><p>GFS, ECMWF IFS, AIFS ve AIGFS tahminleri Eyüpsultan MGM 18101 ölçümleriyle karşılaştırılır.</p></div></div>
+    <div class="panel">
+      <div id="model-status" class="status">Aktif doğrulama kaydı yükleniyor…</div>
+      <div id="model-cards" class="model-grid"><div class="loading">Model puanları hesaplanıyor…</div></div>
+    </div>
+    <div class="panel" style="margin-top:10px">
+      <h3>Karşılaştırma yöntemi</h3>
+      <div class="table-wrap"><table><thead><tr><th>Model</th><th>Sıcaklık MAE</th><th>Yağış MAE</th><th>Rüzgâr hızı MAE</th><th>Eşleşen saat</th></tr></thead><tbody id="model-table"><tr><td colspan="5">Veri yükleniyor…</td></tr></tbody></table></div>
+      <p class="footer-note">MAE: ortalama mutlak hata. Puan, mevcut Model Gerçekleşme sayfasındaki ortak doğrulama yöntemiyle hesaplanır. Geçici puanlar yeni gözlemler geldikçe güncellenir.</p>
+    </div>
+  </section>
+
+  <section id="panel-extremes" class="beta-panel">
+    <div class="panel-head"><div><h2>İstanbul ekstrem değerler</h2><p>Son 365 günlük arşivde bulunan ölçümler içinden en yüksek ve en düşük değerler. Tüm zamanların resmî rekoru değildir.</p></div></div>
+    <div class="panel">
+      <div class="controls"><button class="control-button" id="reload-extremes">↻ Arşivi yeniden tara</button><span class="small" id="extreme-period">Son 365 gün · istasyon arşivi</span></div>
+      <div id="extreme-status" class="status">İstasyon geçmişleri yükleniyor…</div>
+      <div id="extreme-cards" class="extreme-grid"><div class="loading">Arşiv taranıyor…</div></div>
+    </div>
+    <div class="panel" style="margin-top:10px">
+      <h3>İstasyona göre en yüksek ölçümler</h3>
+      <div class="table-wrap"><table><thead><tr><th>İstasyon</th><th>En yüksek</th><th>En düşük</th><th>1 saat yağış</th><th>Rüzgâr</th></tr></thead><tbody id="extreme-table"><tr><td colspan="5">Veri yükleniyor…</td></tr></tbody></table></div>
+    </div>
+  </section>
+
+  <section id="panel-radar" class="beta-panel">
+    <div class="panel-head"><div><h2>Radar geçmişi</h2><p>RainViewer radar karelerini zaman çizelgesinde oynat. Harita katmanı yalnızca mevcut arşiv karelerini gösterir.</p></div></div>
+    <div class="panel">
+      <div class="controls"><button class="control-button" id="radar-prev">← Önceki</button><button class="control-button" id="radar-play">▶ Oynat</button><button class="control-button" id="radar-next">Sonraki →</button><span class="radar-time" id="radar-time">Radar verisi aranıyor…</span></div>
+      <div id="radar-map" aria-label="İstanbul radar geçmişi"></div>
+      <div class="controls" style="margin-top:12px"><input id="radar-range" type="range" min="0" max="0" value="0" aria-label="Radar zamanı"><span class="small" id="radar-frame-count">—</span></div>
+      <div id="radar-status" class="status">Radar zaman çizelgesi yükleniyor…</div>
+      <p class="footer-note">Harita kaynağı: <a href="https://www.rainviewer.com/" target="_blank" rel="noopener" style="color:#8bcbd0">RainViewer</a>. Ücretsiz Weather Maps API son 2 saatin radar görüntülerini 10 dakikalık aralıklarla sunar. 1 Ocak 2026 itibarıyla bu API'de gelecek zamanlı nowcast ve uydu katmanı kaldırılmıştır. Bu nedenle 60 dakikalık yağış tahmini bu ekranda henüz etkin değildir. Yıldırım arşivi için ayrı bir veri kaynağı henüz bağlanmadı.</p>
+    </div>
+  </section>
+
+  <section id="panel-atmosphere" class="beta-panel">
+    <div class="panel-head"><div><h2>Üst atmosfer gözlemi</h2><p>İstanbul Bölge radiosonde istasyonunun NOAA GTS / IGRA dikey seviye gözlemleri ve 1991–2020 normalleri.</p></div></div>
+    <div class="panel">
+      <div id="atmo-status" class="status">Radiosonde arşivi yükleniyor…</div>
+      <div id="atmo-values" class="atmo-grid"><div class="loading">Sondaj verisi bekleniyor…</div></div>
+      <div class="grid" style="margin-top:12px">
+        <div class="span-7 panel" style="background:rgba(0,0,0,.12)">
+          <h3>İki seviyeli sıcaklık profili</h3>
+          <svg id="upper-profile" viewBox="0 0 520 270" role="img" aria-label="850 ve 500 hPa sıcaklık ölçümleri"></svg>
+          <p class="small" id="upper-profile-note">850 ve 500 hPa ölçümleri yükleniyor.</p>
+        </div>
+        <div class="span-5 panel" style="background:rgba(0,0,0,.12)">
+          <h3>Şimdilik kullanılamayan analizler</h3>
+          <div class="status warn">Tam Skew‑T / log‑P diyagramı için çok seviyeli sıcaklık ve çiy noktası profili gerekir.</div>
+          <div class="status warn">CAPE / CIN için dikey nem profili ve parcel hesabı gerekir.</div>
+          <div class="status warn">Hodograf için birden fazla basınç seviyesinde rüzgâr yönü ve hızı gerekir.</div>
+          <p class="small">Mevcut NOAA arşivinde düzenli olarak 850 hPa sıcaklık/rüzgâr ve 500 hPa sıcaklık/jeopotansiyel yükseklik bulunuyor. Eksik değişkenler tahmin edilerek doldurulmaz.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+  <p class="footer-note">İstanbul Havası Beta · Deneysel alan. Zamanlar TSİ (UTC+3) olarak gösterilir. Ölçüm kaynağı, son güncelleme ve veri eksikleri ilgili bölümde belirtilir.</p>
+</main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id);};
+var fmt=function(v,d){return v===null||v===undefined||!Number.isFinite(Number(v))?"—":Number(v).toLocaleString("tr-TR",{minimumFractionDigits:d===undefined?1:d,maximumFractionDigits:d===undefined?1:d});};
+var dateTR=function(v){if(!v)return"—";var d=new Date(v);return isNaN(d.getTime())?"—":d.toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});};
+var safe=function(v){return v===null||v===undefined?"":String(v).replace(/[&<>"']/g,function(c){return({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]);});};
+var requestJson=async function(url){var r=await fetch(url,{cache:"no-store"});if(!r.ok)throw new Error("HTTP "+r.status+" · "+url);return r.json();};
+var stationNames={enka:"ENKA Balmumcu",eyupsultan:"MGM Eyüpsultan",sisli:"MGM Şişli"};
+var stationRows=[];
+var selectedStation=null;
+var stationMap=null,stationMarkers=[];
+var metricKeys={
+ temperature:{field:"temperature_2m_c",unit:"°C",label:"Sıcaklık"},
+ humidity:{field:"humidity_percent",unit:"%",label:"Nem"},
+ wind:{field:"wind_speed_10m_kmh",unit:"km/sa",label:"Rüzgâr"},
+ rain:{field:"precipitation_1h_mm",unit:"mm",label:"1 saat yağış"},
+ pressure:{field:"station_pressure_hpa",unit:"hPa",label:"Basınç"}
+};
+function resolveStationKey(s){
+ var id=String(s.station_id||"");
+ var name=String(s.station_name||s.name||"").toLowerCase();
+ if(id==="18101"||name.indexOf("eyüp")>=0)return"eyupsultan";
+ if(id==="18401"||name.indexOf("şişli")>=0)return"sisli";
+ if(name.indexOf("enka")>=0||id.indexOf("ENKA")>=0)return"enka";
+ return s.station_key||"";
+}
+function metricValue(s){var k=metricKeys[$("map-metric").value];var v=s&&s[k.field];return v===null||v===undefined||v===""?null:Number(v);}
+function markerColor(s){
+ if(s.is_stale)return"#8b9eae";
+ var v=metricValue(s);if(v===null||!Number.isFinite(v))return"#8b9eae";
+ if($("map-metric").value==="temperature")return v<5?"#69c8a6":v<15?"#e2c56a":"#e98473";
+ if($("map-metric").value==="humidity")return v<45?"#e98473":v<75?"#e2c56a":"#69c8a6";
+ if($("map-metric").value==="wind")return v<15?"#69c8a6":v<35?"#e2c56a":"#e98473";
+ if($("map-metric").value==="rain")return v<0.1?"#8b9eae":v<2?"#69c8a6":v<10?"#e2c56a":"#e98473";
+ return v<1005?"#e98473":v<1020?"#e2c56a":"#69c8a6";
+}
+function initStationMap(){
+ if(!window.L){$("station-map-status").className="status error";$("station-map-status").textContent="Harita kütüphanesi yüklenemedi.";return;}
+ if(stationMap)return;
+ stationMap=L.map("station-map",{zoomControl:true,scrollWheelZoom:true}).setView([41.04,29.02],10);
+ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(stationMap);
+}
+function renderStationMarkers(){
+ if(!stationMap)return;
+ stationMarkers.forEach(function(m){stationMap.removeLayer(m);});stationMarkers=[];
+ stationRows.forEach(function(s){
+  var lat=Number(s.latitude),lon=Number(s.longitude);
+  if(!Number.isFinite(lat)||!Number.isFinite(lon))return;
+  var key=resolveStationKey(s);
+  var color=markerColor(s),v=metricValue(s),unit=metricKeys[$("map-metric").value].unit;
+  var marker=L.circleMarker([lat,lon],{radius:9,color:"#061722",weight:2,fillColor:color,fillOpacity:.95});
+  marker.bindTooltip("<b>"+safe(s.station_name||stationNames[key]||"İstasyon")+"</b><br>"+safe(metricKeys[$("map-metric").value].label)+": "+(v===null?"—":fmt(v,1)+" "+unit));
+  marker.on("click",function(){selectStation(key||s.station_id,s);});
+  marker.addTo(stationMap);stationMarkers.push(marker);
+ });
+}
+async function loadStations(){
+ $("station-map-status").textContent="İstasyon servisi sorgulanıyor…";
+ try{
+  var doc=await requestJson("/api/stations");
+  stationRows=(doc.stations||[]).filter(Boolean);
+  renderStationMarkers();
+  var updated=doc.updated_at_utc||new Date().toISOString();
+  var usable=stationRows.filter(function(s){return Number.isFinite(Number(s.latitude))&&Number.isFinite(Number(s.longitude));}).length;
+  $("station-map-status").textContent=stationRows.length+" istasyon yanıt verdi · Haritada koordinatı bulunan "+usable+" istasyon · Servis yanıtı "+dateTR(updated)+" TSİ.";
+  if(!selectedStation&&stationRows.length){var first=stationRows.find(function(s){return resolveStationKey(s)==="eyupsultan";})||stationRows[0];selectStation(resolveStationKey(first),first);}
+ }catch(e){$("station-map-status").className="status error";$("station-map-status").textContent="İstasyon API'si alınamadı: "+e.message;}
+}
+function selectStation(key,row){
+ selectedStation=key;
+ var title=row.station_name||stationNames[key]||"İstasyon";
+ $("station-detail-title").textContent=title;
+ $("station-detail-source").textContent=(row.source||"Kaynak bilgisi yok")+" · Gözlem "+dateTR(row.observed_at_utc||row.fetched_at_utc)+" TSİ";
+ var fields=[
+  ["Sıcaklık",row.temperature_2m_c,"°C"],["Nem",row.humidity_percent,"%"],
+  ["Basınç",row.station_pressure_hpa,"hPa"],["Rüzgâr",row.wind_speed_10m_kmh,"km/sa"],
+  ["Yağış · 1 saat",row.precipitation_1h_mm,"mm"],["Islak termometre",row.wet_bulb_c,"°C"]
+ ];
+ $("station-values").innerHTML=fields.map(function(x){return'<div class="value"><span>'+x[0]+'</span><b>'+fmt(x[1],1)+'</b><small>'+x[2]+'</small></div>';}).join("");
+ if(!key||!stationNames[key]){$("station-trend-note").textContent="Bu istasyon için geçmiş grafik anahtarı bulunamadı.";return;}
+ loadStationHistory(key);
+}
+async function loadStationHistory(key){
+ $("station-trend-note").textContent="24 saatlik geçmiş yükleniyor…";
+ try{
+  var doc=await requestJson("/api/history-graph/"+encodeURIComponent(key)+"?hours=24&bucket=30");
+  var pts=(doc.samples||[]).filter(function(x){return Number.isFinite(Number(x.temperature_c));});
+  drawTrend(pts);
+  $("station-trend-note").textContent=pts.length+" örnek · Son veri "+dateTR(doc.updated_at_utc)+" TSİ.";
+ }catch(e){$("station-trend").innerHTML="";$("station-trend-note").textContent="Geçmiş alınamadı: "+e.message;}
+}
+function drawTrend(pts){
+ var svg=$("station-trend");if(!pts.length){svg.innerHTML='<text x="160" y="75" text-anchor="middle" fill="#91aaba" font-size="11">Geçmiş veri yok</text>';return;}
+ var vals=pts.map(function(p){return Number(p.temperature_c);}),min=Math.min.apply(null,vals),max=Math.max.apply(null,vals);
+ if(max===min){max+=1;min-=1;}
+ var points=vals.map(function(v,i){return(12+i*296/Math.max(1,vals.length-1))+","+(122-(v-min)*98/(max-min));}).join(" ");
+ svg.innerHTML='<line x1="10" y1="122" x2="310" y2="122" stroke="#476273"/><polyline points="'+points+'" fill="none" stroke="#7dd3d7" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><text x="12" y="13" fill="#91aaba" font-size="10">'+fmt(max,1)+'°</text><text x="12" y="139" fill="#91aaba" font-size="10">'+fmt(min,1)+'°</text><text x="308" y="139" text-anchor="end" fill="#91aaba" font-size="10">24 saat</text>';
+}
+$("map-metric").addEventListener("change",renderStationMarkers);
+$("reload-stations").addEventListener("click",loadStations);
+
+// Model doğruluğu: mevcut gerçekleşme modülünün aynı puanlama çekirdeğini kullanır.
+async function loadModels(){
+ var status=$("model-status");status.className="status";status.textContent="8 Aralık doğrulama kaydı ve canlı Eyüpsultan geçmişi yükleniyor…";
+ try{
+  var urls=["/data/model-realization-2026-12-08-snapshot.json","/data/model-realization-2026-12-08-scores.json","/data/model-realization-2026-12-08-upper.json","/data/radiosonde-observations.json"];
+  var docs=await Promise.all(urls.map(requestJson));
+  var snap=docs[0],stored=docs[1],upper=docs[2],sondes=docs[3],scores=stored;
+  var hours=Math.min(8760,Math.max(24,Math.ceil((Date.now()-Date.parse(snap.started_at_utc))/3600000)+2));
+  try{
+   var history=await requestJson("/api/history/eyupsultan?hours="+hours);
+   if(history.station_key!=="eyupsultan"||!history.samples||!history.samples.length)throw new Error("Eyüpsultan geçmiş gözlemi bulunamadı");
+   if(!stored.final){
+    var core=await import("/model-realization-core.js?v=2");
+    scores=core.calculateModelRealization(snap,history.samples,Date.now(),sondes.soundings||[],upper);
+   }
+   status.textContent="Canlı puanlama · Başlangıç "+dateTR(snap.started_at_istanbul||snap.started_at_utc)+" · Son hesap "+dateTR(scores.updated_at_utc||new Date().toISOString())+" TSİ · "+(scores.final?"Tamamlandı":"Geçici / güncellenebilir");
+  }catch(liveError){
+   status.className="status warn";
+   status.textContent="Canlı puanlama yapılamadı; kayıtlı puanlar gösteriliyor. "+liveError.message;
+  }
+  renderModels(scores);
+ }catch(e){status.className="status error";status.textContent="Model doğruluk verisi yüklenemedi: "+e.message;$("model-cards").innerHTML="";$("model-table").innerHTML='<tr><td colspan="5">Veri kullanılamıyor.</td></tr>';}
+}
+function renderModels(doc){
+ var models=doc.models||{},names={gfs:"GFS",ecmwf:"ECMWF IFS",aifs:"AIFS",aigfs:"AIGFS"};
+ var keys=["gfs","ecmwf","aifs","aigfs"];
+ $("model-cards").innerHTML=keys.map(function(k){
+  var m=models[k]||{};
+  return'<article class="model-card"><strong>'+names[k]+'</strong><div class="model-score">'+fmt(m.score,1)+'</div><div class="muted">Genel doğruluk puanı / 100</div><div class="model-meta"><div><span>Sıcaklık MAE</span><b>'+fmt(m.t&&m.t.mae,2)+' °C</b></div><div><span>Yağış MAE</span><b>'+fmt(m.r&&m.r.mae,2)+' mm</b></div><div><span>Rüzgâr hız MAE</span><b>'+fmt(m.w&&m.w.speedMae,1)+' km/sa</b></div><div><span>Eşleşen örnek</span><b>'+(m.n||"—")+'</b></div></div></article>';
+ }).join("");
+ $("model-table").innerHTML=keys.map(function(k){
+  var m=models[k]||{};
+  var n=doc.observations&&doc.observations.matched_times_by_model&&doc.observations.matched_times_by_model[k]||m.n||"—";
+  return"<tr><td><b>"+names[k]+"</b></td><td>"+fmt(m.t&&m.t.mae,2)+" °C</td><td>"+fmt(m.r&&m.r.mae,2)+" mm</td><td>"+fmt(m.w&&m.w.speedMae,1)+" km/sa</td><td>"+n+"</td></tr>";
+ }).join("");
+}
+
+// Extremes: yalnızca tutulan 365 günlük istasyon gözlem arşivindeki örnekler.
+var stationExtremes={};
+function dateOfSample(s){return s.observed_at_utc||s.fetched_at_utc||s.logged_at_utc||null;}
+function validPair(samples,field,mode){
+ var arr=samples.map(function(s){return{v:Number(s[field]),s:s};}).filter(function(x){return Number.isFinite(x.v)&&x.v>-900;});
+ if(!arr.length)return null;
+ arr.sort(function(a,b){return mode==="min"?a.v-b.v:b.v-a.v;});return arr[0];
+}
+async function loadExtremes(){
+ $("extreme-status").textContent="Son 365 günlük istasyon arşivleri taranıyor…";
+ $("extreme-cards").innerHTML='<div class="loading">Arşiv taranıyor…</div>';
+ var keys=["eyupsultan","sisli","enka"];
+ var results=await Promise.all(keys.map(async function(k){try{return{k:k,doc:await requestJson("/api/history/"+k+"?hours=8760")};}catch(e){return{k:k,error:e};}}));
+ stationExtremes={};
+ var all=[];
+ results.forEach(function(r){if(r.doc){var samples=r.doc.samples||[];stationExtremes[r.k]={samples:samples,doc:r.doc};all=all.concat(samples.map(function(s){return{sample:s,key:r.k};}));}});
+ if(!all.length){$("extreme-status").className="status error";$("extreme-status").textContent="İstasyon arşivi alınamadı. API veya geçmiş kayıtları kontrol edilmeli.";return;}
+ var best={
+  high:all.reduce(function(a,b){return !a||Number(b.sample.temperature_c)>Number(a.sample.temperature_c)?b:a;},null),
+  low:all.reduce(function(a,b){return !a||Number(b.sample.temperature_c)<Number(a.sample.temperature_c)?b:a;},null),
+  rain:all.reduce(function(a,b){return !a||Number(b.sample.rain_1h_mm)>Number(a.sample.rain_1h_mm)?b:a;},null),
+  wind:all.reduce(function(a,b){return !a||Number(b.sample.wind_speed_kmh)>Number(a.sample.wind_speed_kmh)?b:a;},null)
+ };
+ function card(title,item,field,unit,digits){if(!item||!Number.isFinite(Number(item.sample[field])))return'<div class="extreme-card"><span>'+title+'</span><b>—</b><small>Veri bulunamadı</small></div>';return'<div class="extreme-card"><span>'+title+'</span><b>'+fmt(item.sample[field],digits)+' '+unit+'</b><small>'+stationNames[item.key]+' · '+dateTR(dateOfSample(item.sample))+' TSİ</small></div>';}
+ $("extreme-cards").innerHTML=card("En yüksek sıcaklık",best.high,"temperature_c","°C",1)+card("En düşük sıcaklık",best.low,"temperature_c","°C",1)+card("En yüksek 1 saat yağış",best.rain,"rain_1h_mm","mm",1)+card("En yüksek rüzgâr",best.wind,"wind_speed_kmh","km/sa",1);
+ $("extreme-table").innerHTML=keys.map(function(k){
+  var s=stationExtremes[k]&&stationExtremes[k].samples||[];
+  var hi=validPair(s,"temperature_c","max"),lo=validPair(s,"temperature_c","min"),ra=validPair(s,"rain_1h_mm","max"),wi=validPair(s,"wind_speed_kmh","max");
+  return"<tr><td><b>"+stationNames[k]+"</b><br><small>"+s.length+" örnek</small></td><td>"+(hi?fmt(hi.v,1)+"°": "—")+"</td><td>"+(lo?fmt(lo.v,1)+"°":"—")+"</td><td>"+(ra?fmt(ra.v,1)+" mm":"—")+"</td><td>"+(wi?fmt(wi.v,1)+" km/sa":"—")+"</td></tr>";
+ }).join("");
+ var n=results.filter(function(r){return r.doc;}).length;
+ $("extreme-status").textContent=n+" / 3 istasyon arşivi yüklendi · Toplam "+all.length.toLocaleString("tr-TR")+" örnek · Kapsam, istasyonun saklanan geçmiş verisiyle sınırlıdır.";
+}
+$("reload-extremes").addEventListener("click",loadExtremes);
+
+// RainViewer public API: past radar frames only (nowcast is discontinued).
+var radarMap=null,radarLayer=null,radarFrames=[],radarIndex=0,radarTimer=null;
+function initRadarMap(){
+ if(!window.L){$("radar-status").className="status error";$("radar-status").textContent="Leaflet yüklenemedi.";return;}
+ if(radarMap)return;
+ radarMap=L.map("radar-map",{zoomControl:true}).setView([41.04,29.02],8);
+ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(radarMap);
+}
+function showRadarFrame(){
+ if(!radarFrames.length)return;
+ var f=radarFrames[radarIndex];
+ if(radarLayer)radarMap.removeLayer(radarLayer);
+ var url=radarHost+f.path+"/256/{z}/{x}/{y}/2/1_1.png";
+ radarLayer=L.tileLayer(url,{opacity:.78,maxNativeZoom:7,maxZoom:12,attribution:"Radar © RainViewer"}).addTo(radarMap);
+ $("radar-time").textContent=dateTR(new Date(f.time*1000).toISOString())+" TSİ";
+ $("radar-range").value=radarIndex;
+ $("radar-frame-count").textContent=(radarIndex+1)+" / "+radarFrames.length+" kare · yalnızca geçmiş";
+}
+var radarHost="";
+async function loadRadar(){
+ initRadarMap();
+ $("radar-status").textContent="RainViewer zaman çizelgesi sorgulanıyor…";
+ try{
+  var doc=await requestJson("https://api.rainviewer.com/public/weather-maps.json");
+  radarHost=doc.host;
+  radarFrames=(doc.radar&&doc.radar.past||[]).slice().sort(function(a,b){return a.time-b.time;});
+  if(!radarFrames.length)throw new Error("Kullanılabilir radar karesi bulunamadı");
+  radarIndex=radarFrames.length-1;
+  $("radar-range").min=0;$("radar-range").max=radarFrames.length-1;$("radar-range").value=radarIndex;
+  showRadarFrame();
+  $("radar-status").textContent=radarFrames.length+" radar karesi bulundu · "+dateTR(new Date(radarFrames[0].time*1000).toISOString())+" – "+dateTR(new Date(radarFrames[radarFrames.length-1].time*1000).toISOString())+" TSİ.";
+ }catch(e){$("radar-status").className="status error";$("radar-status").textContent="Radar servisi alınamadı: "+e.message;}
+}
+function stopRadar(){if(radarTimer){clearInterval(radarTimer);radarTimer=null;}$("radar-play").textContent="▶ Oynat";}
+$("radar-range").addEventListener("input",function(){stopRadar();radarIndex=Number(this.value);showRadarFrame();});
+$("radar-prev").addEventListener("click",function(){stopRadar();radarIndex=Math.max(0,radarIndex-1);showRadarFrame();});
+$("radar-next").addEventListener("click",function(){stopRadar();radarIndex=Math.min(radarFrames.length-1,radarIndex+1);showRadarFrame();});
+$("radar-play").addEventListener("click",function(){if(radarTimer){stopRadar();return;}if(!radarFrames.length)return;if(radarIndex>=radarFrames.length-1)radarIndex=0;$("radar-play").textContent="Ⅱ Durdur";radarTimer=setInterval(function(){if(radarIndex>=radarFrames.length-1){stopRadar();return;}radarIndex++;showRadarFrame();},700);});
+
+// Radiosonde archive: show only levels and variables actually present in source data.
+async function loadAtmosphere(){
+ try{
+  var doc=await requestJson("/data/radiosonde-observations.json");
+  var soundings=(doc.soundings||[]).slice().sort(function(a,b){return Date.parse(a.release_time_utc||a.nominal_time_utc)-Date.parse(b.release_time_utc||b.nominal_time_utc);});
+  var latest=null;
+  for(var i=soundings.length-1;i>=0;i--){var lv=soundings[i].levels||{};if(lv.tmp850mb&&lv.tmp500mb){latest=soundings[i];break;}}
+  if(!latest)throw new Error("Ortak 850/500 hPa ölçümü bulunamadı");
+  var lv=latest.levels,month=String(new Date().toLocaleString("en-US",{timeZone:"Europe/Istanbul",month:"numeric"}));
+  var hour=String(latest.nominal_hour_utc===undefined?12:latest.nominal_hour_utc);
+  var climate=doc.climatology&&doc.climatology.groups&&doc.climatology.groups[month]&&doc.climatology.groups[month][hour]||{};
+  var temp850=lv.tmp850mb.value,temp500=lv.tmp500mb.value,height500=lv.hgt500mb&&lv.hgt500mb.value,wind=lv.wspd850mb&&lv.wspd850mb.value,dir=lv.wdir850mb&&lv.wdir850mb.value;
+  $("atmo-status").textContent="Son ortak seviye gözlemi "+dateTR(latest.release_time_utc||latest.nominal_time_utc)+" TSİ · "+(latest.source||"NOAA radiosonde")+" · "+doc.sounding_count+" sondaj arşivde.";
+  var values=[["850 hPa sıcaklık",temp850,"°C"],["500 hPa sıcaklık",temp500,"°C"],["500 hPa jeopotansiyel yükseklik",height500,"m"],["850 hPa rüzgâr",wind,"km/sa"]];
+  $("atmo-values").innerHTML=values.map(function(x){return'<div class="atmo-value"><span>'+x[0]+'</span><b>'+fmt(x[1],1)+'</b><small>'+x[2]+'</small></div>';}).join("");
+  var norm850=climate.tmp850mb&&climate.tmp850mb.mean,normH=climate.hgt500mb&&climate.hgt500mb.mean;
+  $("upper-profile-note").textContent="Rüzgâr yönü 850 hPa: "+(dir===undefined?"—":fmt(dir,0)+"°")+" · 1991–2020 normali: 850 hPa "+fmt(norm850,1)+" °C, 500 hPa yükseklik "+fmt(normH,0)+" m (ay/saat eşleşmesi).";
+  drawUpperProfile(temp850,temp500);
+ }catch(e){$("atmo-status").className="status error";$("atmo-status").textContent="Radiosonde verisi yüklenemedi: "+e.message;}
+}
+function drawUpperProfile(t850,t500){
+ var svg=$("upper-profile"),min=Math.min(t850,t500,-35),max=Math.max(t850,t500,10),x=function(v){return 70+(v-min)/(max-min)*390;};
+ var x1=x(t850),x2=x(t500);
+ svg.innerHTML='<line x1="70" y1="36" x2="70" y2="228" stroke="#476273"/><line x1="70" y1="228" x2="470" y2="228" stroke="#476273"/><line x1="70" y1="130" x2="470" y2="130" stroke="#294858" stroke-dasharray="4 4"/><text x="18" y="62" fill="#a9bdc8" font-size="12">500 hPa</text><text x="18" y="202" fill="#a9bdc8" font-size="12">850 hPa</text><line x1="'+x1+'" y1="190" x2="'+x2+'" y2="52" stroke="#7dd3d7" stroke-width="3"/><circle cx="'+x1+'" cy="190" r="7" fill="#7dd3d7"/><circle cx="'+x2+'" cy="52" r="7" fill="#f4b66f"/><text x="'+(x1+10)+'" y="185" fill="#7dd3d7" font-size="13" font-weight="700">'+fmt(t850,1)+'°C</text><text x="'+(x2+10)+'" y="48" fill="#f4b66f" font-size="13" font-weight="700">'+fmt(t500,1)+'°C</text><text x="70" y="250" fill="#91aaba" font-size="10">'+fmt(min,0)+'°C</text><text x="470" y="250" text-anchor="end" fill="#91aaba" font-size="10">'+fmt(max,0)+'°C</text>';
+}
+
+// Section lifecycle: initialize maps only when first opened; reload on explicit user action.
+var loaded={stations:false,models:false,extremes:false,radar:false,atmosphere:false};
+function activate(name){
+ document.querySelectorAll(".beta-tab").forEach(function(b){b.setAttribute("aria-selected",b.dataset.tab===name?"true":"false");});
+ document.querySelectorAll(".beta-panel").forEach(function(p){p.classList.toggle("active",p.id==="panel-"+name);});
+ if(name==="stations"&&!loaded.stations){loaded.stations=true;initStationMap();loadStations();}
+ if(name==="stations"&&stationMap)setTimeout(function(){stationMap.invalidateSize();},60);
+ if(name==="models"&&!loaded.models){loaded.models=true;loadModels();}
+ if(name==="extremes"&&!loaded.extremes){loaded.extremes=true;loadExtremes();}
+ if(name==="radar"&&!loaded.radar){loaded.radar=true;loadRadar();}
+ if(name==="radar"&&radarMap)setTimeout(function(){radarMap.invalidateSize();},60);
+ if(name==="atmosphere"&&!loaded.atmosphere){loaded.atmosphere=true;loadAtmosphere();}
+}
+document.querySelectorAll(".beta-tab").forEach(function(b){b.addEventListener("click",function(){activate(b.dataset.tab);});});
+})();
+</script>
+</body>
+</html>
