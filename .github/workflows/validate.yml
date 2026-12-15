@@ -241,15 +241,17 @@ jobs:
           python - <<'PY'
           from pathlib import Path
           import re
-          html = Path("site/index.html").read_text(encoding="utf-8")
-          scripts = re.findall(r"<script(?:\s[^>]*)?>(.*?)</script>", html, re.S)
-          inline = [script for script in scripts if script.strip()]
-          if not inline:
-              raise SystemExit("No inline script found in site/index.html")
-          for index, script in enumerate(inline):
-              Path(f"/tmp/index-inline-{index}.js").write_text(script, encoding="utf-8")
+          for page in ("site/index.html", "site/beta.html"):
+              html = Path(page).read_text(encoding="utf-8")
+              scripts = re.findall(r"<script(?:\\s[^>]*)?>(.*?)</script>", html, re.S)
+              inline = [script for script in scripts if script.strip()]
+              if not inline:
+                  raise SystemExit(f"No inline script found in {page}")
+              stem = Path(page).stem
+              for index, script in enumerate(inline):
+                  Path(f"/tmp/{stem}-inline-{index}.js").write_text(script, encoding="utf-8")
           PY
-          for file in /tmp/index-inline-*.js; do
+          for file in /tmp/index-inline-*.js /tmp/beta-inline-*.js; do
             node --check "$file"
           done
           node scripts/check_js_guards.mjs
