@@ -1,0 +1,75 @@
+name: Test Cloudflare GFS GRIB2 Container
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "gfs-grib-worker/**"
+      - "scripts/pressure_centers/**"
+      - "scripts/test_gfs_grib_worker_contract.mjs"
+      - "site/data/gfs-pressure-centers.json"
+      - ".github/workflows/test-gfs-grib-container.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-gfs-grib-container-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Build and smoke-test Linux GRIB2 image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      - name: Validate Worker source and output contract
+        run: |
+          set -euo pipefail
+          node --check gfs-grib-worker/src/index.js
+          node --check gfs-grib-worker/src/validation.mjs
+          node scripts/test_gfs_grib_worker_contract.mjs
+          node -e 'JSON.parse(require("fs").readFileSync("gfs-grib-worker/wrangler.jsonc", "utf8"))'
+          node -e 'JSON.parse(require("fs").readFileSync("web-worker/wrangler.jsonc", "utf8"))'
+
+      - name: Validate Python source syntax
+        run: python -m py_compile gfs-grib-worker/container/server.py scripts/pressure_centers/*.py
+
+      - name: Build exact production Container image
+        run: docker build --pull --file gfs-grib-worker/Dockerfile --tag gfs-watch-grib2-test .
+
+      - name: Start image and verify ecCodes service health
+        run: |
+          set -euo pipefail
+          docker run --detach --rm --name gfs-watch-grib2-test --publish 8080:8080 gfs-watch-grib2-test
+          trap 'docker stop gfs-watch-grib2-test >/dev/null 2>&1 || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent --show-error --max-time 3 http://127.0.0.1:8080/health -o "$RUNNER_TEMP/grib-container-health.json"; then
+              node - "$RUNNER_TEMP/grib-container-health.json" <<'NODE'
+          const fs = require("fs");
+          const health = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+          if (health.ok !== true ||
+              health.service !== "gfs-grib-container" ||
+              health.detector_version !== "2026-12-08-v15-cyclone-pressure-ceiling" ||
+              health.tracking_version !== "2026-11-25-track-v3" ||
+              JSON.stringify(health.forecast_hours) !== JSON.stringify(Array.from({length: 21}, (_, i) => i * 6))) {
+            throw new Error("Container health contract failed: " + JSON.stringify(health));
+          }
+          console.log(JSON.stringify(health));
+          NODE
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs gfs-watch-grib2-test
+          echo "::error::GRIB2 Container did not become healthy"
+          exit 1
