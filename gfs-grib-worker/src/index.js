@@ -80,7 +80,7 @@ async function isCycleReady(cycle) {
   });
 
   if (!response || !response.ok || !response.body) {
-    await response?.body?.cancel().catch(() => {});
+    if (response?.body) await response.body.cancel().catch(() => {});
     return false;
   }
 
