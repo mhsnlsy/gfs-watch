@@ -441,7 +441,7 @@ export default {
         (path === "/health" || path === "/api/health")) {
       const latest = await readJsonObject(env.PRESSURE_ARCHIVE, LATEST_KEY);
       return json({
-        ok: true,
+        ok: Boolean(env.PRESSURE_ARCHIVE && env.GRIB_CONTAINER),
         service: "gfs-watch-grib2",
         runtime: "Cloudflare Worker + Linux Container + ecCodes",
         cron: "*/10 * * * *",
