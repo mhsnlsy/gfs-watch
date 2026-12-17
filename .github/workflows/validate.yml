@@ -209,6 +209,8 @@ jobs:
           node scripts/check_js_guards.mjs
           node --check web-worker/src/index.js
           node --check gfs-grib-worker/src/index.js
+          node --check gfs-grib-worker/src/validation.mjs
+          node scripts/test_gfs_grib_worker_contract.mjs
           node -e 'JSON.parse(require("fs").readFileSync("gfs-grib-worker/wrangler.jsonc", "utf8"))'
           node -e 'JSON.parse(require("fs").readFileSync("web-worker/wrangler.jsonc", "utf8"))'
           node --check istanbul-gfs-worker/src/index.js
