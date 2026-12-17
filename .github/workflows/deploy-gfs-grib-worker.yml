@@ -48,6 +48,16 @@ jobs:
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::CLOUDFLARE_API_TOKEN is not configured"; exit 1; }
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::CLOUDFLARE_ACCOUNT_ID is not configured"; exit 1; }
 
+      - name: Validate Worker source, configs and production JSON contract
+        run: |
+          set -euo pipefail
+          node --check gfs-grib-worker/src/index.js
+          node --check gfs-grib-worker/src/validation.mjs
+          node scripts/test_gfs_grib_worker_contract.mjs
+          node -e 'JSON.parse(require("fs").readFileSync("gfs-grib-worker/wrangler.jsonc", "utf8"))'
+          node -e 'JSON.parse(require("fs").readFileSync("web-worker/wrangler.jsonc", "utf8"))'
+          python -m py_compile gfs-grib-worker/container/server.py scripts/pressure_centers/*.py
+
       - name: Install Wrangler
         run: npm install --global wrangler@4
 
