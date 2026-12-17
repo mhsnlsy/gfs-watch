@@ -1,0 +1,51 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "gfs-watch-grib2",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-18",
+  "workers_dev": true,
+  "observability": {
+    "enabled": true
+  },
+  "triggers": {
+    "crons": [
+      "*/10 * * * *"
+    ]
+  },
+  "containers": [
+    {
+      "class_name": "PressureGribContainer",
+      "scheduling_policy": "durable_object",
+      "instances": 1,
+      "observability": {
+        "enabled": true
+      },
+      "images": {
+        "base": {
+          "dockerfile": "./Dockerfile",
+          "build_context": ".."
+        }
+      }
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "GRIB_CONTAINER",
+        "class_name": "PressureGribContainer"
+      }
+    ]
+  },
+  "exports": {
+    "PressureGribContainer": {
+      "type": "durable-object",
+      "storage": "sqlite"
+    }
+  },
+  "r2_buckets": [
+    {
+      "binding": "PRESSURE_ARCHIVE",
+      "bucket_name": "gfs-watch-live-archive"
+    }
+  ]
+}
