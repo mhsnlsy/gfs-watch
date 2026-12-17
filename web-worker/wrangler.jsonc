@@ -33,6 +33,7 @@
       "/ai/*",
       "/api/*",
       "/data/notifications/*",
+      "/data/gfs-pressure-centers.json",
       "/data/ecmwf/*",
       "/data/istanbul-gfs-*",
       "/koy-data/gfs/*"
