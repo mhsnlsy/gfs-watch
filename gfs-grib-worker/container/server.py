@@ -9,10 +9,13 @@ from __future__ import annotations
 import json
 import logging
 import os
+import sys
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from typing import Any
 
+sys.path.insert(0, str(Path(__file__).resolve().parent / "pressure_centers"))
 import fetch_pressure_centers as pipeline
 
 HOST = "0.0.0.0"
