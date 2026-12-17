@@ -6,7 +6,6 @@ const LATEST_KEY = "data/gfs-pressure-centers.json";
 const ATTEMPT_KEY = "data/gfs-pressure-centers-attempt.json";
 const FORECAST_HOUR = 120;
 const RETRY_DELAY_MS = 10 * 60 * 1000;
-const RETRY_DELAY_MS = 10 * 60 * 1000;
 
 function json(data, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(data), {
