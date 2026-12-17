@@ -16,7 +16,6 @@
     {
       "class_name": "PressureGribContainer",
       "scheduling_policy": "durable_object",
-      "instances": 1,
       "observability": {
         "enabled": true
       },
