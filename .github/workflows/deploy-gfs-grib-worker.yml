@@ -61,6 +61,31 @@ jobs:
       - name: Install Wrangler
         run: npm install --global wrangler@4
 
+      - name: Preflight Cloudflare Containers entitlement and token access
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          status=$(curl --silent --show-error --max-time 30 \
+            --output "$RUNNER_TEMP/containers-me.json" \
+            --write-out "%{http_code}" \
+            --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/containers/me")
+          cat "$RUNNER_TEMP/containers-me.json"
+          if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
+            echo "::error::Cloudflare Containers preflight failed (HTTP $status). Check that this account has Workers Paid/Containers enabled and the API token has Account > Containers > Edit for this same account."
+            exit 1
+          fi
+          node - "$RUNNER_TEMP/containers-me.json" <<'NODE'
+          const fs = require("fs");
+          const result = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+          if (result.success !== true) {
+            throw new Error("Cloudflare Containers API did not confirm success: " + JSON.stringify(result.errors || result));
+          }
+          console.log("Cloudflare Containers API access confirmed.");
+          NODE
+
       - name: Build, test and deploy Container-enabled Worker
         working-directory: gfs-grib-worker
         env:
