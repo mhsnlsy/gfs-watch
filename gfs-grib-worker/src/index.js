@@ -98,6 +98,7 @@ async function isCycleReady(cycle) {
 }
 
 async function readJsonObject(bucket, key) {
+  if (!bucket) return null;
   try {
     const object = await bucket.get(key);
     return object ? await object.json() : null;
