@@ -11,6 +11,7 @@ on:
       - ".github/workflows/deploy-cloudflare-platform.yml"
       - ".github/workflows/deploy-istanbul-gfs-worker.yml"
       - ".github/workflows/deploy-gfs-guardian.yml"
+      - ".github/workflows/deploy-gfs-grib-worker.yml"
       - "gfs-guardian/**"
       - "scripts/**"
       - "main.py"
@@ -20,6 +21,7 @@ on:
       - "koy-gfs-worker/**"
       - "station-worker/**"
       - "radar-worker/**"
+      - "gfs-grib-worker/**"
       - ".github/workflows/deploy-radar-worker.yml"
   workflow_dispatch:
 
@@ -48,6 +50,9 @@ jobs:
 
       - name: Validate Python syntax
         run: python -m py_compile main.py scripts/fetch_istanbul_gfs_meteopt.py scripts/build_istanbul_gfs_publication.py scripts/send_canonical_istanbul_gfs_telegram.py scripts/fetch_ecmwf_eps.py scripts/test_ecmwf_eps.py scripts/test_ecmwf_ui.py scripts/test_notification_pipeline.py scripts/test_850hpa_history.py scripts/poll_istanbul_gfs_10min.py scripts/backfill_gfs_wind_direction.py scripts/test_gfs_wind_direction.py scripts/test_gfs_report_chart_theme.py scripts/test_station_schema.py scripts/test_gnss_ista.py scripts/gnss_ista/ista_job.py scripts/gnss_ista/tec.py scripts/gnss_ista/merge_obs.py
+
+      - name: Validate pressure-center Container Python syntax
+        run: python -m py_compile gfs-grib-worker/container/server.py scripts/pressure_centers/*.py
 
       - name: Run offline and UI contract smoke tests
         run: |
@@ -203,6 +208,9 @@ jobs:
         run: |
           node scripts/check_js_guards.mjs
           node --check web-worker/src/index.js
+          node --check gfs-grib-worker/src/index.js
+          node -e 'JSON.parse(require("fs").readFileSync("gfs-grib-worker/wrangler.jsonc", "utf8"))'
+          node -e 'JSON.parse(require("fs").readFileSync("web-worker/wrangler.jsonc", "utf8"))'
           node --check istanbul-gfs-worker/src/index.js
           node --check istanbul-gfs-worker/src/publication.js
           node --check istanbul-gfs-worker/src/ai-models.js
