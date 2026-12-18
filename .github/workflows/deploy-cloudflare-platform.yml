@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - "site/**"
+      - ".github/workflows/deploy-cloudflare-platform.yml"
       - "assets/brand/**"
       - "scripts/build_site_icons.py"
       - "scripts/build_ios12.mjs"
