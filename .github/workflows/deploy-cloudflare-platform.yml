@@ -453,6 +453,51 @@ jobs:
             console.log("Verified live ECMWF payload.");
           NODE
 
+      - name: Verify model-realization score archive is served from R2
+        env:
+          WEB: https://gfs-watch-web.muhsin-ulusoy.workers.dev
+        run: |
+          set -euo pipefail
+          headers="$RUNNER_TEMP/model-realization-score.headers"
+          response="$RUNNER_TEMP/model-realization-score.json"
+          served_from_r2=0
+          for attempt in 1 2 3 4 5 6 7 8; do
+            curl --silent --show-error --fail --max-time 30 \
+              --dump-header "$headers" \
+              "$WEB/data/model-realization-2026-12-08-scores.json?verify=$(date +%s)" \
+              -o "$response"
+            if grep -Eiq '^x-gfs-archive-source:[[:space:]]*R2([[:space:]]|$)' "$headers"; then
+              served_from_r2=1
+              break
+            fi
+            echo "Score file is not in R2 yet; retrying ($attempt/8)."
+            sleep 10
+          done
+          if [ "$served_from_r2" -ne 1 ]; then
+            echo "::error::Model-realization score file was not served from R2."
+            cat "$headers"
+            exit 1
+          fi
+          node - "$response" <<'NODE'
+          const fs = require("fs");
+          const doc = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+          const keys = ["gfs", "ecmwf", "aifs", "aigfs"];
+          const counts = doc.observations?.matched_times_by_model || {};
+          if (doc.schema !== "istanbul-model-realization-scores.v1" ||
+              doc.station?.id !== "18101" || doc.station?.key !== "eyupsultan" ||
+              !Number.isFinite(Date.parse(doc.updated_at_utc || "")) ||
+              keys.some(key => Number(counts[key]) < 1 ||
+                !Number.isFinite(Number(doc.models?.[key]?.score)))) {
+            throw new Error("R2 model-realization score payload contract failed: " +
+              JSON.stringify({ schema: doc.schema, station: doc.station, counts, models: doc.models }));
+          }
+          console.log("Verified model-realization score archive from R2:", JSON.stringify({
+            updated_at_utc: doc.updated_at_utc,
+            matched_times_by_model: counts,
+            scores: Object.fromEntries(keys.map(key => [key, doc.models[key].score]))
+          }));
+          NODE
+
       - name: Verify FMI SILAM PM2.5 feed
         env:
           WEB: https://gfs-watch-web.muhsin-ulusoy.workers.dev
