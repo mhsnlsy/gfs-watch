@@ -106,6 +106,35 @@ jobs:
           test -n "$GRIB_DISPATCH_TOKEN" || { echo "::error::GFS_DISPATCH_TOKEN is not configured"; exit 1; }
           printf '%s' "$GRIB_DISPATCH_TOKEN" | wrangler secret put GRIB_DISPATCH_TOKEN --config wrangler.jsonc
 
+      - name: Trigger first live GFS reconciliation
+        working-directory: gfs-grib-worker
+        env:
+          GRIB_DISPATCH_TOKEN: ${{ secrets.GFS_DISPATCH_TOKEN }}
+          GRIB_API: https://gfs-watch-grib2.muhsin-ulusoy.workers.dev
+        run: |
+          set -euo pipefail
+          test -n "$GRIB_DISPATCH_TOKEN" || { echo "::error::GFS_DISPATCH_TOKEN is not configured"; exit 1; }
+          status=$(curl --silent --show-error --max-time 900 \
+            --output "$RUNNER_TEMP/grib-reconcile.json" \
+            --write-out "%{http_code}" \
+            --request POST \
+            --header "Authorization: Bearer $GRIB_DISPATCH_TOKEN" \
+            --header "Content-Type: application/json" \
+            "$GRIB_API/internal/reconcile")
+          cat "$RUNNER_TEMP/grib-reconcile.json"
+          if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
+            echo "::error::Initial GRIB2 reconciliation failed (HTTP $status). Inspect the response and Worker last_attempt diagnostics."
+            exit 1
+          fi
+          node - "$RUNNER_TEMP/grib-reconcile.json" <<'NODE'
+          const fs = require("fs");
+          const result = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+          if (result.ok !== true) {
+            throw new Error("Initial GRIB2 reconciliation did not complete successfully: " + JSON.stringify(result));
+          }
+          console.log("Initial reconciliation result:", JSON.stringify(result));
+          NODE
+
       - name: Verify deployed Worker health
         env:
           GRIB_API: https://gfs-watch-grib2.muhsin-ulusoy.workers.dev
