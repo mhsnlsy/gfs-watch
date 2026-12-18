@@ -1,19 +1,7 @@
 name: Model Realization Scoring
 
 on:
-  schedule:
-    # Backup record only (the page scores live). Every three hours at minute 23; GitHub often delays top-of-hour schedules.
-    - cron: "23 */3 * * *"
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/model-realization-scoring.yml"
-      - "scripts/model_realization_score_core.mjs"
-      - "scripts/update_model_realization_scores.mjs"
-      - "scripts/test_model_realization_scores.mjs"
-      - "site/data/model-realization-upper.json"
-      - "site/data/model-realization-*-upper.json"
 
 permissions:
   contents: write
