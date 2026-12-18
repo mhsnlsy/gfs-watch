@@ -12,6 +12,7 @@ on:
       - "site/koy.html"
       - "site/koy-observation-history.js"
       - "station-worker/src/index.js"
+      - "station-worker/wrangler.jsonc"
       - "scripts/test_koy_observation_history.mjs"
   workflow_dispatch:
 

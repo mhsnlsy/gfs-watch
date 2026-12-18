@@ -166,7 +166,7 @@ Canlı GFS, ECMWF ve istasyon toplama Cloudflare Cron'dadır. Aşağıdaki işle
 | `igra-radiosonde-observations.yml` | `30 3 * * *` ve elle. | NOAA IGRA radyosonda gözlemlerini indirir ve indirger. |
 | `nwstg-gts-radiosonde-observations.yml` | `7,37 * * * *` ve elle. GitHub zamanlamayı geciktirebilir veya atlayabilir; dosyaya push da çalıştırır. | NOAA NWSTG GTS radyosonda gözlemlerini toplar. |
 | `sea-temperature.yml` | `17 4,16 * * *` ve elle. | İstanbul kuzey deniz yüzeyi sıcaklığını `site/data/istanbul-north-sst.json` dosyasına yazar. |
-| `canakci-history-10m.yml` | `*/10 * * * *` ve elle. | Çanakçı gözlem geçmişini 10 dakikada bir toplar. |
+| `canakci-history-10m.yml` | Yalnızca elle (yedek doğrulama). | Üretim toplaması Cloudflare `gfs-watch-stations` Worker Cron'u ile 2 dakikada bir yapılır; dört istasyon birlikte toplanır ve Çanakçı örnekleri D1 geçmişine yazılır. |
 | `koy-climate-refresh.yml` | `30 1 * * *` ve elle. | Köy + İstanbul klimatoloji kayıtlarını D1'e yazan yedek yol. Asıl üretim Worker Cron'udur. |
 | `koy-climate-cloudflare-check.yml` | Yalnızca elle. | Köy klimatoloji gece Cron'unun Cloudflare üzerinde çalıştığını doğrular. |
 | `radar-watchdog.yml` | `13,43 * * * *` ve elle. | Radar Worker'ı dışarıdan denetler. |
