@@ -26,9 +26,8 @@ export function sstRequestUrl() {
 }
 
 function isoUtc(value) {
-  return value.toISOString().replace(/\\.\\d{3}Z$/, "Z");
+  return value.toISOString().slice(0, 19) + "Z";
 }
-
 function parseObservationTime(value) {
   if (typeof value !== "string" || !value.trim()) return NaN;
   const text = value.trim();
