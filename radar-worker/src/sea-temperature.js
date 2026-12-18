@@ -63,8 +63,8 @@ export function buildSstDocument(payload, now = new Date()) {
   }
   return {
     schema: SCHEMA,
-    updated_at_utc: now.toISOString().replace(/\.000Z$/, "Z"),
-    valid_at_utc: new Date(Math.min(...times)).toISOString().replace(/\.000Z$/, "Z"),
+    updated_at_utc: isoUtc(now),
+    valid_at_utc: isoUtc(new Date(Math.min(...times))),
     average_c: Math.round(points.reduce((sum, point) => sum + point.sst_c, 0) / points.length * 10) / 10,
     location: "İstanbul'un kuzeyi, Karadeniz kıyısı açıkları",
     points,
