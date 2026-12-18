@@ -7,6 +7,7 @@ import { loadIstanbulTelegramFont, renderIstanbulPhotoPng, renderIstanbulBriefin
 import { applyKoyCoordinates, koyNotConfiguredResponse } from "../../shared/koy-config.js";
 import { redactKoyResponse } from "../../shared/koy-redact.js";
 import { buildMorningBulletin } from "./morning-bulletin.js";
+import { refreshModelRealizationScoreArchives } from "./model-realization-scores.js";
 // Istanbul GFS Worker: canonical MeteoPT collector + D1 event dispatcher
 const SITE_HOME_URL = "https://istanbulunhavasi.com/";
 const API_BASE = METEOPT_GFS_API;
@@ -2036,6 +2037,15 @@ async function handleApi(request, env, ctx) {
       return json({ ok: false, error: String(error?.message || error) }, 503);
     }
   }
+  if (path === "/internal/model-realization-score/reconcile") {
+    if (request.method !== "POST") return json({ ok: false, error: "Method not allowed" }, 405);
+    const token = request.headers.get("Authorization") || "";
+    if (!env.GFS_DISPATCH_TOKEN || token !== "Bearer " + env.GFS_DISPATCH_TOKEN) {
+      return json({ ok: false, error: "Unauthorized" }, 401);
+    }
+    const results = await refreshModelRealizationScoreArchives(env, Date.now(), fetch);
+    return json({ ok: true, results });
+  }
   if (request.method !== "GET") return json({ ok: false, error: "Method not allowed" }, 405);
 
   if (path === "/ai/comparison.svg") {
@@ -2532,6 +2542,21 @@ export default {
           }));
         })
       );
+    }
+
+    // Preserve the legacy three-hour backup-score cadence on Cloudflare.
+    if (utcMinute === 23 && scheduledAt.getUTCHours() % 3 === 0) {
+      ctx.waitUntil(refreshModelRealizationScoreArchives(env, controller.scheduledTime, fetch)
+        .then(results => console.log(JSON.stringify({
+          event: "model_realization_scores_cron",
+          scheduled_time_utc: scheduledAt.toISOString(),
+          results,
+        })))
+        .catch(error => console.error(JSON.stringify({
+          event: "model_realization_scores_cron_error",
+          scheduled_time_utc: scheduledAt.toISOString(),
+          message: String(error?.message || error),
+        }))));
     }
   },
 };

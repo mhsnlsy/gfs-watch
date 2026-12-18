@@ -1,76 +1,43 @@
-name: Model Realization Scoring
+name: Model Realization Score Archive · Manual Reconcile
 
 on:
-  schedule:
-    # Backup record only (the page scores live). Every three hours at minute 23; GitHub often delays top-of-hour schedules.
-    - cron: "23 */3 * * *"
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/model-realization-scoring.yml"
-      - "scripts/model_realization_score_core.mjs"
-      - "scripts/update_model_realization_scores.mjs"
-      - "scripts/test_model_realization_scores.mjs"
-      - "site/data/model-realization-upper.json"
-      - "site/data/model-realization-*-upper.json"
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: model-realization-scoring
+  group: model-realization-scoring-manual
   cancel-in-progress: false
 
 jobs:
-  score:
+  reconcile:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     steps:
-      - name: Check out main
-        uses: actions/checkout@v5
-        with:
-          ref: main
-          fetch-depth: 0
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v5
-        with:
-          node-version: "22"
-
-      - name: Test scoring and matching rules
-        run: node scripts/test_model_realization_scores.mjs
-
-      - name: Calculate scores from frozen forecasts and Eyüpsultan observations
+      - name: Trigger the Cloudflare score archive reconciliation
         env:
-          STATION_HISTORY_URL: https://istanbulunhavasi.com/api/history/eyupsultan
-        run: node scripts/update_model_realization_scores.mjs
-
-      - name: Calculate scores of the later contests (2026-12-08)
-        # Independent of the first contest: its failure must not block this one, and vice versa.
-        if: ${{ !cancelled() }}
-        env:
-          STATION_HISTORY_URL: https://istanbulunhavasi.com/api/history/eyupsultan
-        run: |
-          for id in 2026-12-08; do
-            if [ -f "site/data/model-realization-${id}-snapshot.json" ]; then
-              CONTEST_ID="$id" node scripts/update_model_realization_scores.mjs || echo "::warning::Contest $id scoring failed; the previous file is kept."
-            fi
-          done
-
-      - name: Publish the latest three-hour score update
-        if: ${{ !cancelled() }}
+          ISTANBUL_GFS_API: https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev
+          GFS_DISPATCH_TOKEN: ${{ secrets.GFS_DISPATCH_TOKEN }}
         run: |
           set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add site/data/model-realization-scores.json
-          git add site/data/model-realization-*-scores.json 2>/dev/null || true
-          if git diff --cached --quiet; then
-            echo "Score data unchanged; no publication needed."
-            exit 0
-          fi
-          git commit -m "data: refresh model realization scores"
-          git fetch origin main
-          git rebase origin/main
-          git push origin HEAD:main
+          test -n "$GFS_DISPATCH_TOKEN" || { echo "::error::GFS_DISPATCH_TOKEN is required"; exit 1; }
+          curl --fail --silent --show-error --max-time 120 \
+            --request POST \
+            --url "$ISTANBUL_GFS_API/internal/model-realization-score/reconcile?manual=$(date +%s)" \
+            --header "Authorization: Bearer $GFS_DISPATCH_TOKEN" \
+            --header "Accept: application/json" \
+            --output "$RUNNER_TEMP/model-realization-score-reconcile.json"
+          node - "$RUNNER_TEMP/model-realization-score-reconcile.json" <<'NODE'
+          const fs = require("fs");
+          const doc = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+          if (doc.ok !== true || !Array.isArray(doc.results)) {
+            throw new Error("Cloudflare score archive response is invalid: " + JSON.stringify(doc));
+          }
+          const failed = doc.results.filter(item => item.status === "error");
+          if (failed.length) {
+            throw new Error("One or more model-realization contests could not be reconciled: " +
+              JSON.stringify(failed));
+          }
+          console.log(JSON.stringify(doc.results, null, 2));
+          NODE
