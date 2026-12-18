@@ -160,7 +160,7 @@ Canlı GFS, ECMWF ve istasyon toplama Cloudflare Cron'dadır. Aşağıdaki işle
 | `deploy-admin.yml` | `main` push: `site/**`, `web-worker/src/index.js`, `web-worker/admin-assets/**`, `web-worker/wrangler.jsonc`, `web-worker/migrations/**`, kendi workflow dosyası. Elle de açılır. | Analitik D1'i ve migration'ları, `ADMIN_PASSWORD` secret'ını ve yönetim paneli destekli `gfs-watch-web` Worker'ını dağıtır. |
 | `android-apk.yml` | `android/**`, kendi workflow dosyası, elle. | Android APK üretir. |
 | `ai-model-forecasts.yml` | `25 9,21 * * *`, `25 12,0 * * *`, elle, ilgili script değişince. | ECMWF AIFS ve NOAA AIGFS nokta tahminlerini (Open-Meteo Single Runs) `site/data/ai-model-runs.json` ve `ai-score-backfill.json` dosyalarına yazar. En yeni döngüler Worker'daki `ai-models.js` ile de gelir. |
-| `model-realization-scoring.yml` | Yalnızca elle (yedek). | Üretim puan yedeği Cloudflare Istanbul GFS Worker Cron'u ile 3 saatte bir hesaplanıp R2'ye yazılır; sayfa ayrıca canlı puanlar. |
+| `model-realization-scoring.yml` | Yalnızca elle (Cloudflare yeniden çalıştırma). | Üretim puan yedeği Cloudflare Istanbul GFS Worker Cron'u ile 3 saatte bir hesaplanıp R2'ye yazılır; sayfa ayrıca canlı puanlar. |
 | `freeze-model-realization.yml`, `freeze-model-realization-contest.yml`, `freeze-realization-upper.yml` | Yalnızca elle (üst hava için script değişince de). | Model gerçekleşme, yarışma ve üst hava verisini dondurur. |
 | `one-time-model-score-backfill.yml` | Yalnızca elle ve ilgili dosyalar değişince. | Geçmiş model puanlarını bir kez doldurur. |
 | `igra-radiosonde-observations.yml` | `30 3 * * *` ve elle. | NOAA IGRA radyosonda gözlemlerini indirir ve indirger. |
