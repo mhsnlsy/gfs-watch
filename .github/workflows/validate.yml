@@ -23,6 +23,8 @@ on:
       - "radar-worker/**"
       - "push-worker/**"
       - "gfs-grib-worker/**"
+      - "observations-worker/**"
+      - ".github/workflows/deploy-observations-worker.yml"
       - ".github/workflows/deploy-radar-worker.yml"
   workflow_dispatch:
 
@@ -65,7 +67,10 @@ jobs:
           python scripts/test_gfs_report_chart_theme.py
           python scripts/test_station_schema.py
           python -m pip install --quiet "numpy==2.1.3"
+          python -m pip install --quiet "fm35_decoder==2.0.2"
           python scripts/test_gnss_ista.py
+          python -m unittest discover -s scripts -p "test_igra_observations.py" -v
+          python -m unittest discover -s scripts -p "test_gts_raob_observations.py" -v
 
   workers:
     name: Worker + station contracts
@@ -218,6 +223,9 @@ jobs:
         run: |
           node scripts/check_js_guards.mjs
           node --check web-worker/src/index.js
+          node --check observations-worker/src/index.js
+          node scripts/test_observations_worker.mjs
+          node -e 'JSON.parse(require("fs").readFileSync("observations-worker/wrangler.jsonc", "utf8"))'
           node --check gfs-grib-worker/src/index.js
           node --check gfs-grib-worker/src/validation.mjs
           node scripts/test_gfs_grib_worker_contract.mjs
