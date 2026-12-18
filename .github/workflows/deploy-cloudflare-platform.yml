@@ -454,6 +454,47 @@ jobs:
             console.log("Verified live ECMWF payload.");
           NODE
 
+      - name: Verify sea-temperature archive is served from R2
+        env:
+          WEB: https://gfs-watch-web.muhsin-ulusoy.workers.dev
+        run: |
+          set -euo pipefail
+          headers="$RUNNER_TEMP/sea-temperature.headers"
+          response="$RUNNER_TEMP/sea-temperature.json"
+          served_from_r2=0
+          for attempt in 1 2 3 4 5 6 7 8; do
+            curl --silent --show-error --fail --max-time 30 \
+              --dump-header "$headers" \
+              "$WEB/data/istanbul-north-sst.json?verify=$(date +%s)" \
+              -o "$response" || true
+            if grep -Eiq '^x-gfs-archive-source:[[:space:]]*R2([[:space:]]|$)' "$headers"; then
+              served_from_r2=1
+              break
+            fi
+            echo "Waiting for Radar Worker SST R2 seed: attempt $attempt/8"
+            sleep 60
+          done
+          test "$served_from_r2" = "1" || {
+            echo "::error::Sea-temperature JSON is not being served from R2."
+            cat "$headers" || true
+            cat "$response" || true
+            exit 1
+          }
+          node - "$response" <<'NODE'
+          const fs = require("fs");
+          const d = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+          if (d.schema !== "istanbul-north-sst.v1" || !Array.isArray(d.points) ||
+              d.points.length < 2 || typeof d.average_c !== "number" ||
+              !d.valid_at_utc || !d.updated_at_utc) {
+            throw new Error("SST archive contract failed: " + JSON.stringify({
+              schema: d.schema, points: d.points?.length, average_c: d.average_c
+            }));
+          }
+          console.log("Verified SST archive from R2:", JSON.stringify({
+            points: d.points.length, average_c: d.average_c, valid_at_utc: d.valid_at_utc
+          }));
+          NODE
+
       - name: Verify model-realization score archive is served from R2
         env:
           WEB: https://gfs-watch-web.muhsin-ulusoy.workers.dev

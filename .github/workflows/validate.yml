@@ -144,6 +144,7 @@ jobs:
       - name: Sea temperature and sea-effect badge contracts
         run: |
           python3 -m unittest discover -s scripts -p "test_istanbul_sst.py"
+          node scripts/test_sea_temperature_worker.mjs
           node scripts/test_sea_effect_badge.mjs
 
       - name: Radar rain alert contract

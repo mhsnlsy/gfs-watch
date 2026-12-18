@@ -5,7 +5,13 @@
   "compatibility_date": "2026-11-08",
   "workers_dev": true,
   "observability": { "enabled": true },
-  "triggers": { "crons": ["*/6 * * * *", "45 16 * * *"] },
+  "triggers": { "crons": ["*/6 * * * *", "45 16 * * *", "17 4,16 * * *"] },
+  "r2_buckets": [
+    {
+      "binding": "LIVE_ARCHIVE",
+      "bucket_name": "gfs-watch-live-archive"
+    }
+  ],
   "d1_databases": [
     {
       "binding": "RADAR_DB",

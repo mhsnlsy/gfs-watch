@@ -1,15 +1,9 @@
 name: Sea Surface Temperature
 
+# Cloudflare Radar Worker now owns the twice-daily production refresh.
+# This Python workflow remains manual-only as an emergency source fallback.
 on:
   workflow_dispatch:
-  # Twice a day: 07:17 and 19:17 TSİ. GitHub may start scheduled runs late.
-  schedule:
-    - cron: "17 4,16 * * *"
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/sea-temperature.yml"
-      - "scripts/update_istanbul_sst.py"
 
 permissions:
   contents: write

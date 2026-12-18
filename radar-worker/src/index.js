@@ -1,4 +1,5 @@
 import { tomorrowLocalWind } from "../../shared/tomorrow-local-wind.js";
+import { refreshSst, SST_CRON } from "./sea-temperature.js";
 
 // RADAR CRON LIVE — Cloudflare Paid
 // Monitored point chosen by the owner (2026-12-04).
@@ -814,6 +815,25 @@ export default {
       catch(e){ return new Response(JSON.stringify({ok:false,error:String(e&&e.message||e)}),{status:500,headers:{"content-type":"application/json"}}); }
     }
 
+    if (url.pathname === "/internal/sst/refresh" && request.method === "POST") {
+      const expected = String(env.GFS_DISPATCH_TOKEN || "");
+      const supplied = String(request.headers.get("Authorization") || "");
+      if (!expected || supplied !== "Bearer " + expected) {
+        return new Response(JSON.stringify({ ok: false, error: "unauthorized" }), {
+          status: 401, headers: { "content-type": "application/json" }
+        });
+      }
+      try {
+        const result = await refreshSst(env);
+        return new Response(JSON.stringify(result), { headers: { "content-type": "application/json" } });
+      } catch (error) {
+        console.error("Manual SST refresh failed:", error && error.stack ? error.stack : error);
+        return new Response(JSON.stringify({ ok: false, error: String(error && error.message || error) }), {
+          status: 502, headers: { "content-type": "application/json" }
+        });
+      }
+    }
+
     if (url.pathname === "/health") {
       const state = await getState(env.RADAR_DB);
       const health = {
@@ -830,7 +850,8 @@ export default {
           emoji: cls.emoji,
         })),
         center: { lat: LAT, lon: LON, analysis_radius_km: ANALYSIS_RADIUS_KM, alert_reach_km: ALERT_REACH_KM, alert_eta_max_min: ALERT_ETA_MAX_MIN, pixel_km: Math.round(PIXEL_KM * 1000) / 1000, zoom: ZOOM, cooldown_min: ALERT_COOLDOWN_SEC / 60 },
-        crons: [RADAR_CRON, TOMORROW_CRON],
+        crons: [RADAR_CRON, TOMORROW_CRON, SST_CRON],
+        sea_temperature_cron: SST_CRON,
         tomorrow_cooldown_min: TOMORROW_COOLDOWN_MIN,
         last_tomorrow_ts: await readTomorrowTs(env.RADAR_DB),
         last_frame_ts: Number(state.last_frame_ts || 0),
@@ -867,7 +888,12 @@ export default {
     });
   },
   async scheduled(event,env,ctx){
-    const job = event && event.cron === TOMORROW_CRON ? sendTomorrowWeather(env) : scanAndWatch(env);
+    const cron = event && event.cron;
+    const job = cron === TOMORROW_CRON
+      ? sendTomorrowWeather(env)
+      : cron === SST_CRON
+        ? refreshSst(env)
+        : scanAndWatch(env);
     ctx.waitUntil(job.then(r=>console.log(JSON.stringify(r))).catch(e=>console.error(e.stack||e.message||e)));
   }
 };

@@ -39,12 +39,22 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.CHAT_ID }}
+          GFS_DISPATCH_TOKEN: ${{ secrets.GFS_DISPATCH_TOKEN }}
         run: |
           set -euo pipefail
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::CLOUDFLARE_API_TOKEN is not configured"; exit 1; }
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::CLOUDFLARE_ACCOUNT_ID is not configured"; exit 1; }
           test -n "$TELEGRAM_TOKEN" || { echo "::error::TELEGRAM_TOKEN is not configured"; exit 1; }
           test -n "$TELEGRAM_CHAT_ID" || { echo "::error::CHAT_ID is not configured"; exit 1; }
+          test -n "$GFS_DISPATCH_TOKEN" || { echo "::error::GFS_DISPATCH_TOKEN is not configured"; exit 1; }
+
+      - name: Validate radar and SST Worker contracts
+        run: |
+          set -euo pipefail
+          node --check radar-worker/src/index.js
+          node --check radar-worker/src/sea-temperature.js
+          node scripts/test_sea_temperature_worker.mjs
+          node -e 'const c=JSON.parse(require("fs").readFileSync("radar-worker/wrangler.jsonc","utf8")); if (!(c.triggers.crons||[]).includes("17 4,16 * * *") || !(c.r2_buckets||[]).some(x=>x.binding==="LIVE_ARCHIVE"&&x.bucket_name==="gfs-watch-live-archive")) throw new Error("Radar SST Cron/R2 binding missing")'
 
       - name: Install Wrangler
         run: npm install --global wrangler@4
@@ -120,12 +130,48 @@ jobs:
           printf '%s' "$TELEGRAM_TOKEN" | wrangler secret put TELEGRAM_TOKEN --config wrangler.jsonc
           printf '%s' "$TELEGRAM_CHAT_ID" | wrangler secret put CHAT_ID --config wrangler.jsonc
 
+      - name: Configure authenticated SST reconciliation
+        working-directory: radar-worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GFS_DISPATCH_TOKEN: ${{ secrets.GFS_DISPATCH_TOKEN }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GFS_DISPATCH_TOKEN" | wrangler secret put GFS_DISPATCH_TOKEN --config wrangler.jsonc
+
       - name: Deploy six-minute Radar Worker
         working-directory: radar-worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: wrangler deploy --config wrangler.jsonc
+
+      - name: Seed and verify sea-temperature R2 archive
+        env:
+          RADAR_API: https://gfs-watch-radar-monitor.muhsin-ulusoy.workers.dev
+          GFS_DISPATCH_TOKEN: ${{ secrets.GFS_DISPATCH_TOKEN }}
+        run: |
+          set -euo pipefail
+          status=$(curl --silent --show-error --max-time 90 \
+            --output "$RUNNER_TEMP/sst-seed.json" \
+            --write-out "%{http_code}" \
+            --request POST \
+            --header "Authorization: Bearer $GFS_DISPATCH_TOKEN" \
+            "$RADAR_API/internal/sst/refresh")
+          cat "$RUNNER_TEMP/sst-seed.json"
+          if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
+            echo "::error::Sea-temperature seed failed (HTTP $status)."
+            exit 1
+          fi
+          node - "$RUNNER_TEMP/sst-seed.json" <<'NODE'
+          const fs = require("fs");
+          const d = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+          if (d.ok !== true || d.status !== "published" || d.key !== "data/istanbul-north-sst.json" || d.points < 2) {
+            throw new Error("SST R2 publication contract failed: " + JSON.stringify(d));
+          }
+          console.log("SST seed published to R2:", JSON.stringify(d));
+          NODE
 
       - name: Verify Worker health endpoint
         env:

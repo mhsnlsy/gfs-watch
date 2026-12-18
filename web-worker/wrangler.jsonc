@@ -36,6 +36,7 @@
       "/api/*",
       "/data/notifications/*",
       "/data/gfs-pressure-centers.json",
+      "/data/istanbul-north-sst.json",
       "/data/ecmwf/*",
       "/data/istanbul-gfs-*",
       "/data/model-realization-scores.json",
