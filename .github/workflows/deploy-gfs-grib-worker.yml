@@ -135,6 +135,69 @@ jobs:
           console.log("Initial reconciliation result:", JSON.stringify(result));
           NODE
 
+      - name: Verify R2 website cutover and same-cycle parity
+        env:
+          GRIB_API: https://gfs-watch-grib2.muhsin-ulusoy.workers.dev
+          SITE_API: https://istanbulunhavasi.com/data/gfs-pressure-centers.json
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --max-time 60 "$GRIB_API/latest.json?check=$(date +%s)" -o "$RUNNER_TEMP/grib-r2.json"
+          curl --fail --silent --show-error --max-time 60 --dump-header "$RUNNER_TEMP/site-headers.txt" "$SITE_API?check=$(date +%s)" -o "$RUNNER_TEMP/site-r2.json"
+          grep -Eiq '^x-gfs-archive-source:[[:space:]]*R2[[:space:]]*
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --max-time 30 "$GRIB_API/health?check=$(date +%s)" -o "$RUNNER_TEMP/grib-health.json"
+          node - "$RUNNER_TEMP/grib-health.json" <<'NODE'
+          const fs = require("fs");
+          const health = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+          if (health.ok !== true || health.service !== "gfs-watch-grib2" ||
+              health.cron !== "*/10 * * * *") {
+            throw new Error("GRIB2 Worker health contract failed: " + JSON.stringify(health));
+          }
+          console.log(JSON.stringify(health));
+          NODE
+ "$RUNNER_TEMP/site-headers.txt" || {
+            echo "::error::Production website is not serving this JSON from R2. Legacy workflow must remain enabled."
+            cat "$RUNNER_TEMP/site-headers.txt"
+            exit 1
+          }
+          node - "$RUNNER_TEMP/grib-r2.json" "$RUNNER_TEMP/site-r2.json" site/data/gfs-pressure-centers.json <<'NODE'
+          const fs = require("fs");
+          const assert = require("node:assert/strict");
+          const [workerPath, sitePath, legacyPath] = process.argv.slice(2);
+          const worker = JSON.parse(fs.readFileSync(workerPath, "utf8"));
+          const site = JSON.parse(fs.readFileSync(sitePath, "utf8"));
+          const legacy = JSON.parse(fs.readFileSync(legacyPath, "utf8"));
+          for (const [name, doc] of [["R2 Worker", worker], ["Production website", site], ["Legacy GitHub output", legacy]]) {
+            if (doc.status !== "ok" || !doc.cycle_utc || !Array.isArray(doc.forecast_steps) ||
+                doc.forecast_steps.length !== 21 || doc.detector_version !== "2026-12-08-v15-cyclone-pressure-ceiling" ||
+                doc.tracking_version !== "2026-11-25-track-v3") {
+              throw new Error(name + " failed the GRIB2 publication contract: " + JSON.stringify({
+                status: doc.status, cycle_utc: doc.cycle_utc,
+                forecast_steps: doc.forecast_steps?.length,
+                detector_version: doc.detector_version, tracking_version: doc.tracking_version
+              }));
+            }
+          }
+          if (worker.cycle_utc !== legacy.cycle_utc || site.cycle_utc !== worker.cycle_utc) {
+            throw new Error("GFS cycle mismatch: " + JSON.stringify({
+              worker: worker.cycle_utc, site: site.cycle_utc, legacy: legacy.cycle_utc
+            }));
+          }
+          assert.deepStrictEqual(worker, legacy, "R2 Container JSON differs from legacy GitHub output");
+          assert.deepStrictEqual(site, worker, "Production website JSON differs from the R2 Container JSON");
+          console.log(JSON.stringify({
+            cutover: "verified",
+            website_source: "R2",
+            cycle_utc: worker.cycle_utc,
+            forecast_steps: worker.forecast_steps.length,
+            tracks: worker.tracks?.length,
+            detector_version: worker.detector_version,
+            tracking_version: worker.tracking_version,
+            parity: "exact JSON match"
+          }));
+          NODE
+
       - name: Verify deployed Worker health
         env:
           GRIB_API: https://gfs-watch-grib2.muhsin-ulusoy.workers.dev
