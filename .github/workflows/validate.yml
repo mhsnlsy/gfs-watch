@@ -21,6 +21,7 @@ on:
       - "koy-gfs-worker/**"
       - "station-worker/**"
       - "radar-worker/**"
+      - "push-worker/**"
       - "gfs-grib-worker/**"
       - ".github/workflows/deploy-radar-worker.yml"
   workflow_dispatch:
@@ -121,7 +122,9 @@ jobs:
         run: node scripts/test_sea_card.mjs
 
       - name: Test push subscribe card and origin allow-list
-        run: node scripts/test_push_subscribe.mjs
+        run: |
+          node scripts/test_push_subscribe.mjs
+          node scripts/test_push_schedule.mjs
 
       - name: Observation history precipitation and retry contracts
         run: |
@@ -235,6 +238,7 @@ jobs:
           node --check shared/koy-config.js
           node --check shared/koy-redact.js
           node --check station-worker/src/index.js
+          node --check push-worker/src/index.js
           node --check scripts/refresh_koy_climate.mjs
           node --check site/koy-climate.js
           node --check site/koy-observation-history.js

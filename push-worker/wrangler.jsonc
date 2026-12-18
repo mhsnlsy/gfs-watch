@@ -5,6 +5,9 @@
   "compatibility_date": "2026-10-31",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
+  "triggers": {
+    "crons": ["45 16 * * *", "0 17 * * *", "15 17 * * *"]
+  },
   "observability": {
     "enabled": true
   },
