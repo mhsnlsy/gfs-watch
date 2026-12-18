@@ -387,7 +387,10 @@ export default {
 
     if ((request.method === "GET" || request.method === "HEAD") &&
         (path === "/health" || path === "/api/health")) {
-      const latest = await readJsonObject(env.PRESSURE_ARCHIVE, LATEST_KEY);
+      const [latest, attempt] = await Promise.all([
+        readJsonObject(env.PRESSURE_ARCHIVE, LATEST_KEY),
+        readJsonObject(env.PRESSURE_ARCHIVE, ATTEMPT_KEY),
+      ]);
       return json({
         ok: Boolean(env.PRESSURE_ARCHIVE && env.GRIB_CONTAINER),
         service: "gfs-watch-grib2",
@@ -397,6 +400,14 @@ export default {
         detector_version: latest?.detector_version || null,
         tracking_version: latest?.tracking_version || null,
         forecast_steps: Array.isArray(latest?.forecast_steps) ? latest.forecast_steps.length : 0,
+        last_attempt: attempt ? {
+          cycle_utc: attempt.cycle_utc || null,
+          status: attempt.status || null,
+          completed_at_utc: attempt.completed_at_utc || null,
+          failed_at_utc: attempt.failed_at_utc || null,
+          retry_after_utc: attempt.retry_after_utc || null,
+          error: typeof attempt.error === "string" ? attempt.error.slice(0, 600) : null,
+        } : null,
         checked_at_utc: new Date().toISOString(),
       });
     }
