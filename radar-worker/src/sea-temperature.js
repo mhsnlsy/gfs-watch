@@ -1,3 +1,4 @@
+// Production collector: Cloudflare Radar Worker Cron → validated JSON → shared LIVE_ARCHIVE R2.
 const API = "https://marine-api.open-meteo.com/v1/marine";
 const OUTPUT_KEY = "data/istanbul-north-sst.json";
 const SCHEMA = "istanbul-north-sst.v1";
