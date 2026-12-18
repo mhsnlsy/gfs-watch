@@ -124,6 +124,13 @@ Canlı web arayüzü, API geçidi ve veri toplama Cloudflare üzerinde çalış�
 - Son paket D1'e yazılır ve `ECMWF_ARCHIVE` ile R2'ye `data/ecmwf/latest.json` olarak kopyalanır.
 - ECMWF Open Data GRIB2/ecCodes hattı bu canlı akışta yoktur. Basınç merkezi işi ayrıdır ve aşağıdadır.
 
+### GNSS ve Radyosonde
+
+- İlk Cloudflare taşıma aşaması `gfs-watch-observations` Worker'ıdır: Workflows orkestrasyonu + Linux Container + ortak `gfs-watch-live-archive` R2.
+- Container, GNSS için RTKLIB `rnx2rtkp`, Hatanaka 2.8.0, NumPy 2.1.3 ve IGS `igs20.atx` kullanır; mevcut `ista_job.py` çıktısı aynı `/api/gnss/ista` istasyon API'sine gider.
+- NOAA IGRA 2.2 (TUM00017064 / WMO 17064), 45 günlük gözlem penceresi ve 1991–2020 klimatolojisi; NWSTG GTS TEMP verisiyle aynı Container'da birleştirilir. R2 anahtarları: `data/igra-observations.json`, `data/igra-climatology.json`, `data/radiosonde-observations.json`.
+- İlk dağıtımda zamanlama bilinçli olarak açılmaz. Önce elle tetiklenen IGRA/GTS ve GNSS çıktıları R2'ye yazılır, site üzerinden doğrulanır. Bu doğrulamadan sonra Workflows Cron'ları etkinleştirilip üç GitHub schedule'ı manual-only yapılır.
+
 ### Radar, Guardian ve Push
 
 - Radar Worker: `gfs-watch-radar-monitor` (`radar-worker/`). Cron `*/6 * * * *`; deniz yüzeyi sıcaklığı Cron'u `17 4,16 * * *` (07:17 ve 19:17 TSİ). SST dört Karadeniz açık-deniz noktasını doğrular, en az iki geçerli ölçümün ortalamasını alır ve `data/istanbul-north-sst.json` anahtarıyla R2'ye yazar. Karo adresi RainViewer renk şeması 2, Universal Blue (`/2/1_1.png`). Yakınlaştırma seviyesi 7’dir: RainViewer 1 Ocak 2026’dan beri daha yüksek seviye sunmaz, istenirse okunamayan bir yer tutucu görsel döner ve tarama durur. `/health` içindeki `radar_stale`, son kare bir saatten eskiyse `true` olur. İstanbul (41.015°N / 28.950°E) çevresinde 25 km içinde yaklaşan yağış Telegram'a gider; iki uyarı arasında en az 60 dakika vardır; 01:00–06:59 TSİ arasında uyarı gönderilmez. Uyarı için yağışın hareket yönü de kontrol edilir: son karelerdeki en yakın yankının yolu noktanın 250 m yarıçaplı çemberinden (yankı karesinin yarı genişliği dahil) geçmiyorsa uyarı gitmez. 30 dBZ yalnızca güçlü piksel sayımı içindir, gönderim eşiği değildir. 25 km içindeki en yüksek dBZ sınıfı mesajda `Yağış şiddeti: Orta (≈18 dBZ)` biçimindedir ve gönderilen uyarıda D1 `last_intensity` alanına yazılır. Sınıflar: 1–5 Çok hafif yağmur, 5–10 Hafif, 10–20 Orta, 20–30 Güçlü, 30–40 Çok güçlü, 40–50 Çok çok güçlü, 50 ve üzeri Dolu ihtimali. Alt sınır dahildir. D1 binding `RADAR_DB`, veritabanı `gfs-watch-radar`. `/health` bu tabloyu `intensity_classes` olarak verir.
@@ -146,7 +153,7 @@ Canlı GFS, ECMWF ve istasyon toplama Cloudflare Cron'dadır. Aşağıdaki işle
 | `deploy-istanbul-gfs-worker.yml` | `istanbul-gfs-worker/**`, `shared/**`, kendi workflow dosyası. | İstanbul GFS Worker, D1 migration, Cron. Dağıtım `POST /internal/regenerate-latest-chart` çağırır. |
 | `deploy-koy-gfs-worker.yml` | `koy-gfs-worker/**`, `shared/**`, kendi workflow dosyası. | Köy Worker, D1 migration. Dört arşiv döngüsü varsa `GET /api/comparison.svg` ile SVG'yi doğrular. |
 | `deploy-stations-worker.yml` | `station-worker/**`, kendi workflow dosyası. | İstasyon Worker ve D1. |
-| `deploy-radar-worker.yml` | `radar-worker/**`, kendi workflow dosyası. | Radar Worker ve D1. |
+| `deploy-radar-worker.yml` | `radar-worker/**`, kendi workflow dosyası. | Radar Worker, D1 ve SST Cron/R2. |\n| `deploy-observations-worker.yml` | GNSS, IGRA, GTS veya Worker kaynakları değişince. | GNSS/Radyosonde Linux Container + Workflows Worker; ilk aşama zamanlamasız doğrulama. |
 | `deploy-gfs-guardian.yml` | `gfs-guardian/**`, kendi workflow dosyası. | Guardian Worker. |
 | `deploy-push-worker.yml` | `push-worker/**`, kendi workflow dosyası; `CLOUDFLARE_DEPLOY_ENABLED=true` şartı. | Push Worker. |
 | `gfs-pressure-centers.yml` | `20 23,5,11,17 * * *` ve elle. | MSLP basınç merkezlerini üretir, `site/data/gfs-pressure-centers.json` dosyasını `main`'e yazar. Yarıçap 1500 km, çap 3000 km. |

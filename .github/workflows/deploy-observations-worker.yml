@@ -1,0 +1,235 @@
+name: Deploy Cloudflare GNSS + Radiosonde Workflows
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "observations-worker/**"
+      - "scripts/gnss_ista/**"
+      - "scripts/update_igra_observations.py"
+      - "scripts/update_gts_raob_observations.py"
+      - "data/igra-climatology.json"
+      - "web-worker/**"
+      - ".github/workflows/deploy-observations-worker.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-observations-workflows
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build and deploy observations Workflow + Linux Container
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Verify Docker and Cloudflare credentials
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GFS_DISPATCH_TOKEN: ${{ secrets.GFS_DISPATCH_TOKEN }}
+          INDOOR_INGEST_TOKEN: ${{ secrets.INDOOR_INGEST_TOKEN }}
+        run: |
+          set -euo pipefail
+          docker version
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::CLOUDFLARE_API_TOKEN is not configured"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::CLOUDFLARE_ACCOUNT_ID is not configured"; exit 1; }
+          test -n "$GFS_DISPATCH_TOKEN" || { echo "::error::GFS_DISPATCH_TOKEN is not configured"; exit 1; }
+          test -n "$INDOOR_INGEST_TOKEN" || { echo "::error::INDOOR_INGEST_TOKEN is not configured"; exit 1; }
+
+      - name: Validate Workflow, Container and archive contracts
+        run: |
+          set -euo pipefail
+          node --check observations-worker/src/index.js
+          node scripts/test_observations_worker.mjs
+          node -e 'JSON.parse(require("fs").readFileSync("observations-worker/wrangler.jsonc","utf8"))'
+          node --check web-worker/src/index.js
+          node -e 'JSON.parse(require("fs").readFileSync("web-worker/wrangler.jsonc","utf8"))'
+          python -m py_compile observations-worker/container/server.py scripts/gnss_ista/*.py scripts/update_igra_observations.py scripts/update_gts_raob_observations.py
+
+      - name: Preflight Cloudflare Containers entitlement and token
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          status=$(curl --silent --show-error --max-time 30 \
+            --output "$RUNNER_TEMP/containers-me.json" \
+            --write-out "%{http_code}" \
+            --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/containers/me")
+          cat "$RUNNER_TEMP/containers-me.json"
+          if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
+            echo "::error::Cloudflare Containers preflight failed (HTTP $status)."
+            exit 1
+          fi
+          node - "$RUNNER_TEMP/containers-me.json" <<'NODE'
+          const fs = require("fs");
+          const result = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+          if (result.success !== true) throw new Error("Cloudflare Containers access not confirmed.");
+          NODE
+
+      - name: Install Wrangler
+        run: npm install --global wrangler@4
+
+      - name: Build and deploy Workflows + Linux Container
+        working-directory: observations-worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          wrangler deploy --config wrangler.jsonc
+
+      - name: Configure Cloudflare secrets for GNSS ingest and internal dispatch
+        working-directory: observations-worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GFS_DISPATCH_TOKEN: ${{ secrets.GFS_DISPATCH_TOKEN }}
+          INDOOR_INGEST_TOKEN: ${{ secrets.INDOOR_INGEST_TOKEN }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GFS_DISPATCH_TOKEN" | wrangler secret put GFS_DISPATCH_TOKEN --config wrangler.jsonc
+          printf '%s' "$INDOOR_INGEST_TOKEN" | wrangler secret put INDOOR_INGEST_TOKEN --config wrangler.jsonc
+
+      - name: Verify deployed observations Worker health
+        env:
+          API: https://gfs-watch-observations.muhsin-ulusoy.workers.dev
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --max-time 30 "$API/health?verify=$(date +%s)" -o "$RUNNER_TEMP/observations-health.json"
+          node - "$RUNNER_TEMP/observations-health.json" <<'NODE'
+          const fs = require("fs");
+          const d = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+          if (d.ok !== true || d.service !== "gfs-watch-observations" ||
+              !d.runtime.includes("Workflows") || !d.runtime.includes("Linux Container")) {
+            throw new Error("Observations Worker health failed: " + JSON.stringify(d));
+          }
+          console.log(JSON.stringify(d));
+          NODE
+
+      - name: Start first Cloudflare IGRA and GNSS validation runs
+        id: start
+        env:
+          API: https://gfs-watch-observations.muhsin-ulusoy.workers.dev
+          GFS_DISPATCH_TOKEN: ${{ secrets.GFS_DISPATCH_TOKEN }}
+        run: |
+          set -euo pipefail
+          for task in igra gnss-prelim; do
+            status=$(curl --silent --show-error --max-time 40 \
+              --output "$RUNNER_TEMP/$task-start.json" \
+              --write-out "%{http_code}" \
+              --request POST \
+              --header "Authorization: Bearer $GFS_DISPATCH_TOKEN" \
+              --header "Content-Type: application/json" \
+              --data "{\"task\":\"$task\"}" \
+              "$API/internal/run")
+            cat "$RUNNER_TEMP/$task-start.json"
+            if [ "$status" != "202" ]; then
+              echo "::error::Could not start $task Workflow (HTTP $status)."
+              exit 1
+            fi
+            node - "$RUNNER_TEMP/$task-start.json" "$task" <<'NODE' >> "$GITHUB_OUTPUT"
+            const fs = require("fs");
+            const d = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+            if (d.ok !== true || !d.workflow_id) throw new Error("Workflow was not created: " + JSON.stringify(d));
+            console.log(process.argv[3].replace(/-/g, "_") + "=" + d.workflow_id);
+            NODE
+          done
+
+      - name: Wait for IGRA + merged GTS and GNSS preliminary Workflows
+        env:
+          API: https://gfs-watch-observations.muhsin-ulusoy.workers.dev
+          GFS_DISPATCH_TOKEN: ${{ secrets.GFS_DISPATCH_TOKEN }}
+          IGRA_WORKFLOW_ID: ${{ steps.start.outputs.igra }}
+          GNSS_WORKFLOW_ID: ${{ steps.start.outputs.gnss_prelim }}
+        run: |
+          set -euo pipefail
+          poll_workflow() {
+            local name="$1" id="$2"
+            local finished=0
+            for attempt in $(seq 1 360); do
+              local code
+              code=$(curl --silent --show-error --max-time 30 \
+                --output "$RUNNER_TEMP/$name-status.json" \
+                --write-out "%{http_code}" \
+                --header "Authorization: Bearer $GFS_DISPATCH_TOKEN" \
+                "$API/internal/status?id=$id")
+              if [ "$code" != "200" ]; then
+                echo "::error::$name status endpoint returned HTTP $code"
+                cat "$RUNNER_TEMP/$name-status.json"
+                return 1
+              fi
+              local status
+              status=$(node -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); process.stdout.write(String(d.status?.status || ""))' "$RUNNER_TEMP/$name-status.json")
+              echo "$name Workflow state: $status (attempt $attempt/360)"
+              case "$status" in
+                complete)
+                  cat "$RUNNER_TEMP/$name-status.json"
+                  finished=1
+                  break
+                  ;;
+                errored|terminated|unknown)
+                  cat "$RUNNER_TEMP/$name-status.json"
+                  echo "::error::$name Workflow ended in state $status"
+                  return 1
+                  ;;
+              esac
+              sleep 10
+            done
+            if [ "$finished" != "1" ]; then
+              echo "::error::$name Workflow did not complete within the deployment verification window"
+              cat "$RUNNER_TEMP/$name-status.json"
+              return 1
+            fi
+          }
+          poll_workflow "igra" "$IGRA_WORKFLOW_ID"
+          poll_workflow "gnss-prelim" "$GNSS_WORKFLOW_ID"
+
+      - name: Verify the three observation outputs are served from R2
+        env:
+          WEB: https://gfs-watch-web.muhsin-ulusoy.workers.dev
+        run: |
+          set -euo pipefail
+          for path in igra-observations.json igra-climatology.json radiosonde-observations.json; do
+            ok=0
+            for attempt in $(seq 1 12); do
+              code=$(curl --silent --show-error --max-time 30 \
+                --dump-header "$RUNNER_TEMP/$path.headers" \
+                -o "$RUNNER_TEMP/$path" -w "%{http_code}" \
+                "$WEB/data/$path?verify=$(date +%s)")
+              if [ "$code" = "200" ] && grep -Eiq '^x-gfs-archive-source:[[:space:]]*R2([[:space:]]|$)' "$RUNNER_TEMP/$path.headers"; then
+                ok=1
+                break
+              fi
+              echo "Waiting for web Worker/R2 route for $path ($attempt/12)"
+              sleep 15
+            done
+            test "$ok" = "1" || {
+              echo "::error::$path was not served from R2"
+              cat "$RUNNER_TEMP/$path.headers" || true
+              exit 1
+            }
+            node - "$RUNNER_TEMP/$path" "$path" <<'NODE'
+            const fs = require("fs");
+            const d = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+            const name = process.argv[3];
+            if (name === "igra-observations.json" && (d.schema !== "istanbul-igra-radiosonde-observations.v1" || d.sounding_count < 1)) throw new Error("IGRA R2 schema failure");
+            if (name === "igra-climatology.json" && (d.period !== "1991-2020" || Object.keys(d.groups || {}).length !== 12)) throw new Error("Climatology R2 schema failure");
+            if (name === "radiosonde-observations.json" && (d.schema !== "istanbul-radiosonde-observations.v1" || d.sounding_count < 1)) throw new Error("Merged radiosonde R2 schema failure");
+            console.log("Verified R2 archive:", name, "soundings=", d.sounding_count || "n/a");
+            NODE
+          done
+
+      - name: Report GNSS preliminary ingest status
+        run: echo "GNSS preliminary calculation and station API ingest completed in Cloudflare Container."

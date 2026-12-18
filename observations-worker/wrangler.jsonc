@@ -1,0 +1,43 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "gfs-watch-observations",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-18",
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  "workflows": [
+    {
+      "name": "gfs-watch-observations",
+      "binding": "OBSERVATIONS_FLOW",
+      "class_name": "ObservationsWorkflow"
+    }
+  ],
+  "containers": [
+    {
+      "class_name": "ObservationsContainer",
+      "scheduling_policy": "durable_object",
+      "observability": { "enabled": true },
+      "images": {
+        "base": {
+          "dockerfile": "./Dockerfile",
+          "build_context": ".."
+        }
+      }
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      { "name": "OBSERVATIONS_CONTAINER", "class_name": "ObservationsContainer" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1-observations-container", "new_sqlite_classes": ["ObservationsContainer"] }
+  ],
+  "r2_buckets": [
+    { "binding": "LIVE_ARCHIVE", "bucket_name": "gfs-watch-live-archive" }
+  ],
+  "vars": {
+    "GNSS_INGEST_URL": "https://gfs-watch-stations.muhsin-ulusoy.workers.dev/api/gnss/ista",
+    "SITE_ORIGIN": "https://istanbulunhavasi.com"
+  }
+}
