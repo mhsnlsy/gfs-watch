@@ -186,6 +186,12 @@ jobs:
       - name: Test AIFS/AIGFS collector contract
         run: node scripts/test_ai_models_worker.mjs
 
+      - name: Test model realization scoring rules
+        run: node scripts/test_model_realization_scores.mjs
+
+      - name: Test Cloudflare model realization score archive contract
+        run: node scripts/test_model_realization_score_worker.mjs
+
       - name: Test asset fingerprinting
         run: node scripts/test_fingerprint_assets.mjs
 
