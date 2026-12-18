@@ -27,13 +27,20 @@ The deployment workflow now probes the Containers API before building and deploy
 
 Manual reconciliation is available at `POST /internal/reconcile` with `Authorization: Bearer <GFS_DISPATCH_TOKEN>`. Health is available at `GET /health`.
 
-## Safe cutover
+## Production cutover — 2026-12-18
 
-Do not disable `.github/workflows/gfs-pressure-centers.yml` until all of these are confirmed:
+The Cloudflare Container is the production GRIB2 pressure-center publisher.
 
-1. The new Worker reports a published cycle and exactly 21 forecast steps.
-2. Its JSON has the expected detector/tracking versions and the required 10 m wind-vorticity audit.
-3. The website URL `/data/gfs-pressure-centers.json` returns `X-GFS-Archive-Source: R2`.
-4. The R2 payload has been compared with the current GitHub-generated JSON for the same GFS cycle.
+Verified on 2026-12-18 for GFS cycle `2026-12-18T12:00:00Z`:
 
-The first production deployment intentionally leaves the existing GitHub Actions schedule active. This is a parallel-run stage, not a cutover.
+- Container health is `ok`; the latest published cycle is present in R2.
+- Exactly 21 forecast steps (F000–F120) are published.
+- Detector version: `2026-12-08-v15-cyclone-pressure-ceiling`.
+- Tracking version: `2026-11-25-track-v3`.
+- The live website responds with `X-GFS-Archive-Source: R2`.
+- The R2 Worker payload, production website payload, and legacy GitHub-generated JSON passed an exact deep JSON comparison for the same cycle.
+- The verified payload contained 41 cyclone tracks.
+
+The legacy `.github/workflows/gfs-pressure-centers.yml` schedule has been retired. The workflow remains available through `workflow_dispatch` as a manual fallback, but it no longer runs every 10 minutes or automatically on source changes.
+
+The production schedule is the Cloudflare Worker Cron `*/10 * * * *`. Keep the legacy workflow manual-only unless deliberately performing a rollback. The website continues to prefer R2 for `/data/gfs-pressure-centers.json`.
