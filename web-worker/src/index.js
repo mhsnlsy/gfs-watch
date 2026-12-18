@@ -192,6 +192,7 @@ async function fetchArchiveObject(request, env, assetPath) {
   });
 }
 
+// R2-first archive routes include model, radar, marine SST and observational archives.
 function isArchivePath(path) {
   return path === "/data/gfs-pressure-centers.json" ||
     path === "/data/istanbul-north-sst.json" ||
