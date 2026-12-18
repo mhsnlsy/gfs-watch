@@ -26,12 +26,12 @@ RUN python -m pip install --no-cache-dir \
     && git clone --depth 1 --branch demo5 https://github.com/rtklibexplorer/RTKLIB.git /tmp/rtklib \
     && (make -C /tmp/rtklib/app/consapp/rnx2rtkp/gcc -j4 >/dev/null 2>&1 || make -C /tmp/rtklib/app/consapp/rnx2rtkp/gcc) \
     && install -m 0755 /tmp/rtklib/app/consapp/rnx2rtkp/gcc/rnx2rtkp /usr/local/bin/rnx2rtkp \
-    && curl --fail --location --retry 3 --max-time 240 \
+    && (curl --fail --location --retry 3 --max-time 240 \
       -o /app/scripts/gnss_ista/igs20.atx \
       https://igs.bkg.bund.de/root_ftp/IGS/station/general/igs20.atx \
       || curl --fail --location --retry 3 --max-time 240 \
       -o /app/scripts/gnss_ista/igs20.atx \
-      https://files.igs.org/pub/station/general/igs20.atx \
+      https://files.igs.org/pub/station/general/igs20.atx) \
     && cd /app \
     && python -m unittest discover -s /app/scripts -p "test_gnss_ista.py" -v \
     && python -m unittest discover -s /app/scripts -p "test_igra_observations.py" -v \
