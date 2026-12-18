@@ -13,6 +13,9 @@ WORKDIR /app
 COPY scripts/gnss_ista/ /app/scripts/gnss_ista/
 COPY scripts/update_igra_observations.py /app/scripts/update_igra_observations.py
 COPY scripts/update_gts_raob_observations.py /app/scripts/update_gts_raob_observations.py
+COPY scripts/test_gnss_ista.py /app/scripts/test_gnss_ista.py
+COPY scripts/test_igra_observations.py /app/scripts/test_igra_observations.py
+COPY scripts/test_gts_raob_observations.py /app/scripts/test_gts_raob_observations.py
 COPY data/igra-climatology.json /app/data/igra-climatology.json
 COPY observations-worker/container/server.py /app/server.py
 
@@ -26,13 +29,16 @@ RUN python -m pip install --no-cache-dir \
     && curl --fail --location --retry 3 --max-time 240 \
       -o /app/scripts/gnss_ista/igs20.atx \
       https://igs.bkg.bund.de/root_ftp/IGS/station/general/igs20.atx \
+    && python -m unittest -v /app/scripts/test_gnss_ista.py \
+      /app/scripts/test_igra_observations.py \
+      /app/scripts/test_gts_raob_observations.py \
     && python -m py_compile /app/server.py \
       /app/scripts/gnss_ista/ista_job.py \
       /app/scripts/gnss_ista/merge_obs.py \
       /app/scripts/gnss_ista/tec.py \
       /app/scripts/update_igra_observations.py \
       /app/scripts/update_gts_raob_observations.py \
-    && rnx2rtkp --help >/dev/null 2>&1 || true
+    && (rnx2rtkp --help >/dev/null 2>&1 || true)
 
 EXPOSE 8080
 CMD ["python", "-u", "/app/server.py"]
