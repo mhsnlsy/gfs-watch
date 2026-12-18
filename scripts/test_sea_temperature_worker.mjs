@@ -31,7 +31,7 @@ assert.throws(
   "partial provider response must be rejected",
 );
 assert.throws(
-  () => buildSstDocument([answer(14.0, "2026-12-10T00:00"), answer(14.2, "2026-12-10T00:00"), answer(14), answer(14)], now),
+  () => buildSstDocument([answer(14.0, "2026-12-10T00:00"), answer(14.2, "2026-12-10T00:00"), answer(14.1, "2026-12-10T00:00"), answer(14.3, "2026-12-10T00:00")], now),
   /only 0 usable sea points/,
   "stale provider values must be rejected",
 );
