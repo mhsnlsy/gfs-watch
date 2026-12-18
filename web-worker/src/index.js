@@ -181,7 +181,7 @@ async function fetchArchiveObject(request, env, assetPath) {
     "Cache-Control",
     key.endsWith("/latest.json") || key.endsWith("latest.json")
       ? "no-store, max-age=0"
-      : key === "data/gfs-pressure-centers.json"
+      : key === "data/gfs-pressure-centers.json" || /^data\/model-realization-(?:\d{4}-\d{2}-\d{2}-)?scores\.json$/.test(key)
         ? "no-store, max-age=0"
         : "public, max-age=3600, s-maxage=86400"
   );
@@ -198,6 +198,7 @@ function isArchivePath(path) {
     path.startsWith("/data/ecmwf/") ||
     path === "/data/istanbul-gfs-latest.json" ||
     path === "/data/istanbul-gfs-comparison.json" ||
+    /^\/data\/model-realization-(?:\d{4}-\d{2}-\d{2}-)?scores\.json$/.test(path) ||
     path.startsWith("/koy-data/gfs/");
 }
 
