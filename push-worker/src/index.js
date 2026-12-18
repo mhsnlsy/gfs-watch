@@ -159,8 +159,8 @@ async function buildTomorrowWeather() {
   };
 }
 
-async function sendTomorrowWeatherPush(env) {
-  const weather = await buildTomorrowWeather();
+async function sendTomorrowWeatherPush(env, weather = null) {
+  weather = weather || await buildTomorrowWeather();
 
   const rows = await env.DB
     .prepare("SELECT subscription_json FROM push_subscriptions LIMIT 500")
@@ -234,6 +234,50 @@ async function sendTomorrowWeatherPush(env) {
     ...weather
   };
 }
+const SCHEDULED_PUSH_CRONS = new Set(["45 16 * * *", "0 17 * * *", "15 17 * * *"]);
+const SCHEDULED_PUSH_LEASE_MS = 10 * 60 * 1000;
+
+async function claimScheduledPush(env, notificationId, now = new Date()) {
+  const stamp = now.toISOString();
+  const leaseExpiredBefore = new Date(now.getTime() - SCHEDULED_PUSH_LEASE_MS).toISOString();
+  const result = await env.DB.prepare(
+    "INSERT INTO scheduled_push_notifications (notification_id, status, updated_at_utc) VALUES (?, 'sending', ?) " +
+    "ON CONFLICT(notification_id) DO UPDATE SET status = 'sending', updated_at_utc = excluded.updated_at_utc, error = NULL " +
+    "WHERE scheduled_push_notifications.status != 'sent' AND scheduled_push_notifications.updated_at_utc < ?"
+  ).bind(notificationId, stamp, leaseExpiredBefore).run();
+  return Number(result?.meta?.changes || 0) > 0;
+}
+
+async function finishScheduledPush(env, notificationId, result, error = null) {
+  const stamp = new Date().toISOString();
+  await env.DB.prepare(
+    "UPDATE scheduled_push_notifications SET status = ?, updated_at_utc = ?, sent_at_utc = ?, delivered_count = ?, error = ? WHERE notification_id = ?"
+  ).bind(
+    error ? "failed" : "sent",
+    stamp,
+    error ? null : stamp,
+    Number(result?.delivered || 0),
+    error ? String(error.message || error).slice(0, 500) : null,
+    notificationId
+  ).run();
+}
+
+async function sendScheduledTomorrowWeatherPush(env) {
+  const weather = await buildTomorrowWeather();
+  const claimed = await claimScheduledPush(env, weather.id);
+  if (!claimed) {
+    return { ok: true, status: "already_sent_or_in_progress", notification_id: weather.id };
+  }
+  try {
+    const result = await sendTomorrowWeatherPush(env, weather);
+    await finishScheduledPush(env, weather.id, result);
+    return { ...result, status: "sent", scheduled: true };
+  } catch (error) {
+    await finishScheduledPush(env, weather.id, null, error);
+    throw error;
+  }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -247,7 +291,7 @@ export default {
 
     try {
       if (url.pathname === "/health" && request.method === "GET") {
-        return json({ ok: true, service: "gfs-watch-push" }, 200, headers);
+        return json({ ok: true, service: "gfs-watch-push", crons: [...SCHEDULED_PUSH_CRONS] }, 200, headers);
       }
 
       if (url.pathname === "/vapid-public-key" && request.method === "GET") {
@@ -329,6 +373,14 @@ export default {
       );
       return json({ error: "Internal server error" }, 500, headers);
     }
+  },
+  async scheduled(event, env, ctx) {
+    if (!SCHEDULED_PUSH_CRONS.has(String(event?.cron || ""))) return;
+    ctx.waitUntil(
+      sendScheduledTomorrowWeatherPush(env)
+        .then(result => console.log("Scheduled Web Push:", JSON.stringify(result)))
+        .catch(error => console.error("Scheduled Web Push failed:", String(error?.stack || error?.message || error)))
+    );
   }
 
 };
