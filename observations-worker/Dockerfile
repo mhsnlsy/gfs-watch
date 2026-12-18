@@ -29,9 +29,10 @@ RUN python -m pip install --no-cache-dir \
     && curl --fail --location --retry 3 --max-time 240 \
       -o /app/scripts/gnss_ista/igs20.atx \
       https://igs.bkg.bund.de/root_ftp/IGS/station/general/igs20.atx \
-    && python -m unittest -v /app/scripts/test_gnss_ista.py \
-      /app/scripts/test_igra_observations.py \
-      /app/scripts/test_gts_raob_observations.py \
+    && cd /app \
+    && python -m unittest discover -s /app/scripts -p "test_gnss_ista.py" -v \
+    && python -m unittest discover -s /app/scripts -p "test_igra_observations.py" -v \
+    && python -m unittest discover -s /app/scripts -p "test_gts_raob_observations.py" -v \
     && python -m py_compile /app/server.py \
       /app/scripts/gnss_ista/ista_job.py \
       /app/scripts/gnss_ista/merge_obs.py \
