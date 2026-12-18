@@ -126,7 +126,7 @@ Canlı web arayüzü, API geçidi ve veri toplama Cloudflare üzerinde çalış�
 
 ### Radar, Guardian ve Push
 
-- Radar Worker: `gfs-watch-radar-monitor` (`radar-worker/`). Cron `*/6 * * * *`. Karo adresi RainViewer renk şeması 2, Universal Blue (`/2/1_1.png`). Yakınlaştırma seviyesi 7’dir: RainViewer 1 Ocak 2026’dan beri daha yüksek seviye sunmaz, istenirse okunamayan bir yer tutucu görsel döner ve tarama durur. `/health` içindeki `radar_stale`, son kare bir saatten eskiyse `true` olur. İstanbul (41.015°N / 28.950°E) çevresinde 25 km içinde yaklaşan yağış Telegram'a gider; iki uyarı arasında en az 60 dakika vardır; 01:00–06:59 TSİ arasında uyarı gönderilmez. Uyarı için yağışın hareket yönü de kontrol edilir: son karelerdeki en yakın yankının yolu noktanın 250 m yarıçaplı çemberinden (yankı karesinin yarı genişliği dahil) geçmiyorsa uyarı gitmez. 30 dBZ yalnızca güçlü piksel sayımı içindir, gönderim eşiği değildir. 25 km içindeki en yüksek dBZ sınıfı mesajda `Yağış şiddeti: Orta (≈18 dBZ)` biçimindedir ve gönderilen uyarıda D1 `last_intensity` alanına yazılır. Sınıflar: 1–5 Çok hafif yağmur, 5–10 Hafif, 10–20 Orta, 20–30 Güçlü, 30–40 Çok güçlü, 40–50 Çok çok güçlü, 50 ve üzeri Dolu ihtimali. Alt sınır dahildir. D1 binding `RADAR_DB`, veritabanı `gfs-watch-radar`. `/health` bu tabloyu `intensity_classes` olarak verir.
+- Radar Worker: `gfs-watch-radar-monitor` (`radar-worker/`). Cron `*/6 * * * *`; deniz yüzeyi sıcaklığı Cron'u `17 4,16 * * *` (07:17 ve 19:17 TSİ). SST dört Karadeniz açık-deniz noktasını doğrular, en az iki geçerli ölçümün ortalamasını alır ve `data/istanbul-north-sst.json` anahtarıyla R2'ye yazar. Karo adresi RainViewer renk şeması 2, Universal Blue (`/2/1_1.png`). Yakınlaştırma seviyesi 7’dir: RainViewer 1 Ocak 2026’dan beri daha yüksek seviye sunmaz, istenirse okunamayan bir yer tutucu görsel döner ve tarama durur. `/health` içindeki `radar_stale`, son kare bir saatten eskiyse `true` olur. İstanbul (41.015°N / 28.950°E) çevresinde 25 km içinde yaklaşan yağış Telegram'a gider; iki uyarı arasında en az 60 dakika vardır; 01:00–06:59 TSİ arasında uyarı gönderilmez. Uyarı için yağışın hareket yönü de kontrol edilir: son karelerdeki en yakın yankının yolu noktanın 250 m yarıçaplı çemberinden (yankı karesinin yarı genişliği dahil) geçmiyorsa uyarı gitmez. 30 dBZ yalnızca güçlü piksel sayımı içindir, gönderim eşiği değildir. 25 km içindeki en yüksek dBZ sınıfı mesajda `Yağış şiddeti: Orta (≈18 dBZ)` biçimindedir ve gönderilen uyarıda D1 `last_intensity` alanına yazılır. Sınıflar: 1–5 Çok hafif yağmur, 5–10 Hafif, 10–20 Orta, 20–30 Güçlü, 30–40 Çok güçlü, 40–50 Çok çok güçlü, 50 ve üzeri Dolu ihtimali. Alt sınır dahildir. D1 binding `RADAR_DB`, veritabanı `gfs-watch-radar`. `/health` bu tabloyu `intensity_classes` olarak verir.
 - Aynı Worker `45 16 * * *` (19:45 TSİ) ile ertesi gün hava mesajını gönderir. İki gönderi arasında en az 1438 dakika vardır. `tomorrow-weather-telegram.yml` bunun elle çalışan yedeğidir.
 - Guardian: `gfs-watch-gfs-guardian`. Cron `5,15,25,35,45,55 * * * *`. İstanbul GFS `/api/health` kaydına Service Binding ile bakar. Son başarılı toplama 25 dakikadan eskiyse ve yeni bir çalışma son 18 dakika içinde başlamamışsa `POST /internal/reconcile` çağırır. GitHub kullanmaz.
 - Web Push: `gfs-watch-push` (`push-worker/`). D1 `gfs-watch-push`, binding `DB`. Dağıtım ancak repository variable `CLOUDFLARE_DEPLOY_ENABLED` değeri `true` ise çalışır. Ayrıntı `push-worker/SETUP.md` içindedir.
@@ -165,7 +165,7 @@ Canlı GFS, ECMWF ve istasyon toplama Cloudflare Cron'dadır. Aşağıdaki işle
 | `one-time-model-score-backfill.yml` | Yalnızca elle ve ilgili dosyalar değişince. | Geçmiş model puanlarını bir kez doldurur. |
 | `igra-radiosonde-observations.yml` | `30 3 * * *` ve elle. | NOAA IGRA radyosonda gözlemlerini indirir ve indirger. |
 | `nwstg-gts-radiosonde-observations.yml` | `7,37 * * * *` ve elle. GitHub zamanlamayı geciktirebilir veya atlayabilir; dosyaya push da çalıştırır. | NOAA NWSTG GTS radyosonda gözlemlerini toplar. |
-| `sea-temperature.yml` | `17 4,16 * * *` ve elle. | İstanbul kuzey deniz yüzeyi sıcaklığını `site/data/istanbul-north-sst.json` dosyasına yazar. |
+| `sea-temperature.yml` | Yalnızca elle (yedek). | Üretim deniz yüzeyi sıcaklığı `gfs-watch-radar-monitor` Worker Cron'undan R2'ye yayınlanır. |
 | `canakci-history-10m.yml` | Yalnızca elle (yedek doğrulama). | Üretim toplaması Cloudflare `gfs-watch-stations` Worker Cron'u ile 2 dakikada bir yapılır; dört istasyon birlikte toplanır ve Çanakçı örnekleri D1 geçmişine yazılır. |
 | `koy-climate-refresh.yml` | `30 1 * * *` ve elle. | Köy + İstanbul klimatoloji kayıtlarını D1'e yazan yedek yol. Asıl üretim Worker Cron'udur. |
 | `koy-climate-cloudflare-check.yml` | Yalnızca elle. | Köy klimatoloji gece Cron'unun Cloudflare üzerinde çalıştığını doğrular. |
@@ -182,7 +182,7 @@ Canlı GFS, ECMWF ve istasyon toplama Cloudflare Cron'dadır. Aşağıdaki işle
 - İstasyonlar: D1 `gfs-watch-stations`.
 - Radar: D1 `gfs-watch-radar`.
 - Push: D1 `gfs-watch-push`.
-- R2 bucket `gfs-watch-live-archive`: İstanbul Telegram PNG ve ECMWF JSON. Web Worker aynı bucket'ı `LIVE_ARCHIVE` ile okur.
+- R2 bucket `gfs-watch-live-archive`: İstanbul Telegram PNG, ECMWF JSON ve deniz yüzeyi sıcaklığı (`data/istanbul-north-sst.json`). Radar Worker yazar; Web Worker aynı bucket'ı `LIVE_ARCHIVE` ile okur.
 - Basınç merkezleri: `site/data/gfs-pressure-centers.json`.
 - Diğer `site/data/` dosyaları: AI model koşuları (`ai-model-runs.json`, `ai-score-backfill.json`), radyosonda (`igra-observations.json`, `radiosonde-observations.json`), deniz sıcaklığı (`istanbul-north-sst.json`), model gerçekleşme ve puan kayıtları (`model-realization-*.json`, `model-score-backfill.json`) ve istasyon gözlem özetleri.
 - Ziyaretçi istatistiği: D1 `gfs-watch-web-analytics`.
@@ -194,7 +194,7 @@ Yerel `wrangler.jsonc` dosyalarında `database_id` yer tutucudur (`__D1_DATABASE
 
 İstanbul Telegram karşılaştırması: Worker yalnızca AIFS'in son dört döngüsünü kullanır. 60 adet 3 saatlik satır F180'e ulaşıp grafikteki dört alanın F180 değeri sayısal olduğunda aynı dört panelli SVG PNG'ye çevrilip tek fotoğraf olarak gönderilir. Tekilleştirme ve yeniden deneme kaydı D1 `ai_report_publications` tablosundadır. PNG, `gfs-watch-live-archive` R2 arşivindedir. GFS rapor görselleri site arşivinde kalır; GFS Telegram görsel gönderimi kapalıdır.
 
-Radar yaklaşma uyarısı ve 19:45 TSİ ertesi gün mesajı `gfs-watch-radar-monitor` içinden gider.
+Radar yaklaşma uyarısı ve 19:45 TSİ ertesi gün Telegram mesajı `gfs-watch-radar-monitor` içinden gider. Deniz yüzeyi sıcaklığı aynı Worker'ın 07:17 ve 19:17 TSİ Cron'larıyla güncellenir; üretim JSON'u ortak R2 arşivinden sunulur. `sea-temperature.yml` yalnızca elle çalıştırılan Python yedeğidir.
 
 ## Kurulum ve dağıtım
 
