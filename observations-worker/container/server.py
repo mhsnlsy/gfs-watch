@@ -71,11 +71,17 @@ def run_gnss(request: dict[str, Any]) -> dict[str, Any]:
             raise ValueError("GNSS final requires day in YYYY-MM-DD format")
         args.append(day)
     stdout, _ = run_command(args, ROOT / "scripts/gnss_ista", env, f"gnss-{mode}")
+    if "gönderildi:" in stdout:
+        result_status = "uploaded_to_station_worker"
+    elif "::notice::" in stdout:
+        result_status = "products_not_ready_retry_next_cycle"
+    else:
+        raise RuntimeError("GNSS script finished without confirming ingest or a not-ready notice")
     return {
         "ok": True,
         "task": "gnss-" + mode,
         "day": day if mode == "final" else None,
-        "result": "uploaded_to_station_worker",
+        "result": result_status,
         "ingest_url": env["GNSS_INGEST_URL"],
         "stdout_tail": stdout[-3000:],
         "completed_at_utc": utc_now(),
