@@ -7,7 +7,7 @@ import {
   SST_CRON,
 } from "../radar-worker/src/sea-temperature.js";
 
-const now = new Date("2026-12-18T12:00:00Z");
+const now = new Date("2026-12-18T12:00:00.123Z");
 const answer = (value, time = "2026-12-18T12:00") => ({
   current: { time, sea_surface_temperature: value },
 });
