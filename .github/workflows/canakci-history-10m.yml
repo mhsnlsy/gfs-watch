@@ -1,12 +1,6 @@
-name: Çanakçı History Collector · 10m
+name: Çanakçı History Collector · Manual Verification
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/canakci-history-10m.yml"
-  schedule:
-    - cron: "*/10 * * * *"
   workflow_dispatch:
 
 concurrency:
@@ -17,7 +11,7 @@ permissions: {}
 
 jobs:
   collect:
-    name: Collect Çanakçı history sample
+    name: Verify Çanakçı history collection on demand
     runs-on: ubuntu-latest
     timeout-minutes: 4
     steps:
@@ -37,7 +31,7 @@ jobs:
             --retry-all-errors \
             --retry-delay 2 \
             --max-time 25 \
-            "$STATIONS_API/api/collect/canakci?source=github-actions-10m" \
+            "$STATIONS_API/api/collect/canakci?source=github-actions-manual-verification" \
             -o "$response"
 
           node - "$response" <<'NODE'
@@ -55,7 +49,7 @@ jobs:
           }
 
           console.log("Çanakçı sample:", result.observed_at_utc);
-          console.log("Trigger:", "github-actions-10m");
+          console.log("Trigger:", "github-actions-manual-verification");
           NODE
 
       - name: Verify the sample is queryable
@@ -164,6 +158,6 @@ jobs:
           console.log("Public Köy History page and module verified.");
           NODE
 
-      - name: Report isolated workflow result
+      - name: Report manual verification result
         run: |
-          echo "Çanakçı 10-minute history collection: SUCCESS"
+          echo "Çanakçı Cloudflare history collection: MANUAL VERIFICATION SUCCESS"
