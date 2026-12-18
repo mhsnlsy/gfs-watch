@@ -102,7 +102,8 @@ assert.equal(await shown({ sea: { average_c: 14.2, updated_at: hoursAgo(1) } }),
 assert.equal(await shown({ validOffsetMinutes: 91 }), false, "a non-current GFS step is rejected");
 assert.equal(await shown({ runAgeHours: 19 }), false, "stale GFS runs are rejected");
 
-assert.ok(fs.readFileSync(".github/workflows/sea-temperature.yml", "utf8").includes('cron: "17 4,16 * * *"'));
+assert.ok(fs.readFileSync("radar-worker/wrangler.jsonc", "utf8").includes('"17 4,16 * * *"'), "sea temperature refresh is owned by Radar Worker Cron");
+assert.ok(!/schedule:/m.test(fs.readFileSync(".github/workflows/sea-temperature.yml", "utf8")), "legacy GitHub sea-temperature workflow must remain manual-only");
 assert.ok(fs.readFileSync(".github/workflows/deploy-cloudflare-platform.yml", "utf8").includes('"Sea Surface Temperature"'));
 console.log("Sea-effect badge: ECMWF current-step rain, two-level wind and freshness rules passed.");
 
