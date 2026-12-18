@@ -172,6 +172,29 @@ jobs:
           printf '%s' "$TELEGRAM_TOKEN" | wrangler secret put TELEGRAM_TOKEN --config wrangler.jsonc
           printf '%s' "$TELEGRAM_CHAT_ID" | wrangler secret put TELEGRAM_CHAT_ID --config wrangler.jsonc
 
+      - name: Seed Cloudflare model-realization score archives (best effort)
+        continue-on-error: true
+        env:
+          ISTANBUL_GFS_API: https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev
+          GFS_DISPATCH_TOKEN: ${{ secrets.GFS_DISPATCH_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$GFS_DISPATCH_TOKEN" || { echo "::warning::GFS_DISPATCH_TOKEN is not configured; the three-hour Cron will seed score archives."; exit 0; }
+          curl --fail --silent --show-error --max-time 120 \
+            --request POST \
+            --url "$ISTANBUL_GFS_API/internal/model-realization-score/reconcile?seed=$(date +%s)" \
+            --header "Authorization: Bearer $GFS_DISPATCH_TOKEN" \
+            --header "Accept: application/json" \
+            --output "$RUNNER_TEMP/model-realization-score-seed.json"
+          node - "$RUNNER_TEMP/model-realization-score-seed.json" <<'NODE'
+          const fs = require("fs");
+          const doc = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+          if (doc.ok !== true || !Array.isArray(doc.results)) {
+            throw new Error("Cloudflare model-realization score seed response is invalid");
+          }
+          console.log(JSON.stringify(doc.results));
+          NODE
+
       - name: Smoke-test live GFS collection through the Cloudflare Worker
         env:
           ISTANBUL_GFS_API: https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev
