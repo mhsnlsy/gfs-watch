@@ -25,6 +25,10 @@ export function sstRequestUrl() {
   return url.toString();
 }
 
+function isoUtc(value) {
+  return value.toISOString().replace(/\\.\\d{3}Z$/, "Z");
+}
+
 function parseObservationTime(value) {
   if (typeof value !== "string" || !value.trim()) return NaN;
   const text = value.trim();
@@ -75,13 +79,26 @@ export async function refreshSst(env, now = new Date(), fetcher = fetch) {
   if (!env.LIVE_ARCHIVE || typeof env.LIVE_ARCHIVE.put !== "function") {
     throw new Error("LIVE_ARCHIVE R2 binding is unavailable");
   }
-  const response = await fetcher(sstRequestUrl(), {
-    headers: { "User-Agent": "istanbulunhavasi.com", "Accept": "application/json" },
-    signal: AbortSignal.timeout(30_000),
-    cf: { cacheTtl: 0, cacheEverything: false },
-  });
-  if (!response.ok) throw new Error("Open-Meteo Marine HTTP " + response.status);
-  const document = buildSstDocument(await response.json(), now);
+  let payload = null;
+  let lastError = null;
+  for (let attempt = 1; attempt <= 4; attempt += 1) {
+    try {
+      const response = await fetcher(sstRequestUrl(), {
+        headers: { "User-Agent": "istanbulunhavasi.com", "Accept": "application/json" },
+        signal: AbortSignal.timeout(30_000),
+        cf: { cacheTtl: 0, cacheEverything: false },
+      });
+      if (!response.ok) throw new Error("Open-Meteo Marine HTTP " + response.status);
+      payload = await response.json();
+      lastError = null;
+      break;
+    } catch (error) {
+      lastError = error;
+      if (attempt < 4) await new Promise(resolve => setTimeout(resolve, 15_000 * attempt));
+    }
+  }
+  if (lastError) throw lastError;
+  const document = buildSstDocument(payload, now);
   const serialized = JSON.stringify(document);
   await env.LIVE_ARCHIVE.put(OUTPUT_KEY, serialized, {
     httpMetadata: {
