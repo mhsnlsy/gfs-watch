@@ -9,7 +9,7 @@ assert.match(source, /async scheduled\(event, env, ctx\)/);
 assert.match(source, /sendScheduledTomorrowWeatherPush\(env\)/);
 assert.match(source, /claimScheduledPush\(env, weather\.id\)/);
 assert.match(source, /status = 'sending'/);
-assert.match(source, /status = 'sent'/);
+assert.match(source, /status != 'sent'/);
 assert.match(source, /already_sent_or_in_progress/);
 assert.match(source, /weather\.id/);
 assert.match(source, /event\?\.cron/);
