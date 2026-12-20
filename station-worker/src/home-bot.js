@@ -395,7 +395,7 @@ export async function checkIndoorBatteryAlert(env, indoor, { fetchFn = fetch, no
     return { sent: false, reason: "rearmed" };
   }
 
-  if (battery > INDOOR_BATTERY_ALERT_THRESHOLD || alreadyLow) {
+  if (battery >= INDOOR_BATTERY_ALERT_THRESHOLD || alreadyLow) {
     return { sent: false, reason: alreadyLow ? "already_alerted" : "above_threshold" };
   }
 
@@ -413,7 +413,7 @@ export async function checkIndoorBatteryAlert(env, indoor, { fetchFn = fetch, no
 
   const message =
     "🪫 Ev iç mekân sensörünün pili %"+ Math.round(battery) + " seviyesine düştü.\n" +
-    "Uyarı eşiği: %30 ve altı.\n" +
+    "Uyarı eşiği: %30 altı.\n" +
     "Son ölçüm: " + observedText + ageText + "." + staleNote + "\n" +
     "Sensör: Xiaomi LYWSD03MMC\n" +
     "https://istanbulunhavasi.com/ev2342552";
