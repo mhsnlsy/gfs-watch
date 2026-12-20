@@ -21,7 +21,7 @@ import { ingestIndoor, getIndoorCurrent, getIndoorHistory, getIndoorSummary, isI
 import { ingestPhonePressure, getPhonePressureCurrent, getPhonePressureHistory } from "./phone-barometer.js";
 import { ingestGnssProbe, getGnssProbes } from "./gnss-probe.js";
 import { ingestGnssIsta, getGnssIsta } from "./gnss-ista.js";
-import { handleTelegramWebhook, handlePhonePoll, homeBotHealth } from "./home-bot.js";
+import { handleTelegramWebhook, handlePhonePoll, homeBotHealth, checkIndoorBatteryAlert } from "./home-bot.js";
 
 // Telefon barometresi isteğe bağlıdır: tablosu yoksa ya da okuma hata verirse Balkon MGM basıncıyla sürer.
 async function safePhonePressureCurrent(env) {
@@ -1656,6 +1656,14 @@ export default {
 
   async scheduled(event, env, ctx) {
     ctx.waitUntil((async () => {
+      // Pil alarmı son kaydı okur; sensör yeni ölçüm gönderemese bile mevcut düşük değer yakalanır.
+      try {
+        const indoor = await getIndoorCurrent(env);
+        await checkIndoorBatteryAlert(env, indoor);
+      } catch (error) {
+        console.error("[INDOOR BATTERY ALERT]", error && error.message || error);
+      }
+
       await collectAll(env, "cron").catch(error => {
         console.error("[SCHEDULED COLLECTION]", error && error.message || error);
       });
