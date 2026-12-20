@@ -366,6 +366,72 @@ export async function sendText(env, text, { keyboard = false, fetchFn = fetch, t
   return tg(env, "sendMessage", payload, fetchFn);
 }
 
+export const INDOOR_BATTERY_ALERT_THRESHOLD = 30;
+export const INDOOR_BATTERY_ALERT_RESET = 35;
+
+// Son kaydedilen iç mekân sensörü pilini kontrol eder. Aynı düşük pil durumu için
+// yalnızca bir mesaj gönderir; pil %35'e ulaşınca bir sonraki düşüş için yeniden kurulur.
+export async function checkIndoorBatteryAlert(env, indoor, { fetchFn = fetch, nowMs = Date.now() } = {}) {
+  if (!homeBotConfigured(env) || !indoor || indoor.has_data !== true) {
+    return { sent: false, reason: "unavailable" };
+  }
+
+  const battery = num(indoor.battery_percent);
+  if (battery === null) return { sent: false, reason: "missing_battery" };
+
+  const key = "indoor_battery_alert";
+  const state = await readState(env, key);
+  const alreadyLow = Boolean(state && state.below_threshold === true);
+
+  // %35 toparlanma eşiği, pil yüzdesindeki küçük dalgalanmaların tekrar alarm üretmesini önler.
+  if (battery >= INDOOR_BATTERY_ALERT_RESET) {
+    if (alreadyLow) {
+      await writeState(env, key, {
+        below_threshold: false,
+        last_battery_percent: Math.round(battery),
+        reset_at_utc: new Date(nowMs).toISOString()
+      }, nowMs);
+    }
+    return { sent: false, reason: "rearmed" };
+  }
+
+  if (battery >= INDOOR_BATTERY_ALERT_THRESHOLD || alreadyLow) {
+    return { sent: false, reason: alreadyLow ? "already_alerted" : "above_threshold" };
+  }
+
+  const observedMs = Date.parse(indoor.observed_at_utc || "");
+  const observedText = Number.isFinite(observedMs)
+    ? new Intl.DateTimeFormat("tr-TR", {
+        timeZone: "Europe/Istanbul", dateStyle: "short", timeStyle: "short"
+      }).format(new Date(observedMs)) + " TSİ"
+    : "zaman bilgisi yok";
+  const age = num(indoor.age_minutes);
+  const ageText = age === null ? "" : " · " + agoTr(age * 60);
+  const staleNote = indoor.status === "stale"
+    ? "\nNot: Bu, son kaydedilen pil değeridir; sensörden yeni veri gelmiyor."
+    : "";
+
+  const message =
+    "🪫 Ev iç mekân sensörünün pili %"+ Math.round(battery) + " seviyesine düştü.\n" +
+    "Uyarı eşiği: %30 altı.\n" +
+    "Son ölçüm: " + observedText + ageText + "." + staleNote + "\n" +
+    "Sensör: Xiaomi LYWSD03MMC\n" +
+    "https://istanbulunhavasi.com/ev2342552";
+  const delivery = await sendText(env, message, { fetchFn });
+  if (!delivery.ok) {
+    throw new Error("Indoor battery Telegram notification failed (HTTP " + delivery.status + ")");
+  }
+
+  await writeState(env, key, {
+    below_threshold: true,
+    last_battery_percent: Math.round(battery),
+    alerted_at_utc: new Date(nowMs).toISOString(),
+    observed_at_utc: indoor.observed_at_utc || null
+  }, nowMs);
+
+  return { sent: true, battery_percent: Math.round(battery) };
+}
+
 function isOwnChat(env, chat) {
   return Boolean(chat && chat.id !== undefined && String(chat.id) === String(env.CHAT_ID).trim());
 }

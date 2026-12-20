@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {
   parseCommand, normalizeCommand, powerLines, buildStatusText, webhookSecret, agoTr, sinceTr,
-  handleTelegramWebhook, handlePhonePoll, homeBotHealth, HEARTBEAT_FRESH_SEC,
+  handleTelegramWebhook, handlePhonePoll, homeBotHealth, checkIndoorBatteryAlert, HEARTBEAT_FRESH_SEC,
   windLine, rainSummary, buildStationText, buildBalkonText, buildRainText, keyboardFor
 } from "../station-worker/src/home-bot.js";
 
@@ -207,6 +207,51 @@ const statusData = async () => ({ indoor: null, balkon: null, home: null });
   assert.equal(hb.charging, true);
   assert.equal(hb.battery_percent, 97);
   assert.equal("camera_ready" in hb, false);
+}
+
+{
+  // İç mekân sensörü pil alarmı: %30 altında tek bildirim, %35'te yeniden kurulum.
+  const { env, kv } = makeEnv();
+  const tg = makeFetch();
+  const reading = { has_data: true, battery_percent: 29, observed_at_utc: iso(5 * 60), age_minutes: 5, status: "live" };
+  let result = await checkIndoorBatteryAlert(env, { ...reading, battery_percent: 30 }, { fetchFn: tg.fn, nowMs: now - 60000 });
+  assert.equal(result.reason, "above_threshold", "tam %30 alarm üretmez");
+  assert.equal(tg.calls.length, 0);
+  result = await checkIndoorBatteryAlert(env, reading, { fetchFn: tg.fn, nowMs: now });
+  assert.deepEqual(result, { sent: true, battery_percent: 29 });
+  assert.equal(tg.calls.length, 1);
+  let sent = JSON.parse(tg.calls[0].init.body);
+  assert.equal(sent.chat_id, "555");
+  assert.match(sent.text, /pili %29 seviyesine düştü/);
+  assert.match(sent.text, /Uyarı eşiği: %30 altı/);
+  assert.match(sent.text, /ev2342552/);
+
+  result = await checkIndoorBatteryAlert(env, { ...reading, battery_percent: 18 }, { fetchFn: tg.fn, nowMs: now + 30 * 60000 });
+  assert.equal(result.reason, "already_alerted");
+  assert.equal(tg.calls.length, 1, "düşük pilde tekrarlayan mesaj gönderilmez");
+
+  result = await checkIndoorBatteryAlert(env, { ...reading, battery_percent: 34 }, { fetchFn: tg.fn, nowMs: now + 60 * 60000 });
+  assert.equal(result.reason, "already_alerted", "%35'in altı alarm durumunu açık tutar");
+  result = await checkIndoorBatteryAlert(env, { ...reading, battery_percent: 35 }, { fetchFn: tg.fn, nowMs: now + 90 * 60000 });
+  assert.equal(result.reason, "rearmed");
+  assert.equal(tg.calls.length, 1);
+
+  result = await checkIndoorBatteryAlert(env, { ...reading, battery_percent: 29 }, { fetchFn: tg.fn, nowMs: now + 120 * 60000 });
+  assert.deepEqual(result, { sent: true, battery_percent: 29 });
+  assert.equal(tg.calls.length, 2, "pil toparlandıktan sonra yeni düşüş yeni alarm üretir");
+
+  const stored = JSON.parse(kv.get("indoor_battery_alert"));
+  assert.equal(stored.below_threshold, true);
+  assert.equal(stored.last_battery_percent, 29);
+}
+
+{
+  // Veri yoksa veya pil alanı boşsa gereksiz bildirim gönderilmez.
+  const { env } = makeEnv();
+  const tg = makeFetch();
+  assert.equal((await checkIndoorBatteryAlert(env, null, { fetchFn: tg.fn, nowMs: now })).reason, "unavailable");
+  assert.equal((await checkIndoorBatteryAlert(env, { has_data: true, battery_percent: null }, { fetchFn: tg.fn, nowMs: now })).reason, "missing_battery");
+  assert.equal(tg.calls.length, 0);
 }
 
 {
