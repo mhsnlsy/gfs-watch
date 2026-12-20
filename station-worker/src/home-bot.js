@@ -408,14 +408,14 @@ export async function checkIndoorBatteryAlert(env, indoor, { fetchFn = fetch, no
   const age = num(indoor.age_minutes);
   const ageText = age === null ? "" : " · " + agoTr(age * 60);
   const staleNote = indoor.status === "stale"
-    ? "\\nNot: Bu, son kaydedilen pil değeridir; sensörden yeni veri gelmiyor."
+    ? "\nNot: Bu, son kaydedilen pil değeridir; sensörden yeni veri gelmiyor."
     : "";
 
   const message =
-    "🪫 Ev iç mekân sensörünün pili %"+ Math.round(battery) + " seviyesine düştü.\\n" +
-    "Uyarı eşiği: %30 ve altı.\\n" +
-    "Son ölçüm: " + observedText + ageText + "." + staleNote + "\\n" +
-    "Sensör: Xiaomi LYWSD03MMC\\n" +
+    "🪫 Ev iç mekân sensörünün pili %"+ Math.round(battery) + " seviyesine düştü.\n" +
+    "Uyarı eşiği: %30 ve altı.\n" +
+    "Son ölçüm: " + observedText + ageText + "." + staleNote + "\n" +
+    "Sensör: Xiaomi LYWSD03MMC\n" +
     "https://istanbulunhavasi.com/ev2342552";
   const delivery = await sendText(env, message, { fetchFn });
   if (!delivery.ok) {
