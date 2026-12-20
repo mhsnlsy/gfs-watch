@@ -210,17 +210,20 @@ const statusData = async () => ({ indoor: null, balkon: null, home: null });
 }
 
 {
-  // İç mekân sensörü pil alarmı: %30 ve altında tek bildirim, %35'te yeniden kurulum.
+  // İç mekân sensörü pil alarmı: %30 altında tek bildirim, %35'te yeniden kurulum.
   const { env, kv } = makeEnv();
   const tg = makeFetch();
-  const reading = { has_data: true, battery_percent: 30, observed_at_utc: iso(5 * 60), age_minutes: 5, status: "live" };
-  let result = await checkIndoorBatteryAlert(env, reading, { fetchFn: tg.fn, nowMs: now });
-  assert.deepEqual(result, { sent: true, battery_percent: 30 });
+  const reading = { has_data: true, battery_percent: 29, observed_at_utc: iso(5 * 60), age_minutes: 5, status: "live" };
+  let result = await checkIndoorBatteryAlert(env, { ...reading, battery_percent: 30 }, { fetchFn: tg.fn, nowMs: now - 60000 });
+  assert.equal(result.reason, "above_threshold", "tam %30 alarm üretmez");
+  assert.equal(tg.calls.length, 0);
+  result = await checkIndoorBatteryAlert(env, reading, { fetchFn: tg.fn, nowMs: now });
+  assert.deepEqual(result, { sent: true, battery_percent: 29 });
   assert.equal(tg.calls.length, 1);
   let sent = JSON.parse(tg.calls[0].init.body);
   assert.equal(sent.chat_id, "555");
-  assert.match(sent.text, /pili %30 seviyesine düştü/);
-  assert.match(sent.text, /Uyarı eşiği: %30 ve altı/);
+  assert.match(sent.text, /pili %29 seviyesine düştü/);
+  assert.match(sent.text, /Uyarı eşiği: %30 altı/);
   assert.match(sent.text, /ev2342552/);
 
   result = await checkIndoorBatteryAlert(env, { ...reading, battery_percent: 18 }, { fetchFn: tg.fn, nowMs: now + 30 * 60000 });
