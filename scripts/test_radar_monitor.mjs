@@ -220,9 +220,11 @@ await scan(eve, 40);                 // first frame: history only
 await scan(eve + 10, 40);            // band far away, drizzle steady over the point
 const beforeBand = captions.length;
 await scan(eve + 20, 30); await scan(eve + 30, 22);
-assert.equal(captions.length, beforeBand, "stronger rain does not bypass the cooldown");
+assert.equal(captions.length, beforeBand + 1, "the first approaching-rain alert is sent");
+assert.match(captions.at(-1), /YAĞIŞ YAKLAŞIYOR/);
+assert.ok(!captions.at(-1).includes("ŞİDDETLENDİ"), "first alert is not an intensification alert");
 await scan(eve + 40, 14);
-assert.equal(captions.length, beforeBand, "no intensity escalation notification is sent");
+assert.equal(captions.length, beforeBand + 1, "stronger rain does not bypass the 120-minute cooldown");
 assert.ok(!captions.some(c => /ŞİDDETLENDİ|DAHA KUVVETLİ/.test(c)), "intensification alerts are disabled");
 drizzle = false;
 
