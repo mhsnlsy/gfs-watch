@@ -106,7 +106,7 @@ assert.equal(row.last_frame_ts, start / 1000);
 await scan(10, 12);
 assert.deepEqual(sent, ["sendPhoto"], "approaching rain sends one photo alert");
 await scan(20, 6);
-assert.deepEqual(sent, ["sendPhoto"], "the 60 minute cooldown holds");
+assert.deepEqual(sent, ["sendPhoto"], "the 120 minute cooldown holds");
 
 let status = await health();
 assert.equal(status.radar_stale, false);
@@ -213,20 +213,17 @@ assert.equal(m.approaching, true, "diagonal approach that ends on the point aler
 m = approachMetrics(at(-6, 0), histPos([-6, -6], [-6, -3]), 1200);
 assert.equal(m.approaching, false, "echo west of the point heading south passes by, not over");
 
-// 2026-12-05: a weak echo covers the point; a stronger band behind it must still alert,
-// even inside the cooldown of the light-rain alert.
+// A stronger band behind a weak echo must not bypass the 120-minute cooldown.
 row = null; placeholder = false; drizzle = true;
 const eve = (RealDate.parse("2026-12-05T17:00:00Z") - start) / 60000; // 20:00 Istanbul
 await scan(eve, 40);                 // first frame: history only
 await scan(eve + 10, 40);            // band far away, drizzle steady over the point
 const beforeBand = captions.length;
 await scan(eve + 20, 30); await scan(eve + 30, 22);
-assert.equal(captions.length, beforeBand + 1, "stronger band approaching behind drizzle alerts once");
-assert.match(captions.at(-1), /DAHA KUVVETLİ YAĞIŞ YAKLAŞIYOR/);
-assert.match(captions.at(-1), /Şu an noktada: Çok hafif/);
-assert.match(captions.at(-1), /Hafif yağmur \(≈20 dBZ/);
+assert.equal(captions.length, beforeBand, "stronger rain does not bypass the cooldown");
 await scan(eve + 40, 14);
-assert.equal(captions.length, beforeBand + 1, "same level inside cooldown: no repeat");
+assert.equal(captions.length, beforeBand, "no intensity escalation notification is sent");
+assert.ok(!captions.some(c => /ŞİDDETLENDİ|DAHA KUVVETLİ/.test(c)), "intensification alerts are disabled");
 drizzle = false;
 
 console.log("Radar monitor: zoom limit, alert, cooldown, stale reporting, watchdog, dBZ scale, 250 m rule and stronger-band-behind-drizzle passed.");
