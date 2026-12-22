@@ -20,7 +20,7 @@ const ALERT_ETA_MAX_MIN = 90;   // 2026-12-06: was 60; alerts came too late (Rai
 // frames, so single-pixel radar jitter is not taken for movement (≈2 pixels).
 const MIN_CLOSING_KM = 1.0;     // 2026-12-06: was 1.5; still above one 0.92 km pixel step
 // Minimum gap between two Telegram radar alerts (persisted in D1 radar_state.last_alert_ts).
-const ALERT_COOLDOWN_SEC = 60 * 60;
+const ALERT_COOLDOWN_SEC = 2 * 60 * 60; // At most one radar alert every 2 hours.
 const THRESHOLD_DBZ_STRONG = 30;
 const RADAR_BUILD = "paid-cron-2026-12-07-track-1";
 // /health reports the radar as stale when the newest saved frame is older than this.
@@ -448,9 +448,6 @@ async function check(env){
   const nowSec=Math.floor(Date.now()/1000);
   const lastAlert=Number(state.last_alert_ts||0);
   let cooldownRemainingSec=lastAlert>0?Math.max(0,ALERT_COOLDOWN_SEC-(nowSec-lastAlert)):0;
-  // Stronger rain than the last alert announced is never held back by the cooldown.
-  const lastAlertLevel=Math.max(0,...hBefore.filter(p=>p.al&&p.ts>=lastAlert-15*60).map(p=>p.al));
-  if(motionInfo.level>lastAlertLevel) cooldownRemainingSec=0;
   const withinRadius = rainDetected && curr.min_dist_km<=ANALYSIS_RADIUS_KM;
   // Rain whose track crosses the 250 m circle around the point (expected within ≤90 min), or rain that has
   // just reached the point without an earlier warning.
@@ -478,8 +475,8 @@ async function check(env){
   if(alert){ try{
     const dirName = DIR_NAMES[motionInfo.from_dir] || motionInfo.from_dir;
     const caption = motionInfo.reached
-      ? `${emoji} <b>${nowAtPoint?"YAĞIŞ ŞİDDETLENDİ":"YAĞIŞ ULAŞTI"}</b>\n${escapeHtml(intensityLine)}\n🧭 Geldiği yön: ${escapeHtml(dirName)}\n📡 RainViewer: ${new Date(ts*1000).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul"})}`
-      : `${emoji} <b>${nowAtPoint?"DAHA KUVVETLİ YAĞIŞ YAKLAŞIYOR":"YAĞIŞ YAKLAŞIYOR"}</b>\n${escapeHtml(intensityLine)}\n${nowAtPoint?"🌂 Şu an noktada: "+escapeHtml(nowAtPoint)+"\n":""}📍 Uzaklık: ${fmtKm(motionInfo.min_dist_km)} km, ${escapeHtml(dirName)} tarafında\n💨 Yaklaşma hızı: ${fmtKm(motionInfo.closing_kmh)} km/sa\n⏱️ Tahmini varış: ~${motionInfo.eta_min} dakika\n⚠️ Varış süresi tahminidir.\n📡 RainViewer: ${new Date(ts*1000).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul"})}`;
+      ? `${emoji} <b>${"YAĞIŞ ULAŞTI"}</b>\n${escapeHtml(intensityLine)}\n🧭 Geldiği yön: ${escapeHtml(dirName)}\n📡 RainViewer: ${new Date(ts*1000).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul"})}`
+      : `${emoji} <b>${"YAĞIŞ YAKLAŞIYOR"}</b>\n${escapeHtml(intensityLine)}\n${""}📍 Uzaklık: ${fmtKm(motionInfo.min_dist_km)} km, ${escapeHtml(dirName)} tarafında\n💨 Yaklaşma hızı: ${fmtKm(motionInfo.closing_kmh)} km/sa\n⏱️ Tahmini varış: ~${motionInfo.eta_min} dakika\n⚠️ Varış süresi tahminidir.\n📡 RainViewer: ${new Date(ts*1000).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul"})}`;
     let reportPhotoBytes=null;
     try{
     const baseTiles=await Promise.all(tiles.map(async t=>{const u=`https://tile.openstreetmap.org/${ZOOM}/${tx+t.ox}/${ty+t.oy}.png`;const r=await fetch(u,{cf:{cacheTtl:3600},headers:{"User-Agent":"gfs-watch-radar-monitor/1.0 (+https://github.com/mhsnlsy/gfs-watch)"}});if(!r.ok)throw new Error("base_map_tile_download_failed");return {...t,bytes:await r.arrayBuffer()};}));
