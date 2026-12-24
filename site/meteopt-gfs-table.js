@@ -5,15 +5,19 @@
   // The homepage MeteoPT table uses the canonical F180-ready payload.
   // This is the same MeteoPT GFS run, not a second forecast source.
   const API_BASE = () => String(window.ISTANBUL_GFS_API_BASE || window.location.origin || "").replace(/\/+$/, "");
-  const DATA_URL = () => API_BASE() + "/gfs/latest";
-  const DATA_URL_FALLBACK = "https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev/gfs/latest";
+  const DATA_URL = () => API_BASE() + "/gfs/latest?runs=4";
+  const DATA_URL_FALLBACK = "https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev/gfs/latest?runs=4";
   async function fetchForecast() {
     const urls = [DATA_URL()];
     if (urls[0] !== DATA_URL_FALLBACK) urls.push(DATA_URL_FALLBACK);
     let lastError = null;
     for (const url of urls) {
       try {
-        const response = await fetch(url + (url.includes("?") ? "&" : "?") + "meteopt-table-f180=" + Date.now(), {
+        // The sea-effect badge reads the same payload: both share one request (shared-fetch.js).
+        const load = typeof window.istanbulSharedFetch === "function"
+          ? (target, init) => window.istanbulSharedFetch(url === DATA_URL() ? "/gfs/latest?runs=4" : url, target, init)
+          : fetch;
+        const response = await load(url + (url.includes("?") ? "&" : "?") + "meteopt-table-f180=" + Date.now(), {
           cache: "no-store",
           mode: url.startsWith(window.location.origin) ? "same-origin" : "cors"
         });

@@ -715,7 +715,7 @@
   }
   async function loadSeaTemperature() {
     try {
-      const response = await fetch(SST_URL + "?weather-alerts=" + Date.now(), { cache: "no-store" });
+      const response = await sharedFetchFor(SST_URL)(SST_URL + "?weather-alerts=" + Date.now(), { cache: "no-store" });
       if (!response.ok) return null;
       return await response.json();
     } catch (_) {

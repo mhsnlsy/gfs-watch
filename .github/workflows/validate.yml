@@ -163,7 +163,11 @@ jobs:
         run: node scripts/test_briefing_swings.mjs
 
       - name: Homepage rain sentence uses ECMWF and the ECMWF table clock
-        run: node scripts/test_rain_brief_ecmwf.mjs
+        run: |
+          node scripts/test_rain_brief_ecmwf.mjs
+          node scripts/test_rain_hours_ecmwf.mjs
+          node scripts/test_cyclone_card_region.mjs
+          node scripts/test_pressure_regions.mjs
 
       - name: Köy rain sentence uses ECMWF and the ECMWF table clock
         run: node scripts/test_koy_rain_brief_ecmwf.mjs
