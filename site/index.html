@@ -34,7 +34,7 @@
   <meta name="msapplication-TileColor" content="#071521">
   <meta name="msapplication-TileImage" content="/mstile-150x150.png?v=20261108-city-icon-3">
   <meta name="msapplication-config" content="/browserconfig.xml?v=20261108-city-icon-3">
-  <meta name="description" content="İstanbul için GFS ve ECMWF hava tahmini, 72 saatlik GFS; 72 saatlik istasyon ve bölgesel analiz.">
+  <meta name="description" content="İstanbul için canlı MGM istasyon ölçümleri, ECMWF yağış saatleri ve 5 günlük sıcaklık, 180 saatlik model tahmin tabloları.">
   <title>İstanbul Havası — İstanbul Hava Tahmini</title>
   <script id="ios12-compatibility">
 (function(){
@@ -543,6 +543,7 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
 <link rel="stylesheet" href="./site-fixes.css?v=20261208-inceleme-1">
 </head>
 <body>
+  <h1 style="position:absolute;width:1px;height:1px;margin:0;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap">İstanbul hava durumu: canlı ölçümler ve tahmin</h1>
   <header class="shell topbar">
     <a class="brand" href="/?station=eyupsultan" aria-label="İstanbul Havası · Şehir için hava tahmini"><span class="brand-mark" aria-hidden="true"><img src="/favicon-192x192.png?v=20261108-city-icon-3" alt="" width="38" height="38" style="display:block;width:100%;height:100%;object-fit:contain;border-radius:inherit"></span><span>İstanbul Havası<small>Şehir için hava tahmini</small></span></a>
     <nav aria-label="Ana gezinme"><a href="./index.html" aria-current="page">Anasayfa</a><a href="./karsilastirma/">GFS ↔ ECMWF</a><a href="./model-gerceklesme">Model Gerçekleşme</a><a href="https://basit.istanbulunhavasi.com/">Basit Hava</a></nav>
@@ -902,7 +903,7 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
 
   </main>
   <footer class="shell footer"><span><strong data-app-name>İstanbul Havası</strong> <span data-app-version>1.6.1</span></span><span>Veri kaynakları: ENKA Balmumcu kamera OCR · MGM Eyüpsultan 18101 · MGM Şişli 18401 · MeteoPT GFS · ECMWF · Deniz sıcaklığı: Open-Meteo / Copernicus Marine · Otomatik kontrol: 5 dakika</span></footer>
-  <script src="./shared-fetch.js?v=20261208-inceleme-1" defer></script>
+  <script src="./shared-fetch.js?v=20261224-ecmwf-tek-kaynak-1" defer></script>
   <script src="./gfs-api-config.js?v=20261107-cloudflare-edge-2&app=1.6.1" defer></script>
   <script src="./gfs-comparison-tooltip.js?v=20261208-inceleme-1&app=1.6.1" defer></script>
     <script type="module" src="./istanbul-sky.js?v=20261214-moon-weather-icon-v1"></script>
@@ -910,8 +911,8 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
     <script src="./heavy-rain.js?v=20261209-hafif-kar-1" defer></script>
     <script src="./day-lines.js?v=20261210-ruzgar-1" defer></script>
     <script src="./land-mask.js?v=20261209-kara-maske-1" defer></script>
-    <script src="./pressure-regions.js?v=20261209-bolge-1" defer></script>
-    <script src="./home-app.js?v=20261214-moon-weather-icon-v1&app=1.6.2" defer></script>
+    <script src="./pressure-regions.js?v=20261224-ecmwf-tek-kaynak-1" defer></script>
+    <script src="./home-app.js?v=20261224-ecmwf-tek-kaynak-1&app=1.6.2" defer></script>
     <script src="./snow-window.js?v=20261211-rain-3-2" defer></script>
     <script src="./air-quality.js?v=20261214-fmi-silam-pm25-value-color-v2" defer></script>
     <script src="./sea-card.js?v=20261206-deniz-1" defer></script>
@@ -979,7 +980,7 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
     })();
   </script>
 
-  <script src="./meteopt-gfs-table.js?v=20261208-inceleme-1&app=1.6.1" defer></script>
+  <script src="./meteopt-gfs-table.js?v=20261224-ecmwf-tek-kaynak-1&app=1.6.1" defer></script>
   <script src="./forecast-model-table.js?v=20261209-gizli-koordinat-1&app=1.6.1" defer></script>
 
     
@@ -994,10 +995,10 @@ body > main.shell .footer{flex-direction:column!important;gap:8px!important}
   
 
 <script id="remove-stray-literal-newline">(()=>{const w=document.createTreeWalker(document,NodeFilter.SHOW_TEXT);const n=[];while(w.nextNode())if(w.currentNode.nodeValue.trim()==="\\n")n.push(w.currentNode);n.forEach(x=>x.remove())})();</script>
-<script src="./sea-effect-badge.js?v=20261208-inceleme-1" defer></script>
+<script src="./sea-effect-badge.js?v=20261224-ecmwf-tek-kaynak-1" defer></script>
 <script src="./precipitation-type.js?v=20261211-rain-3-2" defer></script>
 <script src="./weather-alerts-share.js?v=20261204-alert-share-8-direct-og-preview" defer></script>
-<script src="./weather-alerts.js?v=20261211-rain-3-2&app=1.6.1" defer></script>
+<script src="./weather-alerts.js?v=20261224-ecmwf-tek-kaynak-1&app=1.6.1" defer></script>
 <script src="/analytics.js" defer></script>
 </body>
 </html>

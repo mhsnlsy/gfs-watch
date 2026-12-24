@@ -470,6 +470,61 @@ async function cleanupWeatherShareImages(env) {
   } catch (error) { console.warn("Weather share cleanup failed:", String(error?.message || error)); }
 }
 
+const HOME_STATION_TIMEOUT_MS = 600;
+const HOME_STATION_MAX_AGE_MS = 90 * 60000; // same limit as stationObservationIsFresh in home-app.js
+
+// Last station reading for the first paint. Never delays the page by more than the timeout; null on any problem.
+async function readHomeStation(env, stationKey) {
+  if (!env.STATIONS || typeof env.STATIONS.fetch !== "function") return null;
+  let timer;
+  try {
+    const load = (async () => {
+      const response = await env.STATIONS.fetch(new Request("https://gfs-watch-internal.invalid/api/stations/" + stationKey));
+      return response.ok ? (await response.json()).station || null : null;
+    })();
+    load.catch(() => {});
+    const station = await Promise.race([load, new Promise(resolve => { timer = setTimeout(() => resolve(null), HOME_STATION_TIMEOUT_MS); })]);
+    if (!station) return null;
+    const temperature = station.temperature_2m_c ?? station.temperature_c;
+    const age = Date.now() - Date.parse(station.observed_at_utc || "");
+    if (typeof temperature !== "number" || !Number.isFinite(temperature) || !(age <= HOME_STATION_MAX_AGE_MS)) return null;
+    return { station, text: temperature.toFixed(1).replace("-", "−").replace(".", ",") + "°" };
+  } catch (_) {
+    return null;
+  } finally { clearTimeout(timer); }
+}
+
+const HOME_SHARE_META = [
+  ["property", "og:type", "website"], ["property", "og:site_name", "İstanbul Havası"], ["property", "og:locale", "tr_TR"],
+  ["property", "og:title", "İstanbul Havası · canlı ölçüm ve tahmin"],
+  ["property", "og:description", "İstanbul için canlı istasyon ölçümleri, yağış saatleri ve 5 günlük sıcaklık."],
+  ["property", "og:url", "https://istanbulunhavasi.com/"],
+  ["property", "og:image", "https://istanbulunhavasi.com/gfs/share-card.png"],
+  ["property", "og:image:type", "image/png"], ["property", "og:image:width", "1200"], ["property", "og:image:height", "630"],
+  ["name", "twitter:card", "summary_large_image"],
+].map(([kind, name, content]) => `<meta ${kind}="${name}" content="${content}">`).join("");
+
+// Homepage only: share tags in <head> (alert-share pages write their own) and the last reading in the card.
+function decorateHome(response, env, url, method) {
+  const contentType = response.headers.get("content-type") || "";
+  if (method !== "GET" || !response.ok || !contentType.toLowerCase().includes("text/html")) return response;
+  const routed = STATION_SHARE_ROUTES[url.pathname.replace(/\/+$/, "")];
+  const asked = url.searchParams.get("station");
+  const key = routed || (Object.values(STATION_SHARE_ROUTES).includes(asked) ? asked : "eyupsultan");
+  const reading = readHomeStation(env, key);
+  return new HTMLRewriter()
+    .on("head", { element(element) { element.append(HOME_SHARE_META, { html: true }); } })
+    .on("#temperature", {
+      async element(element) {
+        const value = await reading;
+        if (!value) return;
+        element.setInnerContent(value.text);
+        element.setAttribute("data-initial-station", JSON.stringify(value.station));
+      }
+    })
+    .transform(response);
+}
+
 function stripStrayLiteralNewlineText(response, requestPath = "") {
   const contentType = response.headers.get("content-type") || "";
   if (!contentType.toLowerCase().includes("text/html")) return response;
@@ -1051,10 +1106,10 @@ const worker = {
       headers.set("Cache-Control", "no-store, max-age=0");
       headers.set("CDN-Cache-Control", "no-store");
       return stripStrayLiteralNewlineText(
-        new Response(request.method === "HEAD" ? null : asset.body, {
+        decorateHome(new Response(request.method === "HEAD" ? null : asset.body, {
           status: 200,
           headers,
-        }),
+        }), env, url, request.method),
         "/"
       );
     }
@@ -1311,6 +1366,15 @@ const worker = {
       return callKoyService(env.KOY_GFS, request, path);
     }
 
+    // Link-preview image (WhatsApp, X…). Rendered by the GFS Worker; the site icon stands in if that fails.
+    if (path === "/gfs/share-card.png") {
+      const card = await callService(env.ISTANBUL_GFS, request, path, "https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev");
+      if (!card.ok) return Response.redirect("https://istanbulunhavasi.com/favicon-512x512.png", 302);
+      const headers = new Headers(card.headers);
+      headers.set("Cache-Control", "public, max-age=600");
+      return new Response(card.body, { status: 200, headers });
+    }
+
     if (path === "/gfs/latest" || path === "/api/latest" ||
         path === "/gfs/f72" || path === "/api/f72" ||
         path === "/ecmwf/latest" || path === "/api/ecmwf/latest" ||
@@ -1406,7 +1470,8 @@ const worker = {
       const headers = new Headers(assetResponse.headers);
       headers.set("Cache-Control", "no-store, max-age=0");
       headers.set("CDN-Cache-Control", "no-store");
-      return stripStrayLiteralNewlineText(new Response(assetResponse.body, { status: assetResponse.status, statusText: assetResponse.statusText, headers }), path);
+      const page = new Response(assetResponse.body, { status: assetResponse.status, statusText: assetResponse.statusText, headers });
+      return stripStrayLiteralNewlineText(path === "/" ? decorateHome(page, env, url, request.method) : page, path);
     }
     return stripStrayLiteralNewlineText(assetResponse, path);
   },

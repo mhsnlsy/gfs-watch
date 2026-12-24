@@ -4,7 +4,7 @@
   "use strict";
   const BADGE_ID = "sea-effect-precip-badge";
   const SST_URL = "/data/istanbul-north-sst.json";
-  const GFS_URLS = ["/gfs/latest", "https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev/gfs/latest"];
+  const GFS_URLS = ["/gfs/latest?runs=4", "https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev/gfs/latest?runs=4"];
   const ECMWF_URLS = ["/api/ecmwf/latest", "https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev/ecmwf/latest"];
   const ECMWF_MIN_RAIN_MM = 0.1;
   const MAX_ECMWF_RUN_AGE_MS = 36 * 3600000;
@@ -62,7 +62,7 @@
     const now = Date.now();
     if (sst && now - sstReadAt < 3600000) return usableSea(sst, now);
     try {
-      const response = await fetch(SST_URL + "?v=" + now, { cache: "no-store" });
+      const response = await sharedFetchFor(SST_URL)(SST_URL + "?v=" + now, { cache: "no-store" });
       if (!response.ok) return usableSea(sst, now);
       sst = await response.json();
       sstReadAt = Date.now();

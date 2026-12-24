@@ -595,7 +595,8 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         const chosen=chosenIsSelection?selection:previous;
         map.set(key,{
           ...chosen,
-          basin,
+          // The label must describe the chosen point, not the step being merged: the track may have moved to another sea.
+          basin:pressureForecastBasin(chosen.center),
           // The chosen pressure extreme may be on a future step. Preserve that
           // exact step's already formatted TSİ date instead of rendering undefined.
           dateLabel:chosenIsSelection?dateLabel:previous.dateLabel,
@@ -1007,6 +1008,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       attachForecastChartTooltip(container,svg,coords,temperature,width,height,top,bottom,isEcmwf);
     }
     let latestRainForecastPoints=[],ecmwfRainLoaded=false;
+    let ecmwfForecast=null,ecmwfLoadFailed=false;
     // The station rain badges consume the live ECMWF package (the same payload as the visible
     // ECMWF table). Every step carries the precipitation of its own interval, ending at the step's
     // valid time, so the badge reads exact interval edges instead of guessing a step length.
@@ -1022,7 +1024,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         if(!Number.isFinite(hours)||hours<=0)hours=Number.isFinite(hour)&&hour>previousHour?hour-previousHour:3;
         if(Number.isFinite(hour))previousHour=hour;
         if(!Number.isFinite(stamp)||!Number.isFinite(mm)||!(hour>0))continue;
-        points.push({stamp,mm,hours,validIso:item.valid_time_utc,tempC:Number(item.temperature_2m_c),humidity:Number(item.humidity_2m_percent)});
+        points.push({stamp,step:hour,mm,hours,validIso:item.valid_time_utc,tempC:Number(item.temperature_2m_c),humidity:Number(item.humidity_2m_percent)});
       }
       return points.sort((a,b)=>a.stamp-b.stamp);
     }
@@ -2066,9 +2068,20 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       const ready=archived.find(run=>run&&Array.isArray(run.forecast_6_hourly)&&forecastSeriesHorizon(run)>=120);
       return ready?ready.forecast_6_hourly:[];
     }
+    // "Yağış saatleri" yalnızca ECMWF'den: üst karttaki yağış cümlesiyle aynı paket, aynı dilimler.
+    function ecmwfBriefingPoints(){
+      return ecmwfRainPoints(ecmwfForecast).map(point=>({
+        valid_time_utc:point.validIso,
+        forecast_hour:point.step,
+        temperature_2m_c:point.tempC,
+        precipitation_6h_mm:point.mm
+      }));
+    }
     const BRIEFING_WINDOW_HOURS=120;
+    // ECMWF çıktısı bir güne kadar eski olabilir; beşinci gün eksik kalmasın.
+    const BRIEFING_ECMWF_WINDOW_HOURS=144;
     const BRIEFING_DAY_COUNT=5;
-    function briefingWindowPoints(points,nowMs){
+    function briefingWindowPoints(points,nowMs,maxStep=BRIEFING_WINDOW_HOURS){
       const wanted=new Set(istanbulCivilDayKeys(nowMs,BRIEFING_DAY_COUNT));
       return (points||[]).map(point=>{
         const stamp=Date.parse(point&&point.valid_time_utc);
@@ -2078,7 +2091,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         const wind=Number(point&&point.wind_speed_10m_kmh);
         const windDir=Number(point&&point.wind_direction_10m_deg);
         return {stamp,step,temp,mm:Number.isFinite(mm)?mm:0,wind,windDir};
-      }).filter(point=>Number.isFinite(point.stamp)&&point.step>0&&point.step<=BRIEFING_WINDOW_HOURS&&point.step%3===0&&point.stamp>=nowMs+3*3600000-30*60000&&wanted.has(tableForecastDayKey(point.stamp)))
+      }).filter(point=>Number.isFinite(point.stamp)&&point.step>0&&point.step<=maxStep&&point.step%3===0&&point.stamp>=nowMs+3*3600000-30*60000&&wanted.has(tableForecastDayKey(point.stamp)))
         .sort((a,b)=>a.stamp-b.stamp);
     }
     function briefingDayMeans(points,nowMs){
@@ -2131,8 +2144,8 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       }
       holder.appendChild(list);
     }
-    function rainDayLines(points,nowMs){
-      const rows=briefingWindowPoints(points,nowMs);
+    function rainDayLines(points,nowMs,maxStep){
+      const rows=briefingWindowPoints(points,nowMs,maxStep);
       const steps=rows.map(point=>point.step).filter(Number.isFinite).sort((a,b)=>a-b);
       const gaps=steps.slice(1).map((step,index)=>step-steps[index]).filter(gap=>gap>0&&gap<=6).sort((a,b)=>a-b);
       const stepH=gaps.length?gaps[Math.floor(gaps.length/2)]:3;
@@ -2673,8 +2686,7 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
     if(briefingShareButton)briefingShareButton.addEventListener("click",()=>{void shareBriefingSummary();});
 
     window.addEventListener("meteopt-gfs-f72-updated",()=>{
-      // The F180 table is the canonical rain timing source; refresh the
-      // briefing immediately when that payload arrives or is refreshed.
+      // Keep the briefing in step when the GFS table payload arrives or is refreshed.
       try{renderRainDays();}catch(error){console.warn("Rain briefing refresh skipped:",error);}
       try{renderTemperatureTrend();}catch(error){console.warn("Temperature swing refresh skipped:",error);}
     });
@@ -2691,18 +2703,13 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
         holder.innerHTML=canonical.rain_lines.map(line=>'<div class="brief-spell">' + esc(line) + '</div>').join("");
         return;
       }
-      // Same 180-hour MeteoPT series and TSİ clock as the GFS table.
-      // The boxes analyze the first 120 hours, five Istanbul days.
-      const lines=rainDayLines(briefingForecastPoints(),Date.now());
+      // Single source: the MeteoPT ECMWF package, on the model tables' TSİ clock, five Istanbul days.
+      const lines=rainDayLines(ecmwfBriefingPoints(),Date.now(),BRIEFING_ECMWF_WINDOW_HOURS);
       holder.replaceChildren();
       if(!lines.length){
-        const latest=window.__METEOPT_F180_DOCUMENT;
-        const horizon=forecastSeriesHorizon(latest);
-        holder.textContent=latest&&horizon>0&&horizon<120
-          ? "Yeni çıktı yükleniyor, şu an "+horizon+". saate kadar."
-          : (forecastLoadFailed&&!forecastData&&!latest
-            ? "Tahmin verisi alınamadı; otomatik yeniden denenecek."
-            : "Önümüzdeki günler için çıktı yok.");
+        holder.textContent=ecmwfForecast
+          ? "Önümüzdeki günler için ECMWF çıktısı yok."
+          : (ecmwfLoadFailed?"ECMWF verisi alınamadı; otomatik yeniden denenecek.":"ECMWF tahmini bekleniyor…");
         return;
       }
       for(const text of lines){
@@ -2761,6 +2768,14 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       if(typeof renderBriefing==="function")renderBriefing();
       if(typeof refreshSelectedStation==="function")refreshSelectedStation();
     }
+    // The server writes the last reading into the page (web-worker: homeStationRewriter); use it for the first paint.
+    try{
+      const seedNode=$("temperature"),seedText=seedNode&&seedNode.getAttribute("data-initial-station");
+      const seed=seedText?workerStationToPageStation(JSON.parse(seedText)):null;
+      if(seed&&seed.station_id==="ENKA-BALMUMCU-WEATHERLINK")enkaStationObservation=seed;
+      if(seed&&seed.station_id==="18101")eyupsultanStationObservation=seed;
+      if(seed&&seed.station_id==="18401")sisliStationObservation=seed;
+    }catch(error){console.warn("İlk ölçüm okunamadı:",error);}
     forceHomepageDefaultStation();
     $("station-enka-button") && $("station-enka-button").addEventListener("click",()=>selectStation("enka"));
     $("station-eyupsultan-button") && $("station-eyupsultan-button").addEventListener("click",()=>selectStation("eyupsultan"));
@@ -3181,19 +3196,20 @@ if(typeof renderBriefing==="function")renderBriefing();
       ]);
       void registerAppWorker().catch(error=>console.warn("PWA kurulumu istasyon verisini engellemedi:",error));
       // Gizli sekmede veri çekme; sayfaya dönülünce hemen tazele.
-      let slowLoadedAt=Date.now();
+      let slowLoadedAt=Date.now(),stationsLoadedAt=Date.now();
       const refreshSlow=()=>{slowLoadedAt=Date.now();loadForecast();loadNotifications();loadVerification();};
-      const refreshStations=()=>{refreshStationObservations();refreshSelectedStation();};
+      const refreshStations=()=>{stationsLoadedAt=Date.now();refreshStationObservations();refreshSelectedStation();};
       window.setInterval(()=>{if(!document.hidden)refreshSlow();},300000);
       window.setInterval(()=>{if(!document.hidden)refreshStations();},60000);
       document.addEventListener("visibilitychange",()=>{
         if(document.hidden)return;
-        refreshStations();
+        // Sayfa açılırken görünürlük olayı da gelir; az önce istenen ölçümü ikinci kez isteme.
+        if(Date.now()-stationsLoadedAt>=20000)refreshStations();
         if(Date.now()-slowLoadedAt>=300000)refreshSlow();
       });
     }
 
-    let ecmwfForecast=null,ecmwfLoading=false,ecmwfLastFetch=0;
+    let ecmwfLoading=false,ecmwfLastFetch=0;
     let activeModel="gfs";
     
     function renderEcmwfReportImages(document){
@@ -3244,9 +3260,13 @@ if(typeof renderBriefing==="function")renderBriefing();
         ecmwfForecast=document;
         ecmwfLastFetch=Date.now();
         ecmwfRainLoaded=true;
+        ecmwfLoadFailed=false;
         renderRainWindow(ecmwfRainPoints(document));
         if(typeof renderBriefing==="function")renderBriefing();
       }catch(error){
+        console.warn("ECMWF verisi alınamadı:",error);
+        ecmwfLoadFailed=true;
+        if(!ecmwfForecast){try{renderRainDays();}catch(_){}}
       }finally{
         ecmwfLoading=false;
       }

@@ -3,7 +3,7 @@
 import { buildIstanbulInteractiveSvg, buildIstanbulAifsInteractiveSvg, buildIstanbulBriefingSvg, buildIstanbulReportText } from "./publication.js";
 import { METEOPT_ECMWF_API, METEOPT_ECMWF_WEB, METEOPT_GFS_API, METEOPT_SOURCE_POLICY, meteoptSourceMetadata } from "../../shared/meteopt-source.js";
 import { AI_LOCATIONS, aifsRefreshIntervalMinutes, aiArchiveNeedsRefresh, aiCycleReadyAtF180, aiForceAllowed, aiTableNeedsEnrichment, isAifsRefreshDue, readAiRuns, refreshAiRuns, viewAiRuns } from "./ai-models.js";
-import { loadIstanbulTelegramFont, renderIstanbulPhotoPng, renderIstanbulBriefingPhotoPng } from "./photo.js";
+import { loadIstanbulTelegramFont, renderIstanbulPhotoPng, renderIstanbulBriefingPhotoPng, renderShareCardPng, shareCardReading } from "./photo.js";
 import { applyKoyCoordinates, koyNotConfiguredResponse } from "../../shared/koy-config.js";
 import { redactKoyResponse } from "../../shared/koy-redact.js";
 import { buildMorningBulletin } from "./morning-bulletin.js";
@@ -1757,7 +1757,7 @@ async function collect(env, trigger = "unknown") {
     throw error;
   }
 }
-async function latestPayload(env, bootstrap = true) {
+async function latestPayload(env, bootstrap = true, runLimit = GFS_RUN_RETENTION) {
   let current = await getCurrent(env, "latest");
   // The homepage is a live data consumer. If the autonomous 10-minute Cron
   // has fallen behind, refresh on read instead of serving an hours-old model
@@ -1782,7 +1782,7 @@ async function latestPayload(env, bootstrap = true) {
     }
   }
   if (!current || !sameModelPoint(current.payload?.location, LOCATION)) return null;
-  const runs = (await listRuns(env, GFS_RUN_RETENTION))
+  const runs = (await listRuns(env, runLimit))
     .filter(run => sameModelPoint(run?.location, LOCATION));
   return {
     ...current.payload,
@@ -2325,6 +2325,22 @@ async function handleApi(request, env, ctx) {
     }
   }
 
+  // Link-preview image with the latest Eyüpsultan reading; one render per ten minutes and colo.
+  if (path === "/gfs/share-card.png") {
+    try {
+      const cacheKey = new Request("https://gfs-watch-internal.invalid/share-card-v1.png");
+      const cached = await caches.default.match(cacheKey);
+      if (cached) return cached;
+      const doc = await safeStationJson(env, "/api/stations/eyupsultan");
+      const png = await renderShareCardPng(shareCardReading(doc?.station), await loadIstanbulTelegramFont(env.ECMWF_ARCHIVE));
+      const response = new Response(png, { headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=600" } });
+      ctx?.waitUntil?.(caches.default.put(cacheKey, response.clone()));
+      return response;
+    } catch (error) {
+      return json({ ok: false, error: String(error?.message || error) }, 503);
+    }
+  }
+
   if (path === "/gfs/f72" || path === "/api/f72") {
     try {
       const latest = await latestF72Payload(env);
@@ -2337,7 +2353,10 @@ async function handleApi(request, env, ctx) {
 
   if (path === "/gfs/latest" || path === "/api/latest") {
     try {
-      const latest = await latestPayload(env);
+      // ?runs=N keeps only the newest N archived cycles; the homepage does not need the full archive.
+      const wantedRuns = Math.trunc(Number(new URL(request.url).searchParams.get("runs")));
+      const latest = await latestPayload(env, true,
+        wantedRuns >= 1 ? Math.min(wantedRuns, GFS_RUN_RETENTION) : GFS_RUN_RETENTION);
       if (!latest) return json({ ok: false, error: "No F180-ready Istanbul GFS run is available yet" }, 503);
       return json(latest);
     } catch (error) {
