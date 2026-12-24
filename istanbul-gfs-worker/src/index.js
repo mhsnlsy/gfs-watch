@@ -3,7 +3,7 @@
 import { buildIstanbulInteractiveSvg, buildIstanbulAifsInteractiveSvg, buildIstanbulBriefingSvg, buildIstanbulReportText } from "./publication.js";
 import { METEOPT_ECMWF_API, METEOPT_ECMWF_WEB, METEOPT_GFS_API, METEOPT_SOURCE_POLICY, meteoptSourceMetadata } from "../../shared/meteopt-source.js";
 import { AI_LOCATIONS, aifsRefreshIntervalMinutes, aiArchiveNeedsRefresh, aiCycleReadyAtF180, aiForceAllowed, aiTableNeedsEnrichment, isAifsRefreshDue, readAiRuns, refreshAiRuns, viewAiRuns } from "./ai-models.js";
-import { loadIstanbulTelegramFont, renderIstanbulPhotoPng, renderIstanbulBriefingPhotoPng } from "./photo.js";
+import { loadIstanbulTelegramFont, renderIstanbulPhotoPng, renderIstanbulBriefingPhotoPng, renderShareCardPng, shareCardReading } from "./photo.js";
 import { applyKoyCoordinates, koyNotConfiguredResponse } from "../../shared/koy-config.js";
 import { redactKoyResponse } from "../../shared/koy-redact.js";
 import { buildMorningBulletin } from "./morning-bulletin.js";
@@ -2320,6 +2320,22 @@ async function handleApi(request, env, ctx) {
         };
       }).filter(run => sameModelPoint(run.location, ECMWF_LOCATION)).slice(0, 4);
       return json({ schema: "gfs-watch.ecmwf.comparison.v1", source: ECMWF_SOURCE_URL, location: ECMWF_LOCATION, runs });
+    } catch (error) {
+      return json({ ok: false, error: String(error?.message || error) }, 503);
+    }
+  }
+
+  // Link-preview image with the latest Eyüpsultan reading; one render per ten minutes and colo.
+  if (path === "/gfs/share-card.png") {
+    try {
+      const cacheKey = new Request("https://gfs-watch-internal.invalid/share-card-v1.png");
+      const cached = await caches.default.match(cacheKey);
+      if (cached) return cached;
+      const doc = await safeStationJson(env, "/api/stations/eyupsultan");
+      const png = await renderShareCardPng(shareCardReading(doc?.station), await loadIstanbulTelegramFont(env.ECMWF_ARCHIVE));
+      const response = new Response(png, { headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=600" } });
+      ctx?.waitUntil?.(caches.default.put(cacheKey, response.clone()));
+      return response;
     } catch (error) {
       return json({ ok: false, error: String(error?.message || error) }, 503);
     }

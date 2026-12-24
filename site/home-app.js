@@ -2768,6 +2768,14 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       if(typeof renderBriefing==="function")renderBriefing();
       if(typeof refreshSelectedStation==="function")refreshSelectedStation();
     }
+    // The server writes the last reading into the page (web-worker: homeStationRewriter); use it for the first paint.
+    try{
+      const seedNode=$("temperature"),seedText=seedNode&&seedNode.getAttribute("data-initial-station");
+      const seed=seedText?workerStationToPageStation(JSON.parse(seedText)):null;
+      if(seed&&seed.station_id==="ENKA-BALMUMCU-WEATHERLINK")enkaStationObservation=seed;
+      if(seed&&seed.station_id==="18101")eyupsultanStationObservation=seed;
+      if(seed&&seed.station_id==="18401")sisliStationObservation=seed;
+    }catch(error){console.warn("İlk ölçüm okunamadı:",error);}
     forceHomepageDefaultStation();
     $("station-enka-button") && $("station-enka-button").addEventListener("click",()=>selectStation("enka"));
     $("station-eyupsultan-button") && $("station-eyupsultan-button").addEventListener("click",()=>selectStation("eyupsultan"));

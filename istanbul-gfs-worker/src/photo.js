@@ -151,3 +151,55 @@ async function renderSvgPhotoPng(svg, fontBytes, targetWidth, targetHeight, requ
     renderer?.free();
   }
 }
+
+const xml = value => String(value).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
+
+/** 1200x630 link-preview card. `reading` is null when there is no fresh measurement: the card then shows only the site name. */
+export function shareCardSvg(reading) {
+  const text = (x, y, size, weight, fill, value, anchor = "start") =>
+    `<text x="${x}" y="${y}" font-family="Inter" font-size="${size}" font-weight="${weight}" fill="${fill}" text-anchor="${anchor}">${xml(value)}</text>`;
+  const body = reading
+    ? text(76, 400, 230, 700, "#ffffff", reading.temperature) +
+      text(84, 502, 38, 500, "#c8f2ec", reading.details) +
+      text(84, 564, 30, 400, "#9bb1bf", reading.measured)
+    : text(80, 350, 62, 700, "#ffffff", "Canlı ölçüm ve tahmin") +
+      text(80, 420, 36, 400, "#9bb1bf", "Yağış saatleri · 5 günlük sıcaklık · model tabloları");
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">` +
+    `<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2b4f61"/><stop offset="1" stop-color="#0a1b29"/></linearGradient></defs>` +
+    `<rect width="1200" height="630" fill="url(#g)"/>` +
+    text(80, 112, 46, 700, "#ffffff", "İstanbul Havası") +
+    text(1120, 112, 30, 500, "#9bb1bf", "istanbulunhavasi.com", "end") + body + `</svg>`;
+}
+
+export function shareCardReading(station, nowMs = Date.now()) {
+  const pick = (...values) => values.find(value => typeof value === "number" && Number.isFinite(value));
+  const observed = Date.parse(station?.observed_at_utc || "");
+  const temperature = pick(station?.temperature_2m_c, station?.temperature_c);
+  if (temperature === undefined || !(nowMs - observed <= 90 * 60000)) return null;
+  const one = value => value.toFixed(1).replace("-", "−").replace(".", ",");
+  const wind = pick(station.wind_speed_10m_kmh, station.wind_speed_kmh);
+  const humidity = pick(station.humidity_percent);
+  const when = new Intl.DateTimeFormat("tr-TR", {
+    timeZone: "Europe/Istanbul", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).format(new Date(observed));
+  return {
+    temperature: one(temperature) + "°",
+    details: [humidity === undefined ? "" : "Nem %" + Math.round(humidity), wind === undefined ? "" : "Rüzgâr " + one(wind) + " km/sa"].filter(Boolean).join(" · "),
+    measured: "MGM Eyüpsultan · " + when + " ölçümü",
+  };
+}
+
+export async function renderShareCardPng(reading, fontBytes) {
+  let renderer, rendered;
+  try {
+    renderer = await Resvg.async(shareCardSvg(reading), {
+      fitTo: { mode: "width", value: 1200 },
+      font: { fontBuffers: [fontBytes], defaultFontFamily: "Inter", sansSerifFamily: "Inter", loadSystemFonts: false },
+    });
+    rendered = renderer.render();
+    return new Uint8Array(rendered.asPng());
+  } finally {
+    rendered?.free();
+    renderer?.free();
+  }
+}
