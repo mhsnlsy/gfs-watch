@@ -16,14 +16,14 @@
 })();
 </script>
 <meta name="theme-color" content="#081827">
-<meta name="description" content="İstanbul için son GFS, ECMWF, AIFS ve AIGFS döngülerinin F360'a kadar karşılaştırması: hangi saatlerde modeller uyumlu, hangilerinde belirgin ayrışıyor.">
-<title>İstanbul Havası — Model karşılaştırması</title>
+<meta name="description" content="GFS, ECMWF, AIFS ve AIGFS İstanbul'da hangi F saatinde ne kadar başarılı? Geçmiş tahminlerin gerçek ölçümlerle karşılaştırması, F6'dan F240'a.">
+<title>İstanbul Havası — Model başarısı</title>
 <link rel="canonical" href="https://istanbulunhavasi.com/karsilastirma/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="İstanbul Havası">
 <meta property="og:locale" content="tr_TR">
-<meta property="og:title" content="Model karşılaştırması · İstanbul Havası">
-<meta property="og:description" content="İstanbul için son GFS, ECMWF, AIFS ve AIGFS döngülerinin F360'a kadar karşılaştırması: hangi saatlerde modeller uyumlu, hangilerinde belirgin ayrışıyor.">
+<meta property="og:title" content="Hangi model daha başarılı? · İstanbul Havası">
+<meta property="og:description" content="GFS, ECMWF, AIFS ve AIGFS İstanbul'da hangi F saatinde ne kadar başarılı? Geçmiş tahminlerin gerçek ölçümlerle karşılaştırması, F6'dan F240'a.">
 <meta property="og:url" content="https://istanbulunhavasi.com/karsilastirma/">
 <meta property="og:image" content="https://istanbulunhavasi.com/gfs/share-card.png">
 <meta property="og:image:type" content="image/png">
@@ -34,117 +34,74 @@
 <link rel="stylesheet" href="/home.css?v=20261205-alerts-compact-1">
 <link rel="stylesheet" href="/header-common.css?v=20261204-touch-1">
 <style>
+  /* home.css sayfayı kenara dayar; bu sayfada yazılar kenardan içeride durur. */
+  html body>header.shell.topbar.topbar,html body>main.shell.kars-page,html body>footer.shell.footer{box-sizing:border-box!important;width:100%!important;max-width:100%!important;margin-left:0!important;margin-right:0!important;padding-left:max(24px,calc(50vw - 620px))!important;padding-right:max(24px,calc(50vw - 620px))!important}
+  @media(max-width:620px){html body>header.shell.topbar.topbar,html body>main.shell.kars-page,html body>footer.shell.footer{box-sizing:border-box!important;width:100%!important;max-width:100%!important;margin-left:0!important;margin-right:0!important;padding-left:12px!important;padding-right:12px!important}}
   .kars-page{padding-bottom:40px}
-  /* Desktop: the SVG scales with its box, so capping the column at 70% of the page width makes
-     the charts 30% smaller; legend, readout and analysis cards share that column. */
-  @media (min-width:900px){
-    .kars-legend,.kars-chart,.kars-readout,#kars-analysis{max-width:70%}
-  }
-  .kars-page .section-head{padding-top:26px}
-  .kars-legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:#E7F2F6;margin:6px 0 12px}
+  .ms-page{padding:26px 0 8px}
+  .ms-page h1{max-width:none;margin:0;font-size:32px;line-height:1.2;letter-spacing:-.02em;color:#fff}
+  .ms-lead{max-width:720px;margin:10px 0 18px;font-size:16px;line-height:1.55;color:#c9dbe4}
+  .ms-lead b{color:#fff}
+  .ms-page [hidden]{display:none!important}
+  .ms-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));max-width:560px;padding:3px;background:#0a1b29;border:1px solid #2a465a;border-radius:12px}
+  .ms-tabs button{min-height:44px;padding:6px 2px;background:transparent;color:#c9dbe4;border:0;border-radius:9px;font:700 14px Manrope,sans-serif;cursor:pointer}
+  .ms-tabs button.on{background:#bfe8e8;color:#0a1b29}
+  .ms-rule{margin:10px 0 16px;font-size:14px;line-height:1.5;color:#c9dbe4}
+  .ms-status{margin:0;padding:28px 18px;background:#0f2536;border-radius:14px;font-size:15px;color:#e7f2f6}
+  .ms-dot{display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:50%}
+  .ms-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .ms-card{padding:14px 16px;background:#0f2536;border-radius:14px;color:#c9dbe4;font-size:14px;line-height:1.4}
+  .ms-card>*{display:block}
+  .ms-when{font-size:13px;color:#a9c3cc}
+  .ms-card strong{margin:4px 0;font-size:21px;line-height:1.3;color:#fff}
+  .ms-name{display:inline-block;margin-right:10px;white-space:nowrap}
+  .ms-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:10px;align-items:start}
+  .ms-box{min-width:0;padding:16px;background:#0f2536;border-radius:14px}
+  .ms-box h2{margin:0 0 4px;font-size:18px;letter-spacing:-.01em;color:#fff}
+  .ms-hint{margin:0 0 10px;font-size:13px;line-height:1.45;color:#a9c3cc}
+  .ms-key{display:inline-block;width:14px;height:12px;border:2px solid #fff;border-radius:4px;vertical-align:-2px}
+  .ms-table{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:3px;font-variant-numeric:tabular-nums}
+  .ms-table th{padding:4px 2px;font-size:13px;font-weight:700;color:#e7f2f6;text-align:center;white-space:nowrap}
+  .ms-table th:first-child{width:21%;text-align:left}
+  .ms-table tbody th{line-height:1.25}
+  .ms-table th small{display:block;font-size:12px;font-weight:400;color:#a9c3cc}
+  .ms-table td{padding:0;text-align:center;color:#fff}
+  .ms-table td>span{display:block;box-sizing:border-box;min-height:44px;padding:4px 0;border:2px solid transparent;border-radius:8px;line-height:1.25}
+  .ms-table td b{display:block;font-size:16px}
+  .ms-table td small{display:block;font-size:12px;color:#d5e5eb}
+  .ms-table .ms-best{border-color:#fff}
+  .ms-table .ms-none{color:#93aebb}.ms-none span{padding-top:10px!important}
+  .ms-table tr.ms-on th{color:#fff;text-decoration:underline;text-underline-offset:3px}
+  .ms-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+  .ms-legend,.ms-readout{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;color:#e7f2f6}
+  .ms-legend span,.ms-readout span{white-space:nowrap}
+  .ms-legend svg{margin-right:6px;vertical-align:middle}
+  .ms-readout{margin:10px 0 6px;padding:8px 12px;background:#0a1b29;border-radius:9px;font-variant-numeric:tabular-nums}
+  .ms-chart svg{display:block;width:100%;height:auto;touch-action:pan-y;cursor:crosshair}
+  .ms-meta{margin:12px 0 0;font-size:13px;line-height:1.5;color:#a9c3cc}
+  .ms-more{margin-top:10px;background:#0f2536;border-radius:14px;color:#e7f2f6}
+  .ms-more>summary{padding:15px 16px;font-size:15px;font-weight:700;cursor:pointer}
+  .ms-more>div{padding:0 16px 16px}
+  .ms-more p{max-width:760px;margin:0 0 10px;font-size:14px;line-height:1.6;color:#c9dbe4}
+  .ms-more a{color:#bfe8e8}
+
+  .kars-legend{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:13px;color:#E7F2F6;margin:6px 0 12px}
   .kars-legend i{display:inline-block;width:22px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
   .kars-legend b{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:middle;margin-right:6px}
-  .kars-chart{background:#0A1B29;border:1px solid #416174;border-radius:13px;padding:8px;overflow:hidden}
+  .kars-chart{max-width:1100px;background:#0A1B29;border-radius:12px;overflow:hidden}
   .kars-chart svg{display:block;width:100%;height:auto;touch-action:pan-y}
-  .kars-readout{min-height:44px;margin-top:10px;padding:10px 12px;border-radius:10px;background:#102a3a;border:1px solid #416174;font-size:13px;line-height:1.5;color:#E7F2F6}
-  .kars-card{margin-top:16px;padding:16px 18px;border-radius:13px;background:#102a3a;border:1px solid #416174}
-  .kars-card h3{margin:0 0 10px;font-size:17px;color:#fff}
-  .kars-card ul{margin:0;padding-left:18px}
-  .kars-card li{margin:0 0 10px;font-size:14px;line-height:1.5;color:#E7F2F6}
-  .kars-card li small{display:block;color:#8EAEB7;font-size:12px}
-  .kars-major h3{color:#FF8A8A}.kars-ok h3{color:#6FD3A8}.kars-warn h3{color:#FFD43B}
-  .kars-table{width:100%;border-collapse:collapse;font-size:13px}
-  .kars-table th,.kars-table td{padding:7px 6px;text-align:right;border-bottom:1px solid #2a465a;color:#E7F2F6}
-  .kars-table th:first-child,.kars-table td:first-child{text-align:left}
-  .kars-note{font-size:12px;color:#8EAEB7;margin-top:12px;line-height:1.55}
-  .kars-summary{font-size:15px;line-height:1.6;color:#fff;margin:0}
-
-  .ms-section{margin-top:28px;padding-top:20px;border-top:1px solid rgba(204,225,239,.14)}
-  .ms-panel{box-sizing:border-box;max-width:720px;margin:12px auto 0 0;padding:24px;background:#0f2536;border-radius:14px;color:#e7f2f6}
-  .ms-panel h2{margin:0 0 16px;font-size:20px;color:#fff}
-  .ms-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:3px;margin-bottom:16px;background:#0a1b29;border-radius:10px}
-  .ms-tabs button{min-height:44px;padding:6px 2px;background:transparent;color:#b7cad3;border:0;border-radius:8px;font:700 13px Manrope,sans-serif;cursor:pointer}
-  .ms-tabs button.on{background:#bfe8e8;color:#0a1b29}
-  .ms-summary{width:100%;table-layout:fixed;border-collapse:collapse;margin-bottom:20px}
-  .ms-summary th,.ms-summary td{padding:15px 8px 15px 0;text-align:left;vertical-align:middle;border-bottom:1px solid #2a465a;font-size:15px;color:#fff}
-  .ms-summary thead th{padding:0 8px 8px 0;font-size:12px;font-weight:600;color:#93aebb}
-  .ms-summary th:first-child{width:38%}.ms-summary th:nth-child(2){width:34%}
-  .ms-summary small{display:block;margin-top:2px;font-size:12px;font-weight:400;color:#93aebb}
-  @media(min-width:900px){.ms-summary thead th:first-child{width:44%}.ms-summary thead th:nth-child(2){width:30%}}
-  .ms-dot{display:inline-block;width:10px;height:10px;margin-right:7px;border-radius:50%;background:#5f7b8c}
-  .ms-dot-good{background:#6fd3a8}.ms-dot-mid{background:#ffd43b}.ms-dot-low{background:#ff7b7b}
-  .ms-panel details{border-bottom:1px solid #2a465a}.ms-panel details:last-of-type{border-bottom:0}
-  .ms-panel summary{padding:13px 0;font-size:14px;font-weight:700;cursor:pointer}
-  .ms-cell{min-width:0;padding:4px 0 18px;border-bottom:1px solid #2a465a}.ms-cell h3{margin:0 0 4px;font-size:17px;color:#fff}
-  @media(min-width:761px){.ms-panel{max-width:100%}}
-  .ms-help{margin:0 0 12px;font-size:13px;color:#b7cad3}
-  .ms-legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;font-weight:700;margin-bottom:8px}
-  .ms-legend span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
-  .ms-chart svg{display:block;width:100%;height:auto;touch-action:pan-y;cursor:crosshair}
-  .ms-readout{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:8px}
-  .ms-readout strong{grid-column:1/-1;font-size:15px}.ms-readout strong small{display:block;font-size:12px;font-weight:400;color:#93aebb}
-  .ms-readout div{min-width:0;padding:6px 8px;background:#0a1b29;border-radius:9px;font-size:13px}
-  .ms-readout div span{display:flex;align-items:center;white-space:nowrap}
-  .ms-readout b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
-  .ms-readout i,.ms-best i,.ms-runs i{display:inline-block;flex:none;width:9px;height:9px;border-radius:50%;margin-right:5px}
-  .ms-best{display:inline-block;margin-right:8px;font-weight:700;white-space:nowrap}
-  .ms-summary td small{display:block;margin-top:2px;font-size:12px;color:#93aebb}
-  .ms-runs{display:flex;flex-wrap:wrap;gap:4px 14px;margin:-10px 0 14px;font-size:12px;color:#93aebb}
-  .ms-runs span{white-space:nowrap}.ms-runs span:first-child{flex-basis:100%}.ms-runs b{color:#e7f2f6}
-  .ms-credit{margin:8px 0;font-size:12px;color:#93aebb}.ms-credit a{color:#bfe8e8}
-  .ms-explain p{margin:0 0 11px;font-size:13px;line-height:1.65;color:#c9dbe4;overflow-wrap:anywhere}
-  .ms-tables{display:grid;gap:18px;padding-bottom:14px}
-  .ms-table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
-  .ms-table caption{text-align:left;font-size:13px;font-weight:700;padding-bottom:6px}
-  .ms-table th,.ms-table td{padding:7px 4px;text-align:right;border-bottom:1px solid #2a465a}
-  .ms-table th:first-child,.ms-table td:first-child{text-align:left}.ms-table th{font-size:11px;color:#93aebb}
-  .ms-table .muted{color:#93aebb}
-  @media(max-width:480px){.ms-panel{padding:14px}.ms-tabs button{font-size:12px}.ms-summary th,.ms-summary td{font-size:14px}.ms-readout div{padding:6px}.ms-readout b{font-size:19px}}
-
-  /* Desktop: a compact box (80% of the column above) that the chart fills completely. */
-  @media(min-width:900px){
-    .ms-panel{max-width:max(56%,640px);padding:18px 20px 6px}
-    .ms-panel h2{margin-bottom:12px;font-size:18px}
-    .ms-tabs{margin-bottom:12px}.ms-tabs button{min-height:36px}
-    .ms-summary{margin-bottom:14px}
-    .ms-summary th,.ms-summary td{padding-top:9px;padding-bottom:9px;font-size:14px}
-    .ms-summary thead th{padding:0 8px 6px 0;font-size:12px}
-    .ms-summary tbody th small{display:inline;margin-left:8px}
-    .ms-cell{padding-bottom:12px}
-    .ms-legend{margin-bottom:4px;font-size:14px}.ms-help{margin-bottom:8px}
-    .ms-readout{margin-bottom:4px}
-    .ms-readout strong{font-size:14px}.ms-readout strong small{display:inline;margin-left:8px}
-    .ms-readout div{padding:6px 12px}.ms-readout b{font-size:18px}
-    .ms-panel summary{padding:10px 0}
-  }
-  /* Compact analysis column: cards hug their tables, with minimal gaps and padding. */
-  .kars-readout,#kars-analysis{box-sizing:border-box;width:100%}
-  .kars-readout{min-height:0;margin-top:6px;padding:6px 10px;line-height:1.35;font-size:14px}
-  .kars-card{margin-top:6px;padding:8px 10px;border-radius:10px}
-  .kars-card h3{margin:0 0 3px;font-size:15px;line-height:1.3}
-  .kars-summary{font-size:14px;line-height:1.35}
-  .kars-table{font-size:14px;line-height:1.3;font-variant-numeric:tabular-nums}
-  .kars-table th,.kars-table td{padding:3px 0 3px 8px}
-  .kars-table th:first-child,.kars-table td:first-child{padding-left:0}
-  .kars-table th{font-size:12.5px;color:#b7cad3;vertical-align:bottom}
-  .kars-table tr:last-child td{border-bottom:0}
-  .kars-note{margin:5px 0 0;font-size:12px;line-height:1.4;color:#a9c3cc}
-  @media(min-width:900px){.kars-readout,#kars-analysis{max-width:min(70%,560px)}}
-  .kars-table td:nth-child(2){white-space:nowrap}
-  @media(max-width:480px){.kars-table{font-size:13px}.kars-table th{font-size:11.5px}.kars-table th,.kars-table td{padding-left:6px}}
-  .kars-compare{padding-bottom:0}
-  /* Wide screens: comparison cards on the left, verification panel beside them. */
-  @media(min-width:1200px){
-    .kars-split{display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);column-gap:12px;align-items:start;max-width:max(70%,1160px)}
-    .kars-split .kars-readout,.kars-split #kars-analysis{max-width:none}
-    .kars-split .ms-section{margin:6px 0 0;padding:0;border:0}
-    .kars-split .section-head{display:block;margin:0 0 6px;padding:0}
-    .kars-split .section-head::after{display:none}
-    .kars-split .section-head h2{margin:2px 0 0;font-size:18px;line-height:1.3;letter-spacing:-.01em}
-    .kars-split .section-description{max-width:none;margin:3px 0 0;font-size:12px;line-height:1.4}
-    .kars-split .section-note{margin-top:2px;text-align:left;font-size:11px;line-height:1.4}
-    .kars-split .section-note br{display:none}.kars-split .section-note br~span::before{content:" · "}
-    .kars-split .ms-panel{max-width:100%;margin-top:0}
+  .kars-readout{max-width:1100px;box-sizing:border-box;margin:8px 0;padding:8px 12px;border-radius:10px;background:#0a1b29;font-size:14px;line-height:1.45}
+  .kars-runs{font-size:13px;line-height:1.6;color:#a9c3cc}
+  .kars-runs span{display:inline-block;margin-right:14px}
+  @media(max-width:899px){.ms-grid{grid-template-columns:minmax(0,1fr)}}
+  @media(max-width:620px){
+    .ms-page{padding-top:18px}
+    .ms-page h1{font-size:25px!important}.ms-lead{font-size:15px;margin-bottom:14px}
+    .ms-tabs button{font-size:13px}
+    .ms-cards{grid-template-columns:minmax(0,1fr);gap:6px}
+    .ms-card{padding:11px 14px}.ms-card strong{margin:2px 0;font-size:19px}
+    .ms-box{padding:12px 10px}
+    .ms-table th{font-size:12px}.ms-table th .ms-dot{width:8px;height:8px;margin-right:4px}
   }
 </style>
   <link rel="stylesheet" href="/ipad-mobile.css?v=20261202-ipad-mobile-1">
@@ -604,7 +561,6 @@ html.ipad-mobile-layout .footer{
 </style>
 </head>
 <body>
-<h1 style="position:absolute;width:1px;height:1px;margin:0;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap">GFS, ECMWF, AIFS ve AIGFS model karşılaştırması</h1>
 <header class="shell topbar">
   <a class="brand" href="/" aria-label="İstanbul Havası · Şehir için hava tahmini">
     <span class="brand-mark"><img src="/favicon-192x192.png" alt="" width="38" height="38" style="display:block;width:100%;height:100%;object-fit:contain;border-radius:inherit"></span>
@@ -612,7 +568,7 @@ html.ipad-mobile-layout .footer{
   </a>
   <nav aria-label="Ana gezinme">
     <a href="/">Anasayfa</a>
-    <a href="/karsilastirma/" aria-current="page">GFS ↔ ECMWF</a>
+    <a href="/karsilastirma/" aria-current="page">Model Başarısı</a>
     <a href="/model-gerceklesme">Model Gerçekleşme</a>
     <a href="https://basit.istanbulunhavasi.com/">Basit Hava</a>
   </nav>
@@ -620,49 +576,60 @@ html.ipad-mobile-layout .footer{
 </header>
 
 <main class="shell kars-page">
-  <section class="section kars-compare">
-    <div class="section-head">
-      <div>
-        <div class="section-kicker">GFS · ECMWF · AIFS · AIGFS · F360</div>
-        <h2>Dört model: nerede uyumlu, nerede ayrışıyor?</h2>
-        <p class="section-description">Dört modelin son çıktıları aynı grafikte, ortak geçerlilik saatlerinde F360'a kadar karşılaştırılır.</p>
+  <section class="ms-page" id="model-score">
+    <h1>Hangi model, hangi F saatinde daha başarılı?</h1>
+    <p class="ms-lead"><b>F24</b>, modelin çalıştıktan 24 saat sonrası için verdiği tahmindir; F240 ise 10 gün sonrası. Burada geçmiş tahminler gerçekte ölçülenle karşılaştırılır: <b>%80</b>, 100 tahminden 80'i tuttu demektir.</p>
+    <div class="ms-tabs" role="group" aria-label="Neyin tahmini?"></div>
+    <p class="ms-rule"></p>
+    <p class="ms-status" role="status">Geçmiş tahminler gerçek ölçümlerle karşılaştırılıyor…</p>
+    <div class="ms-body" hidden>
+      <div class="ms-cards"></div>
+      <div class="ms-grid">
+        <div class="ms-box">
+          <h2>F saatine göre başarı</h2>
+          <p class="ms-hint">Büyük sayı tutan tahmin oranı, küçük sayı ortalama hata. <span class="ms-key"></span> çerçeveli: o saatte en başarılı.</p>
+          <table class="ms-table"></table>
+        </div>
+        <div class="ms-box">
+          <h2>Tahmin uzadıkça başarı nasıl düşüyor?</h2>
+          <p class="ms-hint">Üstteki çizgi daha başarılı. Kesikli çizgiler yapay zekâ modelleri.</p>
+          <div class="ms-legend"><span><svg width="22" height="8" aria-hidden="true"><line x1="0" x2="22" y1="4" y2="4" stroke="#2BA7C4" stroke-width="3"/></svg>ECMWF</span><span><svg width="22" height="8" aria-hidden="true"><line x1="0" x2="22" y1="4" y2="4" stroke="#7C6CF0" stroke-width="3" stroke-dasharray="6 4"/></svg>AIFS</span><span><svg width="22" height="8" aria-hidden="true"><line x1="0" x2="22" y1="4" y2="4" stroke="#C98500" stroke-width="3"/></svg>GFS</span><span><svg width="22" height="8" aria-hidden="true"><line x1="0" x2="22" y1="4" y2="4" stroke="#C2410C" stroke-width="3" stroke-dasharray="6 4"/></svg>AIGFS</span></div>
+          <div class="ms-readout" aria-live="polite"></div>
+          <div class="ms-chart"></div>
+          <p class="ms-meta"></p>
+        </div>
       </div>
-      <div class="section-note"><span id="kars-gfs-run">GFS döngüsü yükleniyor…</span><br><span id="kars-ec-run">ECMWF döngüsü yükleniyor…</span><br><span id="kars-aifs-run">AIFS döngüsü yükleniyor…</span><br><span id="kars-aigfs-run">AIGFS döngüsü yükleniyor…</span><br><span id="kars-common-status">Veri bekleniyor…</span></div>
     </div>
-    <div class="kars-legend">
-      <span><i style="background:#F4F1EA"></i>GFS</span>
-      <span><i style="background:#4FC3F7"></i>ECMWF IFS</span>
-      <span><i style="background:#B794FF"></i>AIFS</span>
-      <span><i style="background:#FF8AD8"></i>AIGFS</span>
-      <span><b style="background:#3FB58A"></b>Tutarlı</span>
-      <span><b style="background:#FFD43B"></b>Orta fark</span>
-      <span><b style="background:#FF5C5C"></b>Belirgin ayrışma</span>
-    </div>
-    <div class="section-note" style="margin:0 0 12px">Arka plan renkleri o saatte en yüksek ve en düşük model arasındaki farkı gösterir. <b style="color:#3FB58A">Yeşil</b>: fark küçük. <b style="color:#FFD43B">Sarı</b>: sıcaklıkta 1,5 °C, 10 m rüzgârda 8 km/sa, yağışta 0,8 mm üstü fark. <b style="color:#FF5C5C">Kırmızı</b>: sıcaklıkta 3 °C, 10 m rüzgârda 15 km/sa, yağışta 2 mm üstü fark. Alttaki "Genel uyum" şeridi o adımdaki en kötü değişkeni gösterir.</div>
-    <div class="kars-chart" id="kars-chart"><div class="gfs-chart-loading" style="padding:40px 12px;color:#E7F2F6">Veriler yükleniyor…</div></div>
+    <details class="ms-more">
+      <summary>Nasıl hesaplanıyor?</summary>
+      <div>
+        <p><b>Adil karşılaştırma:</b> Her kutuda modeller aynı saatte çalıştırılmış tahminlerle ve birebir aynı ölçümlerle puanlanır. Aralarında 3 puan ya da daha az fark olan modeller eşit sayılır.</p>
+        <p><b>Sıcaklık, yağış, rüzgâr:</b> Eyüpsultan istasyonunun son üç haftalık ölçümleri. Her satır o günün F saatlerini (6 saatte bir) birlikte puanlar; örneğin F6–24 satırında F6, F12, F18 ve F24 vardır. Rüzgârda saat başının ±30 dakikalık ortalaması kullanılır.</p>
+        <p><b>850 ve 500 hPa:</b> İstanbul'dan günde iki kez bırakılan hava balonunun ölçümleri. Arşiv nisan 2026'da başlar, bu yüzden bu iki sekmede tahmin sayısı çok daha fazladır.</p>
+        <p>Geçmişteki başarı, bugünkü tahminde kimin haklı çıkacağını garanti etmez. Az sayıda günde oluşan farklar zamanla değişebilir.</p>
+        <p>Tahminler: MeteoPT (GFS, ECMWF) ve <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (AIFS, AIGFS, geçmiş arşiv; CC BY 4.0). Balon ölçümleri: NOAA GTS ve IGRA.</p>
+      </div>
+    </details>
   </section>
 
-  <div class="kars-split">
-  <div class="kars-split-left">
-    <div class="kars-readout" id="kars-readout">Grafiğe dokunun veya üzerinde gezinin: o F adımındaki dört modelin değerleri burada görünür.</div>
-    <div id="kars-analysis"></div>
-  </div>
-
-  <section class="section ms-section" id="model-verification-section">
-    <div class="section-head">
-      <div>
-        <div class="section-kicker">ECMWF · AIFS · GFS · AIGFS · GERÇEKLEŞEN DOĞRULAMASI</div>
-        <h2>Modellerin tahminleri gerçekleşene ne kadar yakın?</h2>
-        <p class="section-description">500 ve 850 hPa tahminleri radiosonde (GTS/IGRA) ölçümleriyle, 2 m sıcaklık, 10 m rüzgâr ve yağış Eyüpsultan istasyon ölçümleriyle doğrulanır. Tahmin vadesi büyüdükçe hata ve örnek sayısı birlikte izlenir.</p>
+  <details class="ms-more" id="kars-current">
+    <summary>Modeller şu an ne diyor? Dört tahmini aynı grafikte gör</summary>
+    <div>
+      <p>Son çalışmaların önümüzdeki 15 gün için verdiği değerler. Zemin rengi başarıyı değil, modellerin birbirine ne kadar yakın olduğunu gösterir.</p>
+      <div class="kars-legend">
+        <span><i style="background:#F4F1EA"></i>GFS</span>
+        <span><i style="background:#4FC3F7"></i>ECMWF</span>
+        <span><i style="background:#B794FF"></i>AIFS</span>
+        <span><i style="background:#FF8AD8"></i>AIGFS</span>
+        <span><b style="background:#3FB58A"></b>Yakın</span>
+        <span><b style="background:#FFD43B"></b>Orta fark</span>
+        <span><b style="background:#FF5C5C"></b>Çok farklı</span>
       </div>
-      <div class="section-note"><span>Yüzey: Eyüpsultan istasyonu · Üst hava: İstanbul radiosonde</span><br><span>Vade: F+24–F+240</span></div>
+      <div class="kars-readout" id="kars-readout">Değerleri görmek için grafiğe dokun.</div>
+      <div class="kars-chart" id="kars-chart"><div style="padding:40px 12px;color:#E7F2F6">Veriler yükleniyor…</div></div>
+      <p class="kars-runs"><span id="kars-gfs-run"></span><span id="kars-ec-run"></span><span id="kars-aifs-run"></span><span id="kars-aigfs-run"></span><span id="kars-common-status"></span></p>
     </div>
-    <div id="model-score-panel" class="ms-panel" aria-live="polite">
-      <p class="ms-status">Geçmiş model tahminleri ve istasyon ölçümleri eşleştiriliyor…</p>
-    </div>
-  </section>
-  </div>
-
+  </details>
 </main>
 
 <footer class="shell footer">
@@ -670,7 +637,7 @@ html.ipad-mobile-layout .footer{
   <span>Veri kaynağı: MeteoPT GFS · MeteoPT ECMWF · Open-Meteo (AIFS, AIGFS) · İstanbul noktası</span>
 </footer>
 <script src="/gfs-api-config.js"></script>
-<script src="/karsilastirma.js?v=20261205-hidden-poll-1" defer></script>
-<script src="/model-score.js?v=20261130-tablosuz" defer></script>
+<script src="/model-score.js?v=20261225-basari-1" defer></script>
+<script src="/karsilastirma.js?v=20261225-basari-1" defer></script>
 </body>
 </html>
