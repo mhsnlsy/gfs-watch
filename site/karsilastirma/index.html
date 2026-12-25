@@ -604,8 +604,9 @@ html.ipad-mobile-layout .footer{
       <summary>Nasıl hesaplanıyor?</summary>
       <div>
         <p><b>Adil karşılaştırma:</b> Her kutuda modeller aynı saatte çalıştırılmış tahminlerle ve birebir aynı ölçümlerle puanlanır. Aralarında 3 puan ya da daha az fark olan modeller eşit sayılır.</p>
-        <p><b>Sıcaklık, yağış, rüzgâr:</b> Eyüpsultan istasyonunun son üç haftalık ölçümleri. Her satır o günün F saatlerini (6 saatte bir) birlikte puanlar; örneğin F6–24 satırında F6, F12, F18 ve F24 vardır. Rüzgârda saat başının ±30 dakikalık ortalaması kullanılır.</p>
-        <p><b>850 ve 500 hPa:</b> İstanbul'dan günde iki kez bırakılan hava balonunun ölçümleri. Arşiv nisan 2026'da başlar, bu yüzden bu iki sekmede tahmin sayısı çok daha fazladır.</p>
+        <p><b>Sıcaklık, yağış, rüzgâr:</b> Eyüpsultan istasyonunun ölçümleri. Her satır o günün F saatlerini (6 saatte bir) birlikte puanlar; örneğin F6–24 satırında F6, F12, F18 ve F24 vardır. Rüzgârda saat başının ±30 dakikalık ortalaması kullanılır.</p>
+        <p><b>850 ve 500 hPa:</b> İstanbul'dan günde iki kez bırakılan hava balonunun ölçümleri. Bu arşiv nisan 2026'da başlar, bu yüzden bu iki sekmede tahmin sayısı daha fazladır.</p>
+        <p><b>Arşiv:</b> Dört modelin her çalışması ve ölçülen her değer ayrı ayrı saklanır, silinmez ve sonradan değiştirilmez. Bir tahminin saati gelip ölçüm yapılınca karşılaştırmaya kendiliğinden girer; tahmin sayısı her gün artar.</p>
         <p><b>Son saatler:</b> GFS ve AIGFS 384 saat, ECMWF ve AIFS 360 saat tahmin yayımlar. Her modelin çizgisi kendi son saatinde biter; F366–384 satırında yalnızca GFS ve AIGFS karşılaştırılır.</p>
         <p>Geçmişteki başarı, bugünkü tahminde kimin haklı çıkacağını garanti etmez. Az sayıda günde oluşan farklar zamanla değişebilir.</p>
         <p>Tahminler: MeteoPT (GFS, ECMWF) ve <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (AIFS, AIGFS, geçmiş arşiv; CC BY 4.0). Balon ölçümleri: NOAA GTS ve IGRA.</p>
@@ -638,7 +639,7 @@ html.ipad-mobile-layout .footer{
   <span>Veri kaynağı: MeteoPT GFS · MeteoPT ECMWF · Open-Meteo (AIFS, AIGFS) · İstanbul noktası</span>
 </footer>
 <script src="/gfs-api-config.js"></script>
-<script src="/model-score.js?v=20261225-f384-1" defer></script>
-<script src="/karsilastirma.js?v=20261225-f384-1" defer></script>
+<script src="/model-score.js?v=20261225-arsiv-1" defer></script>
+<script src="/karsilastirma.js?v=20261225-arsiv-1" defer></script>
 </body>
 </html>

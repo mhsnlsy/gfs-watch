@@ -15,12 +15,8 @@
   var LAST_DAY = 16;
   // Bu puandan yakın modeller eşit sayılır: örnek sayısı daha ince bir ayrımı taşımaz.
   var TIE_POINTS = 3;
-  var STATION_MATCH_MS = 20 * 60 * 1000;
-  var WIND_WINDOW_MS = 30 * 60 * 1000;
-  var SONDE_MATCH_MS = 90 * 60 * 1000;
   var RAIN_MM = 0.2;
   var REFRESH_MS = 15 * 60 * 1000;
-  var STATION_HOURS = 504;
 
   var VARIABLES = {
     tmp2m: { label: "Sıcaklık", source: "station", field: "temperature_2m_c", unit: "°", digits: 1, tolerance: 2, min: 20,
@@ -35,11 +31,6 @@
       rule: "Yaklaşık 5,5 km yükseklikteki basınç düzeni (jeopotansiyel). En çok 30 m sapma tuttu sayılır." }
   };
 
-  function finite(value) {
-    if (value === null || value === undefined || value === "" || typeof value === "boolean") return null;
-    var number = Number(value);
-    return Number.isFinite(number) ? number : null;
-  }
   function fmt(value, digits) {
     return Number(value).toLocaleString("tr-TR", { minimumFractionDigits: digits, maximumFractionDigits: digits });
   }
@@ -48,127 +39,30 @@
   }
 
   // ---- Puanlama ------------------------------------------------------------
-  // Listeler birleştirilir; aynı çalışma iki listede varsa sonraki kazanır.
-  function mergeRuns() {
-    var byTime = new Map();
-    Array.prototype.slice.call(arguments).forEach(function (list) {
-      (Array.isArray(list) ? list : []).forEach(function (run) {
-        var time = Date.parse(run && run.run_id_utc || "");
-        if (Number.isFinite(time) && Array.isArray(run.forecast_6_hourly)) byTime.set(time, run);
-      });
+  function keyTime(key) { return Date.parse(key + ":00:00Z"); }
+  function timeKey(time) { return new Date(time).toISOString().slice(0, 13); }
+  // Aylık arşivler → { observations: {saat: değerler}, forecasts: {model: {çalışma: diziler}} }
+  function mergeMonths(months) {
+    var all = { observations: {}, forecasts: {} };
+    MODELS.forEach(function (model) { all.forecasts[model] = {}; });
+    months.forEach(function (month) {
+      Object.assign(all.observations, month.observations);
+      MODELS.forEach(function (model) { Object.assign(all.forecasts[model], month.forecasts[model]); });
     });
-    return Array.from(byTime.keys()).sort(function (a, b) { return a - b; }).map(function (time) {
-      return { time: time, run: byTime.get(time) };
-    });
-  }
-  // İstasyon arşivi her yoklamayı saklar; aynı ölçüm zamanından yalnızca biri tutulur.
-  function prepareStation(samples, now) {
-    var byTime = new Map();
-    (Array.isArray(samples) ? samples : []).forEach(function (sample) {
-      var time = Date.parse(sample && (sample.observed_at_utc || sample.fetched_at_utc) || "");
-      if (Number.isFinite(time) && time <= now) byTime.set(time, sample);
-    });
-    return Array.from(byTime.keys()).sort(function (a, b) { return a - b; }).map(function (time) {
-      return { time: time, sample: byTime.get(time) };
-    });
-  }
-  function firstIndex(station, time) {
-    var lo = 0, hi = station.length;
-    while (lo < hi) {
-      var mid = (lo + hi) >> 1;
-      if (station[mid].time < time) lo = mid + 1; else hi = mid;
-    }
-    return lo;
-  }
-  function stationValue(station, variable, target) {
-    var reach = variable === "wind10m" ? WIND_WINDOW_MS : STATION_MATCH_MS;
-    var key = variable === "tmp2m" ? "temperature_c" : variable === "wind10m" ? "wind_speed_kmh" : "rain_6h_mm";
-    var values = [], best = null, gap = Infinity;
-    for (var i = firstIndex(station, target - reach); i < station.length && station[i].time <= target + reach; i++) {
-      var value = finite(station[i].sample[key]);
-      if (value === null) continue;
-      values.push(value);
-      if (Math.abs(station[i].time - target) < gap) { gap = Math.abs(station[i].time - target); best = value; }
-    }
-    if (!values.length) return null;
-    // Tek rüzgâr okuması çok oynaktır: saat başı çevresindeki ±30 dakikanın ortalaması alınır.
-    return variable === "wind10m" ? mean(values) : best;
-  }
-  // Modeller yağışı 3 ya da 6 saatlik toplam verir; hepsi 6 saatlik toplama çevrilir.
-  function rainSixHours(points, lead) {
-    var total = 0, covered = 0;
-    for (var i = points.length - 1; i >= 0; i--) {
-      if (points[i].lead > lead) continue;
-      if (points[i].lead <= lead - 6) break;
-      var value = finite(points[i].point.precipitation_6h_mm);
-      var interval = finite(points[i].point.precipitation_interval_hours);
-      if (interval === null) interval = points[i].lead - (i > 0 ? points[i - 1].lead : 0);
-      if (value === null) return null;
-      total += value;
-      covered += interval;
-    }
-    return covered === 6 ? total : null;
-  }
-  function leadPoints(run) {
-    return run.forecast_6_hourly.map(function (point) {
-      return { lead: finite(point && point.forecast_hour), point: point };
-    }).filter(function (item) { return item.lead !== null && item.lead > 0; })
-      .sort(function (a, b) { return a.lead - b.lead; });
+    return all;
   }
   // Çift: { key, day, forecast, actual, time }. key aynıysa aynı çalışma saati ve aynı ölçümdür.
-  function stationPairs(runs, station, variable, now) {
-    var pairs = [], cache = new Map();
-    runs.forEach(function (item) {
-      var points = leadPoints(item.run);
-      points.forEach(function (entry) {
-        if (entry.lead % 6 !== 0 || entry.lead > LAST_DAY * 24) return;
-        var target = item.time + entry.lead * HOUR_MS;
-        if (target > now) return;
-        if (!cache.has(target)) cache.set(target, stationValue(station, variable, target));
-        var actual = cache.get(target);
-        var forecast = variable === "rain6h" ? rainSixHours(points, entry.lead)
-          : finite(entry.point[VARIABLES[variable].field]);
-        if (actual === null || forecast === null) return;
-        pairs.push({ key: item.time + ":" + entry.lead, day: Math.ceil(entry.lead / 24), forecast: forecast, actual: actual, time: target });
-      });
-    });
-    return pairs;
-  }
-  function sondePairs(runs, soundings, variable, archive) {
-    var pairs = [], seen = new Set(), field = VARIABLES[variable].field;
-    runs.forEach(function (item) {
-      var hour = new Date(item.time).getUTCHours();
-      if (hour !== 0 && hour !== 12) return;
-      // GFS'in balon serisi F360'ta kesik; ana seri aynı noktadan F384'e kadar gider.
-      var points = (item.run.radiosonde_forecast_6_hourly || []).concat(item.run.forecast_6_hourly)
-        .filter(function (point) { return point && finite(point[field]) !== null; });
-      soundings.forEach(function (sounding) {
-        var nominal = Date.parse(sounding.nominal_time_utc || "");
-        var day = (nominal - item.time) / HOUR_MS / 24;
-        if (DAYS.indexOf(day) < 0) return;
-        var level = sounding.levels && sounding.levels[variable];
-        var actual = finite(level && level.value);
-        var at = Date.parse(level && level.valid_time_utc || "");
-        if (actual === null || !Number.isFinite(at)) return;
-        var best = null, gap = SONDE_MATCH_MS + 1;
-        points.forEach(function (point) {
-          var distance = Math.abs(Date.parse(point.valid_time_utc || "") - at);
-          if (distance < gap) { gap = distance; best = point; }
-        });
-        var forecast = finite(best && best[field]);
+  function archivePairs(archive, model, variable) {
+    var step = VARIABLES[variable].source === "sonde" ? 24 : 6, pairs = [];
+    Object.keys(archive.forecasts[model]).forEach(function (run) {
+      var start = keyTime(run);
+      (archive.forecasts[model][run][variable] || []).forEach(function (forecast, index) {
         if (forecast === null) return;
-        var key = sounding.sounding_id + ":" + day;
-        seen.add(key);
-        pairs.push({ key: key, day: day, forecast: forecast, actual: actual, time: nominal });
-      });
-    });
-    DAYS.forEach(function (day) {
-      (archive && archive[String(day * 24)] || []).forEach(function (old) {
-        var key = old.referenceRun + ":" + day;
-        var forecast = finite(old.forecast), actual = finite(old.reference);
-        if (seen.has(key) || forecast === null || actual === null) return;
-        seen.add(key);
-        pairs.push({ key: key, day: day, forecast: forecast, actual: actual, time: Date.parse(old.validTime) });
+        var lead = (index + 1) * step, time = start + lead * HOUR_MS;
+        var actual = archive.observations[timeKey(time)];
+        actual = actual && actual[variable];
+        if (actual === null || actual === undefined) return;
+        pairs.push({ key: run + ":" + lead, day: Math.ceil(lead / 24), forecast: forecast, actual: actual, time: time });
       });
     });
     return pairs;
@@ -236,13 +130,12 @@
     return values;
   }
 
-  window.__modelScore = { mergeRuns: mergeRuns, prepareStation: prepareStation, stationPairs: stationPairs,
-    sondePairs: sondePairs, rainSixHours: rainSixHours, leadPoints: leadPoints, score: score, leaders: leaders, rangeValues: rangeValues };
+  window.__modelScore = { mergeMonths: mergeMonths, archivePairs: archivePairs, score: score, leaders: leaders, rangeValues: rangeValues };
 
   // ---- Görünüm -------------------------------------------------------------
   var root = document.getElementById("model-score");
   if (!root) return;
-  var state = { variable: "tmp2m", day: null, core: null, upper: null, results: {}, failed: [], error: null };
+  var state = { variable: "tmp2m", day: null, archive: null, updated: null, last: {}, results: {}, error: null };
   var $ = function (selector) { return root.querySelector(selector); };
   var RANGES = [
     { name: "Yakın", days: [1, 2, 3] },
@@ -261,28 +154,24 @@
 
   // Modelin yayımladığı son F saati (arşivdeki en uzun tahmin).
   function lastHour(model) {
-    if (state.core.last[model] === undefined) {
-      state.core.last[model] = state.core.runs[model].reduce(function (last, item) {
-        return item.run.forecast_6_hourly.reduce(function (most, point) {
-          return finite(point && point.temperature_2m_c) === null ? most : Math.max(most, finite(point.forecast_hour) || 0);
-        }, last);
+    if (state.last[model] === undefined) {
+      var runs = state.archive.forecasts[model];
+      state.last[model] = Object.keys(runs).reduce(function (last, run) {
+        return Math.max(last, (runs[run].tmp2m || []).length * 6);
       }, 0);
     }
-    return state.core.last[model];
+    return state.last[model];
   }
   function ended(model, day) { return lastHour(model) > 0 && lastHour(model) <= (day - 1) * 24; }
 
   function currentResult() {
     var key = state.variable;
-    if (state.results[key]) return state.results[key];
-    if (!state.core || (isSonde() && !state.upper)) return null;
-    var now = Date.now(), pairs = {};
-    MODELS.forEach(function (model) {
-      pairs[model] = isSonde()
-        ? sondePairs(state.core.runs[model], state.upper.soundings, key, state.upper.archive[model] && state.upper.archive[model][key])
-        : stationPairs(state.core.runs[model], state.core.station, key, now);
-    });
-    state.results[key] = score(key, pairs);
+    if (!state.archive) return null;
+    if (!state.results[key]) {
+      var pairs = {};
+      MODELS.forEach(function (model) { pairs[model] = archivePairs(state.archive, model, key); });
+      state.results[key] = score(key, pairs);
+    }
     return state.results[key];
   }
 
@@ -429,77 +318,31 @@
     $(".ms-meta").textContent = dateText(result.from) + " – " + dateText(result.to) + " arası " +
       (isSonde() ? "İstanbul hava balonu ölçümleri" : "Eyüpsultan istasyonu ölçümleri") + ". Her kutuda " + sampleText(result) + " tahmin var." +
       (state.variable === "rain6h" ? " Bu dönemdeki " + result.times + " ölçümün " + result.wet + " tanesinde yağış vardı." : "") +
-      (missing.length ? " " + missing.map(function (model) { return NAMES[model]; }).join(", ") + " için " +
-        (missing.some(function (model) { return state.failed.indexOf(model) >= 0; }) ? "arşiv şu an alınamadı." : "bu değişkende veri yok.") : "");
+      (missing.length ? " " + missing.map(function (model) { return NAMES[model]; }).join(", ") + " için bu değişkende yeterli veri yok." : "") +
+      (state.updated ? " Arşiv en son " + new Date(state.updated).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul",
+        day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) + " güncellendi." : "");
   }
 
   // ---- Yükleme -------------------------------------------------------------
   function getJson(url) {
-    return fetch(url, { cache: "no-store" }).then(function (response) {
+    return fetch(url, { cache: "no-cache" }).then(function (response) {
       if (!response.ok) throw new Error("HTTP " + response.status);
       return response.json();
-    }).then(function (document) {
-      if (!document || document.ok === false) throw new Error("boş yanıt");
-      return document;
     });
   }
-  // Adresler sırayla denenir; hiçbiri olmazsa null döner ve sayfa kalan verilerle çizilir.
-  function firstOf(urls) {
-    return urls.reduce(function (previous, url) {
-      return previous.then(function (found) { return found || getJson(url).catch(function () { return null; }); });
-    }, Promise.resolve(null));
-  }
-  function aiRuns(document, model) {
-    return document && document.models && document.models[model] && document.models[model].runs;
-  }
-  var DIRECT = "https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev";
-  function loadCore() {
-    return Promise.all([
-      firstOf(["/api/history/eyupsultan?hours=" + STATION_HOURS, "/api/history/eyupsultan?hours=384"]),
-      firstOf(["/gfs/verification", DIRECT + "/gfs/verification"]),
-      firstOf(["/ecmwf/verification", DIRECT + "/ecmwf/verification"]),
-      firstOf(["/data/ai-model-runs.json"]),
-      firstOf(["/ai/verification?table=0"])
-    ]).then(function (docs) {
-      var runs = {
-        gfs: mergeRuns(docs[1] && docs[1].comparison_runs),
-        ecmwf: mergeRuns(docs[2] && docs[2].runs),
-        aifs: mergeRuns(aiRuns(docs[3], "aifs"), aiRuns(docs[4], "aifs")),
-        aigfs: mergeRuns(aiRuns(docs[3], "aigfs"), aiRuns(docs[4], "aigfs"))
-      };
-      var failed = MODELS.filter(function (model) { return !runs[model].length; });
-      // Yenileme sırasında bir kaynak düşerse son iyi görünüm korunur.
-      if (state.core && (!docs[0] || failed.length > state.failed.length)) return;
-      if (failed.length === MODELS.length) throw new Error("tahmin arşivi yok");
-      state.failed = failed;
-      state.core = { station: prepareStation(docs[0] && docs[0].samples, Date.now()), runs: runs, last: {} };
-      state.error = docs[0] || isSonde() ? null : "istasyon ölçümleri yok";
-      state.results = {};
-    });
-  }
-  // Üst hava arşivi büyüktür (~8 MB); yalnızca o sekmeler açılınca indirilir.
-  function loadUpper() {
-    if (state.upper || state.upperLoading) return state.upperLoading || Promise.resolve();
-    state.upperLoading = Promise.all([
-      firstOf(["/data/radiosonde-observations.json", "/data/igra-observations.json"]),
-      firstOf(["/data/model-score-backfill.json"]),
-      firstOf(["/data/ai-score-backfill.json"])
-    ]).then(function (docs) {
-      state.upperLoading = null;
-      if (!docs[0] && !docs[1]) throw new Error("hava balonu arşivi yok");
-      state.upper = {
-        soundings: docs[0] && docs[0].soundings || [],
-        archive: Object.assign({}, docs[1] && docs[1].pairs, docs[2] && docs[2].pairs)
-      };
-      state.error = null;
-    }).catch(function (error) {
-      state.upperLoading = null;
-      throw error;
-    });
-    return state.upperLoading;
-  }
-  function update(promise) {
-    return promise.then(render, function (error) {
+  // Tahminler ve ölçümler kalıcı arşivden gelir (scripts/update_forecast_archive.mjs).
+  function load() {
+    var base = "/data/forecast-archive/";
+    return getJson(base + "index.json").then(function (index) {
+      if (state.archive && index.updated_at_utc === state.updated) return;
+      return Promise.all(index.months.map(function (month) { return getJson(base + month + ".json"); })).then(function (months) {
+        state.archive = mergeMonths(months);
+        state.updated = index.updated_at_utc;
+        state.results = {};
+        state.last = {};
+      });
+    }).then(function () { state.error = null; render(); }, function (error) {
+      if (state.archive) return; // yenileme düşerse son iyi görünüm kalır
       state.error = error && error.message || "bağlantı sorunu";
       render();
     });
@@ -509,9 +352,7 @@
     var button = event.target.closest && event.target.closest("[data-var]");
     if (!button) return;
     state.variable = button.getAttribute("data-var");
-    state.error = state.core && !isSonde() && !state.core.station.length ? "istasyon ölçümleri yok" : null;
     render();
-    if (isSonde() && !state.upper) update(loadUpper());
   });
   var table = $(".ms-table");
   ["mouseover", "click"].forEach(function (name) {
@@ -523,13 +364,13 @@
   });
 
   render();
-  update(loadCore());
+  load();
   var loadedAt = Date.now();
   function refreshIfDue() {
-    var wait = state.core && !state.failed.length && !state.error ? REFRESH_MS : 60 * 1000;
+    var wait = state.archive ? REFRESH_MS : 60 * 1000;
     if (document.hidden || Date.now() - loadedAt < wait) return;
     loadedAt = Date.now();
-    update(isSonde() && !state.upper ? Promise.all([loadCore(), loadUpper()]) : loadCore());
+    load();
   }
   setInterval(refreshIfDue, 60 * 1000);
   document.addEventListener("visibilitychange", refreshIfDue);

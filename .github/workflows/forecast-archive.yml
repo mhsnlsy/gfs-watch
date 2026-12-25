@@ -35,6 +35,8 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: "22"
+      - name: Test archive and scoring rules
+        run: node scripts/test_model_score.mjs
       - name: Archive forecasts and observations
         id: archive
         run: node scripts/update_forecast_archive.mjs
