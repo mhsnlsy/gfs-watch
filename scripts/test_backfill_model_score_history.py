@@ -57,7 +57,7 @@ class HistoricalBackfillTests(unittest.TestCase):
         self.assertEqual(gfs.netloc, "single-runs-api.open-meteo.com")
         self.assertEqual(gfs_query["run"], ["2026-11-24T00:00"])
         self.assertEqual(gfs_query["models"], ["ncep_gfs_global"])
-        self.assertEqual(gfs_query["forecast_hours"], ["241"])
+        self.assertEqual(gfs_query["forecast_hours"], ["385"])
         self.assertIn("geopotential_height_500hPa", gfs_query["hourly"][0])
         ecmwf_query = urllib.parse.parse_qs(
             urllib.parse.urlparse(single_runs_url("ecmwf", self.run)).query

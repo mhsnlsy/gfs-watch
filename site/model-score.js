@@ -1,4 +1,4 @@
-/* Model başarısı: geçmiş GFS / ECMWF / AIFS / AIGFS tahminleri gerçek ölçümlerle karşılaştırılır.
+/* Model başarısı (F6–F384): geçmiş GFS / ECMWF / AIFS / AIGFS tahminleri gerçek ölçümlerle karşılaştırılır.
  * Tek ölçü: "100 tahminden kaçı tuttu?" (her değişkenin açık bir tolerans sınırı var).
  * Yer seviyesi: Eyüpsultan istasyonu. Üst hava: İstanbul radiosonde.
  */
@@ -10,7 +10,9 @@
   // Renk körlüğüne karşı küme olarak doğrulanmış renkler; yapay zekâ modelleri ayrıca kesik çizgili.
   var COLORS = { ecmwf: "#2BA7C4", aifs: "#7C6CF0", gfs: "#C98500", aigfs: "#C2410C" };
   var DASH = { aifs: "7 5", aigfs: "7 5" };
-  var DAYS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  // F6–F384. ECMWF ve AIFS F360'ta, GFS ve AIGFS F384'te biter.
+  var DAYS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
+  var LAST_DAY = 16;
   // Bu puandan yakın modeller eşit sayılır: örnek sayısı daha ince bir ayrımı taşımaz.
   var TIE_POINTS = 3;
   var STATION_MATCH_MS = 20 * 60 * 1000;
@@ -119,7 +121,7 @@
     runs.forEach(function (item) {
       var points = leadPoints(item.run);
       points.forEach(function (entry) {
-        if (entry.lead % 6 !== 0 || entry.lead > 240) return;
+        if (entry.lead % 6 !== 0 || entry.lead > LAST_DAY * 24) return;
         var target = item.time + entry.lead * HOUR_MS;
         if (target > now) return;
         if (!cache.has(target)) cache.set(target, stationValue(station, variable, target));
@@ -137,9 +139,9 @@
     runs.forEach(function (item) {
       var hour = new Date(item.time).getUTCHours();
       if (hour !== 0 && hour !== 12) return;
-      var points = item.run.radiosonde_forecast_6_hourly;
-      // Eski çalışmalarda balon noktası yok; 850 hPa yüzey noktasından alınabilir.
-      if (!(points && points.length)) points = variable === "tmp850mb" ? item.run.forecast_6_hourly : [];
+      // GFS'in balon serisi F360'ta kesik; ana seri aynı noktadan F384'e kadar gider.
+      var points = (item.run.radiosonde_forecast_6_hourly || []).concat(item.run.forecast_6_hourly)
+        .filter(function (point) { return point && finite(point[field]) !== null; });
       soundings.forEach(function (sounding) {
         var nominal = Date.parse(sounding.nominal_time_utc || "");
         var day = (nominal - item.time) / HOUR_MS / 24;
@@ -245,7 +247,8 @@
   var RANGES = [
     { name: "Yakın", days: [1, 2, 3] },
     { name: "Orta", days: [4, 5, 6, 7] },
-    { name: "Uzak", days: [8, 9, 10] }
+    { name: "Uzak", days: [8, 9, 10] },
+    { name: "Çok uzak", days: [11, 12, 13, 14, 15] }
   ];
 
   function dot(model) { return '<i class="ms-dot" style="background:' + COLORS[model] + '"></i>'; }
@@ -255,6 +258,19 @@
   function dateText(time) {
     return new Date(time).toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul", day: "numeric", month: "long" });
   }
+
+  // Modelin yayımladığı son F saati (arşivdeki en uzun tahmin).
+  function lastHour(model) {
+    if (state.core.last[model] === undefined) {
+      state.core.last[model] = state.core.runs[model].reduce(function (last, item) {
+        return item.run.forecast_6_hourly.reduce(function (most, point) {
+          return finite(point && point.temperature_2m_c) === null ? most : Math.max(most, finite(point.forecast_hour) || 0);
+        }, last);
+      }, 0);
+    }
+    return state.core.last[model];
+  }
+  function ended(model, day) { return lastHour(model) > 0 && lastHour(model) <= (day - 1) * 24; }
 
   function currentResult() {
     var key = state.variable;
@@ -298,7 +314,7 @@
       return '<tr data-day="' + day + '"><th scope="row">' + hourLabel(day) + "<small>" + day + ". gün</small></th>" +
         MODELS.map(function (model) {
           var cell = result.cells[model][day];
-          if (!cell) return '<td class="ms-none"><span>—</span></td>';
+          if (!cell) return '<td class="ms-none"><span>' + (ended(model, day) ? "bitti" : "—") + "</span></td>";
           var best = !lead.equal && lead.best.indexOf(model) >= 0;
           return '<td><span class="' + (best ? "ms-best" : "") + '" style="background:rgba(43,167,196,' +
             (0.04 + 0.5 * Math.pow(cell.pct / 100, 2)).toFixed(2) + ')"><b>' + pct(cell.pct) + "</b><small>" +
@@ -322,7 +338,7 @@
     var result = currentResult();
     $(".ms-readout").innerHTML = "<strong>" + hourLabel(day) + "</strong>" + MODELS.map(function (model) {
       var cell = result.cells[model][day];
-      return "<span>" + dot(model) + NAMES[model] + " <b>" + (cell ? pct(cell.pct) : "—") + "</b></span>";
+      return "<span>" + dot(model) + NAMES[model] + " <b>" + (cell ? pct(cell.pct) : ended(model, day) ? "F" + lastHour(model) + "'ta bitti" : "—") + "</b></span>";
     }).join("");
   }
   function renderChart(result) {
@@ -331,7 +347,7 @@
     var width = Math.max(280, Math.round(host.clientWidth || 480));
     var height = width < 460 ? 260 : 330;
     var left = 44, right = 14, top = 12, bottom = 46;
-    var x = function (day) { return left + (day - 1) / 9 * (width - left - right); };
+    var x = function (day) { return left + (day - 1) / (LAST_DAY - 1) * (width - left - right); };
     var y = function (value) { return top + (1 - value / 100) * (height - top - bottom); };
     var svg = svgNode(host, "svg", { viewBox: "0 0 " + width + " " + height, role: "img",
       "aria-label": "F saati büyüdükçe her modelin başarı yüzdesi; sayılar tabloda" });
@@ -340,7 +356,7 @@
       svgNode(svg, "text", { x: left - 8, y: y(tick) + 4, "text-anchor": "end", fill: "#b7cad3", "font-size": 12 }, "%" + tick);
     });
     DAYS.forEach(function (day) {
-      if (width < 460 && day % 2) return;
+      if (day % (width < 460 ? 4 : 2)) return;
       svgNode(svg, "text", { x: x(day), y: height - bottom + 20, "text-anchor": "middle", fill: "#e7f2f6", "font-size": 12 }, "F" + day * 24);
     });
     svgNode(svg, "text", { x: (left + width - right) / 2, y: height - 6, "text-anchor": "middle", fill: "#93aebb", "font-size": 12 },
@@ -373,8 +389,8 @@
     };
     var pick = function (event) {
       var box = svg.getBoundingClientRect();
-      var day = Math.round(((event.clientX - box.left) * width / box.width - left) / (width - left - right) * 9) + 1;
-      day = Math.max(1, Math.min(10, day));
+      var day = Math.round(((event.clientX - box.left) * width / box.width - left) / (width - left - right) * (LAST_DAY - 1)) + 1;
+      day = Math.max(1, Math.min(LAST_DAY, day));
       if (day !== state.day) selectDay(day);
     };
     // iOS 12'de pointer olayları yok; dokunuş click olarak gelir.
@@ -456,7 +472,7 @@
       if (state.core && (!docs[0] || failed.length > state.failed.length)) return;
       if (failed.length === MODELS.length) throw new Error("tahmin arşivi yok");
       state.failed = failed;
-      state.core = { station: prepareStation(docs[0] && docs[0].samples, Date.now()), runs: runs };
+      state.core = { station: prepareStation(docs[0] && docs[0].samples, Date.now()), runs: runs, last: {} };
       state.error = docs[0] || isSonde() ? null : "istasyon ölçümleri yok";
       state.results = {};
     });

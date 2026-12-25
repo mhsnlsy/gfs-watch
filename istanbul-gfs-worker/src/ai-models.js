@@ -7,8 +7,8 @@ export const AI_RUNS_KEY = "data/ai/model-runs.json";
 export const AI_KOY_RUNS_KEY = "data/ai/koy-model-runs.json";
 export const AI_RUNS_SCHEMA = "istanbul-ai-model-runs.v2";
 export const AI_MODELS = {
-  aifs: { id: "ecmwf_aifs025_single", label: "ECMWF AIFS Single 0.25°" },
-  aigfs: { id: "ncep_aigfs025", label: "NOAA NCEP AIGFS 0.25°" },
+  aifs: { id: "ecmwf_aifs025_single", label: "ECMWF AIFS Single 0.25°", maxHour: 360 },
+  aigfs: { id: "ncep_aigfs025", label: "NOAA NCEP AIGFS 0.25°", maxHour: 384 },
 };
 const API = "https://single-runs-api.open-meteo.com/v1/forecast";
 // All Istanbul AIFS/AIGFS table fields use this one requested point.
@@ -37,8 +37,8 @@ export const AI_LOCATIONS = {
 };
 const SURFACE_HOURLY = "temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,precipitation,rain,showers,snowfall_water_equivalent,snowfall_height,freezing_level_height,temperature_1000hPa,relative_humidity_1000hPa,geopotential_height_1000hPa,temperature_925hPa,relative_humidity_925hPa,geopotential_height_925hPa,temperature_850hPa,relative_humidity_850hPa,geopotential_height_850hPa,temperature_700hPa,relative_humidity_700hPa,geopotential_height_700hPa,temperature_600hPa,relative_humidity_600hPa,geopotential_height_600hPa,temperature_500hPa,relative_humidity_500hPa,geopotential_height_500hPa";
 const UPPER_HOURLY = "geopotential_height_850hPa,temperature_850hPa,relative_humidity_850hPa,wind_speed_850hPa,wind_direction_850hPa,geopotential_height_700hPa,temperature_700hPa,relative_humidity_700hPa,geopotential_height_600hPa,temperature_600hPa,relative_humidity_600hPa,geopotential_height_500hPa,temperature_500hPa,relative_humidity_500hPa,geopotential_height_400hPa,temperature_400hPa,relative_humidity_400hPa";
-// Same horizon as the GFS/ECMWF comparison. A cycle is still usable from F180.
-const MAX_HOUR = 360;
+// Longest model horizon; each model ends at its own maxHour. A cycle is still usable from F180.
+const MAX_HOUR = 384;
 const STEP = 6;
 const TABLE_STEP = 3;
 const TABLE_MAX_HOUR = 180;
@@ -91,7 +91,7 @@ function requestUrl(model, runMs, point, hourly) {
     run: new Date(runMs).toISOString().slice(0, 16),
     models: AI_MODELS[model].id,
     hourly,
-    forecast_hours: String(MAX_HOUR + 1),
+    forecast_hours: String(AI_MODELS[model].maxHour + 1),
     wind_speed_unit: "kmh",
     timezone: "GMT",
     timeformat: "iso8601",
@@ -543,9 +543,9 @@ export function aiCycleReadyAtF180(run) {
     typeof endpoint?.[field] === "number" && Number.isFinite(endpoint[field]));
 }
 
-export function reachesMaxHour(run) {
+export function reachesMaxHour(run, model) {
   return (run?.forecast_6_hourly || []).some(point =>
-    point.forecast_hour === MAX_HOUR && point.temperature_2m_c !== null);
+    point.forecast_hour === AI_MODELS[model].maxHour && point.temperature_2m_c !== null);
 }
 
 class NotReady extends Error {}
@@ -691,7 +691,7 @@ export async function refreshAiRuns(env, nowMs = Date.now(), fetcher = fetch, op
     // Cycles stored with a shorter horizon (older F240 archives, or fetched
     // while the provider was still publishing) get their tail filled in.
     for (const run of orderedRuns.slice(0, 2)) {
-      if (reachesMaxHour(run)) continue;
+      if (reachesMaxHour(run, model)) continue;
       const checkedAt = Date.parse(run.horizon_checked_at_utc || "");
       if (Number.isFinite(checkedAt) && nowMs - checkedAt < 15 * 60 * 1000) continue;
       run.horizon_checked_at_utc = iso(nowMs);

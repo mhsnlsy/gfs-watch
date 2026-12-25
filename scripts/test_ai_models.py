@@ -8,7 +8,7 @@ import update_ai_models as ai
 RUN = datetime(2026, 11, 1, 0, tzinfo=timezone.utc)
 
 
-def doc(first_missing=6, hours=240, rain=0.5):
+def doc(first_missing=6, hours=384, rain=0.5):
     times = [(RUN + timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M") for h in range(hours + 1)]
 
     def series(value):
@@ -30,7 +30,7 @@ def doc(first_missing=6, hours=240, rain=0.5):
 class AiModelTests(unittest.TestCase):
     def test_only_native_six_hour_steps_are_kept(self):
         points = ai.upper_points(doc(), RUN)
-        self.assertEqual([p["forecast_hour"] for p in points], list(range(6, 241, 6)))
+        self.assertEqual([p["forecast_hour"] for p in points], list(range(6, 385, 6)))
 
     def test_rain_is_a_full_six_hour_sum(self):
         points = {p["forecast_hour"]: p for p in ai.surface_points(doc(), RUN)}
@@ -46,6 +46,15 @@ class AiModelTests(unittest.TestCase):
         points = ai.upper_points(doc(hours=120), RUN)
         self.assertFalse(ai.complete_series(points, ("temperature_850hpa_c",)))
         self.assertTrue(ai.complete_series(ai.upper_points(doc(), RUN), ("temperature_850hpa_c",)))
+
+    def test_model_ends_at_its_own_last_hour(self):
+        # AIFS publishes 360 h: complete for AIFS, and nothing is invented after F+360.
+        points = ai.upper_points(doc(hours=360), RUN)
+        self.assertEqual(points[-1]["forecast_hour"], 360)
+        fresh = RUN + timedelta(hours=8)
+        fields = ("temperature_850hpa_c",)
+        self.assertTrue(ai.complete_series(points, fields, ai.required_reach("aifs", RUN, fresh)))
+        self.assertFalse(ai.complete_series(points, fields, ai.required_reach("aigfs", RUN, fresh)))
 
     def test_every_required_upper_field_is_requested(self):
         # The provider only returns what is asked for; a field that is checked

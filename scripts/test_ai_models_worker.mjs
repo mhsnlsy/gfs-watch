@@ -406,7 +406,7 @@ assert.ok(python.includes("RADIOSONDE_POINT = SURFACE_POINT"));
 assert.ok(worker.includes("latitude: String(point[0])") && worker.includes("longitude: String(point[1])"));
 console.log("AI model worker contract: OK (F180-ready without F240)");
 
-// A stored F240 cycle gets its tail filled up to F360, including 850 hPa wind.
+// A stored F240 cycle gets its tail filled up to its model's last hour (AIFS F360, AIGFS F384), including 850 hPa wind.
 const tailEnv = { ECMWF_ARCHIVE: bucket() };
 await refreshAiRuns(tailEnv, NOW, async url => {
   const run = Date.parse(new URL(url).searchParams.get("run") + "Z");
@@ -414,13 +414,14 @@ await refreshAiRuns(tailEnv, NOW, async url => {
 });
 await refreshAiRuns(tailEnv, NOW + 16 * 60000, async url => {
   const params = new URL(url).searchParams;
-  assert.equal(params.get("forecast_hours"), "361");
+  const last = params.get("models") === "ncep_aigfs025" ? 384 : 360;
+  assert.equal(params.get("forecast_hours"), String(last + 1));
   const run = Date.parse(params.get("run") + "Z");
-  return { ok: true, status: 200, json: async () => doc(run, 360, 0) };
+  return { ok: true, status: 200, json: async () => doc(run, last, 0) };
 });
 const tail = JSON.parse(tailEnv.ECMWF_ARCHIVE.store.get(AI_RUNS_KEY));
-for (const model of ["aifs", "aigfs"]) {
-  assert.ok(tail.models[model].runs.some(run => run.forecast_6_hourly.at(-1).forecast_hour === 360),
-    "a short cycle is extended to F360");
+for (const [model, last] of [["aifs", 360], ["aigfs", 384]]) {
+  assert.ok(tail.models[model].runs.some(run => run.forecast_6_hourly.at(-1).forecast_hour === last),
+    "a short cycle is extended to F" + last);
 }
-console.log("AI model F360 tail: OK");
+console.log("AI model last-hour tail: OK");

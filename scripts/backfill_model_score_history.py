@@ -3,7 +3,7 @@
 
 The script downloads the full-period Istanbul IGRA station archive once, probes
 MeteoPT's actual historical run availability, then fetches only model cycles
-needed by the station soundings and F+24..F+240 score leads. It never substitutes
+needed by the station soundings and F+24..F+384 score leads. It never substitutes
 analysis/reanalysis data for a forecast.
 """
 from __future__ import annotations
@@ -44,8 +44,10 @@ MODEL_IDS = {
 RADIOSONDE_LATITUDE = STATION_LATITUDE
 RADIOSONDE_LONGITUDE = STATION_LONGITUDE
 ARCHIVE_START_UTC = datetime(2026, 4, 2, tzinfo=timezone.utc)
-MAX_FORECAST_HOUR = 240
-LEADS = tuple(range(24, 241, 24))
+# GFS and AIGFS reach F+384; ECMWF and AIFS end at F+360 and simply have no
+# points (hence no pairs) beyond that.
+MAX_FORECAST_HOUR = 384
+LEADS = tuple(range(24, MAX_FORECAST_HOUR + 1, 24))
 VARIABLES = {
     "hgt500mb": "geopotential_height_500hpa_m",
     "tmp850mb": "temperature_850hpa_c",
@@ -435,8 +437,14 @@ def main() -> int:
     # Do not resume that incompatible archive with the new exact-run provider.
     if (previous.get("source") or {}).get("forecast") != FORECAST_SOURCE:
         previous = {}
+    # Cycles imported with a shorter horizon are fetched again; their existing
+    # pairs stay (merge_pair_buckets skips duplicates).
+    if previous and previous.get("max_forecast_hour") != MAX_FORECAST_HOUR:
+        previous.pop("completed_run_ids", None)
+        previous.pop("unavailable_run_ids", None)
     output = {
         "schema": SCHEMA,
+        "max_forecast_hour": MAX_FORECAST_HOUR,
         "generated_at_utc": iso_utc(now),
         "source": {
             "observations": "NOAA NCEI IGRA 2.2 full period-of-record",
@@ -480,8 +488,8 @@ def main() -> int:
         parse_utc(earliest_by_model["gfs"]),
         parse_utc(earliest_by_model["ecmwf"]),
     )
-    # Use a common verification window for all F+24..F+240 leads.
-    # Every scored observation must have its full 240-hour forecast run available.
+    # Use a common verification window for all score leads.
+    # Every scored observation must have its full-horizon forecast run available.
     start_cutoff = max(
         now - timedelta(days=args.max_history_days),
         common_start + timedelta(hours=MAX_FORECAST_HOUR),

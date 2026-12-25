@@ -3,7 +3,9 @@
 
   const $ = id => document.getElementById(id);
   const HOUR = 3600000;
-  const MAX_F = 360;
+  const MAX_F = 384;
+  // Her model kendi son saatinde biter.
+  const LAST_F = { gfs: 384, ec: 360, aifs: 360, aigfs: 384 };
   const base = String(window.GFS_WATCH_API_BASE || window.location.origin).replace(/\/$/, "");
   // Model lines (white / cyan) never share a hue with the agreement colours (green / yellow / red).
   const COLORS = { gfs: "#F4F1EA", ec: "#4FC3F7", aifs: "#B794FF", aigfs: "#FF8AD8", ok: "#3FB58A", warn: "#FFD43B", major: "#FF5C5C" };
@@ -378,12 +380,12 @@
     };
   }
 
-  // F360'a ulaşan en yeni döngü; henüz yoksa en yeni döngü. Veri yoksa null.
+  // Kendi son saatine ulaşan en yeni döngü; henüz yoksa en yeni döngü. Veri yoksa null.
   function latestAiDoc(doc, model) {
     const runs = (doc?.models?.[model]?.runs || [])
       .filter(run => Number.isFinite(Date.parse(run?.run_id_utc)) && run.forecast_6_hourly?.length)
       .sort((x, y) => Date.parse(y.run_id_utc) - Date.parse(x.run_id_utc));
-    const full = runs.find(run => run.forecast_6_hourly.some(point => num(point.forecast_hour) === MAX_F && num(point.temperature_2m_c) !== null));
+    const full = runs.find(run => run.forecast_6_hourly.some(point => num(point.forecast_hour) === LAST_F[model] && num(point.temperature_2m_c) !== null));
     return runs.length ? aiDoc(full || runs[0]) : null;
   }
 
@@ -403,7 +405,7 @@
     const chartHost = $("kars-chart");
     const status = $("kars-common-status");
     MODELS.forEach(model => {
-      $("kars-" + model.id + "-run").textContent = model.name + ": " + (docs[model.id] ? runLabel(docs[model.id].run_id_utc) + " · F" + Math.min(MAX_F, horizonOf(docs[model.id])) + (horizonOf(docs[model.id]) < MAX_F ? " (devamı bekleniyor)" : "") : "veri alınamadı");
+      $("kars-" + model.id + "-run").textContent = model.name + ": " + (docs[model.id] ? runLabel(docs[model.id].run_id_utc) + " · F" + Math.min(MAX_F, horizonOf(docs[model.id])) + (horizonOf(docs[model.id]) < LAST_F[model.id] ? " (devamı bekleniyor)" : "") : "veri alınamadı");
     });
     try {
       const result = compare(docs);

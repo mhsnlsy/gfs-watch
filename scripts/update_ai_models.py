@@ -40,8 +40,8 @@ RUNS_SCHEMA = "istanbul-ai-model-runs.v2"
 BACKFILL_SCHEMA = "istanbul-ai-score-backfill.v1"
 
 MODELS = {
-    "aifs": {"id": "ecmwf_aifs025_single", "label": "ECMWF AIFS Single 0.25°"},
-    "aigfs": {"id": "ncep_aigfs025", "label": "NOAA NCEP AIGFS 0.25°"},
+    "aifs": {"id": "ecmwf_aifs025_single", "label": "ECMWF AIFS Single 0.25°", "horizon": 360},
+    "aigfs": {"id": "ncep_aigfs025", "label": "NOAA NCEP AIGFS 0.25°", "horizon": 384},
 }
 # Both surface and upper-air model fields use the same homepage point.
 SURFACE_POINT = (41.09068801924453, 28.94343618192323)
@@ -49,11 +49,17 @@ RADIOSONDE_POINT = SURFACE_POINT
 
 MAX_FORECAST_HOUR = history.MAX_FORECAST_HOUR
 STEP_HOURS = 6  # native step of both models; hourly API values in between are interpolated
-# The panel verifies surface forecasts against 384 h of station observations.
-RECENT_DAYS = 20
-# A cycle enters the permanent archive once all its soundings (F+240) exist.
+# The page verifies surface forecasts against 21 days of station observations;
+# a forecast valid at the start of that window may be 16 days (F+384) older.
+RECENT_DAYS = 37
+# Older cycles are kept for 00/12Z only (the cycles ECMWF is archived for).
+ALL_CYCLES_DAYS = 20
+# A cycle enters the permanent archive once all its soundings (F+384) exist.
 # RECENT_DAYS - MATURITY_DAYS is the overlap that prevents gaps between the files.
-MATURITY_DAYS = 13
+MATURITY_DAYS = 19
+# Every cycle must reach this lead; a fresh one must reach the full horizon.
+MINIMUM_REACH = 240
+FRESH_CYCLE = timedelta(hours=48)
 # A cycle older than this that the provider rejects is not going to appear.
 GIVE_UP_AFTER = timedelta(days=4)
 STALE_LIMIT = timedelta(hours=48)
@@ -144,10 +150,16 @@ def upper_points(doc: dict, run_dt: datetime) -> list[dict]:
     return points
 
 
-def complete_series(points: list[dict], fields: tuple[str, ...]) -> bool:
-    """True when every field reaches F+240; guards against half-ingested cycles."""
+def required_reach(model: str, run_dt: datetime, now: datetime | None = None) -> int:
+    """A fresh cycle may still be publishing, so it waits for its full horizon."""
+    age = (now or datetime.now(timezone.utc)) - run_dt
+    return MODELS[model]["horizon"] if age < FRESH_CYCLE else MINIMUM_REACH
+
+
+def complete_series(points: list[dict], fields: tuple[str, ...], reach: int = MINIMUM_REACH) -> bool:
+    """True when every field reaches the given lead; guards against half-ingested cycles."""
     return all(
-        any(point["forecast_hour"] == MAX_FORECAST_HOUR and point.get(field) is not None
+        any(point["forecast_hour"] >= reach and point.get(field) is not None
             for point in points)
         for field in fields
     )
@@ -157,18 +169,21 @@ def fetch_upper(model: str, run_dt: datetime) -> list[dict]:
     doc = history.request_json(
         request_url(model, run_dt, RADIOSONDE_POINT, UPPER_HOURLY), retries=5)
     points = upper_points(doc, run_dt)
-    if not complete_series(points, ("geopotential_height_500hpa_m", "temperature_500hpa_c", "temperature_850hpa_c")):
-        raise history.RunUnavailable("Upper-air series does not reach F+240")
+    if not complete_series(points, ("geopotential_height_500hpa_m", "temperature_500hpa_c", "temperature_850hpa_c"),
+                           required_reach(model, run_dt)):
+        raise history.RunUnavailable("Upper-air series is not complete yet")
     return points
 
 
 def fetch_recent_run(model: str, run_dt: datetime) -> dict:
     surface = surface_points(history.request_json(
         request_url(model, run_dt, SURFACE_POINT, SURFACE_HOURLY), retries=5), run_dt)
-    if not complete_series(surface, ("temperature_2m_c", "wind_speed_10m_kmh", "precipitation_6h_mm")):
-        raise history.RunUnavailable("Surface series does not reach F+240")
+    if not complete_series(surface, ("temperature_2m_c", "wind_speed_10m_kmh", "precipitation_6h_mm"),
+                           required_reach(model, run_dt)):
+        raise history.RunUnavailable("Surface series is not complete yet")
     return {
         "run_id_utc": history.iso_utc(run_dt),
+        "requested_hours": MAX_FORECAST_HOUR,
         "forecast_6_hourly": surface,
         "radiosonde_forecast_6_hourly": fetch_upper(model, run_dt),
     }
@@ -215,7 +230,8 @@ def run_parallel(function, items, workers: int):
 def update_recent(now: datetime, workers: int, errors: list) -> dict:
     previous = load(RUNS_PATH, RUNS_SCHEMA)
     start = max(now - timedelta(days=RECENT_DAYS), history.ARCHIVE_START_UTC)
-    wanted = cycles(start, now - timedelta(hours=4))
+    wanted = [run for run in cycles(start, now - timedelta(hours=4))
+              if run.hour in (0, 12) or now - run <= timedelta(days=ALL_CYCLES_DAYS)]
     wanted_ids = {history.iso_utc(run) for run in wanted}
     models = {}
     for model in MODELS:
@@ -224,7 +240,10 @@ def update_recent(now: datetime, workers: int, errors: list) -> dict:
             for run in ((previous.get("models") or {}).get(model) or {}).get("runs", [])
             if run.get("run_id_utc") in wanted_ids
         }
-        missing = [run for run in wanted if history.iso_utc(run) not in kept]
+        # Cycles stored with a shorter horizon are fetched again; the stored
+        # copy stays until the longer one has actually arrived.
+        missing = [run for run in wanted
+                   if (kept.get(history.iso_utc(run)) or {}).get("requested_hours") != MAX_FORECAST_HOUR]
         for run_dt, result, error in run_parallel(
                 lambda run: fetch_recent_run(model, run), missing, workers):
             if result:
@@ -261,8 +280,10 @@ def update_recent(now: datetime, workers: int, errors: list) -> dict:
 def update_backfill(now: datetime, workers: int, errors: list, soundings: list, climate: dict) -> dict:
     previous = load(BACKFILL_PATH, BACKFILL_SCHEMA)
     pairs = previous.get("pairs") or {}
-    completed = previous.get("completed_run_ids") or {}
-    unavailable = previous.get("unavailable_run_ids") or {}
+    # Pairs from a shorter horizon stay; their cycles are fetched once more.
+    same_horizon = previous.get("max_forecast_hour") == MAX_FORECAST_HOUR
+    completed = previous.get("completed_run_ids") or {} if same_horizon else {}
+    unavailable = previous.get("unavailable_run_ids") or {} if same_horizon else {}
     required, _ = history.sounding_requirements(
         soundings, history.ARCHIVE_START_UTC, history.ARCHIVE_START_UTC, now)
     cutoff = now - timedelta(days=MATURITY_DAYS)
@@ -294,6 +315,7 @@ def update_backfill(now: datetime, workers: int, errors: list, soundings: list, 
 
     doc = {
         "schema": BACKFILL_SCHEMA,
+        "max_forecast_hour": MAX_FORECAST_HOUR,
         "generated_at_utc": history.iso_utc(now) if changed or not previous
         else previous.get("generated_at_utc"),
         "attribution": ATTRIBUTION,

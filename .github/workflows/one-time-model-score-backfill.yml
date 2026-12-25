@@ -54,6 +54,7 @@ jobs:
           counts = doc.get("pair_counts") or {}
           valid = (
               doc.get("status") == "complete" and
+              doc.get("max_forecast_hour") == 384 and
               (doc.get("source") or {}).get("forecast", "").startswith("Open-Meteo Single Runs API") and
               all(
                   sum((counts.get(model) or {}).get(variable, {}).values()) > 0
