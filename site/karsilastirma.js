@@ -336,82 +336,6 @@
     svg.addEventListener("pointerdown", show);
   }
 
-  // ---- Yazılı analiz ------------------------------------------------------
-  function groupRanges(rows, predicate) {
-    const ranges = [];
-    let current = null;
-    rows.forEach((row, index) => {
-      if (predicate(row)) {
-        if (current && current.end === index - 1) { current.end = index; current.rows.push(row); }
-        else { current = { start: index, end: index, rows: [row] }; ranges.push(current); }
-      }
-    });
-    return ranges;
-  }
-  const rangeTitle = range => {
-    const a = range.rows[0], b = range.rows[range.rows.length - 1];
-    const f = Math.round(a.f) === Math.round(b.f) ? "F" + Math.round(a.f) : "F" + Math.round(a.f) + "–F" + Math.round(b.f);
-    return f + " · " + trLabel(a.ms) + (a === b ? "" : " → " + trLabel(b.ms)) + " TSİ";
-  };
-
-  function buildAnalysis(result) {
-    const host = $("kars-analysis");
-    host.innerHTML = "";
-    const rows = result.rows;
-    const count = status => rows.filter(row => row.overall === status).length;
-    const total = rows.length;
-    const summary = el("div", "kars-card");
-    summary.appendChild(el("h3", "", "Özet"));
-    summary.appendChild(el("p", "kars-summary",
-      total + " karşılaştırma adımının (F" + Math.round(rows[0].f) + "–F" + Math.round(rows[total - 1].f) + ") " + count("ok") + "'i tutarlı, " + count("warn") + "'i orta farklı, " + count("major") + "'i belirgin ayrışıyor " +
-      "(tutarlılık %" + Math.round(count("ok") / total * 100) + ")."));
-    host.appendChild(summary);
-
-    // Skill falls with lead time: show consistency per horizon band.
-    const bands = [[0, 72, "F0–72 (kısa vade)"], [72, 144, "F72–144 (orta vade)"], [144, 240, "F144–240"], [240, MAX_F, "F240–360 (uzun vade)"]];
-    const bandCard = el("div", "kars-card");
-    bandCard.appendChild(el("h3", "", "Vade bandına göre uyum"));
-    const bandTable = el("table", "kars-table");
-    const bandHead = el("tr");
-    ["Vade", "Adım", "Tutarlı", "Orta", "Belirgin"].forEach(text => bandHead.appendChild(el("th", "", text)));
-    bandTable.appendChild(bandHead);
-    bands.forEach(([lo, hi, label]) => {
-      const inBand = rows.filter(row => row.f > lo && row.f <= hi);
-      if (!inBand.length) return;
-      const n = status => inBand.filter(row => row.overall === status).length;
-      const pct = count => "%" + Math.round(count / inBand.length * 100);
-      const tr = el("tr");
-      [label, String(inBand.length), pct(n("ok")), pct(n("warn")), pct(n("major"))].forEach(text => tr.appendChild(el("td", "", text)));
-      bandTable.appendChild(tr);
-    });
-    bandCard.appendChild(bandTable);
-    host.appendChild(bandCard);
-
-    const statsCard = el("div", "kars-card");
-    statsCard.appendChild(el("h3", "", "Değişken bazında fark"));
-    const table = el("table", "kars-table");
-    const head = el("tr");
-    ["Değişken", "Ort. fark", "En büyük fark", "Uyumlu adım"].forEach(text => head.appendChild(el("th", "", text)));
-    table.appendChild(head);
-    VARS.forEach(variable => {
-      const diffs = rows.filter(row => row.values[variable.id].diff !== null);
-      if (!diffs.length) return;
-      const abs = diffs.map(row => row.values[variable.id].diff);
-      const maxIndex = abs.indexOf(Math.max(...abs));
-      const okCount = diffs.filter(row => row.statuses[variable.id] === "ok").length;
-      const tr = el("tr");
-      [variable.label, fmt(abs.reduce((a, b) => a + b, 0) / abs.length, variable.digits === 0 ? 1 : variable.digits) + " " + variable.unit,
-        fmt(abs[maxIndex], variable.digits) + " " + variable.unit + " (F" + Math.round(diffs[maxIndex].f) + ")",
-        "%" + Math.round(okCount / diffs.length * 100)].forEach(text => tr.appendChild(el("td", "", text)));
-      table.appendChild(tr);
-    });
-    statsCard.appendChild(table);
-    statsCard.appendChild(el("p", "kars-note",
-      "Fark, o saatte en yüksek ve en düşük model değeri arasındaki aralıktır. Eşikler — 2 m, wet-bulb ve 850 hPa sıcaklık: ≥1,5 °C orta, ≥3 °C belirgin · 10 m rüzgâr: ≥8 orta, ≥15 km/sa belirgin · 850 hPa rüzgâr: ≥12 orta, ≥25 km/sa belirgin · 6 saatlik yağış: ≥0,8 mm orta, ≥2 mm belirgin ya da biri ≥1 mm kuru/ıslak çelişkisi. " +
-      "Yağış, model adımlarının tam kapsadığı 6 saatlik toplamdır; uzun vadede adımlar seyrekleşince 12 saatlik toplam kullanılır ve eşikler 2 ile çarpılır. Wet-bulb, 2 m sıcaklık ve nemden hesaplanır; AIGFS nemi basınç seviyesinden tahmindir. F, daha yeni başlatılan modelin döngü saatine göre sayılır."));
-    host.appendChild(statsCard);
-  }
-
   // ---- Yükleme ------------------------------------------------------------
   async function getJson(path) {
     const response = await fetch(base + path + "?t=" + Date.now(), { cache: "no-store" });
@@ -489,7 +413,6 @@
       }
       lastResult = result;
       drawChart();
-      buildAnalysis(result);
       status.textContent = result.models.length + " model · ortak grafik F" + Math.round(result.rows[result.rows.length - 1].f) + "'e kadar";
     } catch (error) {
       chartHost.innerHTML = "";
@@ -500,9 +423,11 @@
   }
 
   window.__karsilastirma = { compare, statusOf, validateRun, VARS };
-  load();
-  let polledAt = Date.now();
-  const poll = () => { if (document.hidden) return; polledAt = Date.now(); load(); };
+  // Bölüm kapalı gelir; veri ancak açılınca indirilir ve açık kaldıkça yenilenir.
+  const section = $("kars-current");
+  let polledAt = 0;
+  const poll = () => { if (document.hidden || !section.open) return; polledAt = Date.now(); load(); };
+  section.addEventListener("toggle", () => { if (section.open && Date.now() - polledAt >= 300000) poll(); });
   window.setInterval(poll, 300000);
   document.addEventListener("visibilitychange", () => { if (Date.now() - polledAt >= 300000) poll(); });
 })();

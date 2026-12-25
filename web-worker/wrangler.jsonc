@@ -32,6 +32,7 @@
       "/admin",
       "/admin/*",
       "/gfs/*",
+      "/ecmwf/verification",
       "/ai/*",
       "/api/*",
       "/data/notifications/*",
