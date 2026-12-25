@@ -1,0 +1,61 @@
+name: Forecast Archive
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "50 2,8,14,20 * * *"
+  # Yeni AIFS/AIGFS ya da balon verisi gelince de çalışır.
+  workflow_run:
+    workflows: ["AI Model Forecasts", "One-time Historical Model Score Backfill", "NOAA NWSTG GTS Radiosonde Observations"]
+    types: [completed]
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/forecast-archive.yml"
+      - "scripts/forecast_archive_core.mjs"
+      - "scripts/update_forecast_archive.mjs"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: forecast-archive
+  cancel-in-progress: false
+
+jobs:
+  archive:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 1
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Archive forecasts and observations
+        id: archive
+        run: node scripts/update_forecast_archive.mjs
+      - name: Publish changed data
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/data/forecast-archive
+          if git diff --cached --quiet; then echo "Arşivde yeni kayıt yok."; exit 0; fi
+          git commit -m "data: archive forecasts and observations"
+          for attempt in 1 2 3 4 5; do
+            if git push origin HEAD:main; then exit 0; fi
+            git fetch origin main
+            git rebase origin/main
+          done
+          exit 1
+      - name: Report missing sources
+        if: steps.archive.outputs.problems != ''
+        env:
+          PROBLEMS: ${{ steps.archive.outputs.problems }}
+        run: |
+          echo "::error::$PROBLEMS"
+          exit 1
