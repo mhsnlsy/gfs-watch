@@ -1,6 +1,6 @@
 {
  "schema": "istanbul-forecast-archive.v1",
- "updated_at_utc": "2026-12-27T16:23:36.899Z",
+ "updated_at_utc": "2026-12-27T16:58:59.975Z",
  "months": [
   "2026-04",
   "2026-05",
@@ -16,14 +16,14 @@
   "ecmwf": "2026-12-27T00",
   "aifs": "2026-12-27T06",
   "gfs": "2026-12-27T12",
-  "aigfs": "2026-12-27T06"
+  "aigfs": "2026-12-27T12"
  },
  "latest_observation": {
   "station": "2026-12-27T12",
-  "sonde": "2026-12-27T00"
+  "sonde": "2026-12-27T12"
  },
  "counts": {
-  "observations": 1692,
-  "forecasts": 134188
+  "observations": 1694,
+  "forecasts": 134481
  }
 }
