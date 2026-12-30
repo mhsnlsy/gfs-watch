@@ -111,6 +111,17 @@ const sixOut = run(six, "2026-12-12T00:00:00Z");
 assert.match(sixOut.heavy.textContent, /mm \/ 6 saat \(10,5 mm ve üzeri\)/);
 assert.equal(run([step(150, 0, 6), step(156, 0, 6), step(162, 10.4, 6), step(168, 0, 6)], "2026-12-12T00:00:00Z").heavy.hidden, true, "10.4 mm in 6 h is below the heavy threshold");
 
+// Next week's Saturday must not read as this Saturday: the date is added six or more days ahead.
+{
+  const far = [
+    { forecast_hour: 96, valid_time_utc: "2027-01-02T12:00:00Z", temperature_2m_c: 8, precipitation_interval_mm: 0.2, precipitation_interval_hours: 3 },
+    { forecast_hour: 264, valid_time_utc: "2027-01-09T12:00:00Z", temperature_2m_c: 8, precipitation_interval_mm: 13.2, precipitation_interval_hours: 6 }
+  ];
+  const farOut = run(far, "2026-12-30T06:30:00Z");
+  assert.match(farOut.forecast.innerHTML, /\(Cumartesi · 12:00 TSİ\)/);
+  assert.match(farOut.heavy.textContent, /^Kuvvetli yağış uyarısı: 9 Ocak Cumartesi · 12:00 TSİ itibarıyla 13,2 mm \/ 6 saat/);
+}
+
 // Table-row parity (screenshot case): every time in the sentence is a label of an ECMWF table row.
 // Rain through F048 (with 0.1 mm sea-effect slots), dry F051-F060, F063 0.1 mm (rule false, still dry), rain F066.
 const shot = [];
