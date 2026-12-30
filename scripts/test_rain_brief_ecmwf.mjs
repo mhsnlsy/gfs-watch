@@ -104,12 +104,10 @@ for (let h = 3; h <= 60; h += 3) ends.push(step(h, 0));
 ends.find(p => p.forecast_hour === 12).precipitation_interval_mm = 0.6;
 assert.match(run(ends, "2026-12-06T19:10:00Z").forecast.textContent, /^MeteoPT ECMWF tahminine göre Pazartesi · 03:00 TSİ itibarıyla yağış sona eriyor;/);
 
-// 6 h steps (after F144) use their real interval length, and the heavy-rain badge reports it.
-// The 3-hour thresholds scale with the step length: 5.25 mm per 3 h = 10.5 mm per 6 h.
-const six = [step(150, 0, 6), step(156, 0, 6), step(162, 10.6, 6), step(168, 0, 6)];
-const sixOut = run(six, "2026-12-12T00:00:00Z");
-assert.match(sixOut.heavy.textContent, /mm \/ 6 saat \(10,5 mm ve üzeri\)/);
-assert.equal(run([step(150, 0, 6), step(156, 0, 6), step(162, 10.4, 6), step(168, 0, 6)], "2026-12-12T00:00:00Z").heavy.hidden, true, "10.4 mm in 6 h is below the heavy threshold");
+// Only 3 h steps warn: a 6 h step (after F144) never raises the heavy-rain badge, however wet.
+assert.equal(run([step(150, 0, 6), step(156, 0, 6), step(162, 30, 6), step(168, 0, 6)], "2026-12-12T00:00:00Z").heavy.hidden, true);
+assert.match(run([step(24, 0), step(27, 5.4), step(30, 0)], "2026-12-06T19:10:00Z").heavy.textContent, /5,4 mm \/ 3 saat \(5,25 mm ve üzeri\)/);
+assert.equal(run([step(24, 0), step(27, 5.2), step(30, 0)], "2026-12-06T19:10:00Z").heavy.hidden, true);
 
 // Next week's Saturday must not read as this Saturday: the date is added six or more days ahead.
 {
@@ -119,7 +117,8 @@ assert.equal(run([step(150, 0, 6), step(156, 0, 6), step(162, 10.4, 6), step(168
   ];
   const farOut = run(far, "2026-12-30T06:30:00Z");
   assert.match(farOut.forecast.innerHTML, /\(Cumartesi · 12:00 TSİ\)/);
-  assert.match(farOut.heavy.textContent, /^Kuvvetli yağış uyarısı: 9 Ocak Cumartesi · 12:00 TSİ itibarıyla 13,2 mm \/ 6 saat/);
+  assert.equal(farOut.heavy.hidden, true, "6 h step ten days ahead must not warn");
+  assert.match(run(far.slice(1).concat({ ...far[1], valid_time_utc: "2027-01-09T18:00:00Z", forecast_hour: 270 }), "2026-12-30T06:30:00Z").forecast.innerHTML, /\(9 Ocak Cumartesi · 12:00 TSİ\)/);
 }
 
 // Table-row parity (screenshot case): every time in the sentence is a label of an ECMWF table row.
