@@ -59,7 +59,9 @@ assert.throws(
 // Bayatlık: değişim yoksa en geç saatte bir bildirim gelir.
 assert.equal(homeStatusFromAge(10, true), "live");
 assert.equal(homeStatusFromAge(70, true), "live");
-assert.equal(homeStatusFromAge(120, true), "stale");
+// Tuya damgası iki bildirimde bir ilerler: değer değişmezse 131 dk normaldir.
+assert.equal(homeStatusFromAge(131, true), "live");
+assert.equal(homeStatusFromAge(160, true), "stale");
 assert.equal(homeStatusFromAge(5, false), "stale");
 assert.equal(homeStatusFromAge(null, true), "unknown");
 

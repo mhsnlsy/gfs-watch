@@ -1415,7 +1415,7 @@ export default {
       const requested = Number(url.searchParams.get("hours") || 72);
       const hours = Math.max(1, Math.min(MAX_HISTORY_HOURS, Number.isFinite(requested) ? requested : 72));
       try {
-        const samples = buildBalkonHistory(await getHistory(env, "eyupsultan", hours), await getHomeHistory(env, hours + 2), {
+        const samples = buildBalkonHistory(await getHistory(env, "eyupsultan", hours), await getHomeHistory(env, hours + 3), {
           feelsLike, pressureSamples: await safePhonePressureHistory(env, hours + 2)
         });
         const feels = hours === 24 ? feelsRange(samples) : { min: null, max: null };
