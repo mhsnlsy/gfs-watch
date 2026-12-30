@@ -17,7 +17,7 @@
   // PM2.5 ise kendi sunucumuzdaki FMI SILAM ucunu kullanır. Yanıt biçimleri farklıdır.
   const API = "https://air-quality-api.open-meteo.com/v1/air-quality";
   const STATION_PM25_API = "/api/air-quality";
-  const HOUR_MS = 3600000, CACHE_KEY = "air-quality-v2", CACHE_MS = 30 * 60000;
+  const HOUR_MS = 3600000, TSI_OFFSET_MS = 3 * HOUR_MS, CACHE_KEY = "air-quality-v2", CACHE_MS = 30 * 60000;
 
   function num(value) { return typeof value === "number" && Number.isFinite(value) ? value : null; }
   // A zero in an urban CAMS cell is treated as unavailable, not as a real reading.
@@ -230,9 +230,8 @@
     if (nowIndex < 0) return null;
     const now = rows[nowIndex];
     const ahead = rows.slice(nowIndex, nowIndex + 48);
-    // nowMs tablo saatidir (model tablolarındaki gibi UTC saat "TSİ" diye yazılır);
-    // tablo günü UTC gece yarısında biter.
-    const dayEnd = Math.floor(nowMs / 86400000) * 86400000 + 86400000;
+    // nowMs gerçek andır; gün, TSİ (UTC+3) gece yarısında biter.
+    const dayEnd = Math.floor((nowMs + TSI_OFFSET_MS) / 86400000) * 86400000 + 86400000 - TSI_OFFSET_MS;
     const today = rows.filter(r => r.ms >= dayEnd - 86400000 && r.ms < dayEnd);
     const uvToday = today.filter(r => r.uv !== null);
     const peak = uvToday.reduce((best, r) => (!best || r.uv > best.uv ? r : best), null);
@@ -255,9 +254,8 @@
     return "Çok güçlü UV: mutlaka koruyun, öğle saatlerinde gölgede kalın.";
   }
 
-  // Saatler model tablolarıyla aynı düzende: tahminin UTC saati, TSİ etiketiyle.
-  const clockFmt = new Intl.DateTimeFormat("tr-TR", { timeZone: "UTC", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-  const TABLE_CLOCK_OFFSET_MS = 3 * HOUR_MS;
+  // Bu kart model tablolarının saat düzenini kullanmaz: saatler gerçek TSİ'dir (UTC+3).
+  const clockFmt = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   const clock = ms => clockFmt.format(new Date(ms));
   const dec = (v, d) => v.toFixed(d).replace(".", ",");
 
@@ -323,7 +321,7 @@
     if (!response.ok) throw new Error("Open-Meteo HTTP " + response.status);
     const doc = await response.json();
     // Saatlik veri taşımayan yanıt önbelleğe alınmaz; start() yeniden dener.
-    if (!analyze(doc, Date.now() + TABLE_CLOCK_OFFSET_MS)) throw new Error("Open-Meteo yanıtında saatlik veri yok");
+    if (!analyze(doc, Date.now())) throw new Error("Open-Meteo yanıtında saatlik veri yok");
     try { sessionStorage.setItem(cacheKey, JSON.stringify({ at: Date.now(), doc })); } catch (_) { /* kota */ }
     return doc;
   }
@@ -332,7 +330,7 @@
     const host = document.getElementById("air-quality-body");
     if (!host) return;
     try {
-      render(host, analyze(await download(), Date.now() + TABLE_CLOCK_OFFSET_MS));
+      render(host, analyze(await download(), Date.now()));
     } catch (error) {
       host.textContent = "";
       host.appendChild(el("p", "aq-line", "Hava kalitesi şu an alınamıyor. Birazdan yeniden denenecek."));
@@ -340,7 +338,7 @@
     }
   }
 
-  root.IstanbulHavasiAirQuality = { analyze, aqiBand, uvBand, aqiAdvice, uvAdvice, usAqiBand, pm25Band, stationPM25ForHour, stationPM25ForCurrent, stationPM25ForStation, renderStationPM25, refreshStationPM25 };
+  root.IstanbulHavasiAirQuality = { analyze, aqiBand, uvBand, aqiAdvice, uvAdvice, clock, usAqiBand, pm25Band, stationPM25ForHour, stationPM25ForCurrent, stationPM25ForStation, renderStationPM25, refreshStationPM25 };
 
   if (typeof document !== "undefined" && document.getElementById) {
     // Station card PM2.5 is loaded independently of the lower, lazy-loaded air-quality panel.

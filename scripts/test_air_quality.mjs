@@ -94,7 +94,14 @@ assert.equal(r.now.ms, Date.UTC(2026, 11, 6, 9, 0));
 assert.equal(r.ahead.length, 48);
 assert.equal(r.aqiWorst.aqi, 85);
 assert.equal(r.uvPeak.uv, 4);
-assert.equal(r.uvPeak.ms, Date.UTC(2026, 11, 6, 9, 0), "UV tepesi bugünün (tablo günü) en yüksek saati");
+assert.equal(r.uvPeak.ms, Date.UTC(2026, 11, 6, 9, 0), "UV tepesi bugünün (TSİ günü) en yüksek saati");
+// Kart saatleri gerçek TSİ'dir (UTC+3): 09:00 UTC = 12:00.
+assert.equal(A.clock(r.uvPeak.ms), "12:00");
+assert.equal(A.clock(r.now.ms), "12:00");
+// TSİ gece yarısından sonra (22:30 UTC = 01:30 TSİ) "bugün" yeni gündür.
+const late = A.analyze({ hourly: { time, uv_index: time.map(t => (idx(t) === 12 ? 4 : idx(t) === 36 ? 2 : 0)) } }, Date.UTC(2026, 11, 6, 22, 30));
+assert.equal(late.uvPeak.uv, 2);
+assert.equal(A.clock(late.uvPeak.ms), "12:00");
 // Null alanlar ve boş yanıt çökmemeli.
 assert.equal(A.analyze({}, now), null);
 assert.equal(A.analyze({ hourly: { time: [1, 2] } }, now), null);
