@@ -113,3 +113,33 @@ assert.match(stationBadgeMarkup, /station-pm25-value" data-level=/);
 assert.match(stationBadgeCss, /\.station-pm25-label\{color:#b8d8df\}/);
 assert.match(stationBadgeCss, /\.station-pm25-value\[data-level="very-unhealthy"\]\{color:#a855f7\}/);
 assert.doesNotMatch(stationBadgeCss, /\.station-current-pm25\[data-level=/);
+
+// Kart Open-Meteo CAMS'ten, istasyon PM2.5'i /api/air-quality'den (FMI SILAM) beslenmeli; adresler karışmasın.
+async function loadCard(cardDoc) {
+  const urls = [], stored = {};
+  const node = () => ({ children: [], dataset: {}, textContent: "", innerHTML: "", title: "",
+    appendChild(c) { this.children.push(c); }, setAttribute() {}, addEventListener() {} });
+  const nodes = { "hava-kalitesi": node(), "air-quality-body": node(), "station-current-pm25": node() };
+  const page = { Intl, Math, Date, JSON, Array, Number, Object, URLSearchParams, console, setTimeout() {},
+    sessionStorage: { getItem: k => stored[k] || null, setItem: (k, v) => { stored[k] = v; } },
+    document: { getElementById: id => nodes[id] || null, createElement: node, querySelector: () => null, addEventListener() {} },
+    fetch: async url => { urls.push(String(url)); return { ok: true, json: async () =>
+      String(url).startsWith("/api/air-quality") ? { ok: true, points: stationPM25Records } : cardDoc }; } };
+  page.globalThis = page;
+  vm.createContext(page);
+  vm.runInContext(stationBadgeMarkup, page);
+  await new Promise(resolve => setTimeout(resolve, 20));
+  const flat = n => n.textContent + " " + n.children.map(flat).join(" ");
+  return { urls, stored, text: flat(nodes["air-quality-body"]), badge: nodes["station-current-pm25"].innerHTML };
+}
+const hour0 = Math.floor(Date.now() / 3600000) * 3600 - 48 * 3600;
+const live = Array.from({ length: 120 }, (_, i) => hour0 + i * 3600);
+const good = await loadCard({ hourly: { time: live, european_aqi: live.map(() => 35), pm2_5: live.map(() => 12), pm10: live.map(() => 20), uv_index: live.map(() => 1), dust: live.map(() => 0) } });
+assert.equal(good.urls.filter(u => u.startsWith("https://air-quality-api.open-meteo.com/v1/air-quality?")).length, 1);
+assert.equal(good.urls.filter(u => u === "/api/air-quality").length, 1);
+assert.match(good.text, /Makul/);
+assert.match(good.badge, /184,2/);
+const bad = await loadCard({ ok: true, points: {} });
+assert.match(bad.text, /yeniden denenecek/);
+assert.ok(!Object.keys(bad.stored).some(k => k.startsWith("air-quality-v2")), "Geçersiz yanıt önbelleğe alınmamalı");
+console.log("Air quality source tests passed.");
