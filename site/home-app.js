@@ -1037,7 +1037,12 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       if(current) current.dataset.source="live-station";
       // Same clock as the ECMWF table: the table labels the published valid time minus 3 h
       // as TSİ (window.__METEOPT_CANONICAL_DATE_LABEL), so the sentence uses that exact label.
-      const dateTime=ms=>window.__METEOPT_CANONICAL_DATE_LABEL(ms);
+      // Six or more days ahead the weekday alone reads as this week's day, so the date is added.
+      const dateTime=ms=>{
+        const label=window.__METEOPT_CANONICAL_DATE_LABEL(ms);
+        if(ms-(Date.now()+3*3600000)<6*86400000)return label;
+        return new Intl.DateTimeFormat("tr-TR",{timeZone:"UTC",day:"numeric",month:"long"}).format(new Date(ms))+" "+label;
+      };
       const points=latestRainForecastPoints.filter(p=>Number.isFinite(p.stamp)&&Number.isFinite(p.mm)&&p.hours>0).sort((a,b)=>a.stamp-b.stamp);
       if(points.length<2){
         forecast.textContent=ecmwfRainLoaded?"MeteoPT ECMWF verisi yeterli değil; yağış zamanı hesaplanamıyor.":"MeteoPT ECMWF tahmini bekleniyor.";

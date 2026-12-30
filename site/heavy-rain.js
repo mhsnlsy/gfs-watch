@@ -2,11 +2,12 @@
 // Rain: MGM "kuvvetli yağış" is 21 mm per 12 h, split here into four 3-hour slices = 5.25 mm per 3 h.
 // Snow / sleet: 0.5 mm per 3 h is "hafif" (low on purpose: sea-effect precipitation is light); the same 5.25 mm per 3 h
 // that makes rain "kuvvetli" makes snow "kuvvetli", so a heavy fall is never labelled light.
-// A 6-hour ECMWF step scales the 3-hour thresholds by 2.
+// Only 3-hour ECMWF steps (about the first 6 days) can warn; the coarser 6-hour steps beyond them never do.
 (function (root) {
   "use strict";
   const RAIN_MM_PER_3H = 5.25;
   const SNOW_MM_PER_3H = 0.5;
+  const MAX_STEP_HOURS = 3;
   const isSnowKind = kind => kind === "snow" || kind === "mixed";
   const scale = hours => Math.max(Number(hours) || 3, 3) / 3;
   // Lowest threshold at which a warning starts for this kind.
@@ -21,7 +22,7 @@
   // Returns the earliest slice (active or upcoming) that reaches a warning threshold, or null.
   // level is "heavy" (kuvvetli) or "light" (hafif; snow and sleet only).
   function find(intervals, clockNow) {
-    const ordered = (intervals || []).filter(x => x && x.end > clockNow && Number.isFinite(x.mm)).sort((a, b) => a.start - b.start);
+    const ordered = (intervals || []).filter(x => x && x.end > clockNow && Number.isFinite(x.mm) && Number(x.hours) <= MAX_STEP_HOURS).sort((a, b) => a.start - b.start);
     for (const slice of ordered) {
       const heavy = heavyThresholdMm(slice.hours);
       const low = thresholdMm(slice.kind, slice.hours);
