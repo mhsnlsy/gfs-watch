@@ -1525,6 +1525,8 @@ const __hideEmptyBadges=()=>{document.querySelectorAll('[class*="badge"],[class*
       const ageMinutes=Math.max(0,(Date.now()-observedAt)/60000);
       // Keep showing the last known reading for up to 90 minutes so a short
       // collection outage does not blank the homepage.
+      // Balkon: Tuya damgası iki bildirimde bir (~131 dk) ilerler; eşik ve çevrimdışı kararı worker'dakiyle aynı.
+      if(station.station_id==="BALKON-NOVATO-SHT40")return station.is_stale!==true&&ageMinutes<=150;
       return ageMinutes<=90;
     }
     // Yağış türü: sitenin ortak kuralı (precipitation-type.js, ıslak termometre <= 0,9 °C kar).
