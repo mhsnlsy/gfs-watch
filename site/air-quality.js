@@ -13,8 +13,11 @@
     const unavailable = !custom && Object.prototype.hasOwnProperty.call(data, "latitude");
     return { lat: custom ? lat : DEFAULT_LAT, lon: custom ? lon : DEFAULT_LON, unavailable };
   }
-  const API = "/api/air-quality";
-  const HOUR_MS = 3600000, CACHE_KEY = "air-quality-v1", CACHE_MS = 30 * 60000;
+  // İki ayrı kaynak: alttaki kart Open-Meteo CAMS saatlik verisini, istasyon kartındaki
+  // PM2.5 ise kendi sunucumuzdaki FMI SILAM ucunu kullanır. Yanıt biçimleri farklıdır.
+  const API = "https://air-quality-api.open-meteo.com/v1/air-quality";
+  const STATION_PM25_API = "/api/air-quality";
+  const HOUR_MS = 3600000, CACHE_KEY = "air-quality-v2", CACHE_MS = 30 * 60000;
 
   function num(value) { return typeof value === "number" && Number.isFinite(value) ? value : null; }
   // A zero in an urban CAMS cell is treated as unavailable, not as a real reading.
@@ -192,7 +195,7 @@
         } catch (_) { /* storage can be disabled */ }
       }
 
-      const response = await fetch(API, { cache: "no-store", headers: { Accept: "application/json" } });
+      const response = await fetch(STATION_PM25_API, { cache: "no-store", headers: { Accept: "application/json" } });
       if (!response.ok) throw new Error("FMI SILAM PM2.5 HTTP " + response.status);
       const doc = await response.json();
       if (!doc || doc.ok !== true || !doc.points ||
@@ -319,6 +322,8 @@
     const response = await fetch(API + "?" + params);
     if (!response.ok) throw new Error("Open-Meteo HTTP " + response.status);
     const doc = await response.json();
+    // Saatlik veri taşımayan yanıt önbelleğe alınmaz; start() yeniden dener.
+    if (!analyze(doc, Date.now() + TABLE_CLOCK_OFFSET_MS)) throw new Error("Open-Meteo yanıtında saatlik veri yok");
     try { sessionStorage.setItem(cacheKey, JSON.stringify({ at: Date.now(), doc })); } catch (_) { /* kota */ }
     return doc;
   }
