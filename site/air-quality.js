@@ -232,12 +232,14 @@
     const ahead = rows.slice(nowIndex, nowIndex + 48);
     // nowMs gerçek andır; gün, TSİ (UTC+3) gece yarısında biter.
     const dayEnd = Math.floor((nowMs + TSI_OFFSET_MS) / 86400000) * 86400000 + 86400000 - TSI_OFFSET_MS;
-    const today = rows.filter(r => r.ms >= dayEnd - 86400000 && r.ms < dayEnd);
-    const uvToday = today.filter(r => r.uv !== null);
-    const peak = uvToday.reduce((best, r) => (!best || r.uv > best.uv ? r : best), null);
+    const uvPeakBetween = (from, to) => rows
+      .filter(r => r.ms >= from && r.ms < to && r.uv !== null)
+      .reduce((best, r) => (!best || r.uv > best.uv ? r : best), null);
+    const peak = uvPeakBetween(dayEnd - 86400000, dayEnd);
+    const peakTomorrow = uvPeakBetween(dayEnd, dayEnd + 86400000);
     const aqiAhead = ahead.filter(r => r.aqi !== null);
     const worst = aqiAhead.reduce((best, r) => (!best || r.aqi > best.aqi ? r : best), null);
-    return { now, ahead, uvPeak: peak, aqiWorst: worst };
+    return { now, ahead, uvPeak: peak, uvPeakTomorrow: peakTomorrow, aqiWorst: worst };
   }
 
   function aqiAdvice(band) {
@@ -280,7 +282,7 @@
   function render(host, analysis) {
     host.textContent = "";
     if (!analysis) { host.appendChild(el("p", "aq-line", "Hava kalitesi verisi alınamadı.")); return; }
-    const { now, ahead, uvPeak, aqiWorst } = analysis;
+    const { now, ahead, uvPeak, uvPeakTomorrow, aqiWorst } = analysis;
     const band = aqiBand(now.aqi);
     const grid = el("div", "aq-grid");
     const pm = [now.pm25 !== null ? "PM2,5 " + dec(now.pm25, 0) + " µg/m³" : "", now.pm10 !== null ? "PM10 " + dec(now.pm10, 0) + " µg/m³" : ""].filter(Boolean).join(" · ");
@@ -289,9 +291,11 @@
       ? "48 saatte en kötü: " + Math.round(aqiWorst.aqi) + " (" + aqiBand(aqiWorst.aqi).name + ") · " + clock(aqiWorst.ms) : "";
     grid.appendChild(tile("Hava kalitesi · Avrupa endeksi", now.aqi === null ? "–" : String(Math.round(now.aqi)), band && band.key, band && band.name,
       [pm, dust, worstLine, aqiAdvice(band)]));
-    const uvNow = uvBand(now.uv), peakBand = uvPeak ? uvBand(uvPeak.uv) : null;
+    const uvNow = uvBand(now.uv);
+    const peakText = (label, p) => p ? label + ": " + dec(p.uv, 1) + " (" + uvBand(p.uv).name + ") · " + clock(p.ms) : "";
+    const peakLine = [peakText("Bugünün tepesi", uvPeak), peakText("Yarın", uvPeakTomorrow)].filter(Boolean).join(" | ");
     grid.appendChild(tile("UV indeksi", now.uv === null ? "–" : dec(now.uv, 1), uvNow && uvNow.key, uvNow && uvNow.name,
-      [uvPeak ? "Bugünün tepesi: " + dec(uvPeak.uv, 1) + " (" + peakBand.name + ") · " + clock(uvPeak.ms) : "", uvAdvice(uvPeak ? uvPeak.uv : now.uv)]));
+      [peakLine, uvAdvice(uvPeak ? uvPeak.uv : now.uv)]));
     host.appendChild(grid);
 
     const strip = el("div", "aq-strip");

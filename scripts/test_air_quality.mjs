@@ -99,6 +99,11 @@ assert.equal(r.uvPeak.ms, Date.UTC(2026, 11, 6, 9, 0), "UV tepesi bugünün (TS�
 assert.equal(A.clock(r.uvPeak.ms), "12:00");
 assert.equal(A.clock(r.now.ms), "12:00");
 // TSİ gece yarısından sonra (22:30 UTC = 01:30 TSİ) "bugün" yeni gündür.
+const two = A.analyze({ hourly: { time, uv_index: time.map(t => (idx(t) === 12 ? 4 : idx(t) === 37 ? 2 : 0)) } }, now);
+assert.equal(two.uvPeak.uv, 4);
+assert.equal(two.uvPeakTomorrow.uv, 2);
+assert.equal(A.clock(two.uvPeakTomorrow.ms), "13:00");
+assert.equal(A.analyze({ hourly: { time } }, now).uvPeakTomorrow, null);
 const late = A.analyze({ hourly: { time, uv_index: time.map(t => (idx(t) === 12 ? 4 : idx(t) === 36 ? 2 : 0)) } }, Date.UTC(2026, 11, 6, 22, 30));
 assert.equal(late.uvPeak.uv, 2);
 assert.equal(A.clock(late.uvPeak.ms), "12:00");
@@ -145,6 +150,7 @@ const good = await loadCard({ hourly: { time: live, european_aqi: live.map(() =>
 assert.equal(good.urls.filter(u => u.startsWith("https://air-quality-api.open-meteo.com/v1/air-quality?")).length, 1);
 assert.equal(good.urls.filter(u => u === "/api/air-quality").length, 1);
 assert.match(good.text, /Makul/);
+assert.match(good.text, /Bugünün tepesi: 1,0 \(Düşük\) · \d\d:00 \| Yarın: 1,0 \(Düşük\) · \d\d:00/);
 assert.match(good.badge, /184,2/);
 const bad = await loadCard({ ok: true, points: {} });
 assert.match(bad.text, /yeniden denenecek/);
