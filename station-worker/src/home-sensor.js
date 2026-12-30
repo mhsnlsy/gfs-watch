@@ -14,8 +14,10 @@ import { pushToWindy } from "./windy.js";
 const TUYA_DEFAULT_ENDPOINT = "https://openapi.tuyaeu.com";
 const POLL_EVERY_MINUTES = 1; // Worker cron her 2 dakikada çalışır; her çalışmada okur
 const MIN_MANUAL_INTERVAL_MS = 60 * 1000;
-// Sensör değişim yoksa en geç saatte bir bildirir; buna pay bırakıp bayatlık eşiği.
-const LIVE_MAX_AGE_MINUTES = 75;
+// Sensör ~65 dakikada bir bildirir, ancak Tuya update_time çoğunlukla iki bildirimde bir (~131 dk)
+// ilerler. Aradaki bildirimde değer aynıysa fark edilemez; eşik iki bildirimi + payı kapsamalı.
+// Cihaz çevrimdışıysa (online=false) yaşa bakılmadan bayat sayılır.
+export const LIVE_MAX_AGE_MINUTES = 150;
 const WINDY_MIN_INTERVAL_MS = 5 * 60 * 1000;
 
 const TEMPERATURE_CODES = ["va_temperature", "temp_current", "temperature"];

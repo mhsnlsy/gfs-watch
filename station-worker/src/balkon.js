@@ -9,8 +9,9 @@
 
 export const BALKON_STATION_ID = "BALKON-NOVATO-SHT40";
 export const BALKON_STATION_NAME = "Balkon";
-const SENSOR_CARRY_FORWARD_MS = 90 * 60 * 1000;
-// Telefon 30 dakikada bir gönderir; Balkon'un "canlı" eşiğiyle aynı pay.
+// home-sensor.js LIVE_MAX_AGE_MINUTES ile aynı: değer değişmezse iki bildirim arası ~131 dk olabilir.
+const SENSOR_CARRY_FORWARD_MS = 150 * 60 * 1000;
+// Telefon 30 dakikada bir gönderir; en az iki gönderim kaçınca bayat sayılır.
 const PHONE_PRESSURE_CARRY_FORWARD_MS = 75 * 60 * 1000;
 export const BALKON_PHONE_PRESSURE_SOURCE = "Telefon barometresi (MGM Eyüpsultan'a göre ayarlı)";
 
