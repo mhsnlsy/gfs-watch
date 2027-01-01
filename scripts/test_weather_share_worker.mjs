@@ -53,7 +53,7 @@ assert.match(homeData.share_url,/^https:\/\/istanbulunhavasi\.com\/\?share=[a-f0
 const home=await worker.fetch(new Request(homeData.share_url),env);
 assert.equal(home.status,200);
 const homeHtml=await home.text();
-assert.match(homeHtml,/İstanbul Havası · 7 günlük kar uyarısı/);assert.ok(homeHtml.includes(homeData.image_url));
+assert.match(homeHtml,/İstanbul Havası · 14 günlük kar uyarısı/);assert.ok(homeHtml.includes(homeData.image_url));
 const missing=await worker.fetch(new Request("https://istanbulunhavasi.com/koy?share=ffffffffffffffffffffffffffffffff"),env);
 assert.equal(missing.status,404);
 const invalid=await worker.fetch(new Request("https://istanbulunhavasi.com/api/weather-share-images",{method:"POST",headers:{"Content-Type":"text/plain"},body:"no"}),env);

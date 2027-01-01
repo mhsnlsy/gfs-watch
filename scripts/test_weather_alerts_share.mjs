@@ -19,12 +19,12 @@ function createHarness({nativeShare=true,clipboardFails=false,pathname="/"}={}) 
  if(nativeShare)navigator.share=async data=>{shareCalls++;shareData=data;};
  const document={getElementById(id){return id===button.id?button:id===container.id?container:null;},createElement(tag){assert.equal(tag,"script");return{};},head:{appendChild(){throw Error("unexpected capture script load");}}};
  vm.runInNewContext(source,{window,navigator,document,URL,console,setTimeout(){}});
- window.initWeatherAlertsShare({buttonId:button.id,containerId:container.id,shareTitle:"İstanbul Havası · 7 günlük kar uyarısı"});
+ window.initWeatherAlertsShare({buttonId:button.id,containerId:container.id,shareTitle:"İstanbul Havası · 14 günlük kar uyarısı"});
  return{button,click:()=>button.listeners.click(),get shareData(){return shareData;},get shareCalls(){return shareCalls;},get copiedText(){return copiedText;},get promptData(){return promptData;},get captureArgs(){return captureArgs;},get uploadCall(){return uploadCall;},directUrl,blob};
 }
 {
  const h=createHarness();await h.click();
- assert.equal(h.shareData.title,"İstanbul Havası · 7 günlük kar uyarısı");
+ assert.equal(h.shareData.title,"İstanbul Havası · 14 günlük kar uyarısı");
  assert.equal(h.shareData.url,h.directUrl);
  assert.equal("files" in h.shareData,false,"no native file is sent");
  assert.equal("text" in h.shareData,false,"one URL item only");
