@@ -1,4 +1,4 @@
-// Fourteen-day snow/sleet alert panel for the Köy Evi model point (not the Çanakçı station).
+// Fifteen-day snow/sleet alert panel for the Köy Evi model point (not the Çanakçı station).
 (function () {
   "use strict";
 
@@ -15,7 +15,7 @@
     };
   })();
   const SST_URL = null; // Do not reuse Istanbul coastal SST for inland Çanakçı.
-  const ALERT_HORIZON_HOURS = 14 * 24;
+  const ALERT_HORIZON_HOURS = 15 * 24;
   const ALERT_HORIZON_MS = ALERT_HORIZON_HOURS * 3600000;
   const SST_MAX_AGE_MS = 48 * 3600000;
   // Three-model comparison. The primary model's steps carry the AIFS verdicts; the second scored
@@ -790,7 +790,7 @@
           host.innerHTML = leadSentence(result.days) + result.days.map(renderDay).join("");
         } else {
           const message = result.aifsCheckedSteps > 0 && result.secondAvailable
-            ? "Önümüzdeki 14 günde ECMWF, AIFS ve GFS kar veya sulu kar sinyali üretmiyor."
+            ? "Önümüzdeki 15 günde ECMWF, AIFS ve GFS kar veya sulu kar sinyali üretmiyor."
             : PRIMARY_MODEL + " kar sinyali üretmiyor; " +
               [result.aifsCheckedSteps > 0 ? "" : "AIFS", result.secondAvailable ? "" : SECOND_MODEL].filter(Boolean).join(" ve ") +
               " verisi alınamadığı için model karşılaştırması eksik.";
@@ -974,9 +974,9 @@
       window.initWeatherAlertsShare({
         buttonId: "weather-alerts-share-button",
         containerId: "weather-alerts",
-        shareTitle: "Köy Evi · 14 günlük kar uyarısı",
-        shareLabel: "Köy Evi · 14 günlük kar / sulu kar uyarısı",
-        filename: "koy-evi-14-gunluk-kar-uyarisi.png"
+        shareTitle: "Köy Evi · 15 günlük kar uyarısı",
+        shareLabel: "Köy Evi · 15 günlük kar / sulu kar uyarısı",
+        filename: "koy-evi-15-gunluk-kar-uyarisi.png"
       });
     }
     const button = $("weather-alerts-toggle");

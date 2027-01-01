@@ -389,9 +389,9 @@ async function serveDirectAlertSharePage(request, env, url, id, target) {
   }));
   if (!asset.ok) return asset;
 
-  const title = target === "koy" ? "Köy Evi · 14 günlük kar uyarısı"
-    : "İstanbul Havası · 14 günlük kar uyarısı";
-  const description = "ECMWF, AIFS ve GFS modellerinin 14 günlük kar ve sulu kar tahmini.";
+  const title = target === "koy" ? "Köy Evi · 15 günlük kar uyarısı"
+    : "İstanbul Havası · 15 günlük kar uyarısı";
+  const description = "ECMWF, AIFS ve GFS modellerinin 15 günlük kar ve sulu kar tahmini.";
   const imageUrl = url.origin + "/api/weather-share-images/" + id + ".png";
   const canonical = new URL(target === "koy" ? "/koy" : "/", url.origin);
   canonical.searchParams.set("share", id);
@@ -432,8 +432,8 @@ async function serveWeatherSharePage(request, env, id, url) {
     status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" }
   });
   const target = object.customMetadata?.target === "koy" ? "koy" : "home";
-  const title = target === "koy" ? "Köy Evi · 14 günlük kar uyarısı" : "İstanbul Havası · 14 günlük kar uyarısı";
-  const description = "ECMWF, AIFS ve GFS modellerinin 14 günlük kar ve sulu kar tahmini.";
+  const title = target === "koy" ? "Köy Evi · 15 günlük kar uyarısı" : "İstanbul Havası · 15 günlük kar uyarısı";
+  const description = "ECMWF, AIFS ve GFS modellerinin 15 günlük kar ve sulu kar tahmini.";
   const alertUrl = url.origin + (target === "koy" ? "/koy" : "/") + "#weather-alerts";
   const imageUrl = url.origin + "/api/weather-share-images/" + id + ".png";
   const pageUrl = url.origin + "/share/" + id;

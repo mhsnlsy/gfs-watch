@@ -34,7 +34,7 @@ const direct=await worker.fetch(new Request(data.share_url),env);
 assert.equal(direct.status,200);
 const html=await direct.text();
 assert.match(html,/property="og:image"/);assert.ok(html.includes(data.image_url));
-assert.match(html,/Köy Evi · 14 günlük kar uyarısı/);assert.match(html,/id="weather-alerts"/);
+assert.match(html,/Köy Evi · 15 günlük kar uyarısı/);assert.match(html,/id="weather-alerts"/);
 assert.match(html,/name="twitter:card" content="summary_large_image"/);
 assert.doesNotMatch(html,/\/Users\//);assert.doesNotMatch(html,/\/share\//);
 // Sahte Köy koordinatı: geçerli paylaşım bağlantısına sunucu yazar; secret yoksa yer tutucu kalır.
@@ -53,7 +53,7 @@ assert.match(homeData.share_url,/^https:\/\/istanbulunhavasi\.com\/\?share=[a-f0
 const home=await worker.fetch(new Request(homeData.share_url),env);
 assert.equal(home.status,200);
 const homeHtml=await home.text();
-assert.match(homeHtml,/İstanbul Havası · 14 günlük kar uyarısı/);assert.ok(homeHtml.includes(homeData.image_url));
+assert.match(homeHtml,/İstanbul Havası · 15 günlük kar uyarısı/);assert.ok(homeHtml.includes(homeData.image_url));
 const missing=await worker.fetch(new Request("https://istanbulunhavasi.com/koy?share=ffffffffffffffffffffffffffffffff"),env);
 assert.equal(missing.status,404);
 const invalid=await worker.fetch(new Request("https://istanbulunhavasi.com/api/weather-share-images",{method:"POST",headers:{"Content-Type":"text/plain"},body:"no"}),env);

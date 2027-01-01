@@ -18,7 +18,7 @@
     "https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev/gfs/latest?runs=4"
   ];
   const SST_URL = "/data/istanbul-north-sst.json";
-  const ALERT_HORIZON_HOURS = 14 * 24;
+  const ALERT_HORIZON_HOURS = 15 * 24;
   const ALERT_HORIZON_MS = ALERT_HORIZON_HOURS * 3600000;
   const SST_MAX_AGE_MS = 48 * 3600000;
   // Three-model comparison. The primary model's steps carry the AIFS verdicts; the second scored
@@ -798,7 +798,7 @@
           host.innerHTML = leadSentence(result.days) + result.days.map(renderDay).join("");
         } else {
           const message = result.aifsCheckedSteps > 0 && result.secondAvailable
-            ? "Önümüzdeki 14 günde ECMWF, AIFS ve GFS kar veya sulu kar sinyali üretmiyor."
+            ? "Önümüzdeki 15 günde ECMWF, AIFS ve GFS kar veya sulu kar sinyali üretmiyor."
             : PRIMARY_MODEL + " kar sinyali üretmiyor; " +
               [result.aifsCheckedSteps > 0 ? "" : "AIFS", result.secondAvailable ? "" : SECOND_MODEL].filter(Boolean).join(" ve ") +
               " verisi alınamadığı için model karşılaştırması eksik.";
@@ -918,7 +918,7 @@
           const maxLead = points.reduce((max, point) =>
             Math.max(max, Number(point?.forecast_hour) || 0), 0);
           if (!doc || doc.schema !== "gfs-watch.ecmwf-eps.v1" || points.length < 2 || maxLead < ALERT_HORIZON_HOURS) {
-            lastError = new Error("ECMWF F336+ tahmin paketi henüz hazır değil.");
+            lastError = new Error("ECMWF F360 tahmin paketi henüz hazır değil.");
             continue;
           }
           const [seaDocument, aifsDocument, gfsDocument] = await Promise.all([
@@ -953,9 +953,9 @@
       window.initWeatherAlertsShare({
         buttonId: "weather-alerts-share-button",
         containerId: "weather-alerts",
-        shareTitle: "İstanbul Havası · 14 günlük kar uyarısı",
-        shareLabel: "İstanbul Havası · 14 günlük kar / sulu kar uyarısı",
-        filename: "istanbul-havasi-14-gunluk-kar-uyarisi.png"
+        shareTitle: "İstanbul Havası · 15 günlük kar uyarısı",
+        shareLabel: "İstanbul Havası · 15 günlük kar / sulu kar uyarısı",
+        filename: "istanbul-havasi-15-gunluk-kar-uyarisi.png"
       });
     }
     const button = $("weather-alerts-toggle");

@@ -89,7 +89,7 @@ assert.equal(result.snowAlerts[0].sticks, true, "2 m temperature at or below 0.7
 assert.ok(result.days.length > 0);
 assert.ok(plain(api.daySummary(result.days[0].steps)).includes("AIFS:"), "AIFS summary remains alongside GFS");
 
-// Köy compares ECMWF, AIFS and GFS over 14 days; GFS continues past the F180 table from the same run.
+// Köy compares ECMWF, AIFS and GFS over 15 days; GFS continues past the F180 table from the same run.
 {
   const cold = { temperature_2m_c: 0.4, humidity_2m_percent: 95, temperature_850hpa_c: -10, snowln: 50, precipitation_6h_mm: 1.2, wind_speed_10m_kmh: 8 };
   const mild = { ...cold, temperature_2m_c: 7, humidity_2m_percent: 75, precipitation_6h_mm: 0 };
@@ -107,7 +107,7 @@ assert.ok(plain(api.daySummary(result.days[0].steps)).includes("AIFS:"), "AIFS s
   const res = api.evaluateTableSnapshot(long, now);
   assert.equal(res.secondRunId, runId);
   const day = res.days[res.days.length - 1];
-  assert.equal(day.key, "2026-12-16", "F300 is inside the fourteen-day panel");
+  assert.equal(day.key, "2026-12-16", "F300 is inside the fifteen-day panel");
   const text = plain(api.renderDay(day));
   assert.match(text, /ECMWF: 12–18 kar[^]*AIFS: 12–18 kar[^]*GFS: 12–18 kar/);
   assert.doesNotMatch(text, /Ayrışma/);
