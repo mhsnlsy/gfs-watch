@@ -517,9 +517,9 @@ assert.ok(!source.includes("Kar beklenmeyen günler:"), "the card never lists da
   assert.match(ordered, /AIFS: 00–06 sulu kar · 06–12 kar \(tutması zor\)/);
 }
 
-// The panel reads the ECMWF package (same flat fields as its forecast_6_hourly timeline), never /gfs/latest.
+// The panel reads the ECMWF package (same flat fields as its forecast_6_hourly timeline) plus MeteoPT GFS.
 {
-  assert.ok(source.includes('"/api/ecmwf/latest"') && !source.includes("/gfs/latest"), "snow scenario loads ECMWF only");
+  assert.ok(source.includes('"/api/ecmwf/latest"') && source.includes('"/gfs/latest?runs=4"'), "snow scenario loads ECMWF and the shared GFS document");
   assert.ok(source.includes('"gfs-watch.ecmwf-eps.v1"'), "ECMWF package schema is required");
   const ecmwfDoc = {
     schema: "gfs-watch.ecmwf-eps.v1",
@@ -538,7 +538,7 @@ assert.ok(!source.includes("Kar beklenmeyen günler:"), "the card never lists da
   sandbox.window.__ISTANBUL_HAVASI_AIFS_DOC__ = null;
 }
 
-// The panel covers 14 days with the same rules: ECMWF six-hour steps after F144, and AIFS from its
+// The panel covers 15 days with the same rules: ECMWF six-hour steps after F144, and AIFS from its
 // six-hour series after the F180 table ends.
 {
   const cold = { temperature_2m_c: 0, humidity_2m_percent: 100, temperature_850hpa_c: -10, snowln: 50, precipitation_6h_mm: 1.2 };
@@ -552,9 +552,9 @@ assert.ok(!source.includes("Kar beklenmeyen günler:"), "the card never lists da
   sandbox.window.__ISTANBUL_HAVASI_AIFS_DOC__ = { models: { aifs: { runs: [run] } } };
   const steps = api.evaluateForecast(doc(pts), now, sea).days.flatMap(day => day.steps);
   const last = steps[steps.length - 1];
-  assert.equal(last.stamp, now + 336 * 3600000, "the panel stops at exactly 14 days");
+  assert.equal(last.stamp, now + 360 * 3600000, "the panel reaches exactly 15 days");
   assert.equal(last.cat, "snow");
-  assert.equal(last.endStamp - last.startStamp, 6 * 3600000);
+  assert.equal(steps[steps.length - 2].endStamp - steps[steps.length - 2].startStamp, 6 * 3600000);
   for (const step of steps.filter(s => (s.stamp - now) % (6 * 3600000) === 0))
     assert.equal(step.aifsCat, "snow", "AIFS verdict at F" + (step.stamp - now) / 3600000);
   // Without the tail AIFS is reported as missing, never as dry.
@@ -562,6 +562,38 @@ assert.ok(!source.includes("Kar beklenmeyen günler:"), "the card never lists da
   const short = api.evaluateForecast(doc(pts), now, sea).days;
   assert.match(plain(api.daySummary(short[short.length - 1].steps)), /AIFS: veri yok/);
   sandbox.window.__ISTANBUL_HAVASI_AIFS_DOC__ = null;
+}
+
+// Three-model comparison: GFS has its own row, day eligibility, disagreement and lead.
+{
+  const cold = { temperature_2m_c: 0, humidity_2m_percent: 100, temperature_850hpa_c: -10, snowln: 50, precipitation_6h_mm: 1.2 };
+  const rain = { temperature_2m_c: 8, humidity_2m_percent: 85, precipitation_6h_mm: 2 };
+  const at = (lead, values) => point(lead, values);
+  const series = (wet, step) => { const out = []; for (let h = 3; h <= 360; h += h < 144 ? 3 : step) out.push(at(h, wet(h) || {})); return out; };
+  // now = 12Z, so F300 is 14 Dec 00 and F306 is 14 Dec 06.
+  const ec = series(h => h === 300 ? cold : null, 6);
+  const gfsRain = series(h => h === 300 || h === 303 ? rain : null, 3);
+  sandbox.window.__ISTANBUL_HAVASI_AIFS_DOC__ = null;
+  let r = api.evaluateForecast(doc(ec), now, sea, doc(gfsRain));
+  assert.equal(r.days.length, 1);
+  let text = plain(api.renderDay(r.days[0]));
+  assert.match(text, /ECMWF: 00–06 kar[^]*AIFS: veri yok[^]*GFS: kar \/ sulu kar yok/);
+  assert.match(text, /Ayrışma: 00–06 ECMWF kar, GFS yağmur/);
+  assert.match(plain(api.leadSentence(r.days)), /\(ECMWF\): .*GFS bu saatlerde yağmur bekliyor/);
+  // Snow only in GFS still creates a day and is the lead.
+  r = api.evaluateForecast(doc(series(() => null, 6)), now, sea, doc(series(h => h === 303 ? cold : null, 3)));
+  assert.equal(r.days.length, 1, "a GFS-only signal is listed");
+  text = plain(api.renderDay(r.days[0]));
+  assert.match(text, /ECMWF: kar \/ sulu kar yok[^]*GFS: 03–06 kar/);
+  assert.match(text, /Ayrışma: 00–06 ECMWF yağış yok, GFS kar/);
+  assert.match(plain(api.leadSentence(r.days)), /\(GFS\): .*ECMWF bu saatlerde yağış beklemiyor/);
+  // Agreement leaves no disagreement line; missing GFS is "veri yok", never dry.
+  r = api.evaluateForecast(doc(ec), now, sea, doc(series(h => h === 300 || h === 303 ? cold : null, 3)));
+  assert.doesNotMatch(plain(api.renderDay(r.days[0])), /Ayrışma/);
+  assert.match(plain(api.leadSentence(r.days)), /GFS de aynı saatlerde kar veriyor/);
+  r = api.evaluateForecast(doc(ec), now, sea, null);
+  assert.equal(r.secondAvailable, false);
+  assert.match(plain(api.renderDay(r.days[0])), /GFS: veri yok/);
 }
 
 console.log("Weather alerts: adjacent GFS probability ranges and exact AIFS six-hour windows passed.");

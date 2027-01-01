@@ -89,6 +89,33 @@ assert.equal(result.snowAlerts[0].sticks, true, "2 m temperature at or below 0.7
 assert.ok(result.days.length > 0);
 assert.ok(plain(api.daySummary(result.days[0].steps)).includes("AIFS:"), "AIFS summary remains alongside GFS");
 
+// Köy compares ECMWF, AIFS and GFS over 15 days; GFS continues past the F180 table from the same run.
+{
+  const cold = { temperature_2m_c: 0.4, humidity_2m_percent: 95, temperature_850hpa_c: -10, snowln: 50, precipitation_6h_mm: 1.2, wind_speed_10m_kmh: 8 };
+  const mild = { ...cold, temperature_2m_c: 7, humidity_2m_percent: 75, precipitation_6h_mm: 0 };
+  const row = (h, wet) => ({ forecast_hour: h, valid_time_utc: new Date(now + h * 3600000).toISOString(), ...(wet ? cold : mild) });
+  const gfsLong = [], ecLong = [], aifsLong = [];
+  for (let h = 3; h <= 384; h += 3) gfsLong.push(row(h, h === 300 || h === 303));
+  for (let h = 3; h <= 360; h += h < 144 ? 3 : 6) ecLong.push(row(h, h === 300));
+  for (let h = 6; h <= 360; h += 6) aifsLong.push(row(h, h === 300));
+  const ecRun = { run_id_utc: runId, location: coordinates, forecast_6_hourly: ecLong };
+  const long = {
+    ...snapshot,
+    docs: { ...snapshot.docs, ecmwf: { location: coordinates } },
+    runs: { gfs: [{ ...gfsRun, forecast_6_hourly: gfsLong }], aifs: [{ ...aifsRun, forecast_6_hourly: aifsLong }], ecmwf: [ecRun] }
+  };
+  const res = api.evaluateTableSnapshot(long, now);
+  assert.equal(res.secondRunId, runId);
+  const day = res.days[res.days.length - 1];
+  assert.equal(day.key, "2026-12-16", "F300 is inside the fifteen-day panel");
+  const text = plain(api.renderDay(day));
+  assert.match(text, /ECMWF: 12–18 kar[^]*AIFS: 12–18 kar[^]*GFS: 12–18 kar/);
+  assert.doesNotMatch(text, /Ayrışma/);
+  const foreign = { ...long, docs: { ...long.docs, ecmwf: { location: { latitude: 41.014, longitude: 28.95 } } } };
+  assert.equal(api.ecmwfForecastFromTable(foreign), null, "ECMWF of another point is never consumed");
+  assert.match(plain(api.renderDay(api.evaluateTableSnapshot(foreign, now).days[0])), /ECMWF: veri yok/);
+}
+
 const wrongPoint = {
   ...snapshot,
   docs: { ...snapshot.docs, gfs: { location: { latitude: 41.014, longitude: 28.95 } } }

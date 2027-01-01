@@ -469,7 +469,7 @@ def main() -> None:
     assert 'timeZone: "UTC"' in forecast_table
     # Required cycle-clock contract: 12Z F003=15:00 TSİ; F006=18:00 TSİ.
     assert "12Z F003 = 15:00 TSİ" in forecast_table
-    assert "forecast-model-table.js?v=20261209-gizli-koordinat-1" in index
+    assert "forecast-model-table.js?v=20270101-uclu-15-gun-1" in index
     assert "koy.js?v=" in koy_html
     live_monitor = read("scripts/live-site-visual-monitor.js")
     assert "assertF003Clock" in live_monitor
