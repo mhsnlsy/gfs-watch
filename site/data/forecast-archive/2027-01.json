@@ -1,0 +1,7 @@
+{"schema":"istanbul-forecast-archive.v1","month":"2027-01",
+"observations":{
+"2027-01-01T00":{"tmp850mb":3.4,"hgt500mb":5680,"tmp2m":8.5,"rain6h":0,"wind10m":6}
+},
+"forecasts":{
+
+}}
