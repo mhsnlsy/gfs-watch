@@ -2,7 +2,8 @@
 "observations":{
 "2027-01-01T00":{"tmp850mb":3.4,"hgt500mb":5680,"tmp2m":8.5,"rain6h":0,"wind10m":6},
 "2027-01-01T06":{"tmp2m":11,"rain6h":0,"wind10m":12},
-"2027-01-01T12":{"tmp2m":14.7,"rain6h":0,"wind10m":18.1,"tmp850mb":4.6,"hgt500mb":5670}
+"2027-01-01T12":{"tmp2m":14.7,"rain6h":0,"wind10m":18.1,"tmp850mb":4.6,"hgt500mb":5670},
+"2027-01-01T18":{"tmp2m":13.9,"rain6h":0,"wind10m":17}
 },
 "forecasts":{
 "ecmwf":{
