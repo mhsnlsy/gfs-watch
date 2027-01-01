@@ -13,7 +13,8 @@
     "https://gfs-watch-istanbul-gfs.muhsin-ulusoy.workers.dev/ai/verification?runs=4"
   ];
   const SST_URL = "/data/istanbul-north-sst.json";
-  const SEVEN_DAYS_MS = 168 * 3600000;
+  const ALERT_HORIZON_HOURS = 14 * 24;
+  const ALERT_HORIZON_MS = ALERT_HORIZON_HOURS * 3600000;
   const SST_MAX_AGE_MS = 48 * 3600000;
   const $ = id => document.getElementById(id);
   const precipitationRules = window.IstanbulHavasiPrecipitationRules;
@@ -201,11 +202,22 @@
       .sort((a, b) => Date.parse(b.run_id_utc) - Date.parse(a.run_id_utc))[0] || null;
   }
 
+  // The AIFS table ends at F180. The same run's native six-hour series continues to F360 with the
+  // same surface fields and six-hour totals, so it supplies the points after the table's last row.
+  function aifsPoints(run) {
+    const table = run.forecast_3_hourly;
+    const tableEnd = table.reduce((max, point) =>
+      Math.max(max, Date.parse(point?.valid_time_utc || "") || 0), 0);
+    const tail = (Array.isArray(run.forecast_6_hourly) ? run.forecast_6_hourly : [])
+      .filter(point => Date.parse(point?.valid_time_utc || "") > tableEnd);
+    return tail.length ? table.concat(tail) : table;
+  }
+
   function aifsPointAtTime(run, targetMs) {
     if (!run || !Array.isArray(run.forecast_3_hourly) || !Number.isFinite(targetMs)) return null;
     let best = null;
     let bestDiff = Infinity;
-    for (const point of run.forecast_3_hourly) {
+    for (const point of aifsPoints(run)) {
       const stamp = Date.parse(point?.valid_time_utc || "");
       if (!Number.isFinite(stamp)) continue;
       const diff = Math.abs(stamp - targetMs);
@@ -342,7 +354,7 @@
       const hours = gap >= 1 && gap <= 6 ? gap
         : (declared !== null && declared > 0 && declared <= 6 ? declared : 3);
       return { ...item, hours };
-    }).filter(item => item.stamp + item.hours * HOUR_MS > now && item.stamp <= now + SEVEN_DAYS_MS);
+    }).filter(item => item.stamp + item.hours * HOUR_MS > now && item.stamp <= now + ALERT_HORIZON_MS);
 
     const snowByDay = new Map();
     const stepsByDay = new Map();
@@ -674,7 +686,7 @@
           host.innerHTML = leadSentence(result.days) + result.days.map(renderDay).join("");
         } else {
           const message = result.aifsCheckedSteps > 0
-            ? "Önümüzdeki 7 günde ECMWF ve AIFS kar veya sulu kar sinyali üretmiyor."
+            ? "Önümüzdeki 14 günde ECMWF ve AIFS kar veya sulu kar sinyali üretmiyor."
             : "ECMWF kar sinyali üretmiyor; AIFS ile eşleşen veri alınamadığı için model karşılaştırması eksik.";
           host.innerHTML = '<p class="weather-alert-snow-day">' + message + '</p>';
         }
@@ -769,8 +781,8 @@
           const points = Array.isArray(doc?.forecast_6_hourly) ? doc.forecast_6_hourly : [];
           const maxLead = points.reduce((max, point) =>
             Math.max(max, Number(point?.forecast_hour) || 0), 0);
-          if (!doc || doc.schema !== "gfs-watch.ecmwf-eps.v1" || points.length < 2 || maxLead < 168) {
-            lastError = new Error("ECMWF F168+ tahmin paketi henüz hazır değil.");
+          if (!doc || doc.schema !== "gfs-watch.ecmwf-eps.v1" || points.length < 2 || maxLead < ALERT_HORIZON_HOURS) {
+            lastError = new Error("ECMWF F336+ tahmin paketi henüz hazır değil.");
             continue;
           }
           const [seaDocument, aifsDocument] = await Promise.all([
@@ -804,9 +816,9 @@
       window.initWeatherAlertsShare({
         buttonId: "weather-alerts-share-button",
         containerId: "weather-alerts",
-        shareTitle: "İstanbul Havası · 7 günlük kar uyarısı",
-        shareLabel: "İstanbul Havası · 7 günlük kar / sulu kar uyarısı",
-        filename: "istanbul-havasi-7-gunluk-kar-uyarisi.png"
+        shareTitle: "İstanbul Havası · 14 günlük kar uyarısı",
+        shareLabel: "İstanbul Havası · 14 günlük kar / sulu kar uyarısı",
+        filename: "istanbul-havasi-14-gunluk-kar-uyarisi.png"
       });
     }
     const button = $("weather-alerts-toggle");

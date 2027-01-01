@@ -538,4 +538,30 @@ assert.ok(!source.includes("Kar beklenmeyen günler:"), "the card never lists da
   sandbox.window.__ISTANBUL_HAVASI_AIFS_DOC__ = null;
 }
 
+// The panel covers 14 days with the same rules: ECMWF six-hour steps after F144, and AIFS from its
+// six-hour series after the F180 table ends.
+{
+  const cold = { temperature_2m_c: 0, humidity_2m_percent: 100, temperature_850hpa_c: -10, snowln: 50, precipitation_6h_mm: 1.2 };
+  const row = h => point(h, { ...cold, snowln_m: 50, precipitation_interval_hours: 6 });
+  const run = { run_id_utc: new Date(now).toISOString(), forecast_3_hourly: [], forecast_6_hourly: [] };
+  for (let h = 3; h <= 180; h += 3) run.forecast_3_hourly.push(h % 6 ? { ...row(h), precipitation_6h_mm: null } : row(h));
+  // A different verdict inside the table range proves the table still wins up to F180.
+  for (let h = 6; h <= 360; h += 6) run.forecast_6_hourly.push(h <= 180 ? { ...row(h), precipitation_6h_mm: 0 } : row(h));
+  const pts = [];
+  for (let h = 3; h <= 360; h += h < 144 ? 3 : 6) pts.push(row(h));
+  sandbox.window.__ISTANBUL_HAVASI_AIFS_DOC__ = { models: { aifs: { runs: [run] } } };
+  const steps = api.evaluateForecast(doc(pts), now, sea).days.flatMap(day => day.steps);
+  const last = steps[steps.length - 1];
+  assert.equal(last.stamp, now + 336 * 3600000, "the panel stops at exactly 14 days");
+  assert.equal(last.cat, "snow");
+  assert.equal(last.endStamp - last.startStamp, 6 * 3600000);
+  for (const step of steps.filter(s => (s.stamp - now) % (6 * 3600000) === 0))
+    assert.equal(step.aifsCat, "snow", "AIFS verdict at F" + (step.stamp - now) / 3600000);
+  // Without the tail AIFS is reported as missing, never as dry.
+  delete run.forecast_6_hourly;
+  const short = api.evaluateForecast(doc(pts), now, sea).days;
+  assert.match(plain(api.daySummary(short[short.length - 1].steps)), /AIFS: veri yok/);
+  sandbox.window.__ISTANBUL_HAVASI_AIFS_DOC__ = null;
+}
+
 console.log("Weather alerts: adjacent GFS probability ranges and exact AIFS six-hour windows passed.");
