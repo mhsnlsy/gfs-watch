@@ -34,7 +34,7 @@ const direct=await worker.fetch(new Request(data.share_url),env);
 assert.equal(direct.status,200);
 const html=await direct.text();
 assert.match(html,/property="og:image"/);assert.ok(html.includes(data.image_url));
-assert.match(html,/Köy Evi · 7 günlük kar uyarısı/);assert.match(html,/id="weather-alerts"/);
+assert.match(html,/Köy Evi · 14 günlük kar uyarısı/);assert.match(html,/id="weather-alerts"/);
 assert.match(html,/name="twitter:card" content="summary_large_image"/);
 assert.doesNotMatch(html,/\/Users\//);assert.doesNotMatch(html,/\/share\//);
 // Sahte Köy koordinatı: geçerli paylaşım bağlantısına sunucu yazar; secret yoksa yer tutucu kalır.

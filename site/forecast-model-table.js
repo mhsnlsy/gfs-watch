@@ -599,11 +599,13 @@
       coordinates: { ...KOY_TABLE_COORDINATES },
       docs: {
         gfs: state.docs.gfs || null,
-        aifs: state.docs.aifs || null
+        aifs: state.docs.aifs || null,
+        ecmwf: state.docs.ecmwf || null
       },
       runs: {
         gfs: (state.runs.gfs || []).slice(),
-        aifs: (state.runs.aifs || []).slice()
+        aifs: (state.runs.aifs || []).slice(),
+        ecmwf: (state.runs.ecmwf || []).slice()
       },
       // These are the exact normalized 3-hour rows used by renderTable().
       rows: {
