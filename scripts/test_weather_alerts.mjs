@@ -596,4 +596,25 @@ assert.ok(!source.includes("Kar beklenmeyen günler:"), "the card never lists da
   assert.match(plain(api.renderDay(r.days[0])), /GFS: veri yok/);
 }
 
+// A partly published GFS cycle keeps its own hours; the previous complete cycle fills the far days.
+{
+  const mk = (run, last, mm) => {
+    const pts = [];
+    for (let h = 3; h <= last; h += 3) pts.push({ valid_time_utc: new Date(run + h * 3600000).toISOString(), forecast_hour: h, precipitation_6h_mm: mm });
+    return { schema: "gfs-watch.forecast.v1", run_id_utc: new Date(run).toISOString(), forecast_6_hourly: pts };
+  };
+  const old = mk(now - 6 * 3600000, 384, 2);
+  const partial = { ...mk(now, 180, 1), comparison_runs: [mk(now, 180, 1), old] };
+  const merged = api.gfsDocument(partial);
+  assert.equal(merged.run_id_utc, partial.run_id_utc);
+  assert.equal(merged.tail_run_id_utc, old.run_id_utc);
+  const stamps = merged.forecast_6_hourly.map(p => Date.parse(p.valid_time_utc));
+  assert.equal(stamps.length, 126, "F003–F378 without gaps or duplicates");
+  assert.ok(stamps.every((s, i) => i === 0 || s - stamps[i - 1] === 3 * 3600000));
+  assert.equal(merged.forecast_6_hourly[59].precipitation_6h_mm, 1);
+  assert.equal(merged.forecast_6_hourly[60].precipitation_6h_mm, 2);
+  const full = api.gfsDocument({ ...mk(now, 384, 1), comparison_runs: [old] });
+  assert.equal(full.tail_run_id_utc, null, "a complete cycle is used alone");
+}
+
 console.log("Weather alerts: adjacent GFS probability ranges and exact AIFS six-hour windows passed.");

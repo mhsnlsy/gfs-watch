@@ -350,6 +350,34 @@
     };
   }
 
+  // A new GFS cycle arrives in parts, so its far hours are missing for a while. Keep the newest cycle
+  // for every hour it has and continue with the previous cycles after its last valid time.
+  function continuedGfsPoints(points, olderRuns) {
+    const stampOf = point => Date.parse(point?.valid_time_utc || "") || 0;
+    const out = points.slice();
+    let end = out.reduce((max, point) => Math.max(max, stampOf(point)), 0);
+    let tailRunId = null;
+    const newestFirst = olderRuns.filter(run => run?.run_id_utc && Array.isArray(run.forecast_6_hourly))
+      .sort((a, b) => Date.parse(b.run_id_utc) - Date.parse(a.run_id_utc));
+    for (const run of newestFirst) {
+      const tail = run.forecast_6_hourly.filter(point => stampOf(point) > end);
+      // An older cycle that only adds its later end time is not a gap filler.
+      if (!tail.length || end - Date.parse(run.run_id_utc) >= 360 * HOUR_MS) continue;
+      out.push(...tail);
+      end = tail.reduce((max, point) => Math.max(max, stampOf(point)), end);
+      tailRunId = tailRunId || run.run_id_utc;
+    }
+    return { points: out, tailRunId };
+  }
+
+  function tailCycleText(runId) {
+    const date = runId ? new Date(runId) : null;
+    return date && Number.isFinite(date.getTime())
+      ? " (sonraki saatler " + new Intl.DateTimeFormat("tr-TR", {
+        timeZone: "UTC", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+      }).format(date) + "Z)" : "";
+  }
+
   function forecastSlices(doc, now) {
     const raw = Array.isArray(doc?.forecast_6_hourly) ? doc.forecast_6_hourly : [];
     const sorted = raw.map(point => ({ point, stamp: Date.parse(point?.valid_time_utc || "") }))
@@ -424,6 +452,7 @@
       aifsRefreshError: window.__ISTANBUL_HAVASI_AIFS_DOC__?.aifs_refresh_error ||
         window.__ISTANBUL_HAVASI_AIFS_DOC__?.models?.aifs?.last_error || doc?.aifs_refresh_error || null,
       aifsCheckedSteps,
+      gfsTailRunId: (PRIMARY_MODEL === "GFS" ? doc : secondDocument)?.tail_run_id_utc || null,
       secondRunId: secondDocument?.run_id_utc || null,
       secondAvailable: Boolean(secondByDay && secondByDay.size),
       snowAlerts: [...snowByDay.values()].sort((a, b) => a.stamp - b.stamp),
@@ -840,7 +869,7 @@
         : "—";
       status.textContent = "ECMWF ve GFS · MeteoPT" +
         (result.seaTemperature === null ? "" : " · Karadeniz SST " + fmt(result.seaTemperature) + "°C") +
-        " · ECMWF döngü " + runText + " · GFS döngü " + secondRunText + " · AIFS " + aifsRunText +
+        " · ECMWF döngü " + runText + " · GFS döngü " + secondRunText + tailCycleText(result.gfsTailRunId) + " · AIFS " + aifsRunText +
         " · AIFS son kontrol " + aifsCheckedText +
         (result.aifsRefreshError ? " · AIFS yenileme hatası" : "") +
         " · AIFS ile karşılaştırılan saat " + result.aifsCheckedSteps;
@@ -878,6 +907,13 @@
     return null;
   }
 
+  function gfsDocument(doc) {
+    const older = (Array.isArray(doc.comparison_runs) ? doc.comparison_runs : [])
+      .filter(run => Date.parse(run?.run_id_utc || "") < Date.parse(doc.run_id_utc || ""));
+    const continued = continuedGfsPoints(doc.forecast_6_hourly, older);
+    return { run_id_utc: doc.run_id_utc, tail_run_id_utc: continued.tailRunId, forecast_6_hourly: continued.points };
+  }
+
   async function loadGfsForecast() {
     for (const url of GFS_URLS) {
       try {
@@ -887,7 +923,7 @@
         });
         if (!response.ok) continue;
         const doc = await response.json();
-        if (doc?.schema === "gfs-watch.forecast.v1" && doc.forecast_6_hourly?.length) return doc;
+        if (doc?.schema === "gfs-watch.forecast.v1" && doc.forecast_6_hourly?.length) return gfsDocument(doc);
       } catch (_) {}
     }
     return null;
@@ -995,6 +1031,7 @@
 
   // Pure evaluator is exposed for offline contract tests; the page UI remains private.
   window.__ISTANBUL_HAVASI_ALERTS__ = {
+    gfsDocument,
     evaluateForecast, wetBulb, scoreSnowPotential, isNortherly, usableSeaTemperature,
     aifsSummaryAtTime, classifyAifsPoint, buildStep, renderDay, daySummary, leadSentence, aifsSliceAt,
     aifsCategory, aifsSnowRuns, modelDifferenceRuns, modelCategoryPhrase, isSnowyCategory, shortSnowLabel, shortAifsLabel, conciseReason
