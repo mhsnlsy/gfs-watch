@@ -343,6 +343,34 @@
     };
   }
 
+  // A new GFS cycle arrives in parts, so its far hours are missing for a while. Keep the newest cycle
+  // for every hour it has and continue with the previous cycles after its last valid time.
+  function continuedGfsPoints(points, olderRuns) {
+    const stampOf = point => Date.parse(point?.valid_time_utc || "") || 0;
+    const out = points.slice();
+    let end = out.reduce((max, point) => Math.max(max, stampOf(point)), 0);
+    let tailRunId = null;
+    const newestFirst = olderRuns.filter(run => run?.run_id_utc && Array.isArray(run.forecast_6_hourly))
+      .sort((a, b) => Date.parse(b.run_id_utc) - Date.parse(a.run_id_utc));
+    for (const run of newestFirst) {
+      const tail = run.forecast_6_hourly.filter(point => stampOf(point) > end);
+      // An older cycle that only adds its later end time is not a gap filler.
+      if (!tail.length || end - Date.parse(run.run_id_utc) >= 360 * HOUR_MS) continue;
+      out.push(...tail);
+      end = tail.reduce((max, point) => Math.max(max, stampOf(point)), end);
+      tailRunId = tailRunId || run.run_id_utc;
+    }
+    return { points: out, tailRunId };
+  }
+
+  function tailCycleText(runId) {
+    const date = runId ? new Date(runId) : null;
+    return date && Number.isFinite(date.getTime())
+      ? " (sonraki saatler " + new Intl.DateTimeFormat("tr-TR", {
+        timeZone: "UTC", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+      }).format(date) + "Z)" : "";
+  }
+
   function forecastSlices(doc, now) {
     const raw = Array.isArray(doc?.forecast_3_hourly) ? doc.forecast_3_hourly
       : (Array.isArray(doc?.forecast_6_hourly) ? doc.forecast_6_hourly : []);
@@ -418,6 +446,7 @@
       aifsCheckedAt: doc?.checked_at_utc || null,
       aifsRefreshError: doc?.aifs_refresh_error || doc?.models?.aifs?.last_error || null,
       aifsCheckedSteps,
+      gfsTailRunId: (PRIMARY_MODEL === "GFS" ? doc : secondDocument)?.tail_run_id_utc || null,
       secondRunId: secondDocument?.run_id_utc || null,
       secondAvailable: Boolean(secondByDay && secondByDay.size),
       snowAlerts: [...snowByDay.values()].sort((a, b) => a.stamp - b.stamp),
@@ -838,7 +867,7 @@
         : "—";
       status.textContent = "Köy Evi · ECMWF ve GFS MeteoPT" +
         (result.seaTemperature === null ? "" : " · Karadeniz SST " + fmt(result.seaTemperature) + "°C") +
-        " · GFS döngü " + runText + " · GFS son kayıt " + gfsUpdatedText +
+        " · GFS döngü " + runText + tailCycleText(result.gfsTailRunId) + " · GFS son kayıt " + gfsUpdatedText +
         " · ECMWF döngü " + secondRunText + " · AIFS " + aifsRunText +
         " · AIFS son kontrol " + aifsCheckedText +
         (result.aifsRefreshError ? " · AIFS yenileme hatası" : "") +
@@ -859,8 +888,10 @@
     const tableRows = Array.isArray(snapshot.rows?.gfs) ? snapshot.rows.gfs : [];
     // The table stops at F180; the same MeteoPT run continues, so its later native steps follow.
     const tableEnd = tableRows.reduce((max, point) => Math.max(max, num(point.forecast_hour) || 0), 0);
-    const rows = tableRows.concat((Array.isArray(run?.forecast_6_hourly) ? run.forecast_6_hourly : [])
+    const ownRows = tableRows.concat((Array.isArray(run?.forecast_6_hourly) ? run.forecast_6_hourly : [])
       .filter(point => num(point?.forecast_hour) > tableEnd));
+    const continued = continuedGfsPoints(ownRows, (snapshot.runs?.gfs || []).slice(1));
+    const rows = continued.points;
     if (!run || rows.length < 2 || !run.run_id_utc) return null;
 
     // Reject a source payload that explicitly identifies a different model point.
@@ -892,6 +923,7 @@
       forecast_source: "meteopt",
       location: { ...EXPECTED_COORDINATES },
       run_id_utc: run.run_id_utc,
+      tail_run_id_utc: continued.tailRunId,
       forecast_3_hourly: forecastRows,
       forecast_horizon_hours: horizon,
       source_cached_at_utc: sourceDoc.checked_at_utc || sourceDoc.updated_at_utc ||
